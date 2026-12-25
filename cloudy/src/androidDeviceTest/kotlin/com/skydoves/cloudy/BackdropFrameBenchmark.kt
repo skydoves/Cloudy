@@ -41,6 +41,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ActivityScenario
+import androidx.test.filters.SdkSuppress
 import org.junit.Test
 import java.util.Collections
 import java.util.concurrent.CountDownLatch
@@ -146,12 +147,15 @@ internal class BackdropFrameBenchmark {
   }
 
   @Test
+  @SdkSuppress(minSdkVersion = 24)
   fun oneOverlay() = measure("overlays=1", 1, CloudyProgressive.None)
 
   @Test
+  @SdkSuppress(minSdkVersion = 24)
   fun fourOverlays() = measure("overlays=4", 4, CloudyProgressive.None)
 
   @Test
+  @SdkSuppress(minSdkVersion = 24)
   fun fourProgressiveOverlays() =
     measure("overlays=4,progressive", 4, CloudyProgressive.TopToBottom())
 
