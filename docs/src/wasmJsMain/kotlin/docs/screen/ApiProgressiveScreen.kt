@@ -90,10 +90,10 @@ fun ApiProgressiveScreen() {
       title = "CloudyProgressive.TopToBottom",
       description = "Blur intensity decreases from top to bottom. Creates a 'fog lifting' effect.",
       code = """
-        // Default: blur from 0% to 50%
+        // Default: full blur at the top, clear from 50% down
         CloudyProgressive.TopToBottom()
 
-        // Custom: blur from 20% to 80%
+        // Custom: full blur down to 20%, clear from 80% down
         CloudyProgressive.TopToBottom(
           start = 0.2f,
           end = 0.8f,
@@ -134,10 +134,10 @@ fun ApiProgressiveScreen() {
       description = "Blur intensity decreases from bottom to top. " +
         "Creates a 'rising from mist' effect.",
       code = """
-        // Default: blur from 100% to 50%
+        // Default: full blur at the bottom, clear from 50% up
         CloudyProgressive.BottomToTop()
 
-        // Custom: blur from 80% to 20%
+        // Custom: full blur up to 80%, clear from 20% up
         CloudyProgressive.BottomToTop(
           start = 0.8f,
           end = 0.2f,
@@ -222,10 +222,9 @@ fun ApiProgressiveScreen() {
 
     Text(
       text = """
-        • Android 33+: Full support via AGSL RuntimeShader
-        • Android 31-32: Falls back to uniform blur with warning
-        • Android 23-30: Falls back to uniform blur (CPU limitation)
-        • iOS/macOS/Desktop/WASM: Full support via Skia shader
+        • Android 31+: Supported (GPU)
+        • Android 23-30: Supported with cpuBlurEnabled = true. The default scrim ignores progressive
+        • iOS/macOS/Desktop/WASM: Supported (GPU)
       """.trimIndent(),
       style = DocsTheme.typography.body,
       color = DocsTheme.colors.onSurfaceVariant,

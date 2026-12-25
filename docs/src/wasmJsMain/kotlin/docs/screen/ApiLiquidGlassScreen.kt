@@ -190,6 +190,7 @@ fun ApiLiquidGlassScreen() {
         • Chromatic dispersion creates a prism-like RGB channel separation effect
         • For blur effects, use Modifier.cloudy() separately - the two modifiers are independent
         • On Android API < 33, refraction and dispersion have no effect (fallback mode)
+        • Use edge = 0f to turn the highlight off, and glow to change its brightness and focus
         • Set cornerRadius to half of lensSize for a circular lens shape
         • The lensCenter should be updated based on touch/pointer input for interactive effects
       """.trimIndent(),
@@ -275,7 +276,12 @@ private fun LiquidGlassParameterTable() {
     LiquidGlassParamRow("saturation", "Float", "Color saturation. 1.0 = normal.")
     LiquidGlassParamRow("contrast", "Float", "Contrast adjustment. 1.0 = normal.")
     LiquidGlassParamRow("tint", "Color", "Optional color tint overlay.")
-    LiquidGlassParamRow("edge", "Float", "Edge lighting/rim width.")
+    LiquidGlassParamRow(
+      "edge",
+      "Float",
+      "Rim lighting and specular highlight. 0 turns both off; with the shader, every value above " +
+        "0 looks the same. On Android 23–32, higher values draw a thicker, stronger stroke.",
+    )
     LiquidGlassParamRow(
       "light",
       "LiquidGlassLight",
@@ -368,6 +374,9 @@ private fun DefaultValuesTable() {
     DefaultValueRow("CONTRAST", "1.0f")
     DefaultValueRow("TINT", "Color.Transparent")
     DefaultValueRow("EDGE", "0.2f")
+    DefaultValueRow("GLOW_INTENSITY", "0.7f")
+    DefaultValueRow("GLOW_SHARPNESS", "10.0f")
+    DefaultValueRow("ZOOM", "0f (auto)")
   }
 }
 

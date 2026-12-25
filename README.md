@@ -91,6 +91,10 @@ sourceSets {
 }
 ```
 
+### Requirements
+
+Kotlin 2.4.0+ and Compose Multiplatform 1.11.1+. Android apps also need `minSdk` 23, `compileSdk` 35+, and Android Gradle Plugin 8.6.0+.
+
 # Part I — Effects
 
 ## Self blur
@@ -160,6 +164,9 @@ GlideImage(
             // Blurred bitmap available: state.bitmap
             val blurredBitmap = state.bitmap
           }
+          is CloudyState.Success.Scrim -> {
+            // Reported only by backdrop blur (Android 30-)
+          }
           is CloudyState.Loading -> {
             // Blur processing in progress
           }
@@ -182,14 +189,14 @@ GlideImage(
 |-------|-------------|------------------|
 | `Success.Applied` | GPU blur applied in rendering pipeline | No |
 | `Success.Captured` | CPU blur completed with bitmap | Yes (`state.bitmap`) |
-| `Success.Scrim` | Scrim overlay shown instead of blur (background blur on Android 30-) | No |
+| `Success.Scrim` | Sharp backdrop under a scrim instead of blur (backdrop blur only, on Android 30- without `cpuBlurEnabled`) | No |
 | `Loading` | Blur processing in progress | No |
 | `Error` | Blur operation failed | No |
 | `Nothing` | Initial state | No |
 
 ### Maintaining Blurring Effect on Responsive Composable
 
-The `Modifier.cloudy` captures the bitmap of the composable node under the hood.
+On Android 30 and below, `Modifier.cloudy` captures the bitmap of the composable node under the hood.
 
 ```kotlin
 LazyVerticalGrid(
@@ -314,7 +321,9 @@ Modifier.cloudy(
 | `CloudyProgressive.BottomToTop(start, end, easing)` | Blur fades from bottom → top |
 | `CloudyProgressive.Edges(fadeDistance, easing)` | Blur at the edges, clear in the center (vignette) |
 
-> Progressive blur fades the blurred layer out over the sharp content beneath it on Android 31+, and on Android 30 and below when `cpuBlurEnabled = true`.
+`easing` shapes the transition between blurred and clear, and defaults to `FastOutSlowInEasing`.
+
+> Progressive blur works on every platform. On Android 30 and below it needs `cpuBlurEnabled = true`; the default scrim ignores it.
 
 ### Refreshing the Blur
 
@@ -323,6 +332,7 @@ The backdrop refreshes automatically while the background **scrolls or animates*
 ```kotlin
 AsyncImage(
   model = imageUrl,
+  contentDescription = null,
   modifier = Modifier.sky(sky),
   onSuccess = { sky.invalidate() },
 )
@@ -341,11 +351,11 @@ LaunchedEffect(selectedTab) {
 | Parameter | Default | Description |
 |-----------|---------|-------------|
 | `sky` | – | The `Sky` holding the captured background (required). |
-| `radius` | `20` (`CloudyDefaults.BACKGROUND_RADIUS`) | Blur radius in pixels. Must be non-negative. |
+| `radius` | `20` (`CloudyDefaults.BACKGROUND_RADIUS`) | Blur radius in pixels. Must be non-negative. CPU blur on Android 30- caps it at 25. |
 | `progressive` | `CloudyProgressive.None` | Gradient blur configuration. |
-| `tint` | `Color.Transparent` | Optional color blended over the blurred backdrop. |
-| `light` | `null` | Optional experimental `LiquidGlassLight`; when non-null, a moving specular highlight is drawn over the blurred backdrop. `null` leaves the blur unchanged. Requires Android API 33+ for the shader highlight (no-op below). |
-| `enabled` | `true` | When `false`, the effect is disabled (renders nothing). |
+| `tint` | `Color.Transparent` | Optional color blended over the blurred backdrop. Also the scrim color on Android 30-. |
+| `light` | `null` | Optional experimental `LiquidGlassLight`; when non-null, a moving specular highlight is drawn over the blurred backdrop. `null` leaves the blur unchanged. The scrim fallback ignores it, and gyro-driven motion needs Android API 33+. |
+| `enabled` | `true` | When `false`, no backdrop is drawn, only the composable's own content. |
 | `cpuBlurEnabled` | `false` (`CloudyDefaults.CPP_BLUR_ENABLED`) | Enable CPU blur on Android 30-; otherwise a scrim is shown. |
 | `shape` | `RectangleShape` | Shape the blurred backdrop is clipped to. |
 | `onStateChanged` | `{}` | Callback for `CloudyState` changes. |
@@ -358,7 +368,7 @@ LaunchedEffect(selectedTab) {
 | Android | 30- | Bitmap + CPU (if `cpuBlurEnabled`) or scrim | Supported with `cpuBlurEnabled` |
 | iOS / macOS / Desktop / WASM | – | Skia BlurEffect | Supported |
 
-> On Android 30 and below, CPU blur is disabled by default and a semi-transparent scrim (`CloudyState.Success.Scrim`) is shown instead, following a performance-first approach. Set `cpuBlurEnabled = true` to force CPU blur on those devices.
+> On Android 30 and below, CPU blur is disabled by default. The backdrop is drawn sharp under a scrim instead (`CloudyState.Success.Scrim`), following a performance-first approach. The scrim color is `tint`, or `CloudyDefaults.DefaultScrimColor` when `tint` is transparent. Set `cpuBlurEnabled = true` to force CPU blur on those devices.
 
 ## Liquid Glass
 
@@ -425,7 +435,7 @@ You can customize the liquid glass effect with various parameters:
   saturation = 1.0f,            // Color saturation
   contrast = 1.0f,              // Light/dark contrast
   tint = Color.Transparent,     // Optional color tint
-  edge = 0.2f,                  // Edge lighting width
+  edge = 0.2f,                  // Rim lighting and highlight (0 = off)
 )
 ```
 
@@ -442,7 +452,7 @@ You can customize the liquid glass effect with various parameters:
 | `saturation` | 1.0f | Color saturation (1.0 = normal) | Approximation |
 | `contrast` | 1.0f | Light/dark contrast (1.0 = normal) | Approximation |
 | `tint` | Transparent | Optional color tint overlay | Yes |
-| `edge` | 0.2f | Edge lighting width (0 = none) | Yes (as stroke) |
+| `edge` | 0.2f | Rim lighting and specular highlight. `0` turns both off. On shader platforms every value above 0 looks the same, so shape the highlight with `glow` | Yes (as a stroke; higher values are thicker and stronger) |
 | `light` | Fixed | Specular light source (see [Motion-driven light sources](#motion-driven-light-sources)) | No (requires API 33+) |
 | `glow` | `LiquidGlassDefaults.Glow` | Perceptual glint tuning: brightness (`intensity`) and focus (`sharpness`). Use `LiquidGlassDefaults.NoGlow` to remove the glint | No (requires API 33+) |
 | `enabled` | true | Enable/disable the effect | Yes |
@@ -479,21 +489,17 @@ fun Poster() { /* ... */ }
 
 ### Basic Usage
 
-Apply a preset by declaring a `filter` in the plan. Lens-shaped shaders read a `lensCenter` (in the content's local pixels); it defaults to the content origin, so seed the pane center for a centered lens:
+Apply a preset by declaring a `filter` in the plan. Lens-shaped shaders read a `lensCenter` and `lensSize` (in the content's local pixels). They default to the node's center and full size, so a bare preset covers the whole node. Set them for a smaller or pointer-tracked lens:
 
 ```kotlin
-var lensCenter by remember { mutableStateOf(Offset.Zero) }
-
 Box(
-  modifier = Modifier
-    .onSizeChanged { lensCenter = Offset(it.width / 2f, it.height / 2f) }
-    .mirage {
-      filter(MirageShaders.Specular) {
-        lensCenter(lensCenter)
-        lensSize(Size(520f, 520f))
-        cornerRadius(120f)
-      }
-    },
+  modifier = Modifier.mirage {
+    filter(MirageShaders.Specular) {
+      // lensCenter is left unset, so the lens stays centered.
+      lensSize(Size(520f, 520f))
+      cornerRadius(120f)
+    }
+  },
 ) {
   Image(painter = painterResource(R.drawable.photo), contentDescription = null)
 }
@@ -540,8 +546,11 @@ Modifier.mirage {
 | Platform | Implementation | Behavior |
 |----------|----------------|----------|
 | Android 33+ | RuntimeShader (AGSL) | Full effect |
-| Android 32- | — | Each stage is skipped; content passes through unchanged |
+| Android 29–32 | OpenGL ES 3.0 | `Modifier.mirage(sky = …)` only: one filter, without overlays, raw shaders, or shaders that read `mirageTime` |
+| Android 23–28 | ColorMatrix | `Duotone` only |
 | iOS / macOS / Desktop (JVM) / WASM | Skia RuntimeEffect (SKSL) | Full effect |
+
+A stage that cannot render is skipped, and the content passes through unchanged. To draw something else when no stage renders, pass `fallback = MirageFallback.Content(modifier)` to `Modifier.mirage`.
 
 > Want to write your own preset instead of using the bundled ones? See [Authoring your own Mirage shader](#authoring-your-own-mirage-shader) in Part II.
 
@@ -575,7 +584,7 @@ fun GlassCard() {
 - **Platform support:** Android **API 33+** (the fallback path has no shader → no-op), iOS, and any device with a motion sensor. Desktop/Web and sensorless devices keep a static light.
 - **Lists:** call `rememberGyroLightSource()` **once** above the list and pass the result to each item, so a single sensor listener is shared.
 
-> **iOS:** the consuming app's `Info.plist` **must** declare `NSMotionUsageDescription`, or recent iOS terminates the app on the first device-motion read. iOS v1 uses a portrait-oriented projection; landscape is not yet remapped.
+> **iOS:** the consuming app's `Info.plist` **must** declare `NSMotionUsageDescription`, or recent iOS terminates the app on the first device-motion read. The light sits at the world's up and follows the interface orientation, including landscape.
 
 ### Transform-driven light (no sensor)
 
@@ -601,7 +610,7 @@ The rotations are read as lambdas (deferred reads) so per-frame updates invalida
 
 ### Glint tuning
 
-The `glow` parameter tunes the specular glint with two perceptual knobs: `intensity` (brightness) and `sharpness` (focus). Build one with the `LiquidGlassGlow(intensity = …, sharpness = …)` factory, or use `LiquidGlassDefaults.NoGlow` to switch the glint off. The full set of shader tunables — `glowRimMix` and `glowWidthPx`, alongside `glowIntensity` / `glowSharpness` — lives on the experimental `Modifier.liquidGlassTuned` overload, intended for live experimentation rather than the committed API surface.
+The `glow` parameter tunes the specular glint with two perceptual knobs: `intensity` (brightness) and `sharpness` (focus). Build one with the `LiquidGlassGlow(intensity = …, sharpness = …)` factory, or use `LiquidGlassDefaults.NoGlow` to switch the glint off. The full set of shader tunables — `glowRimMix` and `glowWidthPx`, alongside `glowIntensity` / `glowSharpness` — lives on the deprecated `Modifier.liquidGlassTuned`. Use `Modifier.mirage { filter(MirageShaders.Specular) }` for full control of the glint instead.
 
 ## Authoring your own Mirage shader
 
