@@ -20,7 +20,6 @@ package com.skydoves.cloudy.internal
 import android.graphics.RenderEffect
 import android.graphics.Shader
 import android.os.Build
-import android.util.Log
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asComposeRenderEffect
@@ -33,8 +32,6 @@ import com.skydoves.cloudy.CloudyState
 import com.skydoves.cloudy.ExperimentalMirage
 import com.skydoves.cloudy.internals.SkySnapshot
 import androidx.compose.ui.graphics.RenderEffect as ComposeRenderEffect
-
-private const val TAG = "CloudyBackground"
 
 /**
  * Android blur strategy for both the content-source foreground and the backdrop. Resolves a [BlurTier]
@@ -59,7 +56,6 @@ internal class BlurStrategy(private val cpuBlurEnabled: Boolean, private val tin
   private var blurLayer: GraphicsLayer? = null
   private var cachedBlurEffect: ComposeRenderEffect? = null
   private var cachedBlurRadius: Float = -1f
-  private var hasLoggedProgressiveWarning = false
 
   private val legacyForeground = LegacyForegroundBlurrer()
   private val legacyBackdrop = LegacyBackdropBlurrer()
@@ -99,14 +95,8 @@ internal class BlurStrategy(private val cpuBlurEnabled: Boolean, private val tin
         lastState = CloudyState.Error(RuntimeException("Background layer not available"))
         return
       }
-      // Progressive blur is unsupported on API 31-32 (RenderEffect); warn once per session.
-      if (stage.radius > 0 && stage.progressive != com.skydoves.cloudy.CloudyProgressive.None &&
-        Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU
-      ) {
-        logProgressiveBlurWarningOnce()
-      }
       with(backdropClear) {
-        draw(node, layer, stage.radius, node.sampleOffset(), sky.contentVersion, stage.progressive)
+        draw(node, sky, layer, stage.radius, stage.progressive)
       }
       lastState = backdropClear.lastState
       return
@@ -171,7 +161,7 @@ internal class BlurStrategy(private val cpuBlurEnabled: Boolean, private val tin
           progressive = stage.progressive,
           tintColor = tint,
         )
-        with(legacyBackdrop) { draw(node, layer, snapshot, sky.contentVersion) }
+        with(legacyBackdrop) { draw(node, sky, layer, snapshot, stage.progressive) }
         legacyBackdrop.lastState
       }
     }
@@ -195,10 +185,9 @@ internal class BlurStrategy(private val cpuBlurEnabled: Boolean, private val tin
         // radius 0 = passthrough draw of the snapshot region; the scrim is layered on top below.
         draw(
           node,
+          sky,
           layer,
           radius = 0,
-          offset = node.sampleOffset(),
-          contentVersion = sky.contentVersion,
           progressive = com.skydoves.cloudy.CloudyProgressive.None,
         )
       }
@@ -227,16 +216,5 @@ internal class BlurStrategy(private val cpuBlurEnabled: Boolean, private val tin
     legacyForeground.dispose()
     legacyBackdrop.dispose()
     backdropClear.dispose(node)
-  }
-
-  private fun logProgressiveBlurWarningOnce() {
-    if (!hasLoggedProgressiveWarning) {
-      hasLoggedProgressiveWarning = true
-      Log.w(
-        TAG,
-        "Progressive blur requires API 33+ for background blur. " +
-          "Falling back to uniform blur on API ${Build.VERSION.SDK_INT}.",
-      )
-    }
   }
 }

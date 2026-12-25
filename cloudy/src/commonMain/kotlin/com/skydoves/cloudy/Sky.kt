@@ -23,6 +23,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.layer.GraphicsLayer
+import androidx.compose.ui.node.TraversableNode
+import com.skydoves.cloudy.internal.SkySnapshotCache
 
 /**
  * State holder for background blur (backdrop blur) functionality.
@@ -101,13 +103,17 @@ public class Sky internal constructor() {
    */
   internal var isCapturing: Boolean = false
 
+  /** The node recording this sky. Only Android sets it, to decide whether an overlay may skip the capture. */
+  internal var recorder: TraversableNode? = null
+
   /** Runs [block] with this sky marked as capturing. */
   internal inline fun <T> capturing(block: () -> T): T {
+    val wasCapturing = isCapturing
     isCapturing = true
     try {
       return block()
     } finally {
-      isCapturing = false
+      isCapturing = wasCapturing
     }
   }
 
@@ -120,6 +126,9 @@ public class Sky internal constructor() {
    * frames when untouched. @see SkyFrameDriver.
    */
   internal val frameDriver: SkyFrameDriver = SkyFrameDriver()
+
+  /** Rasterized captures of [backgroundLayer], shared by all overlays. Unused on Skiko. */
+  internal val snapshots: SkySnapshotCache = SkySnapshotCache(frameDriver::invalidateOverlays)
 
   /**
    * Content version counter that increments every time [invalidate] (or the legacy capture path)

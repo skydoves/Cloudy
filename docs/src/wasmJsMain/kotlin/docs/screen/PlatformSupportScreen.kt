@@ -93,9 +93,10 @@ fun PlatformSupportScreen() {
         • API 31+: RenderEffect.createBlurEffect() for GPU-accelerated blur
         • API 23-30: Native C++ with NEON/SIMD optimizations for CPU-based blur
 
-        Progressive (gradient) blur, Liquid Glass's lens refraction, and Mirage all need one
-        API level higher — 33+ — since they run on AGSL RuntimeShader rather than
-        RenderEffect. See the Progressive Blur Support table below.
+        Progressive (gradient) blur works with both. See the Progressive Blur Support table below.
+
+        Liquid Glass's lens refraction and Mirage run on AGSL RuntimeShader, so they need API 33+
+        for the full effect.
       """.trimIndent(),
       style = DocsTheme.typography.body,
       color = DocsTheme.colors.onSurfaceVariant,
@@ -135,8 +136,8 @@ fun PlatformSupportScreen() {
     Spacer(modifier = Modifier.height(16.dp))
 
     Text(
-      text = "Both effects run on a RuntimeShader, so they share the same Android floor as " +
-        "progressive blur: full effect at API 33+, with a shader-free fallback below it.",
+      text = "Both effects run on a RuntimeShader, so they need Android API 33+ for the " +
+        "full effect, with a shader-free fallback below it.",
       style = DocsTheme.typography.body,
       color = DocsTheme.colors.onSurfaceVariant,
     )
@@ -205,9 +206,8 @@ private fun ProgressiveBlurTable() {
     }
 
     // Rows
-    ProgressiveRow("Android 33+", "Full", "AGSL shader support")
-    ProgressiveRow("Android 31-32", "Uniform only", "Falls back with warning")
-    ProgressiveRow("Android 23-30", "Uniform only", "CPU blur limitation")
+    ProgressiveRow("Android 31+", "Full", "RenderEffect blur with a gradient mask")
+    ProgressiveRow("Android 23-30", "With CPU blur", "Requires cpuBlurEnabled = true")
     ProgressiveRow("iOS/macOS/Desktop/WASM", "Full", "Skia shader support")
   }
 }

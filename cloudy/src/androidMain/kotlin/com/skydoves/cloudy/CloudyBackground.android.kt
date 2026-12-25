@@ -26,6 +26,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
@@ -47,6 +48,7 @@ import androidx.compose.ui.unit.toSize
 import com.skydoves.cloudy.internal.BlurStrategy
 import com.skydoves.cloudy.internal.EffectElement
 import com.skydoves.cloudy.internal.PostProcess
+import com.skydoves.cloudy.internal.SkyRecorderNode
 import com.skydoves.cloudy.internal.Stage
 
 private const val TAG = "CloudyBackground"
@@ -123,14 +125,20 @@ private data class SkyModifierElement(val sky: Sky) : ModifierNodeElement<SkyMod
   override fun create(): SkyModifierNode = SkyModifierNode(sky = sky)
 
   override fun update(node: SkyModifierNode) {
-    node.sky = sky
+    node.updateSky(sky)
   }
 }
 
-private class SkyModifierNode(var sky: Sky) :
+private class SkyModifierNode(private var sky: Sky) :
   DelegatingNode(),
   DrawModifierNode,
-  GlobalPositionAwareModifierNode {
+  GlobalPositionAwareModifierNode,
+  SkyRecorderNode {
+
+  override val recordedSky: Sky get() = sky
+
+  override var contentCanvas: Canvas? = null
+    private set
 
   private var graphicsLayer: GraphicsLayer? = null
   private var positionInRoot: Offset = Offset.Zero
@@ -168,7 +176,27 @@ private class SkyModifierNode(var sky: Sky) :
   }
 
   override fun onAttach() {
+    attachToSky()
+  }
+
+  fun updateSky(newSky: Sky) {
+    if (newSky === sky) return
+    detachFromSky()
+    sky = newSky
+    attachToSky()
+    invalidateDraw()
+  }
+
+  private fun attachToSky() {
     sky.frameDriver.attachRecorder(coroutineScope, recapture)
+    sky.snapshots.attach(coroutineScope, requireGraphicsContext())
+  }
+
+  private fun detachFromSky() {
+    sky.frameDriver.detachRecorder(coroutineScope)
+    sky.snapshots.detach(coroutineScope)
+    sky.backgroundLayer = null
+    if (sky.recorder === this) sky.recorder = null
   }
 
   override fun onGloballyPositioned(coordinates: LayoutCoordinates) {
@@ -187,9 +215,12 @@ private class SkyModifierNode(var sky: Sky) :
 
     // `sky.capturing` marks overlays absent from the blur source while recording: otherwise an
     // overlay's blur layer (which samples this backdrop) is recorded into the backdrop, forming a
-    // cyclic RenderNode graph that overflows the render thread stack (issues/112).
-    sky.capturing {
-      layer.record {
+    // cyclic RenderNode graph that overflows the render thread stack (issues/112). It is set inside the
+    // recorded block because API 28 re-runs that block to rasterize the layer: with the flag off, the
+    // overlay would capture again from within its own capture and recurse until the stack overflows.
+    val recordedSky = sky
+    layer.record {
+      recordedSky.capturing {
         this@draw.drawContent()
       }
     }
@@ -197,14 +228,15 @@ private class SkyModifierNode(var sky: Sky) :
     // Plain (non-snapshot) field: the overlay re-reads it each draw and the frame driver re-runs the
     // overlay, so no snapshot observation is needed. A snapshot write here caused an idle redraw loop.
     sky.backgroundLayer = layer
+    sky.recorder = this@SkyModifierNode
+    contentCanvas = drawContext.canvas
 
     drawContent()
   }
 
   override fun onDetach() {
-    sky.frameDriver.detachRecorder(coroutineScope)
+    detachFromSky()
     graphicsLayer?.let { requireGraphicsContext().releaseGraphicsLayer(it) }
     graphicsLayer = null
-    sky.backgroundLayer = null
   }
 }

@@ -35,7 +35,7 @@ internal expect fun currentDialect(): Dialect
  * layer closes a cyclic `RenderNode` graph that `captureToImage`/`PixelCopy` overflows the RenderThread
  * on (issue #112). Skia (every skiko target) walks the layer graph without that cycle overflow, so it
  * samples the live layer directly — which also renders synchronously in the same draw pass (the snapshot
- * capture is async). See [MirageBackdropSnapshot].
+ * capture is async). See [SkySnapshotCache].
  */
 internal expect fun backdropNeedsAcyclicSnapshot(): Boolean
 

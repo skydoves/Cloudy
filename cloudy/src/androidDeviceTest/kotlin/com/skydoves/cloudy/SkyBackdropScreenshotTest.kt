@@ -157,7 +157,7 @@ internal class SkyBackdropScreenshotTest {
     composeTestRule.waitForIdle()
 
     // The API 31+ backdrop samples the sky through a snapshot that lands over the first draw passes after
-    // a state change (BackdropClearBlurrer.captureInline: the sky must first record backgroundLayer, then
+    // a state change (SkySnapshotCache.obtain: the sky must first record backgroundLayer, then
     // the backdrop node captures + blurs it), so the very first capture can be a cold-start transparent.
     // Poll until two consecutive captures are byte-identical — the same determinism the assertions rely
     // on — rather than a fixed sleep. Bounded so a genuinely non-settling frame fails instead of hanging.

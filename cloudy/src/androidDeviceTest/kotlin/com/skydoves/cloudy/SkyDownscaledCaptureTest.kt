@@ -45,7 +45,7 @@ import kotlin.math.abs
  *
  * `BackdropClearBlurrer` snapshots the sky at a reduced scale once the blur is wide enough to hide the
  * resample (`captureScaleFor`: radius >= 16 captures at 1/4). The sampled sub-region is then expressed
- * in SNAPSHOT pixels — `srcX/srcY` divide the node's sky-space offset by that scale — and drawn back
+ * in SNAPSHOT pixels — `skyRegion` divides the node's sky-space offset by that scale — and drawn back
  * out at node size. Get that division wrong and the blur silently shows the WRONG PART of the
  * backdrop: at 1/4, forgetting to divide moves the sampled band four times further down the sky.
  *
