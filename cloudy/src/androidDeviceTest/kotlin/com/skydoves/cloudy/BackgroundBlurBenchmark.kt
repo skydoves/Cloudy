@@ -60,7 +60,6 @@ internal class BackgroundBlurBenchmark(private val case: Case) {
         cropX = case.cropX,
         cropY = case.cropY,
         radius = case.radius,
-        scale = 1f,
       )
     }
   }

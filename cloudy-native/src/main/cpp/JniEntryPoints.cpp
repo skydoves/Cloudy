@@ -316,8 +316,7 @@ Java_com_skydoves_cloudy_internals_render_RenderScriptToolkit_nativeBackgroundBl
         JNIEnv *env, jobject /*thiz*/, jlong native_handle,
         jobject src_bitmap, jobject dst_bitmap,
         jint cropX, jint cropY,
-        jint radius, jfloat scale,
-        jint progressiveDirection, jfloat fadeStart, jfloat fadeEnd) {
+        jint radius) {
     RenderScriptToolkit *toolkit = reinterpret_cast<RenderScriptToolkit *>(native_handle);
     BitmapGuard src{env, src_bitmap};
     BitmapGuard dst{env, dst_bitmap};
@@ -334,17 +333,8 @@ Java_com_skydoves_cloudy_internals_render_RenderScriptToolkit_nativeBackgroundBl
         return JNI_FALSE;
     }
 
-    RenderScriptToolkit::ProgressiveDirection dir =
-        static_cast<RenderScriptToolkit::ProgressiveDirection>(progressiveDirection);
-
-    bool result = toolkit->backgroundBlur(
-        src.get(), dst.get(),
-        src.width(), src.height(),
-        cropX, cropY,
-        dst.width(), dst.height(),
-        radius, scale,
-        dir, fadeStart, fadeEnd
-    );
+    bool result = toolkit->backgroundBlur(src.get(), dst.get(), src.width(), src.height(), cropX,
+                                          cropY, dst.width(), dst.height(), radius);
 
     return result ? JNI_TRUE : JNI_FALSE;
 }

@@ -75,7 +75,6 @@ internal class RenderScriptToolkitTest {
           cropX = crop.x,
           cropY = crop.y,
           radius = radius,
-          scale = 1f,
         )
         assertTrue("$crop r=$radius failed", success)
         assertArrayEquals("$crop r=$radius", blurred(cropped, radius).bytes(), output.bytes())
