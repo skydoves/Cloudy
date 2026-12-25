@@ -140,6 +140,7 @@ jobs:
   # the actual pixels each band renders: API 30 = GLES mirage + legacy blur, API 34 = AGSL + RenderEffect.
   # These captures are RENDER EVIDENCE, not a golden-diff gate -- the gallery in the comment shows them
   # so a reviewer can eyeball what each band drew even when a band is not yet asserted.
+  # SkyBackdropScreenshotTest runs alongside it and asserts that the backdrop blur softens the pixels.
   #
   # Emulator jobs are heavy and flaky (KVM warmup, cold boot). This job runs on top of the always-on
   # Roborazzi gate; a red emulator run should not block a PR whose JVM screenshots are clean, so it is a
@@ -211,10 +212,10 @@ jobs:
           # cloudy/build.gradle.kts withDeviceTest), which aborts on an emulator/unlocked/low-battery
           # host by default. Suppress those CI-environment checks so the screenshot spec can run; this
           # is the per-run CLI override that build.gradle's comment anticipates. Class filter pins the
-          # run to the render spec (skips the microbenchmark, which would be meaningless on an emulator).
+          # run to the render specs (skips the microbenchmark, which would be meaningless on an emulator).
           script: >-
             ./gradlew :cloudy:connectedAndroidDeviceTest
-            -Pandroid.testInstrumentationRunnerArguments.class=com.skydoves.cloudy.MirageBandScreenshotTest
+            -Pandroid.testInstrumentationRunnerArguments.class=com.skydoves.cloudy.MirageBandScreenshotTest,com.skydoves.cloudy.SkyBackdropScreenshotTest
             -Pandroid.testInstrumentationRunnerArguments.androidx.benchmark.suppressErrors=EMULATOR,UNLOCKED,LOW-BATTERY,ENG-BUILD
 
       # AGP's additionalTestOutputDir mechanism pulls the on-device PNGs
