@@ -126,14 +126,3 @@ internal fun projectGravityPortrait(gx: Float, gy: Float, base: Offset, tiltGain
   val b = normalizeOr(base, Offset(-1f, -1f))
   return Offset(b.x + tiltGain * gx, b.y + tiltGain * -gy)
 }
-
-/**
- * Spec/oracle helper: the AND of every gate that must hold for the sensor to run. Not wired into
- * production (each actual applies these gates inline); it exists to pin the truth table for tests.
- */
-internal fun shouldRunSensor(
-  enabled: Boolean,
-  reduceMotion: Boolean,
-  hasSensor: Boolean,
-  shaderPathActive: Boolean,
-): Boolean = enabled && !reduceMotion && hasSensor && shaderPathActive
