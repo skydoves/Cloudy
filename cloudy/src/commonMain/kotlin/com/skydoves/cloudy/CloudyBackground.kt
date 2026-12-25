@@ -71,9 +71,8 @@ public expect fun Modifier.sky(sky: Sky): Modifier
  *
  * | Platform | API Level | Implementation | Progressive Blur |
  * |----------|-----------|----------------|------------------|
- * | Android | 33+ | AGSL RuntimeShader | Supported |
- * | Android | 31-32 | RenderEffect | Uniform only |
- * | Android | 30- | Bitmap + CPU (if enabled) or Scrim | Uniform only |
+ * | Android | 31+ | RenderEffect | Supported |
+ * | Android | 30- | Bitmap + CPU (if enabled) or Scrim | Supported with CPU blur |
  * | iOS/macOS/Desktop/WASM | - | Skia BlurEffect | Supported |
  *
  * ## Usage

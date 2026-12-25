@@ -313,7 +313,7 @@ Modifier.cloudy(
 | `CloudyProgressive.BottomToTop(start, end, easing)` | Blur fades from bottom → top |
 | `CloudyProgressive.Edges(fadeDistance, easing)` | Blur at the edges, clear in the center (vignette) |
 
-> Progressive blur uses an AGSL shader on Android 33+ and Skia shaders on iOS/macOS/Desktop/WASM. On Android 32 and below it falls back to uniform blur.
+> Progressive blur fades the blurred layer out over the sharp content beneath it on Android 31+, and on Android 30 and below when `cpuBlurEnabled = true`.
 
 ### Refreshing the Blur
 
@@ -353,9 +353,8 @@ LaunchedEffect(selectedTab) {
 
 | Platform | API Level | Implementation | Progressive Blur |
 |----------|-----------|----------------|------------------|
-| Android | 33+ | AGSL RuntimeShader | Supported |
-| Android | 31–32 | RenderEffect | Uniform only |
-| Android | 30- | Bitmap + CPU (if `cpuBlurEnabled`) or scrim | Uniform only |
+| Android | 31+ | RenderEffect | Supported |
+| Android | 30- | Bitmap + CPU (if `cpuBlurEnabled`) or scrim | Supported with `cpuBlurEnabled` |
 | iOS / macOS / Desktop / WASM | – | Skia BlurEffect | Supported |
 
 > On Android 30 and below, CPU blur is disabled by default and a semi-transparent scrim (`CloudyState.Success.Scrim`) is shown instead, following a performance-first approach. Set `cpuBlurEnabled = true` to force CPU blur on those devices.
