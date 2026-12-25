@@ -232,10 +232,6 @@ internal class TiltLightProvider(
   private val onLight: (Offset) -> Unit,
 ) : SensorEventListener {
 
-  private val minEmitNs = 1_000_000_000L / hz
-  private val alpha = 0.2f
-  private val epsilon = 0.003f // ~0.17° on a unit vector, below sensor noise floor
-
   // Confined to the main thread.
   private var started = false
 
@@ -245,9 +241,7 @@ internal class TiltLightProvider(
   private var displayRotation = Surface.ROTATION_0
 
   // Confined to the sensor HandlerThread (touched only in onSensorChanged).
-  private var smooth = base
-  private var lastEmitNs = 0L
-  private var lastSent = base
+  private val smoother = TiltLightSmoother(base, hz)
   private val rotM = FloatArray(9)
   private val gFilt = FloatArray(3)
 
@@ -302,8 +296,8 @@ internal class TiltLightProvider(
 
       Sensor.TYPE_ACCELEROMETER -> {
         // Low-pass to extract gravity from raw acceleration.
-        gFilt[0] += alpha * (event.values[0] - gFilt[0])
-        gFilt[1] += alpha * (event.values[1] - gFilt[1])
+        gFilt[0] += TILT_SMOOTHING * (event.values[0] - gFilt[0])
+        gFilt[1] += TILT_SMOOTHING * (event.values[1] - gFilt[1])
         val (gx, gy) = remapGravityToScreen(gFilt[0], gFilt[1])
         gravityToLight(gx, gy, base, tiltGain)
       }
@@ -311,16 +305,9 @@ internal class TiltLightProvider(
       else -> return
     }
 
-    smooth = emaStep(smooth, raw, alpha)
-    val now = System.nanoTime()
-    if (now - lastEmitNs < minEmitNs) return // 30 Hz emit throttle
-    val outVal = normalizeOr(smooth, base)
-    if ((outVal - lastSent).getDistance() < epsilon) return // ε-gate
-    smooth = outVal // snap EMA onto the emitted unit vector so a still phone truly stops emitting
-    lastEmitNs = now
-    lastSent = outVal
+    val light = smoother.next(raw, System.nanoTime()) ?: return
     val g = generation // the post drops itself if start()/stop() bumped it before it ran
-    mainHandler.post { if (alive && started && g == generation) onLight(outVal) }
+    mainHandler.post { if (alive && started && g == generation) onLight(light) }
   }
 
   override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit

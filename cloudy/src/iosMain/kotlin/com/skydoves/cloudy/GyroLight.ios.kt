@@ -92,25 +92,13 @@ internal fun TiltLightEffect(
     // Confined to main, like the writes it guards: release() cannot recall a write already queued.
     var disposed = false
 
-    // Per-subscriber math state — confined to the shared serial queue (the only caller).
-    var smooth = base
-    var lastSent = base
-    var lastEmitNs = 0L
-    val minEmitNs = 1_000_000_000L / hz
-    val alpha = 0.2f
-    val epsilon = 0.003f
+    val smoother = TiltLightSmoother(base, hz)
 
     val token = source.acquire(intervalSec = 1.0 / hz.coerceAtLeast(1)) { gx, gy ->
       val raw = projectGravityPortrait(gx, gy, base, tiltGain)
-      smooth = emaStep(smooth, raw, alpha)
       val now = (NSProcessInfo.processInfo.systemUptime * 1e9).toLong()
-      if (now - lastEmitNs < minEmitNs) return@acquire // 30 Hz throttle
-      val o = normalizeOr(smooth, base)
-      if ((o - lastSent).getDistance() < epsilon) return@acquire // ε-gate
-      smooth = o // snap EMA onto the emitted unit vector so a still phone truly stops emitting
-      lastEmitNs = now
-      lastSent = o
-      postToMain { if (!disposed) out.value = o }
+      val light = smoother.next(raw, now) ?: return@acquire
+      postToMain { if (!disposed) out.value = light }
     }
 
     onDispose {

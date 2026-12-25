@@ -17,7 +17,6 @@ package com.skydoves.cloudy
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.geometry.Offset
@@ -85,6 +84,46 @@ internal expect fun rememberTiltSource(
 
 // Pure math — platform-independent so it is unit-testable (commonTest) and reused by actuals.
 
+/** Fraction of the way each sensor sample moves the smoothed value toward itself. */
+internal const val TILT_SMOOTHING: Float = 0.2f
+
+/** Smallest change worth emitting: ~0.17° on a unit vector, below the sensor noise floor. */
+private const val TILT_EMIT_EPSILON = 0.003f
+
+/**
+ * Smooths a stream of projected light directions and decides which of them to emit, at most [hz]
+ * times per second.
+ *
+ * Not thread-safe: confine an instance to the thread its sensor callbacks run on.
+ */
+internal class TiltLightSmoother(private val base: Offset, hz: Int) {
+  private val minEmitNs = 1_000_000_000L / hz
+  private var smooth = base
+  private var lastSent = base
+  private var lastEmitNs = 0L
+
+  /** Feeds one [raw] direction sampled at [nowNs]; returns the unit direction to emit, or null. */
+  fun next(raw: Offset, nowNs: Long): Offset? {
+    smooth = emaStep(smooth, raw, TILT_SMOOTHING)
+    if (nowNs - lastEmitNs < minEmitNs) return null
+    val light = normalizeOr(smooth, base)
+    if ((light - lastSent).getDistance() < TILT_EMIT_EPSILON) return null
+    smooth = light // snap onto the emitted unit vector so a still phone truly stops emitting
+    lastEmitNs = nowNs
+    lastSent = light
+    return light
+  }
+}
+
+/**
+ * Displaces the normalized [base] by ([dx], [dy]) scaled by [gain], in screen space (y-down).
+ * [base] is normalized first so the sweep magnitude is consistent regardless of base length.
+ */
+internal fun displaceLight(dx: Float, dy: Float, base: Offset, gain: Float): Offset {
+  val b = normalizeOr(base, Offset(-1f, -1f))
+  return Offset(b.x + gain * dx, b.y + gain * dy)
+}
+
 /** One step of a 1-pole exponential moving average toward [raw]. [alpha] in (0,1]. */
 internal fun emaStep(prev: Offset, raw: Offset, alpha: Float): Offset = prev + (raw - prev) * alpha
 
@@ -99,11 +138,8 @@ internal fun emaStep(prev: Offset, raw: Offset, alpha: Float): Offset = prev + (
  * @param gy in-plane gravity y, m/s²
  */
 internal fun gravityToLight(gx: Float, gy: Float, base: Offset, tiltGain: Float): Offset {
-  val b = normalizeOr(base, Offset(-1f, -1f))
   // ~9.81 m/s²; divide so a full 90° tilt maps to ~tiltGain of displacement.
-  val nx = (-gx) / 9.81f
-  val ny = (-gy) / 9.81f
-  return Offset(b.x + tiltGain * nx, b.y + tiltGain * ny)
+  return displaceLight(dx = -gx / 9.81f, dy = -gy / 9.81f, base = base, gain = tiltGain)
 }
 
 /** Returns the unit vector of [o], or [fallback] if [o] is ~zero. */
@@ -122,7 +158,5 @@ internal fun normalizeOr(o: Offset, fallback: Offset): Offset {
  * Device axes: +x = right edge, +y = top edge (y-up); `dy = -gy` flips to screen y-down. A flat
  * device (gx≈gy≈0) returns the normalized [base] exactly.
  */
-internal fun projectGravityPortrait(gx: Float, gy: Float, base: Offset, tiltGain: Float): Offset {
-  val b = normalizeOr(base, Offset(-1f, -1f))
-  return Offset(b.x + tiltGain * gx, b.y + tiltGain * -gy)
-}
+internal fun projectGravityPortrait(gx: Float, gy: Float, base: Offset, tiltGain: Float): Offset =
+  displaceLight(dx = gx, dy = -gy, base = base, gain = tiltGain)
