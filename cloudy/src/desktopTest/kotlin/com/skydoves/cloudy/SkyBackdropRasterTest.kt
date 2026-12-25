@@ -23,17 +23,22 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.use
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.doubles.shouldBeGreaterThan
+import io.kotest.matchers.doubles.shouldBeLessThan
 import io.kotest.matchers.shouldBe
 import org.jetbrains.skia.Bitmap
 import org.jetbrains.skia.ColorAlphaType
@@ -76,6 +81,26 @@ internal class SkyBackdropRasterTest :
       // radius-20 blurs the striped backdrop inside the card: the stripes soften, so the card pixels
       // must move measurably away from the sharp radius-0 render.
       cardMeanAbsDiff(radius20, radius0).shouldBeGreaterThan(1.0)
+    }
+
+    test("a layer between the sky and the overlay does not change the blur") {
+      val raw = renderScene { StripedBackdrop() }
+      val inline = renderScene { CloudyCard(radius = 20) }
+      for (layers in 1..2) {
+        val layered = renderScene(frames = 6) { LayeredCard(layers) }
+        cardMeanAbsDiff(layered, raw).shouldBeGreaterThan(20.0)
+        // The layered card blurs a downscaled capture, so it is close to the inline one, not equal.
+        cardMeanAbsDiff(layered, inline).shouldBeLessThan(6.0)
+      }
+    }
+
+    test("an overlay inside a layer does not sample its own tint") {
+      val early =
+        renderScene(frames = 6) { LayeredCard(layers = 1, tint = Color.Red.copy(alpha = 0.3f)) }
+      val late = renderScene(frames = 30) {
+        LayeredCard(layers = 1, tint = Color.Red.copy(alpha = 0.3f), refresh = true)
+      }
+      cardMeanAbsDiff(late, early).shouldBeLessThan(1.0)
     }
 
     test("a tint over the radius-0 backdrop changes the card pixels") {
@@ -143,6 +168,21 @@ private fun CloudyCard(radius: Int, tint: Color = Color.Transparent) = BackdropS
   )
 }
 
+/** The blurred card below [layers] layers. [refresh] keeps re-capturing the sky. */
+@Composable
+private fun LayeredCard(layers: Int, tint: Color = Color.Transparent, refresh: Boolean = false) =
+  BackdropScene { sky ->
+    if (refresh) LaunchedEffect(sky) { sky.invalidate(durationMillis = 10_000) }
+    Box(if (layers > 1) Modifier.graphicsLayer { alpha = 0.999f } else Modifier) {
+      Box(
+        modifier = Modifier
+          .clip(RectangleShape)
+          .size(CARD_W.dp, CARD_H.dp)
+          .cloudy(sky = sky, radius = 20, tint = tint),
+      )
+    }
+  }
+
 @Composable
 private fun MirageCard(enabled: Boolean) = BackdropScene { sky ->
   Box(
@@ -153,16 +193,16 @@ private fun MirageCard(enabled: Boolean) = BackdropScene { sky ->
 }
 
 /**
- * Renders [content] into a [SURFACE]-square raster scene and returns its RGBA_8888 bytes. Pumps two
- * frames so the layout pass has set [Sky.sourceBounds] before the overlay samples the backdrop.
+ * Renders [content] into a [SURFACE]-square raster scene and returns its RGBA_8888 bytes. Pumps [frames]
+ * so the layout pass has set [Sky.sourceBounds] before the overlay samples the backdrop.
  */
-private fun renderScene(content: @Composable () -> Unit): ByteArray =
+private fun renderScene(frames: Int = 2, content: @Composable () -> Unit): ByteArray =
   ImageComposeScene(width = SURFACE, height = SURFACE, density = Density(1f), content = content)
     .use { scene ->
-      // Pump two frames so the layout pass has set Sky.sourceBounds before the overlay samples the
-      // backdrop; the first Image is discarded, so close it too (both are Skia native handles).
-      scene.render().close()
-      scene.render().use { imageBytes(it) }
+      // Pump at least two frames so the layout pass has set Sky.sourceBounds before the overlay samples the
+      // backdrop; the earlier Images are discarded, so close them too (all are Skia native handles).
+      for (i in 1 until frames) scene.render(i * 16_000_000L).close()
+      scene.render(frames * 16_000_000L).use { imageBytes(it) }
     }
 
 /** Reads an [Image] into a PREMUL RGBA_8888 byte buffer. */
