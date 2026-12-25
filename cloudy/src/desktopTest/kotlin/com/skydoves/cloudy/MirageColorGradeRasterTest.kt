@@ -97,9 +97,8 @@ internal class MirageColorGradeRasterTest :
       meanAbsDiff(applyMatrix(matrix, contentPixels()), defaultGrade).shouldBeGreaterThan(1.0)
     }
 
-    test("a non-Colorize shader is not reproducible (stays a no-op below API 33)") {
-      // A Composite lens shader is not affine, so the ColorGrade path must decline it, which is what
-      // makes it a no-op / fallback below API 33.
+    test("a non-Colorize shader is not reproducible by ColorGrade") {
+      // A Composite lens shader is not affine, so the ColorGrade band (API 23-28) must decline it.
       isColorGradeReproducible(
         MirageProgramCache.obtain(MirageShaders.Chromatic, Dialect.Sksl).shouldNotBeNull().compiled,
       ) shouldBe false
