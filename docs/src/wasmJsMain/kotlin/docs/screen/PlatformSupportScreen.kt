@@ -93,9 +93,10 @@ fun PlatformSupportScreen() {
         • API 31+: RenderEffect.createBlurEffect() for GPU-accelerated blur
         • API 23-30: Native C++ with NEON/SIMD optimizations for CPU-based blur
 
-        Progressive (gradient) blur, Liquid Glass's lens refraction, and Mirage all need one
-        API level higher — 33+ — since they run on AGSL RuntimeShader rather than
-        RenderEffect. See the Progressive Blur Support table below.
+        Progressive (gradient) blur works with both. See the Progressive Blur Support table below.
+
+        Liquid Glass's lens refraction and Mirage run on AGSL RuntimeShader, so they need API 33+
+        for the full effect.
       """.trimIndent(),
       style = DocsTheme.typography.body,
       color = DocsTheme.colors.onSurfaceVariant,
