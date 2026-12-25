@@ -36,6 +36,8 @@ class TaskProcessor;
  *
  * This library is thread safe. You can call methods from different pool threads. The functions will
  * execute sequentially.
+ *
+ * Arguments are not validated here; the JNI entry points do that.
  */
 class RenderScriptToolkit {
     /** Each Toolkit method call is converted to a Task. The processor owns the thread pool. It
@@ -90,17 +92,15 @@ public:
      * @param src The source image buffer.
      * @param dst The buffer that receives the blurred region (cropWidth * cropHeight * 4 bytes).
      * @param srcWidth Width of the source image.
-     * @param srcHeight Height of the source image.
      * @param cropX X offset of the region to blur.
      * @param cropY Y offset of the region to blur.
      * @param cropWidth Width of the region to blur.
      * @param cropHeight Height of the region to blur.
      * @param radius The blur radius (1-25).
-     * @return true if successful, false if parameters are invalid.
      */
-    bool backgroundBlur(const uint8_t *_Nonnull src, uint8_t *_Nonnull dst, size_t srcWidth,
-                        size_t srcHeight, size_t cropX, size_t cropY, size_t cropWidth,
-                        size_t cropHeight, int radius);
+    void backgroundBlur(const uint8_t *_Nonnull src, uint8_t *_Nonnull dst, size_t srcWidth,
+                        size_t cropX, size_t cropY, size_t cropWidth, size_t cropHeight,
+                        int radius);
 };
 }  // namespace renderscript
 

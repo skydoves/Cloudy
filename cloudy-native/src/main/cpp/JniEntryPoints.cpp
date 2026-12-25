@@ -45,7 +45,7 @@ public:
             ALOGE("AndroidBitmap in the wrong format");
             return;
         }
-        if (info.stride != info.width * 4) {
+        if (info.stride != static_cast<uint64_t>(info.width) * 4) {
             ALOGE("Extra padding per line is not supported. width=%u stride=%u", info.width,
                   info.stride);
             return;
@@ -76,6 +76,34 @@ public:
     int height() const { return info.height; }
 };
 
+/**
+ * The kernels index their buffers purely from the sizes they are given, so every condition that keeps
+ * them in bounds is checked here. Signed 64-bit arithmetic keeps a negative or huge offset from
+ * wrapping into range.
+ */
+static bool canBlur(const BitmapGuard &src, const BitmapGuard &dst, int64_t cropX, int64_t cropY,
+                    int radius) {
+    if (!src.isValid() || !dst.isValid()) {
+        return false;
+    }
+    if (src.get() == dst.get()) {
+        ALOGE("The source and destination must not share pixels");
+        return false;
+    }
+    if (radius < 1 || radius > 25) {
+        ALOGE("The radius should be between 1 and 25. %d provided", radius);
+        return false;
+    }
+    if (cropX < 0 || cropY < 0 || cropX + dst.width() > src.width() ||
+        cropY + dst.height() > src.height()) {
+        ALOGE("The region (%lld, %lld) %dx%d exceeds the %dx%d source",
+              static_cast<long long>(cropX), static_cast<long long>(cropY), dst.width(),
+              dst.height(), src.width(), src.height());
+        return false;
+    }
+    return true;
+}
+
 extern "C" JNIEXPORT jlong JNICALL
 Java_com_skydoves_cloudy_internals_render_RenderScriptToolkit_createNative(JNIEnv * /*env*/,
                                                                               jobject /*thiz*/) {
@@ -89,8 +117,12 @@ Java_com_skydoves_cloudy_internals_render_RenderScriptToolkit_nativeBlurBitmap(
     RenderScriptToolkit *toolkit = reinterpret_cast<RenderScriptToolkit *>(native_handle);
     BitmapGuard input{env, input_bitmap};
     BitmapGuard output{env, output_bitmap};
-    if (!input.isValid() || !output.isValid()) {
-        ALOGE("nativeBlurBitmap: invalid input/output bitmap");
+    if (!canBlur(input, output, 0, 0, radius)) {
+        return JNI_FALSE;
+    }
+    if (input.width() != output.width() || input.height() != output.height()) {
+        ALOGE("The output is %dx%d but the input is %dx%d", output.width(), output.height(),
+              input.width(), input.height());
         return JNI_FALSE;
     }
 
@@ -108,13 +140,11 @@ Java_com_skydoves_cloudy_internals_render_RenderScriptToolkit_nativeBackgroundBl
     BitmapGuard src{env, src_bitmap};
     BitmapGuard dst{env, dst_bitmap};
 
-    if (!src.isValid() || !dst.isValid()) {
-        ALOGE("nativeBackgroundBlur: invalid src/dst bitmap");
+    if (!canBlur(src, dst, cropX, cropY, radius)) {
         return JNI_FALSE;
     }
 
-    bool result = toolkit->backgroundBlur(src.get(), dst.get(), src.width(), src.height(), cropX,
-                                          cropY, dst.width(), dst.height(), radius);
-
-    return result ? JNI_TRUE : JNI_FALSE;
+    toolkit->backgroundBlur(src.get(), dst.get(), src.width(), cropX, cropY, dst.width(),
+                            dst.height(), radius);
+    return JNI_TRUE;
 }

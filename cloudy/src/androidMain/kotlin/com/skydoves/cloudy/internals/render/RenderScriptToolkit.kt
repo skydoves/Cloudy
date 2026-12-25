@@ -46,15 +46,7 @@ internal object RenderScriptToolkit {
     outputBitmap: Bitmap,
     @androidx.annotation.IntRange(from = 1, to = 25) radius: Int,
   ): Boolean {
-    validateBitmap("blur", inputBitmap)
-    validateBitmap("blur", outputBitmap)
-    require(inputBitmap !== outputBitmap) {
-      "$EXTERNAL_NAME blur. The input and output must be different bitmaps."
-    }
-    require(radius in 1..25) {
-      "$EXTERNAL_NAME blur. The radius should be between 1 and 25. $radius provided."
-    }
-
+    validate("blur", inputBitmap, outputBitmap, radius)
     return nativeBlurBitmap(nativeHandle, inputBitmap, outputBitmap, radius)
   }
 
@@ -76,22 +68,7 @@ internal object RenderScriptToolkit {
     cropY: Int,
     radius: Int,
   ): Boolean {
-    validateBitmap("backgroundBlur", srcBitmap)
-    validateBitmap("backgroundBlur", dstBitmap)
-
-    require(radius in 1..25) {
-      "$EXTERNAL_NAME backgroundBlur. The radius should be between 1 and 25. $radius provided."
-    }
-    require(cropX >= 0 && cropY >= 0) {
-      "$EXTERNAL_NAME backgroundBlur. Crop offsets must be non-negative."
-    }
-    require(cropX + dstBitmap.width <= srcBitmap.width) {
-      "$EXTERNAL_NAME backgroundBlur. Crop region exceeds source width."
-    }
-    require(cropY + dstBitmap.height <= srcBitmap.height) {
-      "$EXTERNAL_NAME backgroundBlur. Crop region exceeds source height."
-    }
-
+    validate("backgroundBlur", srcBitmap, dstBitmap, radius)
     return nativeBackgroundBlur(
       nativeHandle,
       srcBitmap,
@@ -128,9 +105,21 @@ internal object RenderScriptToolkit {
   ): Boolean
 }
 
-private fun validateBitmap(function: String, bitmap: Bitmap) {
-  require(bitmap.config == Bitmap.Config.ARGB_8888) {
-    "$EXTERNAL_NAME $function. Only ARGB_8888 bitmaps are supported. ${bitmap.config} provided."
+/**
+ * Reports caller mistakes. Whether the sizes, the crop and the memory layout fit is checked by the
+ * native entry points, which return false.
+ */
+private fun validate(function: String, input: Bitmap, output: Bitmap, radius: Int) {
+  for (bitmap in listOf(input, output)) {
+    require(bitmap.config == Bitmap.Config.ARGB_8888) {
+      "$EXTERNAL_NAME $function. Only ARGB_8888 bitmaps are supported. ${bitmap.config} provided."
+    }
+  }
+  require(input !== output) {
+    "$EXTERNAL_NAME $function. The input and output must be different bitmaps."
+  }
+  require(radius in 1..25) {
+    "$EXTERNAL_NAME $function. The radius should be between 1 and 25. $radius provided."
   }
 }
 

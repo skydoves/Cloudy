@@ -19,24 +19,12 @@
 #include <mutex>
 
 #include "RenderScriptToolkit.h"
-#include "Utils.h"
 
 namespace renderscript {
 
-#define LOG_TAG "renderscript.toolkit.BackgroundBlur"
-
-bool RenderScriptToolkit::backgroundBlur(const uint8_t* src, uint8_t* dst, size_t srcWidth,
-                                         size_t srcHeight, size_t cropX, size_t cropY,
+void RenderScriptToolkit::backgroundBlur(const uint8_t* src, uint8_t* dst, size_t srcWidth,
+                                         size_t cropX, size_t cropY,
                                          size_t cropWidth, size_t cropHeight, int radius) {
-    if (cropX + cropWidth > srcWidth || cropY + cropHeight > srcHeight) {
-        ALOGE("backgroundBlur: crop region exceeds source bounds");
-        return false;
-    }
-    if (radius < 1 || radius > 25) {
-        ALOGE("backgroundBlur: radius must be 1-25, got %d", radius);
-        return false;
-    }
-
     const size_t rowBytes = cropWidth * 4;
 
     // backgroundBlur can run on several threads at once and the buffer is in use until blur returns.
@@ -51,7 +39,6 @@ bool RenderScriptToolkit::backgroundBlur(const uint8_t* src, uint8_t* dst, size_
                rowBytes);
     }
     blur(cropBuffer.data(), dst, cropWidth, cropHeight, radius);
-    return true;
 }
 
 }  // namespace renderscript

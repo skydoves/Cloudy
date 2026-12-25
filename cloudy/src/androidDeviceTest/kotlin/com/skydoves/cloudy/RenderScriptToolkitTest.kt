@@ -119,6 +119,57 @@ internal class RenderScriptToolkitTest {
     assertFalse(iterativeBlur(input, recycled, 50))
   }
 
+  @Test
+  fun blurRejectsAnOutputOfAnotherSize() {
+    val input = noise(64, 48)
+    for ((width, height) in listOf(63 to 48, 64 to 47, 65 to 48, 32 to 96)) {
+      val output = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+      assertFalse("${width}x$height", RenderScriptToolkit.blur(input, output, 4))
+      assertArrayEquals(ByteArray(output.byteCount), output.bytes())
+    }
+  }
+
+  @Test
+  fun backgroundBlurRejectsRegionsOutsideTheSource() {
+    val source = noise(64, 48)
+    val output = Bitmap.createBitmap(32, 32, Bitmap.Config.ARGB_8888)
+    val regions =
+      listOf(
+        -1 to 0,
+        0 to -1,
+        33 to 0,
+        0 to 17,
+        Int.MAX_VALUE to 0,
+        0 to Int.MAX_VALUE,
+        Int.MIN_VALUE to 0,
+      )
+    for ((x, y) in regions) {
+      assertFalse("($x, $y)", RenderScriptToolkit.backgroundBlur(source, output, x, y, 4))
+    }
+    assertArrayEquals(ByteArray(output.byteCount), output.bytes())
+    assertTrue(RenderScriptToolkit.backgroundBlur(source, output, 32, 16, 4))
+  }
+
+  @Test
+  fun blurRejectsUnsupportedFormatsAndRadii() {
+    val argb = noise(64, 48)
+    val output = Bitmap.createBitmap(64, 48, Bitmap.Config.ARGB_8888)
+    for (config in listOf(Bitmap.Config.ALPHA_8, Bitmap.Config.RGB_565)) {
+      val other = Bitmap.createBitmap(64, 48, config)
+      assertThrows(IllegalArgumentException::class.java) {
+        RenderScriptToolkit.blur(other, output, 4)
+      }
+      assertThrows(IllegalArgumentException::class.java) {
+        RenderScriptToolkit.blur(argb, other, 4)
+      }
+    }
+    for (radius in listOf(0, 26)) {
+      assertThrows(IllegalArgumentException::class.java) {
+        RenderScriptToolkit.blur(argb, output, radius)
+      }
+    }
+  }
+
   private data class Crop(val x: Int, val y: Int, val width: Int, val height: Int)
 
   private fun blurred(input: Bitmap, radius: Int): Bitmap {
