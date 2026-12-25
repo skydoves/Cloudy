@@ -50,6 +50,7 @@ internal class TiltLightEffectTest {
     while (mainQueue.isNotEmpty()) mainQueue.removeAt(0).invoke()
   }
 
+  private var hz by mutableStateOf(UNTHROTTLED_HZ)
   private var active by mutableStateOf(true)
   private var base by mutableStateOf(Offset(-1f, -1f))
   private val out = mutableStateOf(base)
@@ -59,7 +60,7 @@ internal class TiltLightEffectTest {
       content = {
         TiltLightEffect(
           active = active,
-          hz = UNTHROTTLED_HZ,
+          hz = hz,
           base = base,
           tiltGain = 1.2f,
           out = out,
@@ -153,6 +154,17 @@ internal class TiltLightEffectTest {
 
   @Test
   fun callbackWhileActiveWritesATiltedLight() {
+    val source = FakeGravitySource()
+    runTiltTest(source) {
+      source.callbacks.single()(0.8f, 0.1f)
+      drainMain()
+      assertNotEquals(base, out.value)
+    }
+  }
+
+  @Test
+  fun nonPositiveRateIsTreatedAsOnePerSecond() {
+    hz = 0
     val source = FakeGravitySource()
     runTiltTest(source) {
       source.callbacks.single()(0.8f, 0.1f)

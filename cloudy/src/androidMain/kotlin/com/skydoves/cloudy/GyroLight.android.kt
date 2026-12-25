@@ -185,7 +185,8 @@ internal interface SensorRegistrar {
 /** Production [SensorRegistrar] over a real [SensorManager] + a dedicated [HandlerThread]. */
 private class RealSensorRegistrar(private val sensorManager: SensorManager, hz: Int) :
   SensorRegistrar {
-  private val periodUs = 1_000_000 / hz // sensor rate hint (not honored exactly; we re-throttle)
+  // Sensor rate hint (not honored exactly; we re-throttle).
+  private val periodUs = 1_000_000 / hz.coerceAtLeast(1)
 
   // Pick ONE sensor for the whole lifetime so there is no scale jump from runtime switching.
   private val sensor: Sensor? =

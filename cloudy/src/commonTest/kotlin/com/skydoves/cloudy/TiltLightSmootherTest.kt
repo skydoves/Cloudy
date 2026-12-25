@@ -37,6 +37,17 @@ internal class TiltLightSmootherTest {
   }
 
   @Test
+  fun nonPositiveRateIsTreatedAsOnePerSecond() {
+    val raw = Offset(0f, 1f)
+    listOf(0, -5).forEach { hz ->
+      val smoother = TiltLightSmoother(base, hz)
+      assertNotNull(smoother.next(raw, start))
+      assertNull(smoother.next(raw, start + 999_999_999L))
+      assertNotNull(smoother.next(raw, start + 1_000_000_000L))
+    }
+  }
+
+  @Test
   fun throttledSamplesStillAdvanceTheSmoothing() {
     val raw = Offset(0f, 1f)
     val dense = TiltLightSmoother(base, hz = 30)

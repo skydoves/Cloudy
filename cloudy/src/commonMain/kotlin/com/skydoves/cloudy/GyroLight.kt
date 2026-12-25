@@ -52,7 +52,7 @@ import kotlin.math.sqrt
  *
  * @param enabled When false, the light is frozen at [base] and no sensors are registered.
  * @param hz Target emit rate (Hz). The value is throttled to this rate regardless of the raw
- *   sensor rate.
+ *   sensor rate. Values below 1 are treated as 1.
  * @param base The resting light direction used when flat / disabled / unsupported. Defaults to
  *   [LiquidGlassDefaults.LIGHT_DIR].
  * @param tiltGain How strongly tilt displaces the light from [base]. Higher = more sweep.
@@ -100,7 +100,7 @@ private const val TILT_EMIT_EPSILON = 0.003f
  * Not thread-safe: confine an instance to the thread its sensor callbacks run on.
  */
 internal class TiltLightSmoother(private val base: Offset, hz: Int) {
-  private val minEmitNs = 1_000_000_000L / hz
+  private val minEmitNs = 1_000_000_000L / hz.coerceAtLeast(1)
   private var smooth = base
   private var lastSent = base
   private var lastEmitNs = 0L

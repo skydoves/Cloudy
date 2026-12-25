@@ -44,25 +44,34 @@ internal class GyroLightSourceTest {
     }
   }
 
+  private val owner = ResumedOwner()
+  private var base by mutableStateOf(Offset(-1f, -1f))
+  private lateinit var light: LiquidGlassLight
+
+  private fun runGyroTest(hz: Int = 30, block: EffectComposition.() -> Unit) = runEffectTest(
+    content = {
+      CompositionLocalProvider(
+        LocalContext provides RuntimeEnvironment.getApplication(),
+        LocalLifecycleOwner provides owner,
+      ) {
+        light = rememberGyroLightSource(hz = hz, base = base)
+      }
+    },
+    block = block,
+  )
+
   @Test
-  fun `a changed base replaces the resting light`() {
-    val owner = ResumedOwner()
-    var base by mutableStateOf(Offset(-1f, -1f))
-    lateinit var light: LiquidGlassLight
-    runEffectTest(
-      content = {
-        CompositionLocalProvider(
-          LocalContext provides RuntimeEnvironment.getApplication(),
-          LocalLifecycleOwner provides owner,
-        ) {
-          light = rememberGyroLightSource(base = base)
-        }
-      },
-    ) {
-      assertEquals(Offset(-1f, -1f), light.direction.value)
-      base = Offset(1f, 0f)
-      recompose()
-      assertEquals(Offset(1f, 0f), light.direction.value)
+  fun `a changed base replaces the resting light`() = runGyroTest {
+    assertEquals(Offset(-1f, -1f), light.direction.value)
+    base = Offset(1f, 0f)
+    recompose()
+    assertEquals(Offset(1f, 0f), light.direction.value)
+  }
+
+  @Test
+  fun `a non-positive rate does not crash`() {
+    listOf(0, -5).forEach { hz ->
+      runGyroTest(hz) { assertEquals(base, light.direction.value) }
     }
   }
 }
