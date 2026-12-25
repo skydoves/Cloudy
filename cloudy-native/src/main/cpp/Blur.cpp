@@ -68,8 +68,9 @@ class BlurTask : public Task {
         : Task{sizeX, sizeY, vectorSize, false, restriction},
           mIn{in},
           outArray{out},
-          mScratch{threadCount},
-          mScratchSize{threadCount},
+          mScratch(threadCount),
+          // Braces would make a single element holding the thread count.
+          mScratchSize(threadCount),
           mRadius{std::min(25.0f, radius)} {
         ComputeGaussianWeights();
     }
