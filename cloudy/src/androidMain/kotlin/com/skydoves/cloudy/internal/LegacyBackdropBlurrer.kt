@@ -18,11 +18,17 @@ package com.skydoves.cloudy.internal
 import android.graphics.Bitmap
 import android.os.Build
 import android.util.Log
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.toRect
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Canvas
+import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.tracing.trace
+import com.skydoves.cloudy.CloudyProgressive
 import com.skydoves.cloudy.CloudyState
 import com.skydoves.cloudy.ExperimentalMirage
 import com.skydoves.cloudy.PlatformBitmap
@@ -74,6 +80,7 @@ internal class LegacyBackdropBlurrer {
     sky: Sky,
     layer: GraphicsLayer,
     params: SkySnapshot,
+    progressive: CloudyProgressive,
   ) {
     if (size.width < 1f || size.height < 1f) return
     if (blurJob?.isActive == true) {
@@ -94,12 +101,12 @@ internal class LegacyBackdropBlurrer {
     if (key != blurred?.key && key != failedKey) {
       val region = snapshot.regionFor(node.sampleOffset(), size)
       if (blurred == null) {
-        adopt(key, region, runCatching { blur(snapshot, region, params) })
+        adopt(key, region, runCatching { blur(snapshot, region, params, progressive) })
       } else {
         lastState = CloudyState.Loading
         blurJob = node.coroutineScope.launch(Dispatchers.Main, CoroutineStart.UNDISPATCHED) {
           val result = runCatching {
-            withContext(Dispatchers.Default) { blur(snapshot, region, params) }
+            withContext(Dispatchers.Default) { blur(snapshot, region, params, progressive) }
           }
           adopt(key, region, result)
           blurJob = null
@@ -131,6 +138,7 @@ internal class LegacyBackdropBlurrer {
     snapshot: SkySnapshotCache.Snapshot,
     region: SkyRegion,
     params: SkySnapshot,
+    progressive: CloudyProgressive,
   ): Bitmap {
     val captured = snapshot.bitmap.asAndroidBitmap()
     val source =
@@ -156,26 +164,17 @@ internal class LegacyBackdropBlurrer {
         cropY = region.srcOffset.y,
         radius = (params.radius.coerceIn(1, 25) / CAPTURE_SCALE).coerceAtLeast(1),
         scale = 1f,
-        progressiveDirection = when (params.direction) {
-          SkySnapshot.ProgressiveDirection.TOP_TO_BOTTOM ->
-            RenderScriptToolkit.ProgressiveDirection.TOP_TO_BOTTOM
-
-          SkySnapshot.ProgressiveDirection.BOTTOM_TO_TOP ->
-            RenderScriptToolkit.ProgressiveDirection.BOTTOM_TO_TOP
-
-          SkySnapshot.ProgressiveDirection.EDGES ->
-            RenderScriptToolkit.ProgressiveDirection.EDGES
-
-          SkySnapshot.ProgressiveDirection.NONE ->
-            RenderScriptToolkit.ProgressiveDirection.NONE
-        },
-        fadeStart = params.fadeStart,
-        fadeEnd = params.fadeEnd,
       )
     }
     // The capture itself is shared with other overlays; only this call's software copy is ours to free.
     if (source !== captured) source.recycle()
     check(success) { "Native blur processing failed" }
+    progressive.fadeMask(region, params.childHeight)?.let { mask ->
+      val size = Size(output.width.toFloat(), output.height.toFloat())
+      val paint = Paint().apply { blendMode = BlendMode.DstIn }
+      mask.applyTo(size, paint, 1f)
+      Canvas(output.asImageBitmap()).drawRect(size.toRect(), paint)
+    }
     return output
   }
 

@@ -161,7 +161,7 @@ internal class BlurStrategy(private val cpuBlurEnabled: Boolean, private val tin
           progressive = stage.progressive,
           tintColor = tint,
         )
-        with(legacyBackdrop) { draw(node, sky, layer, snapshot) }
+        with(legacyBackdrop) { draw(node, sky, layer, snapshot, stage.progressive) }
         legacyBackdrop.lastState
       }
     }

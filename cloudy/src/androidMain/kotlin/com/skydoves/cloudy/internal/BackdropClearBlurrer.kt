@@ -113,8 +113,8 @@ internal class BackdropClearBlurrer {
       val effect = blurEffect(downscaledBlurRadius(radius.toFloat(), region.upscaleX))
       if (blurred.renderEffect != effect) blurred.renderEffect = effect
 
-      val fade = progressive.fadeStops()
-      if (fade == null) {
+      val mask = progressive.fadeMask(region, size.height)
+      if (mask == null) {
         placeRegion(region) { drawLayer(blurred) }
       } else {
         // Fading the blur out reveals the sharp content already on screen beneath the overlay, which is
@@ -123,12 +123,6 @@ internal class BackdropClearBlurrer {
           it.compositingStrategy = CompositingStrategy.Offscreen
           maskLayer = it
         }
-        val top = -region.topLeft.y / region.upscaleY
-        val mask = Brush.verticalGradient(
-          colorStops = fade,
-          startY = top,
-          endY = top + size.height / region.upscaleY,
-        )
         masked.record(region.srcSize) {
           drawLayer(blurred)
           drawRect(brush = mask, blendMode = BlendMode.DstIn)
@@ -189,10 +183,20 @@ internal fun downscaledBlurRadius(radius: Float, scale: Float): Float =
   (((BLUR_SIGMA_SCALE * radius + 0.5f) / scale - 0.5f) / BLUR_SIGMA_SCALE).coerceAtLeast(0f)
 
 /**
- * Opacity of the blur from the overlay's top to its bottom, or `null` for a uniform blur. Mirrors
- * `applyProgressiveMask` in BackgroundBlur.cpp so every API level fades alike.
+ * The opacity mask of the blur in the pixels of [region], or `null` for a uniform blur. The fade spans
+ * the whole overlay, of which [region] may cover only the part inside the sky.
  */
-internal fun CloudyProgressive.fadeStops(): Array<Pair<Float, Color>>? = when (this) {
+internal fun CloudyProgressive.fadeMask(region: SkyRegion, overlayHeight: Float): Brush? {
+  val top = -region.topLeft.y / region.upscaleY
+  return Brush.verticalGradient(
+    colorStops = fadeStops() ?: return null,
+    startY = top,
+    endY = top + overlayHeight / region.upscaleY,
+  )
+}
+
+/** Opacity of the blur from the overlay's top to its bottom, or `null` for a uniform blur. */
+private fun CloudyProgressive.fadeStops(): Array<Pair<Float, Color>>? = when (this) {
   CloudyProgressive.None -> null
 
   is CloudyProgressive.TopToBottom -> arrayOf(start to Color.Black, end to Color.Transparent)
