@@ -21,10 +21,13 @@ import androidx.compose.ui.graphics.GraphicsContext
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.layer.CompositingStrategy
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -62,6 +65,10 @@ internal class SkySnapshotCache(private val invalidateOverlays: () -> Unit) {
   private class Slot {
     var snapshot: Snapshot? = null
     var scaledLayer: GraphicsLayer? = null
+    var liveLayer: GraphicsLayer? = null
+    var liveVersion: Long = -1L
+    var liveSource: GraphicsLayer? = null
+    var liveSkySize: IntSize = IntSize.Zero
     var job: Job? = null
   }
 
@@ -72,6 +79,9 @@ internal class SkySnapshotCache(private val invalidateOverlays: () -> Unit) {
   /** The last capture failure, cleared by the next success. */
   var error: Exception? = null
     private set
+
+  /** Whether an overlay sampled the live sky since [attach]. */
+  internal val sampledLive: Boolean get() = slots.values.any { it.liveSource != null }
 
   /** Binds the cache to the sky recorder, which outlives every capture of its layer. */
   fun attach(scope: CoroutineScope, graphicsContext: GraphicsContext) {
@@ -135,10 +145,20 @@ internal class SkySnapshotCache(private val invalidateOverlays: () -> Unit) {
     scale: Int,
   ): GraphicsLayer? {
     val context = graphicsContext ?: return null
+    val scaled = slot.scaledLayer ?: context.createGraphicsLayer().also { slot.scaledLayer = it }
+    recordScaled(scaled, layer, skySize, scale)
+    return scaled
+  }
+
+  private fun DrawScope.recordScaled(
+    into: GraphicsLayer,
+    layer: GraphicsLayer,
+    skySize: IntSize,
+    scale: Int,
+  ) {
     // Round up and stretch to fit: truncating would leave the last pixels of the sky uncaptured.
     val target = IntSize((skySize.width + scale - 1) / scale, (skySize.height + scale - 1) / scale)
-    val scaled = slot.scaledLayer ?: context.createGraphicsLayer().also { slot.scaledLayer = it }
-    scaled.record(target) {
+    into.record(target) {
       scale(
         target.width.toFloat() / skySize.width,
         target.height.toFloat() / skySize.height,
@@ -147,7 +167,30 @@ internal class SkySnapshotCache(private val invalidateOverlays: () -> Unit) {
         drawLayer(layer)
       }
     }
-    return scaled
+  }
+
+  /**
+   * Returns a 1/[scale] GPU texture of [layer], shared by all overlays. It references the sky's render
+   * node instead of its pixels, so no capture runs and the UI thread never waits for the GPU. Only for
+   * overlays the sky layer cannot reach, see the cycle above.
+   */
+  fun DrawScope.obtainLive(layer: GraphicsLayer, version: Long, scale: Int): GraphicsLayer? {
+    val context = graphicsContext ?: return null
+    val skySize = layer.size
+    if (skySize.width <= 0 || skySize.height <= 0) return null
+    val slot = slots.getOrPut(scale) { Slot() }
+    val live = slot.liveLayer ?: context.createGraphicsLayer().also {
+      // Rendered once into its own texture, however many overlays sample it.
+      it.compositingStrategy = CompositingStrategy.Offscreen
+      slot.liveLayer = it
+    }
+    if (slot.liveVersion != version || slot.liveSource !== layer || slot.liveSkySize != skySize) {
+      recordScaled(live, layer, skySize, scale)
+      slot.liveVersion = version
+      slot.liveSource = layer
+      slot.liveSkySize = skySize
+    }
+    return live
   }
 
   /** Frees captures of older content at scales no overlay asks for anymore. */
@@ -162,6 +205,12 @@ internal class SkySnapshotCache(private val invalidateOverlays: () -> Unit) {
     for (slot in slots.values) {
       slot.job?.cancel()
       slot.scaledLayer?.let { graphicsContext?.releaseGraphicsLayer(it) }
+      slot.liveLayer?.let {
+        // An overlay's last recording may still hold this layer. Emptying it cuts the reference to the
+        // sky, which matters when the recorder moves to an ancestor of that overlay.
+        it.record(Density(1f), LayoutDirection.Ltr, IntSize(1, 1)) {}
+        graphicsContext?.releaseGraphicsLayer(it)
+      }
     }
     slots.clear()
     error = null

@@ -27,6 +27,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.layer.CompositingStrategy
 import androidx.compose.ui.graphics.layer.GraphicsLayer
@@ -41,8 +42,8 @@ import androidx.compose.ui.graphics.RenderEffect as ComposeRenderEffect
 private const val TAG = "BackdropClearBlur"
 
 /**
- * API 31+ backdrop GPU blur over the sky's shared capture (see [SkySnapshotCache] for why it samples
- * pixels and not the live sky layer). Also draws the un-blurred region for radius 0 and the scrim tier.
+ * API 31+ backdrop GPU blur. Samples a live texture of the sky where [canSampleLive] proves that safe,
+ * and the sky's shared capture elsewhere (see [SkySnapshotCache] for the cycle that needs pixels). Also draws the un-blurred region for radius 0 and the scrim tier.
  *
  * The blur runs in the capture's own (downscaled) pixels and only the final draw scales up. HWUI
  * applies a layer's `RenderEffect` in layer space and then draws the result through the canvas matrix
@@ -67,25 +68,40 @@ internal class BackdropClearBlurrer {
   ) {
     if (size.width < 1f || size.height < 1f) return
 
-    val snapshot =
-      with(sky.snapshots) { obtain(layer, sky.contentVersion, captureScaleFor(radius)) }
-    if (snapshot == null) {
-      // Nothing captured yet: draw nothing, the blur appears when the first capture lands.
-      val error = sky.snapshots.error
-      if (error != null) Log.e(TAG, "Failed to capture backdrop layer", error)
-      lastState = if (error != null) CloudyState.Error(error) else CloudyState.Loading
-      return
+    val scale = captureScaleFor(radius)
+    val offset = node.sampleOffset()
+    val canBlur = radius > 0 && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    val live = if (canBlur && sky.canSampleLive(node, drawContext.canvas)) {
+      with(sky.snapshots) { obtainLive(layer, sky.contentVersion, scale) }
+    } else {
+      null
     }
-
-    val region = snapshot.regionFor(node.sampleOffset(), size)
-    val drawRegion: DrawScope.() -> Unit = {
-      drawImage(
-        image = snapshot.bitmap,
-        srcOffset = region.srcOffset,
-        srcSize = region.srcSize,
-        dstOffset = IntOffset.Zero,
-        dstSize = region.srcSize,
-      )
+    val region: SkyRegion
+    val drawRegion: DrawScope.() -> Unit
+    if (live != null) {
+      region = skyRegion(live.size, layer.size, offset, size)
+      drawRegion = {
+        translate(-region.srcOffset.x.toFloat(), -region.srcOffset.y.toFloat()) { drawLayer(live) }
+      }
+    } else {
+      val snapshot = with(sky.snapshots) { obtain(layer, sky.contentVersion, scale) }
+      if (snapshot == null) {
+        // Nothing captured yet: draw nothing, the blur appears when the first capture lands.
+        val error = sky.snapshots.error
+        if (error != null) Log.e(TAG, "Failed to capture backdrop layer", error)
+        lastState = if (error != null) CloudyState.Error(error) else CloudyState.Loading
+        return
+      }
+      region = snapshot.regionFor(offset, size)
+      drawRegion = {
+        drawImage(
+          image = snapshot.bitmap,
+          srcOffset = region.srcOffset,
+          srcSize = region.srcSize,
+          dstOffset = IntOffset.Zero,
+          dstSize = region.srcSize,
+        )
+      }
     }
 
     if (radius <= 0 || Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {

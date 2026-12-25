@@ -23,6 +23,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.layer.GraphicsLayer
+import androidx.compose.ui.node.TraversableNode
 import com.skydoves.cloudy.internal.SkySnapshotCache
 
 /**
@@ -101,6 +102,9 @@ public class Sky internal constructor() {
    * and the nested draws run synchronously on one draw pass, so no snapshot observation is needed.
    */
   internal var isCapturing: Boolean = false
+
+  /** The node recording this sky. Only Android sets it, to decide whether an overlay may skip the capture. */
+  internal var recorder: TraversableNode? = null
 
   /** Runs [block] with this sky marked as capturing. */
   internal inline fun <T> capturing(block: () -> T): T {
