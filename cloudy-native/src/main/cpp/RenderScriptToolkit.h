@@ -27,33 +27,7 @@ namespace renderscript {
 class TaskProcessor;
 
 /**
- * Define a range of data to process.
- *
- * This class is used to restrict a Toolkit operation to a rectangular subset of the input
- * tensor.
- *
- * @property startX The index of the first value to be included on the X axis.
- * @property endX The index after the last value to be included on the X axis.
- * @property startY The index of the first value to be included on the Y axis.
- * @property endY The index after the last value to be included on the Y axis.
- */
-struct Restriction {
-    size_t startX;
-    size_t endX;
-    size_t startY;
-    size_t endY;
-};
-
-/**
- * A collection of high-performance graphic utility functions like blur and blend.
- *
- * This toolkit provides ten image manipulation functions: blend, blur, color matrix, convolve,
- * histogram, histogramDot, lut, lut3d, resize, and YUV to RGB. These functions execute
- * multithreaded on the CPU.
- *
- * These functions work over raw byte arrays. You'll need to specify the width and height of
- * the data to be processed, as well as the number of bytes per pixel. For most use cases,
- * this will be 4.
+ * Multithreaded CPU blur of RGBA images.
  *
  * You should instantiate the Toolkit once and reuse it throughout your application.
  * On instantiation, the Toolkit creates a thread pool that's used for processing all the functions.
@@ -62,13 +36,6 @@ struct Restriction {
  *
  * This library is thread safe. You can call methods from different pool threads. The functions will
  * execute sequentially.
- *
- * A Java/Kotlin Toolkit is available. It calls this library through JNI.
- *
- * This toolkit can be used as a replacement for most RenderScript Intrinsic functions. Compared
- * to RenderScript, it's simpler to use and more than twice as fast on the CPU. However RenderScript
- * Intrinsics allow more flexibility for the type of allocation supported. In particular, this
- * toolkit does not support allocations of floats.
  */
 class RenderScriptToolkit {
     /** Each Toolkit method call is converted to a Task. The processor owns the thread pool. It
@@ -104,26 +71,17 @@ public:
      * take longer to compute. When the radius extends past the edge, the edge pixel will
      * be used as replacement for the pixel that's out off boundary.
      *
-     * Each input pixel can either be represented by four bytes (RGBA format) or one byte
-     * for the less common blurring of alpha channel only image.
-     *
-     * An optional range parameter can be set to restrict the operation to a rectangular subset
-     * of each buffer. If provided, the range must be wholly contained with the dimensions
-     * described by sizeX and sizeY.
-     *
-     * The input and output buffers must have the same dimensions. Both buffers should be
-     * large enough for sizeX * sizeY * vectorSize bytes. The buffers have a row-major layout.
+     * The input and output buffers must have the same dimensions. They must not
+     * overlap, and should be large enough for sizeX * sizeY * 4 bytes. The buffers have a row-major layout.
      *
      * @param in The buffer of the image to be blurred.
      * @param out The buffer that receives the blurred image.
-     * @param sizeX The width of both buffers, as a number of 1 or 4 byte cells.
-     * @param sizeY The height of both buffers, as a number of 1 or 4 byte cells.
-     * @param vectorSize Either 1 or 4, the number of bytes in each cell, i.e. A vs. RGBA.
+     * @param sizeX The width of both buffers, in pixels.
+     * @param sizeY The height of both buffers, in pixels.
      * @param radius The radius of the pixels used to blur.
-     * @param restriction When not null, restricts the operation to a 2D range of pixels.
      */
     void blur(const uint8_t *_Nonnull in, uint8_t *_Nonnull out, size_t sizeX, size_t sizeY,
-              size_t vectorSize, int radius, const Restriction *_Nullable restriction = nullptr);
+              int radius);
 
     /**
      * Blur a region of an RGBA image as if it had been cropped out first: pixels outside the region

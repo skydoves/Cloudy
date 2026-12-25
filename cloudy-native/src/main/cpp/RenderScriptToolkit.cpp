@@ -18,12 +18,7 @@
 
 #include "TaskProcessor.h"
 
-#define LOG_TAG "renderscript.toolkit.RenderScriptToolkit"
-
 namespace renderscript {
-
-// You will find the implementation of the various transformations in the correspondingly
-// named source file. E.g. RenderScriptToolkit::blur() is found in Blur.cpp.
 
 RenderScriptToolkit::RenderScriptToolkit(int numberOfThreads)
     : processor{new TaskProcessor(numberOfThreads)} {}

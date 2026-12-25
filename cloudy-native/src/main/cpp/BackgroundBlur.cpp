@@ -50,7 +50,7 @@ bool RenderScriptToolkit::backgroundBlur(const uint8_t* src, uint8_t* dst, size_
         memcpy(cropBuffer.data() + y * rowBytes, src + ((cropY + y) * srcWidth + cropX) * 4,
                rowBytes);
     }
-    blur(cropBuffer.data(), dst, cropWidth, cropHeight, 4, radius, nullptr);
+    blur(cropBuffer.data(), dst, cropWidth, cropHeight, radius);
     return true;
 }
 
