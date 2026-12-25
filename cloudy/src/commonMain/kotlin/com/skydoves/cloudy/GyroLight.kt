@@ -127,6 +127,17 @@ internal fun displaceLight(dx: Float, dy: Float, base: Offset, gain: Float): Off
   return Offset(b.x + gain * dx, b.y + gain * dy)
 }
 
+/**
+ * Re-expresses an in-plane device-axis vector (x right, y up in the natural orientation) in the axes
+ * of the screen content, which is drawn [quarterTurns] clockwise quarter turns from the device.
+ */
+internal fun deviceToScreen(x: Float, y: Float, quarterTurns: Int): Offset = when (quarterTurns) {
+  1 -> Offset(-y, x)
+  2 -> Offset(-x, -y)
+  3 -> Offset(y, -x)
+  else -> Offset(x, y)
+}
+
 /** One step of a 1-pole exponential moving average toward [raw]. [alpha] in (0,1]. */
 internal fun emaStep(prev: Offset, raw: Offset, alpha: Float): Offset = prev + (raw - prev) * alpha
 

@@ -319,11 +319,6 @@ internal class TiltLightProvider(
    * Reads the [displayRotation] cached on the main thread (never touches Display from this sensor
    * thread).
    */
-  private fun remapGravityToScreen(gx: Float, gy: Float): Pair<Float, Float> =
-    when (displayRotation) {
-      Surface.ROTATION_90 -> -gy to gx
-      Surface.ROTATION_180 -> -gx to -gy
-      Surface.ROTATION_270 -> gy to -gx
-      else -> gx to gy // ROTATION_0
-    }
+  private fun remapGravityToScreen(gx: Float, gy: Float): Offset =
+    deviceToScreen(gx, gy, quarterTurns = displayRotation) // Surface.ROTATION_* count quarter turns
 }
