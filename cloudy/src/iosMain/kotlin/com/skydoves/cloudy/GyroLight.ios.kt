@@ -28,7 +28,6 @@ import androidx.compose.ui.geometry.Offset
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.useContents
 import platform.CoreMotion.CMAttitudeReferenceFrameXArbitraryCorrectedZVertical
-import platform.CoreMotion.CMDeviceMotion
 import platform.CoreMotion.CMMotionManager
 import platform.Foundation.NSNotificationCenter
 import platform.Foundation.NSOperationQueue
@@ -60,8 +59,33 @@ internal actual fun rememberTiltSource(
   // triggers the NSMotionUsageDescription prompt); keying the effect on it makes toggling reversible.
   val reduceMotion by rememberReduceMotionState()
 
-  DisposableEffect(enabled, hz, tiltGain, reduceMotion) {
-    if (!enabled || reduceMotion || !SharedMotionManager.deviceMotionAvailable) {
+  TiltLightEffect(
+    active = enabled && !reduceMotion,
+    hz = hz,
+    base = base,
+    tiltGain = tiltGain,
+    out = out,
+    source = SharedMotionManager,
+    postToMain = { block -> dispatch_async(dispatch_get_main_queue()) { block() } },
+  )
+}
+
+/**
+ * Subscribes to [source] while [active] and writes the resulting light into [out], but only through
+ * [postToMain]: [source] calls back off the main thread and Compose state is written on main.
+ */
+@Composable
+internal fun TiltLightEffect(
+  active: Boolean,
+  hz: Int,
+  base: Offset,
+  tiltGain: Float,
+  out: MutableState<Offset>,
+  source: GravitySource,
+  postToMain: (() -> Unit) -> Unit,
+) {
+  DisposableEffect(active, hz, tiltGain) {
+    if (!active || !source.available) {
       out.value = base
       return@DisposableEffect onDispose { }
     }
@@ -74,10 +98,8 @@ internal actual fun rememberTiltSource(
     val alpha = 0.2f
     val epsilon = 0.003f
 
-    val token = SharedMotionManager.acquire(intervalSec = 1.0 / hz.coerceAtLeast(1)) { motion ->
-      val raw = motion.gravity().useContents {
-        projectGravityPortrait(x.toFloat(), y.toFloat(), base, tiltGain)
-      }
+    val token = source.acquire(intervalSec = 1.0 / hz.coerceAtLeast(1)) { gx, gy ->
+      val raw = projectGravityPortrait(gx, gy, base, tiltGain)
       smooth = emaStep(smooth, raw, alpha)
       val now = (NSProcessInfo.processInfo.systemUptime * 1e9).toLong()
       if (now - lastEmitNs < minEmitNs) return@acquire // 30 Hz throttle
@@ -86,11 +108,11 @@ internal actual fun rememberTiltSource(
       smooth = o // snap EMA onto the emitted unit vector so a still phone truly stops emitting
       lastEmitNs = now
       lastSent = o
-      dispatch_async(dispatch_get_main_queue()) { out.value = o } // Compose write on main
+      postToMain { out.value = o }
     }
 
     onDispose {
-      SharedMotionManager.release(token)
+      source.release(token)
       out.value = base
     }
   }
@@ -118,20 +140,33 @@ private fun rememberReduceMotionState(): State<Boolean> {
   return state
 }
 
+/** In-plane device gravity in G units, delivered to token-keyed subscribers off the main thread. */
+internal interface GravitySource {
+  /** False when the device cannot report motion (e.g. the simulator). */
+  val available: Boolean
+
+  /** Starts delivering gravity to [onGravity] and returns the token that [release] takes. */
+  fun acquire(intervalSec: Double, onGravity: (gx: Float, gy: Float) -> Unit): Any
+
+  /** Stops delivery for [token]. A callback already running or queued may still arrive. */
+  fun release(token: Any)
+}
+
 /**
  * App-wide single [CMMotionManager] with ref-counted, token-keyed subscribers. Only this object
  * calls start/stopDeviceMotionUpdates: updates start on the 0→1 subscriber transition and stop on
  * N→0, so no screen can stop another's stream. All subscriber-map mutation and the start/stop
  * happen on the shared serial [queue], so no lock is needed.
  */
-private object SharedMotionManager {
-  private val manager = CMMotionManager()
+private object SharedMotionManager : GravitySource {
+  // Lazy so a light that never becomes active does not create the manager.
+  private val manager by lazy { CMMotionManager() }
   private val queue = NSOperationQueue().apply { maxConcurrentOperationCount = 1 }
-  private val subscribers = mutableMapOf<Any, (CMDeviceMotion) -> Unit>()
+  private val subscribers = mutableMapOf<Any, (Float, Float) -> Unit>()
 
-  val deviceMotionAvailable: Boolean get() = manager.deviceMotionAvailable
+  override val available: Boolean get() = manager.deviceMotionAvailable
 
-  fun acquire(intervalSec: Double, onMotion: (CMDeviceMotion) -> Unit): Any {
+  override fun acquire(intervalSec: Double, onGravity: (gx: Float, gy: Float) -> Unit): Any {
     val token = Any()
     queue.addOperationWithBlock {
       // Fastest requested interval wins; each subscriber still throttles its own emit.
@@ -140,21 +175,25 @@ private object SharedMotionManager {
         manager.deviceMotionUpdateInterval = intervalSec
       }
       val wasEmpty = subscribers.isEmpty()
-      subscribers[token] = onMotion
+      subscribers[token] = onGravity
       if (wasEmpty) {
         manager.startDeviceMotionUpdatesUsingReferenceFrame(
           CMAttitudeReferenceFrameXArbitraryCorrectedZVertical,
           queue,
         ) { motion, _ ->
           motion ?: return@startDeviceMotionUpdatesUsingReferenceFrame
-          subscribers.values.forEach { it(motion) }
+          motion.gravity().useContents {
+            val gx = x.toFloat()
+            val gy = y.toFloat()
+            subscribers.values.forEach { it(gx, gy) }
+          }
         }
       }
     }
     return token
   }
 
-  fun release(token: Any) {
+  override fun release(token: Any) {
     queue.addOperationWithBlock {
       subscribers.remove(token)
       if (subscribers.isEmpty()) {
