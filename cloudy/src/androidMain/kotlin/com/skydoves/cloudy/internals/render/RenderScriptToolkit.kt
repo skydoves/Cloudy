@@ -134,28 +134,26 @@ internal object RenderScriptToolkit {
    * section that's not blurred all set to 0. This is to stay compatible with RenderScript.
    *
    * @param inputBitmap The buffer of the image to be blurred.
-   * @return The blurred Bitmap.
+   * @param outputBitmap The bitmap that receives the blurred image.
+   * @return true if successful, false if outputBitmap was left untouched.
    */
   @JvmOverloads
   internal fun blur(
-    inputBitmap: Bitmap?,
+    inputBitmap: Bitmap,
     outputBitmap: Bitmap,
-    @androidx.annotation.IntRange(from = 0, to = 25) radius: Int = 5,
+    @androidx.annotation.IntRange(from = 1, to = 25) radius: Int = 5,
     restriction: Range2d? = null,
-  ): Bitmap? {
-    inputBitmap ?: return null
+  ): Boolean {
     validateBitmap("blur", inputBitmap)
     require(inputBitmap !== outputBitmap) {
       "$EXTERNAL_NAME blur. The input and output must be different bitmaps."
     }
-    if (radius == 0) return inputBitmap
     require(radius in 1..25) {
       "$EXTERNAL_NAME blur. The radius should be between 1 and 25. $radius provided."
     }
     validateRestriction("blur", inputBitmap.width, inputBitmap.height, restriction)
 
-    nativeBlurBitmap(nativeHandle, inputBitmap, outputBitmap, radius, restriction)
-    return outputBitmap
+    return nativeBlurBitmap(nativeHandle, inputBitmap, outputBitmap, radius, restriction)
   }
 
   /**
@@ -286,7 +284,7 @@ internal object RenderScriptToolkit {
     outputBitmap: Bitmap,
     radius: Int,
     restriction: Range2d?,
-  )
+  ): Boolean
 
   private external fun nativeBackgroundBlur(
     nativeHandle: Long,
@@ -460,8 +458,9 @@ internal fun vectorSize(bitmap: Bitmap): Int = when (bitmap.config) {
  * @param androidBitmap The source bitmap to blur.
  * @param outputBitmap The bitmap that receives the result of the last pass.
  * @param radius The total blur radius to achieve.
+ * @return true if every pass succeeded.
  */
-internal fun iterativeBlur(androidBitmap: Bitmap, outputBitmap: Bitmap, radius: Int): Bitmap {
+internal fun iterativeBlur(androidBitmap: Bitmap, outputBitmap: Bitmap, radius: Int): Boolean {
   val passes = buildList {
     if (radius % 25 != 0) add(radius % 25)
     repeat(radius / 25) { add(25) }
@@ -473,10 +472,10 @@ internal fun iterativeBlur(androidBitmap: Bitmap, outputBitmap: Bitmap, radius: 
     var input = androidBitmap
     passes.forEachIndexed { index, passRadius ->
       val output = if ((passes.lastIndex - index) % 2 == 0) outputBitmap else scratch
-      RenderScriptToolkit.blur(inputBitmap = input, outputBitmap = output, radius = passRadius)
+      if (!RenderScriptToolkit.blur(input, output, passRadius)) return false
       input = output
     }
-    return outputBitmap
+    return true
   } finally {
     scratch.recycle()
   }

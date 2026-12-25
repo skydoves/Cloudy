@@ -293,7 +293,7 @@ Java_com_skydoves_cloudy_internals_render_RenderScriptToolkit_nativeBlur(
     toolkit->blur(input.get(), output.get(), size_x, size_y, vectorSize, radius, restrict.get());
 }
 
-extern "C" JNIEXPORT void JNICALL
+extern "C" JNIEXPORT jboolean JNICALL
 Java_com_skydoves_cloudy_internals_render_RenderScriptToolkit_nativeBlurBitmap(
         JNIEnv *env, jobject /*thiz*/, jlong native_handle, jobject input_bitmap,
         jobject output_bitmap, jint radius, jobject restriction) {
@@ -303,11 +303,12 @@ Java_com_skydoves_cloudy_internals_render_RenderScriptToolkit_nativeBlurBitmap(
     BitmapGuard output{env, output_bitmap};
     if (!input.isValid() || !output.isValid()) {
         ALOGE("nativeBlurBitmap: invalid input/output bitmap");
-        return;
+        return JNI_FALSE;
     }
 
     toolkit->blur(input.get(), output.get(), input.width(), input.height(), input.vectorSize(),
                   radius, restrict.get());
+    return JNI_TRUE;
 }
 
 extern "C" JNIEXPORT jboolean JNICALL

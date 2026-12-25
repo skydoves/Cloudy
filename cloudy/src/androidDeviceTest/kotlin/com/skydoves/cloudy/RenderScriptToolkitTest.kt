@@ -22,6 +22,7 @@ import com.skydoves.cloudy.internals.render.RenderScriptToolkit
 import com.skydoves.cloudy.internals.render.iterativeBlur
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
@@ -93,7 +94,7 @@ internal class RenderScriptToolkitTest {
 
       repeat(10) { run ->
         val output = Bitmap.createBitmap(input.width, input.height, Bitmap.Config.ARGB_8888)
-        iterativeBlur(input, output, radius)
+        assertTrue(iterativeBlur(input, output, radius))
         val actual = output.bytes()
         val worst = actual.indices.maxOf {
           abs((expectedBytes[it].toInt() and 0xFF) - (actual[it].toInt() and 0xFF))
@@ -111,11 +112,21 @@ internal class RenderScriptToolkitTest {
     }
   }
 
+  @Test
+  fun blurReportsBitmapsWhosePixelsCannotBeLocked() {
+    val input = noise(64, 48)
+    val recycled = noise(64, 48).apply { recycle() }
+    assertFalse(RenderScriptToolkit.blur(input, recycled, 4))
+    assertFalse(iterativeBlur(input, recycled, 50))
+  }
+
   private data class Crop(val x: Int, val y: Int, val width: Int, val height: Int)
 
   private fun blurred(input: Bitmap, radius: Int): Bitmap {
     val output = Bitmap.createBitmap(input.width, input.height, Bitmap.Config.ARGB_8888)
-    RenderScriptToolkit.blur(inputBitmap = input, outputBitmap = output, radius = radius)
+    val success =
+      RenderScriptToolkit.blur(inputBitmap = input, outputBitmap = output, radius = radius)
+    assertTrue("${input.width}x${input.height} r=$radius failed", success)
     return output
   }
 
