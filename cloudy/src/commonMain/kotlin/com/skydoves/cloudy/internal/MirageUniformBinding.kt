@@ -167,11 +167,11 @@ internal fun resetToDefaults(uniforms: ShaderUniforms, schema: UniformSchema) {
 
       is UniformInt1 -> handle.value = default as Int
 
-      is UniformVec3 -> handle.value = (default as FloatArray).copyOf()
+      is UniformVec3 -> handle.value = default as FloatArray
 
-      is UniformVec4 -> handle.value = (default as FloatArray).copyOf()
+      is UniformVec4 -> handle.value = default as FloatArray
 
-      is UniformFloatArray -> handle.value = (default as FloatArray).copyOf()
+      is UniformFloatArray -> handle.value = default as FloatArray
 
       is UniformColor -> handle.value = default as Color
 

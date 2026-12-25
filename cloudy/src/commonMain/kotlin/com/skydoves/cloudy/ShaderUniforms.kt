@@ -217,13 +217,17 @@ public class UniformInt1 internal constructor(override val slot: Int, public var
 
 /** A `float3` uniform slot. The backing array is always length 3. */
 @ExperimentalMirage
-public class UniformVec3 internal constructor(
-  override val slot: Int,
-  public var value: FloatArray,
-) : UniformHandle {
+public class UniformVec3 internal constructor(override val slot: Int, value: FloatArray) :
+  UniformHandle {
+  /** The current elements. Every write is length-checked and stored as a copy. */
+  public var value: FloatArray = value
+    set(v) {
+      require(v.size == 3) { "UniformVec3 value must have size 3, was ${v.size}" }
+      field = v.copyOf()
+    }
+
   public operator fun invoke(v: FloatArray) {
-    require(v.size == 3) { "UniformVec3 value must have size 3, was ${v.size}" }
-    value = v.copyOf()
+    value = v
   }
 
   public operator fun invoke(x: Float, y: Float, z: Float) {
@@ -233,16 +237,20 @@ public class UniformVec3 internal constructor(
 
 /** A `float4` uniform slot; a [Float4] expression in a body. The backing array is always length 4. */
 @ExperimentalMirage
-public class UniformVec4 internal constructor(
-  override val slot: Int,
-  public var value: FloatArray,
-) : UniformHandle,
+public class UniformVec4 internal constructor(override val slot: Int, value: FloatArray) :
+  UniformHandle,
   Float4 {
+  /** The current elements. Every write is length-checked and stored as a copy. */
+  public var value: FloatArray = value
+    set(v) {
+      require(v.size == 4) { "UniformVec4 value must have size 4, was ${v.size}" }
+      field = v.copyOf()
+    }
+
   override val e: Expression get() = UniformRef(slot, ShaderType.Float4)
 
   public operator fun invoke(v: FloatArray) {
-    require(v.size == 4) { "UniformVec4 value must have size 4, was ${v.size}" }
-    value = v.copyOf()
+    value = v
   }
 
   public operator fun invoke(x: Float, y: Float, z: Float, w: Float) {
