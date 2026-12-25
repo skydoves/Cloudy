@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.GraphicsContext
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.layer.CompositingStrategy
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
@@ -57,7 +58,10 @@ import kotlin.math.floor
  * for it and the blur does not trail a fast scroll. Below that the capture suspends: [obtain] keeps
  * returning the previous capture and [invalidateOverlays] runs when the new one lands.
  */
-internal class SkySnapshotCache(private val invalidateOverlays: () -> Unit) {
+internal class SkySnapshotCache(
+  private val invalidateOverlays: () -> Unit,
+  private val requestRefresh: () -> Unit,
+) {
 
   /** A capture of the whole sky. [skySize] is the full-resolution size [bitmap] stands for. */
   internal class Snapshot(val bitmap: ImageBitmap, val skySize: IntSize, val version: Long)
@@ -70,11 +74,49 @@ internal class SkySnapshotCache(private val invalidateOverlays: () -> Unit) {
     var liveSource: GraphicsLayer? = null
     var liveSkySize: IntSize = IntSize.Zero
     var job: Job? = null
+
+    /** Whether an overlay asked for this scale since [captureRequested] last captured it. */
+    var requested = false
   }
 
   private val slots = mutableMapOf<Int, Slot>()
   private var scope: CoroutineScope? = null
   private var graphicsContext: GraphicsContext? = null
+
+  private val layeredOverlays = mutableSetOf<GraphicsLayer>()
+
+  val hasLayeredOverlays: Boolean get() = layeredOverlays.isNotEmpty()
+
+  /**
+   * `true` while [withoutLayeredOverlays] runs. API 28 rasterizes a layer by running its draw block
+   * again, where alpha hides nothing: the overlay itself has to skip that run.
+   */
+  var isRasterizing: Boolean = false
+    private set
+
+  /** Keeps [overlay], everything one overlay draws, out of this sky's captures. */
+  fun addLayeredOverlay(overlay: GraphicsLayer) {
+    layeredOverlays += overlay
+  }
+
+  fun removeLayeredOverlay(overlay: GraphicsLayer) {
+    layeredOverlays -= overlay
+  }
+
+  /**
+   * Runs [capture] with the layered overlays invisible, or each blur would sample its own last frame.
+   * Alpha is a render node property, so it takes effect without re-recording the layers in between.
+   */
+  inline fun <T> withoutLayeredOverlays(capture: () -> T): T {
+    for (overlay in layeredOverlays) overlay.alpha = 0f
+    isRasterizing = true
+    try {
+      return capture()
+    } finally {
+      isRasterizing = false
+      for (overlay in layeredOverlays) overlay.alpha = 1f
+    }
+  }
 
   /** The last capture failure, cleared by the next success. */
   var error: Exception? = null
@@ -101,9 +143,37 @@ internal class SkySnapshotCache(private val invalidateOverlays: () -> Unit) {
   /**
    * Returns the capture of [layer] at 1/[scale] for [version], capturing it if needed. May return an
    * older capture while a suspending one is in flight, or `null` when none has landed yet.
+   *
+   * With a layered overlay around, it only asks the recorder to capture: the overlay draws while the
+   * layer above it is being recorded, and API 28 would run that same recording again to rasterize it.
    */
   fun DrawScope.obtain(layer: GraphicsLayer, version: Long, scale: Int): Snapshot? {
     val slot = slots.getOrPut(scale) { Slot() }
+    if (!hasLayeredOverlays) return capture(slot, layer, version, scale)
+    slot.requested = true
+    // A failing capture must not keep the frames coming.
+    if (slot.snapshot?.version != version && slot.job?.isActive != true && error == null) {
+      requestRefresh()
+    }
+    return slot.snapshot
+  }
+
+  /** Called by the recorder once its layer is complete, see [obtain]. */
+  fun DrawScope.captureRequested(layer: GraphicsLayer, version: Long) {
+    if (!hasLayeredOverlays) return
+    for ((scale, slot) in slots) {
+      if (!slot.requested) continue
+      slot.requested = false
+      capture(slot, layer, version, scale)
+    }
+  }
+
+  private fun DrawScope.capture(
+    slot: Slot,
+    layer: GraphicsLayer,
+    version: Long,
+    scale: Int,
+  ): Snapshot? {
     val current = slot.snapshot
     if (current?.version == version || slot.job?.isActive == true) return current
     val scope = scope ?: return current
@@ -114,20 +184,25 @@ internal class SkySnapshotCache(private val invalidateOverlays: () -> Unit) {
     var suspended = false
     // UNDISPATCHED runs the capture inline, so on a non-suspending platform it completes before launch
     // returns; on a suspending one the same coroutine finishes the job later.
-    slot.job = scope.launch(start = CoroutineStart.UNDISPATCHED) {
-      try {
-        slot.snapshot = Snapshot(source.toImageBitmap(), skySize, version)
-        error = null
-      } catch (e: CancellationException) {
-        throw e
-      } catch (e: Exception) {
-        error = e
-      }
-      if (suspended) {
-        slot.job = null
-        invalidateOverlays()
+    // Restoring the overlays right after launch is safe for a suspending capture too: it submits its
+    // frame before it suspends and only waits for the result.
+    val job = withoutLayeredOverlays {
+      scope.launch(start = CoroutineStart.UNDISPATCHED) {
+        try {
+          slot.snapshot = Snapshot(source.toImageBitmap(), skySize, version)
+          error = null
+        } catch (e: CancellationException) {
+          throw e
+        } catch (e: Exception) {
+          error = e
+        }
+        if (suspended) {
+          slot.job = null
+          invalidateOverlays()
+        }
       }
     }
+    slot.job = job
     suspended = true
     if (slot.job?.isActive != true) releaseOutdated(version)
     return slot.snapshot
@@ -253,4 +328,22 @@ internal fun skyRegion(bitmap: IntSize, sky: IntSize, offset: Offset, size: Size
     upscaleX = upscaleX,
     upscaleY = upscaleY,
   )
+}
+
+/**
+ * How far the capture may be downscaled for a blur of [radius]. The blur destroys detail finer than
+ * ~1/radius, so staying at or below radius/4 keeps the resample invisible.
+ */
+internal fun captureScaleFor(radius: Int): Int = when {
+  radius >= 16 -> 4
+  radius >= 8 -> 2
+  else -> 1
+}
+
+/** Draws [block], which paints in snapshot pixels, at the region's place in the overlay. */
+internal fun DrawScope.placeRegion(region: SkyRegion, block: DrawScope.() -> Unit) {
+  withTransform({
+    translate(region.topLeft.x, region.topLeft.y)
+    scale(region.upscaleX, region.upscaleY, pivot = Offset.Zero)
+  }, block)
 }

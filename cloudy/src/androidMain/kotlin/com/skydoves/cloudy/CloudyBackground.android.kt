@@ -218,20 +218,24 @@ private class SkyModifierNode(private var sky: Sky) :
     // cyclic RenderNode graph that overflows the render thread stack (issues/112). It is set inside the
     // recorded block because API 28 re-runs that block to rasterize the layer: with the flag off, the
     // overlay would capture again from within its own capture and recurse until the stack overflows.
+    sky.recorder = this@SkyModifierNode
+    contentCanvas = drawContext.canvas
     val recordedSky = sky
     layer.record {
       recordedSky.capturing {
+        recordedSky.captureCanvas = drawContext.canvas
         this@draw.drawContent()
       }
     }
+    with(recordedSky.snapshots) { captureRequested(layer, recordedSky.contentVersion) }
+    recordedSky.requestPendingRedraws()
 
     // Plain (non-snapshot) field: the overlay re-reads it each draw and the frame driver re-runs the
     // overlay, so no snapshot observation is needed. A snapshot write here caused an idle redraw loop.
     sky.backgroundLayer = layer
-    sky.recorder = this@SkyModifierNode
-    contentCanvas = drawContext.canvas
 
     drawContent()
+    recordedSky.finishRedraws()
   }
 
   override fun onDetach() {
