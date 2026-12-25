@@ -651,6 +651,14 @@ The experimental Mirage API now uses shader and uniform terminology. Update impo
 | `UFloatArray`, `UColor`, `UTexture` | `UniformFloatArray`, `UniformColor`, `UniformTexture` |
 | `UBool` | `Bool` |
 
+If you upgrade from 0.7.x, also apply these renames, which first shipped in `1.0.0-alpha01`:
+
+| 0.7.x name | Current name |
+| --- | --- |
+| `Optic`, `FilterOptic` | `MirageShader`, `FilterShader` |
+| `ColorizeOptic`, `CompositeOptic`, `GenerateOptic` | `ColorizeShader`, `CompositeShader`, `GeneratorShader` |
+| `optic` argument of `filter` and `overlay` | `shader` |
+
 `UniformInt1` retains the scalar suffix and represents a signed integer. `Bool` represents a shader expression; the `Uniform` prefix is reserved for uniform handles. `lensCenter` and `lensSize` retain their names.
 
 ## Blur effect with network images
