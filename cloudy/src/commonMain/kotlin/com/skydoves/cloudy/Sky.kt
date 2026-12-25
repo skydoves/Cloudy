@@ -103,11 +103,12 @@ public class Sky internal constructor() {
 
   /** Runs [block] with this sky marked as capturing. */
   internal inline fun <T> capturing(block: () -> T): T {
+    val wasCapturing = isCapturing
     isCapturing = true
     try {
       return block()
     } finally {
-      isCapturing = false
+      isCapturing = wasCapturing
     }
   }
 

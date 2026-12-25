@@ -187,9 +187,12 @@ private class SkyModifierNode(var sky: Sky) :
 
     // `sky.capturing` marks overlays absent from the blur source while recording: otherwise an
     // overlay's blur layer (which samples this backdrop) is recorded into the backdrop, forming a
-    // cyclic RenderNode graph that overflows the render thread stack (issues/112).
-    sky.capturing {
-      layer.record {
+    // cyclic RenderNode graph that overflows the render thread stack (issues/112). It is set inside the
+    // recorded block because API 28 re-runs that block to rasterize the layer: with the flag off, the
+    // overlay would capture again from within its own capture and recurse until the stack overflows.
+    val recordedSky = sky
+    layer.record {
+      recordedSky.capturing {
         this@draw.drawContent()
       }
     }
