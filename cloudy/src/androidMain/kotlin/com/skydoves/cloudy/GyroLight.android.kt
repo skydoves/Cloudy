@@ -288,9 +288,10 @@ internal class TiltLightProvider(
       Sensor.TYPE_GAME_ROTATION_VECTOR,
       Sensor.TYPE_ROTATION_VECTOR,
       -> {
-        // Gravity direction ≈ negated 3rd row of the world→device rotation matrix.
+        // The 3rd row of the device→world matrix is the world's up in device axes, which is also
+        // where TYPE_GRAVITY points at rest.
         SensorManager.getRotationMatrixFromVector(rotM, event.values)
-        val (gx, gy) = remapGravityToScreen(-rotM[2] * 9.81f, -rotM[5] * 9.81f)
+        val (gx, gy) = remapGravityToScreen(rotM[6] * 9.81f, rotM[7] * 9.81f)
         gravityToLight(gx, gy, base, tiltGain)
       }
 

@@ -89,13 +89,26 @@ internal class TiltLightEffectTest {
       }
       val expected = listOf(
         Offset(-0.70710677f, -0.70710677f),
-        Offset(-0.5759601f, -0.81747776f),
-        Offset(-0.44763926f, -0.8942143f),
-        Offset(-0.49591076f, -0.8683735f),
-        Offset(-0.6700934f, -0.7422767f),
-        Offset(-0.8073063f, -0.59013265f),
+        Offset(-0.7962536f, -0.6049629f),
+        Offset(-0.8500091f, -0.5267679f),
+        Offset(-0.872925f, -0.48785448f),
+        Offset(-0.73631334f, -0.6766407f),
+        Offset(-0.6206896f, -0.7840564f),
       )
       assertEquals(expected, emitted)
+    }
+  }
+
+  @Test
+  fun lightMovesTowardTheWorldsUp() {
+    TiltPose.entries.forEach { pose ->
+      out.value = base
+      val source = FakeGravitySource()
+      runTiltTest(source) {
+        source.callbacks.single()(pose.ios.x, pose.ios.y)
+        drainMain()
+        assertLightEquals(pose.firstEmission(base, 1.2f), out.value, pose.name)
+      }
     }
   }
 

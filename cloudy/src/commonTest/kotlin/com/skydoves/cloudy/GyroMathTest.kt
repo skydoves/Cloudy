@@ -52,12 +52,11 @@ internal class GyroMathTest :
         gravityToLight(0f, 0f, base, 1.2f).shouldBe(base.let { normalizeOr(it, it) })
       }
 
-      test("tilt sign: positive in-plane gravity x shifts the light negative on x") {
-        // base normalized is (-0.707, -0.707); -gx/9.81 with gx>0 is negative.
+      test("tilt sign: lowering the left edge (gx>0) shifts the light toward screen-right") {
         val base = Offset(-1f, -1f)
         val flat = gravityToLight(0f, 0f, base, 1.2f)
         val tilted = gravityToLight(5f, 0f, base, 1.2f)
-        (tilted.x < flat.x).shouldBe(true)
+        (tilted.x > flat.x).shouldBe(true)
       }
     }
 
@@ -76,11 +75,11 @@ internal class GyroMathTest :
         (iosDelta > androidDelta * 5f).shouldBe(true)
       }
 
-      test("tilt sign: lowering the right edge (gx>0) shifts the light toward screen-right") {
+      test("tilt sign: lowering the right edge (gx>0) shifts the light toward screen-left") {
         val base = Offset(-1f, -1f)
         val flat = projectGravityPortrait(0f, 0f, base, 1.2f)
         val tilted = projectGravityPortrait(0.5f, 0f, base, 1.2f)
-        (tilted.x > flat.x).shouldBe(true)
+        (tilted.x < flat.x).shouldBe(true)
       }
     }
 

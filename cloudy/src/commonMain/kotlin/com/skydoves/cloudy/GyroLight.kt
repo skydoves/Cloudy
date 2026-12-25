@@ -26,6 +26,9 @@ import kotlin.math.sqrt
  * Creates a motion-driven [LiquidGlassLight] whose direction tracks the device tilt, so the
  * Liquid Glass rim specular sweeps as the phone is tilted (à la iOS 26 "lights move in space").
  *
+ * The light sits at the world's up: tilting the device moves the highlight toward whichever part of
+ * the screen currently points up, and a flat device rests at [base].
+ *
  * Pass the result to [Modifier.liquidGlass]'s `light` parameter. The returned holder has a
  * stable identity; only its value changes (throttled, smoothed), so it invalidates the draw
  * without recomposing the modifier.
@@ -128,18 +131,21 @@ internal fun displaceLight(dx: Float, dy: Float, base: Offset, gain: Float): Off
 internal fun emaStep(prev: Offset, raw: Offset, alpha: Float): Offset = prev + (raw - prev) * alpha
 
 /**
- * Projects a device gravity vector onto a screen-space light direction.
+ * Projects an Android gravity reading onto a screen-space light direction (y-down).
+ *
+ * At rest the sensor reports the reaction to gravity, so the reading already points at the world's
+ * up, where the light sits: x carries over and y only flips from y-up to y-down.
  *
  * A flat device (gx≈0, gy≈0) yields [base]; tilting displaces the light by `tiltGain` scaled
  * by the in-plane gravity components (normalized by ~g). [base] is normalized first so the
  * sweep magnitude is consistent regardless of base length.
  *
- * @param gx in-plane gravity x (screen axes, after any display remap), m/s²
- * @param gy in-plane gravity y, m/s²
+ * @param gx in-plane reading x (screen axes, after any display remap), m/s²
+ * @param gy in-plane reading y, m/s²
  */
 internal fun gravityToLight(gx: Float, gy: Float, base: Offset, tiltGain: Float): Offset {
   // ~9.81 m/s²; divide so a full 90° tilt maps to ~tiltGain of displacement.
-  return displaceLight(dx = -gx / 9.81f, dy = -gy / 9.81f, base = base, gain = tiltGain)
+  return displaceLight(dx = gx / 9.81f, dy = -gy / 9.81f, base = base, gain = tiltGain)
 }
 
 /** Returns the unit vector of [o], or [fallback] if [o] is ~zero. */
@@ -155,8 +161,9 @@ internal fun normalizeOr(o: Offset, fallback: Offset): Offset {
  * Unlike [gravityToLight] (m/s², divides by ~9.81), the input here is already in G and used
  * directly; reusing [gravityToLight] would make the sweep ~10x too weak. Used by the iOS provider.
  *
- * Device axes: +x = right edge, +y = top edge (y-up); `dy = -gy` flips to screen y-down. A flat
- * device (gx≈gy≈0) returns the normalized [base] exactly.
+ * CoreMotion reports gravity itself, which points away from the light at the world's up, so both
+ * axes are negated; y then flips again from y-up to y-down. A flat device (gx≈gy≈0) returns the
+ * normalized [base] exactly.
  */
 internal fun projectGravityPortrait(gx: Float, gy: Float, base: Offset, tiltGain: Float): Offset =
-  displaceLight(dx = gx, dy = -gy, base = base, gain = tiltGain)
+  displaceLight(dx = -gx, dy = gy, base = base, gain = tiltGain)
