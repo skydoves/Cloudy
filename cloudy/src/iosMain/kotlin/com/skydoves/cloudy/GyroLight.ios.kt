@@ -84,11 +84,13 @@ internal fun TiltLightEffect(
   source: GravitySource,
   postToMain: (() -> Unit) -> Unit,
 ) {
-  DisposableEffect(active, hz, tiltGain) {
-    if (!active || !source.available) {
-      out.value = base
-      return@DisposableEffect onDispose { }
-    }
+  DisposableEffect(active, hz, base, tiltGain, source) {
+    // A resting device may never emit, so the base has to be written here rather than by a callback.
+    out.value = base
+    if (!active || !source.available) return@DisposableEffect onDispose { }
+
+    // Confined to main, like the writes it guards: release() cannot recall a write already queued.
+    var disposed = false
 
     // Per-subscriber math state — confined to the shared serial queue (the only caller).
     var smooth = base
@@ -108,10 +110,11 @@ internal fun TiltLightEffect(
       smooth = o // snap EMA onto the emitted unit vector so a still phone truly stops emitting
       lastEmitNs = now
       lastSent = o
-      postToMain { out.value = o }
+      postToMain { if (!disposed) out.value = o }
     }
 
     onDispose {
+      disposed = true
       source.release(token)
       out.value = base
     }

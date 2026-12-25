@@ -93,6 +93,8 @@ internal actual fun rememberTiltSource(
 
   // Registration lifetime: start while STARTED (unless reduce-motion), stop on ON_STOP/dispose.
   DisposableEffect(provider, lifecycleOwner, reduceMotion) {
+    // A resting or missing sensor never emits, so a changed base has to be written here.
+    out.value = base
     val observer = LifecycleEventObserver { _, event ->
       when (event) {
         Lifecycle.Event.ON_START ->

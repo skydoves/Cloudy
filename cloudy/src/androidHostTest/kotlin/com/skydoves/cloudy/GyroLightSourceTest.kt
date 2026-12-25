@@ -1,0 +1,68 @@
+/*
+ * Designed and developed by 2022 skydoves (Jaewoong Eum)
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.skydoves.cloudy
+
+import android.os.Build
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import org.junit.Assert.assertEquals
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [Build.VERSION_CODES.UPSIDE_DOWN_CAKE])
+@OptIn(ExperimentalLiquidGlassMotion::class)
+internal class GyroLightSourceTest {
+
+  private class ResumedOwner : LifecycleOwner {
+    override val lifecycle = LifecycleRegistry(this).apply {
+      currentState = Lifecycle.State.RESUMED
+    }
+  }
+
+  @Test
+  fun `a changed base replaces the resting light`() {
+    val owner = ResumedOwner()
+    var base by mutableStateOf(Offset(-1f, -1f))
+    lateinit var light: LiquidGlassLight
+    runEffectTest(
+      content = {
+        CompositionLocalProvider(
+          LocalContext provides RuntimeEnvironment.getApplication(),
+          LocalLifecycleOwner provides owner,
+        ) {
+          light = rememberGyroLightSource(base = base)
+        }
+      },
+    ) {
+      assertEquals(Offset(-1f, -1f), light.direction.value)
+      base = Offset(1f, 0f)
+      recompose()
+      assertEquals(Offset(1f, 0f), light.direction.value)
+    }
+  }
+}
