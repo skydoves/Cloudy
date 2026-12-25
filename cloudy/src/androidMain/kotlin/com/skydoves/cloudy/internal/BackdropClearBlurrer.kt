@@ -23,6 +23,7 @@ import androidx.annotation.RequiresApi
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
@@ -32,6 +33,7 @@ import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.layer.CompositingStrategy
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.node.requireView
 import androidx.compose.ui.unit.IntOffset
 import com.skydoves.cloudy.CloudyProgressive
 import com.skydoves.cloudy.CloudyState
@@ -154,24 +156,6 @@ internal class BackdropClearBlurrer {
   }
 }
 
-/** Draws [block], which paints in snapshot pixels, at the region's place in the overlay. */
-internal fun DrawScope.placeRegion(region: SkyRegion, block: DrawScope.() -> Unit) {
-  withTransform({
-    translate(region.topLeft.x, region.topLeft.y)
-    scale(region.upscaleX, region.upscaleY, pivot = Offset.Zero)
-  }, block)
-}
-
-/**
- * How far the capture may be downscaled for a blur of [radius]. The blur destroys detail finer than
- * ~1/radius, so staying at or below radius/4 keeps the resample invisible.
- */
-internal fun captureScaleFor(radius: Int): Int = when {
-  radius >= 16 -> 4
-  radius >= 8 -> 2
-  else -> 1
-}
-
 private const val BLUR_SIGMA_SCALE = 0.57735f
 
 /**
@@ -209,4 +193,20 @@ private fun CloudyProgressive.fadeStops(): Array<Pair<Float, Color>>? = when (th
     1f - fadeDistance to Color.Black,
     1f to Color.Transparent,
   )
+}
+
+/**
+ * Whether [node], drawing into [canvas], may reference the live sky layer instead of its pixels: only
+ * when the sky layer cannot reach the overlay's own layers, so the reference closes no #112 cycle.
+ *
+ * A layered overlay has to be hidden while the sky is rasterized, which a live reference cannot do, so
+ * one of them sends the whole sky through the capture. A hardware layer belongs to one window's
+ * renderer, so an overlay in a popup or dialog also samples pixels.
+ */
+internal fun Sky.canSampleLive(node: EffectNode, canvas: Canvas): Boolean {
+  val recorder = recorder ?: return false
+  if (snapshots.hasLayeredOverlays || !recorder.node.isAttached) return false
+  if (recorder.requireView() !== node.requireView()) return false
+  val placement = placementOf(node, canvas)
+  return placement == OverlayPlacement.Outside || placement == OverlayPlacement.Inline
 }

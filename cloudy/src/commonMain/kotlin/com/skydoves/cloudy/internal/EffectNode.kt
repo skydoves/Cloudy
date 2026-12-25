@@ -23,7 +23,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.GraphicsContext
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.positionInRoot
@@ -62,8 +62,8 @@ import kotlinx.coroutines.launch
  * ## #112 cyclic RenderNode guard
  * A backdrop node is a descendant of the Sky recorder, so the capture pass re-enters its draw. Drawing
  * a backdrop-sampling effect into the layer being recorded would form a cyclic `RenderNode` graph that
- * overflows the render thread (https://github.com/skydoves/Cloudy/issues/112), so [draw] returns on its
- * first line while the sky is capturing.
+ * overflows the render thread (https://github.com/skydoves/Cloudy/issues/112), so [draw] draws nothing
+ * new while the sky is capturing.
  */
 @OptIn(ExperimentalMirage::class)
 internal class EffectNode(
@@ -227,12 +227,49 @@ internal class EffectNode(
   }
 
   override fun ContentDrawScope.draw() {
-    // #112: draw nothing while this sky is recording. Must be the first statement.
+    // #112: sample nothing while this sky is recording. Must be the first statement.
     val sky = sky
     if (sky != null && sky.isCapturing) {
+      if (sky.snapshots.isRasterizing) return
+      if (sky.recorder != null && drawContext.canvas !== sky.captureCanvas) {
+        // A layer sits between the sky and this node, and the screen shows the recording made here, so
+        // drawing nothing would erase the overlay. Draw it as a layer the capture can hide, and
+        // refresh that layer when the capture is over.
+        drawLayer(overlayLayer(sky))
+        if (reblur !in sky.redrawAfterCapture) sky.redrawAfterCapture += reblur
+      }
       return
     }
+    sky?.redrawAfterCapture?.remove(reblur)
+    val placement = sky?.placementOf(this@EffectNode, drawContext.canvas)
+    if (sky != null && placement == OverlayPlacement.Layered) {
+      val overlay = overlayLayer(sky)
+      overlay.record { this@draw.drawEffect() }
+      drawLayer(overlay)
+    } else {
+      releaseOverlayLayer()
+      drawEffect()
+    }
+  }
 
+  /** Everything this node draws, while a layer sits between it and its sky. */
+  private var overlayLayer: GraphicsLayer? = null
+
+  private fun overlayLayer(sky: Sky): GraphicsLayer =
+    overlayLayer ?: requireGraphicsContext().createGraphicsLayer().also {
+      overlayLayer = it
+      sky.snapshots.addLayeredOverlay(it)
+    }
+
+  private fun releaseOverlayLayer() {
+    val overlay = overlayLayer ?: return
+    sky?.snapshots?.removeLayeredOverlay(overlay)
+    requireGraphicsContext().releaseGraphicsLayer(overlay)
+    overlayLayer = null
+  }
+
+  private fun ContentDrawScope.drawEffect() {
+    val sky = sky
     if (!enabled || stages.isEmpty()) {
       drawContent()
       return
@@ -247,7 +284,7 @@ internal class EffectNode(
 
     val recordSource: DrawScope.() -> Unit
     if (sky == null) {
-      recordSource = { this@draw.drawContent() }
+      recordSource = { this@drawEffect.drawContent() }
     } else {
       val backgroundLayer = sky.backgroundLayer
       if (backgroundLayer == null) {
@@ -262,19 +299,22 @@ internal class EffectNode(
         positionInRoot.y - skyBounds.top,
       )
 
-      if (backdropNeedsAcyclicSnapshot()) {
+      val layered = overlayLayer != null
+      if (layered || backdropNeedsAcyclicSnapshot()) {
         // Android: sample the sky's shared rasterized capture rather than a live
         // drawLayer(backgroundLayer), which would close the issue-112 RenderNode cycle. Blur samples a
         // capture at its own scale and ignores this source, so it must not pay for a full-size one.
-        val snapshot = if (stages.all { it is Stage.PlatformFilter }) {
+        val blur = stages.singleOrNull() as? Stage.PlatformFilter
+        val snapshot = if (blur != null && backdropNeedsAcyclicSnapshot()) {
           null
         } else {
-          with(sky.snapshots) { obtain(backgroundLayer, sky.contentVersion, scale = 1) }
+          val scale = if (blur != null) captureScaleFor(blur.radius) else 1
+          with(sky.snapshots) { obtain(backgroundLayer, sky.contentVersion, scale) }
         }
         recordSource = { snapshot?.let { drawSnapshotRegion(it, backdropOffset) } }
       } else {
-        // Skiko: Skia has no #112 cycle overflow, so sample the live sky layer directly — synchronous in
-        // this draw pass (no async snapshot latency).
+        // Skiko: the capture reaches no overlay that draws here, so sample the live sky layer directly,
+        // synchronous in this draw pass (no async snapshot latency).
         recordSource = {
           drawContext.canvas.save()
           drawContext.canvas.translate(-backdropOffset.x, -backdropOffset.y)
@@ -385,16 +425,17 @@ internal class EffectNode(
         contentVersion = sky.contentVersion,
         recordRaw = recordRaw,
         recordInput = recordInput,
+        captureInput = { sky.snapshots.withoutLayeredOverlays { it.toImageBitmap() } },
         invalidate = { if (isAttached) invalidateDraw() },
       )
     }
     return true
   }
 
-  /** Draws the sharp region of the sky at [offset] from a full-resolution [snapshot]. */
+  /** Draws the region of the sky at [offset] from [snapshot]. */
   private fun DrawScope.drawSnapshotRegion(snapshot: SkySnapshotCache.Snapshot, offset: Offset) {
     val region = snapshot.regionFor(offset, size)
-    translate(region.topLeft.x, region.topLeft.y) {
+    placeRegion(region) {
       drawImage(
         image = snapshot.bitmap,
         srcOffset = region.srcOffset,
@@ -406,6 +447,8 @@ internal class EffectNode(
 
   /** Unregisters from [sky], freeing its captures when this was the last overlay sampling it. */
   private fun leaveSky(sky: Sky) {
+    sky.redrawAfterCapture.remove(reblur)
+    releaseOverlayLayer()
     sky.frameDriver.removeOverlay(reblur)
     if (!sky.frameDriver.hasOverlays) sky.snapshots.clear()
   }

@@ -22,6 +22,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.node.TraversableNode
 import com.skydoves.cloudy.internal.SkySnapshotCache
@@ -106,6 +107,27 @@ public class Sky internal constructor() {
   /** The node recording this sky. Only Android sets it, to decide whether an overlay may skip the capture. */
   internal var recorder: TraversableNode? = null
 
+  /** Canvas of the capture in progress, or of the last one. */
+  internal var captureCanvas: Canvas? = null
+
+  /** Invalidators of the overlays that a capture recorded and that have not redrawn since. */
+  internal val redrawAfterCapture: MutableList<() -> Unit> = mutableListOf()
+
+  /** Lets the drawing that follows a capture refresh the overlays the capture recorded. */
+  internal fun requestPendingRedraws() {
+    if (redrawAfterCapture.isNotEmpty()) redrawAfterCapture.toList().forEach { it() }
+  }
+
+  /**
+   * Schedules a frame for the overlays that drawing did not reach, which happens below two layers: the
+   * outer one is already recorded, and an invalidation made while drawing schedules nothing.
+   */
+  internal fun finishRedraws() {
+    if (redrawAfterCapture.isEmpty()) return
+    redrawAfterCapture.clear()
+    frameDriver.requestRefresh()
+  }
+
   /** Runs [block] with this sky marked as capturing. */
   internal inline fun <T> capturing(block: () -> T): T {
     val wasCapturing = isCapturing
@@ -128,7 +150,10 @@ public class Sky internal constructor() {
   internal val frameDriver: SkyFrameDriver = SkyFrameDriver()
 
   /** Rasterized captures of [backgroundLayer], shared by all overlays. Unused on Skiko. */
-  internal val snapshots: SkySnapshotCache = SkySnapshotCache(frameDriver::invalidateOverlays)
+  internal val snapshots: SkySnapshotCache = SkySnapshotCache(
+    invalidateOverlays = frameDriver::invalidateOverlays,
+    requestRefresh = { frameDriver.requestRefresh() },
+  )
 
   /**
    * Content version counter that increments every time [invalidate] (or the legacy capture path)

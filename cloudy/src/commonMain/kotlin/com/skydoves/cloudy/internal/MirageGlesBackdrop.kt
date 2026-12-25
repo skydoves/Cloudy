@@ -19,6 +19,7 @@ import androidx.compose.ui.graphics.GraphicsContext
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import kotlinx.coroutines.CoroutineScope
@@ -62,6 +63,7 @@ internal class MirageGlesBackdrop {
    * @param contentVersion the backdrop's discrete-change counter; a new value invalidates the cache.
    * @param recordRaw records the offset backdrop region for the on-screen placeholder (acyclic).
    * @param recordInput records the offset backdrop region for the offscreen blit input (may be live).
+   * @param captureInput rasterizes the recorded blit input.
    * @param invalidate schedules a redraw when a capture completes.
    */
   fun ContentDrawScope.draw(
@@ -71,6 +73,7 @@ internal class MirageGlesBackdrop {
     contentVersion: Long,
     recordRaw: DrawScope.() -> Unit,
     recordInput: DrawScope.() -> Unit,
+    captureInput: suspend (GraphicsLayer) -> ImageBitmap,
     invalidate: () -> Unit,
   ) {
     val w = size.width.roundToInt().coerceAtLeast(1)
@@ -103,7 +106,7 @@ internal class MirageGlesBackdrop {
     // thread — the GL work never runs here.
     job = scope.launch {
       try {
-        val input = layer.toImageBitmap()
+        val input = captureInput(layer)
         val output = blit(input)
         cached = output
         cachedVersion = contentVersion

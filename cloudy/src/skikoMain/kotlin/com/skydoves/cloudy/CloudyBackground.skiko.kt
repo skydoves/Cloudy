@@ -23,6 +23,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
@@ -44,6 +45,7 @@ import androidx.compose.ui.unit.toSize
 import com.skydoves.cloudy.internal.BlurStrategy
 import com.skydoves.cloudy.internal.EffectElement
 import com.skydoves.cloudy.internal.PostProcess
+import com.skydoves.cloudy.internal.SkyRecorderNode
 import com.skydoves.cloudy.internal.Stage
 
 /**
@@ -110,13 +112,24 @@ private data class SkyModifierElement(val sky: Sky) : ModifierNodeElement<SkyMod
 private class SkyModifierNode(var sky: Sky) :
   DelegatingNode(),
   DrawModifierNode,
-  GlobalPositionAwareModifierNode {
+  GlobalPositionAwareModifierNode,
+  SkyRecorderNode {
+
+  override val recordedSky: Sky get() = sky
+
+  override var contentCanvas: Canvas? = null
+    private set
 
   private var graphicsLayer: GraphicsLayer? = null
   private var positionInRoot: Offset = Offset.Zero
 
   // Stable invalidator the frame driver pumps each scroll frame to re-capture the moved backdrop.
-  private val recapture: () -> Unit = { if (isAttached) invalidateDraw() }
+  private val recapture: () -> Unit = {
+    if (isAttached) {
+      sky.incrementContentVersion()
+      invalidateDraw()
+    }
+  }
 
   // Forward descendant scroll/fling to the frame driver: a scrollable's scroll does not re-invoke this
   // recorder's draw, so this is the "backdrop moving now" signal that triggers re-capture + re-blur.
@@ -162,20 +175,31 @@ private class SkyModifierNode(var sky: Sky) :
     // `sky.capturing` marks overlays absent from the blur source while recording: otherwise an
     // overlay's blur layer (which samples this backdrop) is recorded into the backdrop, forming a
     // cyclic picture graph that overflows the render thread stack (issues/112).
-    sky.capturing {
+    sky.recorder = this@SkyModifierNode
+    sky.snapshots.attach(coroutineScope, context)
+    contentCanvas = drawContext.canvas
+    val recordedSky = sky
+    recordedSky.capturing {
       layer.record {
+        recordedSky.captureCanvas = drawContext.canvas
         this@draw.drawContent()
       }
     }
+    with(recordedSky.snapshots) { captureRequested(layer, recordedSky.contentVersion) }
+    recordedSky.requestPendingRedraws()
 
     // Plain (non-snapshot) field: the overlay re-reads it each draw and the frame driver re-runs the
     // overlay, so no snapshot observation is needed. A snapshot write here caused an idle redraw loop.
     sky.backgroundLayer = layer
 
     drawContent()
+    recordedSky.finishRedraws()
   }
 
   override fun onDetach() {
+    sky.snapshots.detach(coroutineScope)
+    if (sky.recorder === this) sky.recorder = null
+    contentCanvas = null
     sky.frameDriver.detachRecorder(coroutineScope)
     graphicsLayer?.let { requireGraphicsContext().releaseGraphicsLayer(it) }
     graphicsLayer = null

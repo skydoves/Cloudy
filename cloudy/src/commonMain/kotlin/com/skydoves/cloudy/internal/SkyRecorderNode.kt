@@ -17,7 +17,6 @@ package com.skydoves.cloudy.internal
 
 import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.node.TraversableNode
-import androidx.compose.ui.node.requireView
 import androidx.compose.ui.node.traverseAncestors
 import com.skydoves.cloudy.Sky
 
@@ -33,27 +32,40 @@ internal interface SkyRecorderNode : TraversableNode {
   override val traverseKey: Any get() = SkyRecorderKey
 }
 
+/** Where an overlay sits relative to the sky it samples, as seen by its current draw. */
+internal enum class OverlayPlacement {
+  /** Inside no sky: never part of a capture. */
+  Outside,
+
+  /** Inside its own sky with no layer in between: the capture runs its draw, which draws nothing. */
+  Inline,
+
+  /**
+   * Inside its own sky below another layer (`clip`, `graphicsLayer`, a lazy item, ...). The capture
+   * embeds that layer by reference, so whatever the overlay draws there is part of the capture.
+   */
+  Layered,
+
+  /** Inside some other sky, whose capture can reach this overlay. */
+  Foreign,
+}
+
 /**
- * Whether [node], drawing into [canvas], may reference the live sky layer instead of its pixels: only
- * when the sky layer cannot reach the overlay's own layers, so the reference closes no #112 cycle.
- *
- * - An overlay outside every sky is never part of a capture.
- * - An overlay inside its own sky is reachable only through a layer in between, which the capture embeds
- *   by reference. Compose hands a node its parent's canvas unless there is such a layer, so sharing the
- *   recorder's canvas proves the capture ran this overlay's draw inline, where it draws nothing.
- * - Inside another sky the cycle can close across the two, so that always samples pixels.
- *
- * A hardware layer belongs to one window's renderer, so an overlay in a popup or dialog also samples
- * pixels.
+ * Compose hands a node its parent's canvas unless a layer sits in between, so sharing the recorder's
+ * [canvas] tells [OverlayPlacement.Inline] from [OverlayPlacement.Layered].
  */
-internal fun Sky.canSampleLive(node: EffectNode, canvas: Canvas): Boolean {
-  val recorder = recorder as? SkyRecorderNode ?: return false
-  if (!recorder.node.isAttached || recorder.requireView() !== node.requireView()) return false
+internal fun Sky.placementOf(node: EffectNode, canvas: Canvas): OverlayPlacement {
+  val recorder = recorder as? SkyRecorderNode ?: return OverlayPlacement.Foreign
   var inOwnSky = false
   var inOtherSky = false
   node.traverseAncestors(SkyRecorderKey) {
     if ((it as SkyRecorderNode).recordedSky === this) inOwnSky = true else inOtherSky = true
-    !inOtherSky
+    true
   }
-  return !inOtherSky && (!inOwnSky || canvas === recorder.contentCanvas)
+  return when {
+    inOwnSky && canvas !== recorder.contentCanvas -> OverlayPlacement.Layered
+    inOtherSky -> OverlayPlacement.Foreign
+    inOwnSky -> OverlayPlacement.Inline
+    else -> OverlayPlacement.Outside
+  }
 }

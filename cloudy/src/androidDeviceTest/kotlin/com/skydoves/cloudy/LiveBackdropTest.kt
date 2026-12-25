@@ -111,6 +111,23 @@ internal class LiveBackdropTest {
     assertTrue("the overlay follows the content", redAt(0.65f) < 40)
   }
 
+  /** The order that avoids the capture: the clip sits below the overlay, not above it. */
+  @Test
+  fun clipAfterCloudy_isLiveAndBlurred() {
+    val shape = RoundedCornerShape(16.dp)
+    rule.setContent {
+      sky = rememberSky()
+      Box(Modifier.testTag("root").size(240.dp).sky(sky), Alignment.Center) {
+        Backdrop()
+        Box(Modifier.size(120.dp, 80.dp).cloudy(sky = sky, radius = 20, shape = shape).clip(shape))
+      }
+    }
+    capture()
+    assertTrue(sampledLive())
+    val edge = redAt(0.5f)
+    assertTrue("the edge is blurred: $edge", abs(edge - 128) < 40)
+  }
+
   @Test
   fun layerInBetween_isNotLive() {
     rule.setContent { Inside(Modifier.clip(RoundedCornerShape(16.dp))) }
