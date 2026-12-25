@@ -719,11 +719,23 @@ private fun BackgroundBlurDemo() {
   val sky = rememberSky()
   var radius by remember { mutableFloatStateOf(20f) }
   var progressiveType by remember { mutableStateOf(ProgressiveTypeOption.None) }
-  var progressiveStart by remember { mutableFloatStateOf(0f) }
-  var progressiveEnd by remember { mutableFloatStateOf(0.5f) }
+  var topToBottom by remember { mutableStateOf(CloudyProgressive.TopToBottom()) }
+  var bottomToTop by remember { mutableStateOf(CloudyProgressive.BottomToTop()) }
   var fadeDistance by remember { mutableFloatStateOf(0.2f) }
   var tintAlpha by remember { mutableFloatStateOf(0f) }
   var dropdownExpanded by remember { mutableStateOf(false) }
+
+  val progressive = when (progressiveType) {
+    ProgressiveTypeOption.None -> CloudyProgressive.None
+
+    ProgressiveTypeOption.TopToBottom -> topToBottom
+
+    ProgressiveTypeOption.BottomToTop -> bottomToTop
+
+    ProgressiveTypeOption.Edges -> CloudyProgressive.Edges(
+      fadeDistance = fadeDistance,
+    )
+  }
 
   Card(
     modifier = Modifier.fillMaxWidth(),
@@ -797,31 +809,41 @@ private fun BackgroundBlurDemo() {
           // Progressive parameters based on type
           when (progressiveType) {
             ProgressiveTypeOption.TopToBottom -> {
-              Text("Start: ${progressiveStart.format()}")
+              val (start, end) = topToBottom
+              Text("Start: ${start.format()}")
               Slider(
-                value = progressiveStart,
-                onValueChange = { progressiveStart = it.coerceAtMost(progressiveEnd - 0.01f) },
+                value = start,
+                onValueChange = {
+                  topToBottom = topToBottom.copy(start = it.coerceIn(0f, end - MIN_FADE_LENGTH))
+                },
                 valueRange = 0f..0.99f,
               )
-              Text("End: ${progressiveEnd.format()}")
+              Text("End: ${end.format()}")
               Slider(
-                value = progressiveEnd,
-                onValueChange = { progressiveEnd = it.coerceAtLeast(progressiveStart + 0.01f) },
+                value = end,
+                onValueChange = {
+                  topToBottom = topToBottom.copy(end = it.coerceIn(start + MIN_FADE_LENGTH, 1f))
+                },
                 valueRange = 0.01f..1f,
               )
             }
 
             ProgressiveTypeOption.BottomToTop -> {
-              Text("Start: ${progressiveStart.format()}")
+              val (start, end) = bottomToTop
+              Text("Start: ${start.format()}")
               Slider(
-                value = progressiveStart,
-                onValueChange = { progressiveStart = it.coerceAtLeast(progressiveEnd + 0.01f) },
+                value = start,
+                onValueChange = {
+                  bottomToTop = bottomToTop.copy(start = it.coerceIn(end + MIN_FADE_LENGTH, 1f))
+                },
                 valueRange = 0.5f..1f,
               )
-              Text("End: ${progressiveEnd.format()}")
+              Text("End: ${end.format()}")
               Slider(
-                value = progressiveEnd,
-                onValueChange = { progressiveEnd = it.coerceAtMost(progressiveStart - 0.01f) },
+                value = end,
+                onValueChange = {
+                  bottomToTop = bottomToTop.copy(end = it.coerceIn(0f, start - MIN_FADE_LENGTH))
+                },
                 valueRange = 0f..0.5f,
               )
             }
@@ -868,24 +890,6 @@ private fun BackgroundBlurDemo() {
           GradientBackground()
 
           // Glass card with real blur
-          val progressive = when (progressiveType) {
-            ProgressiveTypeOption.None -> CloudyProgressive.None
-
-            ProgressiveTypeOption.TopToBottom -> CloudyProgressive.TopToBottom(
-              start = progressiveStart,
-              end = progressiveEnd,
-            )
-
-            ProgressiveTypeOption.BottomToTop -> CloudyProgressive.BottomToTop(
-              start = progressiveStart.coerceAtLeast(progressiveEnd + 0.01f),
-              end = progressiveEnd,
-            )
-
-            ProgressiveTypeOption.Edges -> CloudyProgressive.Edges(
-              fadeDistance = fadeDistance,
-            )
-          }
-
           Box(
             modifier = Modifier
               .size(180.dp, 120.dp)
@@ -943,10 +947,7 @@ private fun BackgroundBlurDemo() {
 
       val backgroundBlurCode = buildBackgroundBlurCode(
         radius = radius.toInt(),
-        progressiveType = progressiveType,
-        progressiveStart = progressiveStart,
-        progressiveEnd = progressiveEnd,
-        fadeDistance = fadeDistance,
+        progressive = progressive,
         tintAlpha = tintAlpha,
       )
 
@@ -993,10 +994,7 @@ private fun GradientBackground() {
 
 private fun buildBackgroundBlurCode(
   radius: Int,
-  progressiveType: ProgressiveTypeOption,
-  progressiveStart: Float,
-  progressiveEnd: Float,
-  fadeDistance: Float,
+  progressive: CloudyProgressive,
   tintAlpha: Float,
 ): String = buildString {
   append("val sky = rememberSky()\n\n")
@@ -1009,32 +1007,28 @@ private fun buildBackgroundBlurCode(
   append("      sky = sky,\n")
   append("      radius = $radius,\n")
 
-  when (progressiveType) {
-    ProgressiveTypeOption.None -> {
+  when (progressive) {
+    CloudyProgressive.None -> {
       // Default, no need to specify
     }
 
-    ProgressiveTypeOption.TopToBottom -> {
+    is CloudyProgressive.TopToBottom -> {
       append("      progressive = CloudyProgressive.TopToBottom(\n")
-      append("        start = ${progressiveStart.format()}f,\n")
-      append("        end = ${progressiveEnd.format()}f,\n")
+      append("        start = ${progressive.start.format()}f,\n")
+      append("        end = ${progressive.end.format()}f,\n")
       append("      ),\n")
     }
 
-    ProgressiveTypeOption.BottomToTop -> {
+    is CloudyProgressive.BottomToTop -> {
       append("      progressive = CloudyProgressive.BottomToTop(\n")
-      append(
-        "        start = ${
-          progressiveStart.coerceAtLeast(progressiveEnd + 0.01f).format()
-        }f,\n",
-      )
-      append("        end = ${progressiveEnd.format()}f,\n")
+      append("        start = ${progressive.start.format()}f,\n")
+      append("        end = ${progressive.end.format()}f,\n")
       append("      ),\n")
     }
 
-    ProgressiveTypeOption.Edges -> {
+    is CloudyProgressive.Edges -> {
       append("      progressive = CloudyProgressive.Edges(\n")
-      append("        fadeDistance = ${fadeDistance.format()}f,\n")
+      append("        fadeDistance = ${progressive.fadeDistance.format()}f,\n")
       append("      ),\n")
     }
   }
@@ -1049,6 +1043,9 @@ private fun buildBackgroundBlurCode(
   append("  }\n")
   append("}")
 }
+
+/** Shortest fade the sliders allow; [CloudyProgressive] rejects a start equal to its end. */
+private const val MIN_FADE_LENGTH = 0.01f
 
 private enum class ProgressiveTypeOption(val displayName: String) {
   None("None (Uniform)"),
