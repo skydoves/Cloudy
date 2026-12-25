@@ -46,7 +46,7 @@ import kotlin.coroutines.startCoroutine
 /**
  * Measures the per-frame backdrop snapshot cost of the API 31+ GPU tier.
  *
- * `BackdropClearBlurrer.captureInline` calls `GraphicsLayer.toImageBitmap()` every time the sky's
+ * `SkySnapshotCache.obtain` calls `GraphicsLayer.toImageBitmap()` every time the sky's
  * `contentVersion` advances, and `SkyModifierNode.recapture` advances it once PER FRAME while the
  * frame driver is pumping (scroll / fling / animation). The captured layer is the WHOLE sky
  * container, so a card-sized backdrop still pays a full-screen rasterize each frame.
@@ -243,7 +243,7 @@ internal class SkyCaptureBenchmark(private val case: Case) {
 
   /**
    * Runs the `suspend fun toImageBitmap()` to completion synchronously — a copy of
-   * `BackdropClearBlurrer.captureImageBitmapOrNull`, so the benchmark measures the exact shape of
+   * `SkySnapshotCache.obtain`'s inline capture, so the benchmark measures the exact shape of
    * the production call rather than a `runBlocking` approximation.
    */
   private fun captureBlocking(layer: GraphicsLayer): ImageBitmap? {

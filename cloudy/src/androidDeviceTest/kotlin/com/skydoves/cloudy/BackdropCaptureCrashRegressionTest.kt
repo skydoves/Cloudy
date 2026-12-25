@@ -51,7 +51,7 @@ import org.junit.Test
  * `drawLayer(sky.backgroundLayer)` back-edge that the guard's draw skip never clears, and the same
  * frame's on-screen draw re-records it anyway. The fix removes the back-edge structurally: the blur
  * backdrop samples a rasterized SNAPSHOT of the sky layer (`drawImage`, pixels only — see
- * [BackdropClearBlurrer][com.skydoves.cloudy.internal.BackdropClearBlurrer]), so no cycle can
+ * [SkySnapshotCache][com.skydoves.cloudy.internal.SkySnapshotCache]), so no cycle can
  * form regardless of what triggers a full-tree prepare.
  *
  * Each of the four variants reproduced the crash before the fix. A crash kills the whole
@@ -143,7 +143,7 @@ internal class BackdropCaptureCrashRegressionTest {
   /**
    * A mirage backdrop pipeline records stage-0 into a filter layer under a content-bound RenderEffect,
    * the same cyclic reference shape the blur layer had. On Android it samples the sky through a
-   * rasterized snapshot ([MirageBackdropSnapshot][com.skydoves.cloudy.internal.MirageBackdropSnapshot],
+   * rasterized snapshot ([SkySnapshotCache][com.skydoves.cloudy.internal.SkySnapshotCache],
    * gated by `backdropNeedsAcyclicSnapshot`), not a live `drawLayer(backgroundLayer)`, so the
    * `captureToImage` full-tree re-walk has no back-edge to recurse on.
    */

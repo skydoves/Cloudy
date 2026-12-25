@@ -23,6 +23,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.GraphicsContext
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.positionInRoot
@@ -91,13 +92,6 @@ internal class EffectNode(
   /** Reusable clip-path / highlight-brush caches for [applyPostProcess]; released on detach. */
   val postProcessCache = PostProcessCache()
 
-  // Samples the sky backdrop through a rasterized snapshot instead of a live drawLayer(backgroundLayer).
-  // The backdrop node is a descendant of the sky recorder, so backgroundLayer's displaylist embeds this
-  // node; recording drawLayer(backgroundLayer) into a filter layer closes a skyLayer->thisNode->skyLayer
-  // RenderNode cycle that overflows the render thread under captureToImage/PixelCopy (issue #112). Drawing
-  // bitmap pixels has no back-edge. Backdrop-only; the blur Weather self-samples and ignores this source.
-  private val backdropSnapshot = MirageBackdropSnapshot()
-
   // Async GLES backdrop runner (API 29-32 band, where a mirage filter is a Blit, not a RenderEffect).
   // Lazily used only when an applicable filter reports FilterApplication.Blit; null-cost otherwise.
   private val glesBackdrop = MirageGlesBackdrop()
@@ -139,13 +133,12 @@ internal class EffectNode(
     // null->X registers on the new sky, X->Y removes-then-adds.
     val previous = this.sky
     if (previous !== sky && isAttached) {
-      previous?.frameDriver?.removeOverlay(reblur)
+      previous?.let(::leaveSky)
       sky?.frameDriver?.addOverlay(reblur)
       // The cached snapshot / GLES blit came from the old sky's layer and key on contentVersion + size;
       // any real sky change (including a drop to null) makes them stale, so drop both. Only when there
       // was actually an old sky to invalidate from.
       if (previous != null) {
-        backdropSnapshot.dispose()
         glesBackdrop.release()
       }
     }
@@ -270,22 +263,15 @@ internal class EffectNode(
       )
 
       if (backdropNeedsAcyclicSnapshot()) {
-        // Android: sample the offset-shifted Sky region through a rasterized snapshot rather than a live
-        // drawLayer(backgroundLayer). Recording the live layer into an Effect's filter layer closes the
-        // issue-112 RenderNode cycle that captureToImage/PixelCopy overflows (the mirage chain records
-        // recordSource into a layer; the blur Effect self-samples and ignores this source). The snapshot
-        // capture is async, coalesced on contentVersion; the previous bitmap keeps drawing until it lands.
-        backdropSnapshot.requestIfStale(
-          coroutineScope = coroutineScope,
-          layer = backgroundLayer,
-          contentVersion = sky.contentVersion,
-          invalidate = { if (isAttached) invalidateDraw() },
-        )
-        recordSource = {
-          with(backdropSnapshot) {
-            drawSampledRegion(backdropOffset, IntSize(width.toInt(), height.toInt()))
-          }
+        // Android: sample the sky's shared rasterized capture rather than a live
+        // drawLayer(backgroundLayer), which would close the issue-112 RenderNode cycle. Blur samples a
+        // capture at its own scale and ignores this source, so it must not pay for a full-size one.
+        val snapshot = if (stages.all { it is Stage.PlatformFilter }) {
+          null
+        } else {
+          with(sky.snapshots) { obtain(backgroundLayer, sky.contentVersion, scale = 1) }
         }
+        recordSource = { snapshot?.let { drawSnapshotRegion(it, backdropOffset) } }
       } else {
         // Skiko: Skia has no #112 cycle overflow, so sample the live sky layer directly — synchronous in
         // this draw pass (no async snapshot latency).
@@ -302,7 +288,7 @@ internal class EffectNode(
       // cannot express a suspend blit. Returns true if it handled this frame. Android-only (GLES is
       // never resolved on skiko: prepareGlesBlit returns null there), backdrop-only, and mirage-only
       // (blur is never a Blit); every other band falls through to the generic path below.
-      if (drawBackdropGles(sky, backgroundLayer, backdropOffset, width, height)) {
+      if (drawBackdropGles(sky, backgroundLayer, backdropOffset, width, height, recordSource)) {
         drawContent()
         relayState()
         return
@@ -354,6 +340,7 @@ internal class EffectNode(
     offset: Offset,
     width: Float,
     height: Float,
+    recordRaw: DrawScope.() -> Unit,
   ): Boolean {
     val dialect = currentDialect()
     val density = density()
@@ -384,11 +371,6 @@ internal class EffectNode(
       time,
     ) ?: return false
 
-    val recordRaw: DrawScope.() -> Unit = {
-      with(backdropSnapshot) {
-        drawSampledRegion(offset, IntSize(width.toInt(), height.toInt()))
-      }
-    }
     val recordInput: DrawScope.() -> Unit = {
       drawContext.canvas.save()
       drawContext.canvas.translate(-offset.x, -offset.y)
@@ -407,6 +389,25 @@ internal class EffectNode(
       )
     }
     return true
+  }
+
+  /** Draws the sharp region of the sky at [offset] from a full-resolution [snapshot]. */
+  private fun DrawScope.drawSnapshotRegion(snapshot: SkySnapshotCache.Snapshot, offset: Offset) {
+    val region = snapshot.regionFor(offset, size)
+    translate(region.topLeft.x, region.topLeft.y) {
+      drawImage(
+        image = snapshot.bitmap,
+        srcOffset = region.srcOffset,
+        srcSize = region.srcSize,
+        dstSize = region.srcSize,
+      )
+    }
+  }
+
+  /** Unregisters from [sky], freeing its captures when this was the last overlay sampling it. */
+  private fun leaveSky(sky: Sky) {
+    sky.frameDriver.removeOverlay(reblur)
+    if (!sky.frameDriver.hasOverlays) sky.snapshots.clear()
   }
 
   private fun relayState() {
@@ -443,13 +444,12 @@ internal class EffectNode(
   }
 
   override fun onDetach() {
-    sky?.frameDriver?.removeOverlay(reblur)
+    sky?.let(::leaveSky)
     frameLoopJob?.cancel()
     frameLoopJob = null
     effect.detach(this)
     chain.release(requireGraphicsContext())
     postProcessCache.clear()
-    backdropSnapshot.dispose()
     glesBackdrop.release()
   }
 }

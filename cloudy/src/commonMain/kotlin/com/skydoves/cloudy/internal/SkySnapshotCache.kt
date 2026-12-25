@@ -1,0 +1,207 @@
+/*
+ * Designed and developed by 2022 skydoves (Jaewoong Eum)
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.skydoves.cloudy.internal
+
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.GraphicsContext
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.layer.GraphicsLayer
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import kotlin.math.ceil
+import kotlin.math.floor
+
+/**
+ * The rasterized captures of one sky, shared by every backdrop overlay that samples it.
+ *
+ * ## Why pixels, not `drawLayer(sky.backgroundLayer)`
+ * An overlay is a DESCENDANT of the sky recorder, so the sky layer's display list reaches the overlay's
+ * own layers. An overlay that draws the live sky layer closes a cyclic `RenderNode` graph. On-screen
+ * HWUI walks it damage-scoped and survives, but `captureToImage` / PixelCopy forces a full-tree
+ * `prepareTreeImpl`, which has no cycle guard and overflows the RenderThread stack
+ * (https://github.com/skydoves/Cloudy/issues/112). A bitmap has no back-edge.
+ *
+ * ## Why shared
+ * Each `toImageBitmap()` on Android builds a throwaway HardwareRenderer plus ImageReader and blocks on
+ * one RenderThread frame. That fixed cost dominates once the capture is downscaled, so capturing per
+ * overlay made the frame cost grow with the overlay count. One capture per (scale, content version)
+ * serves them all.
+ *
+ * ## Synchronous when the platform allows it
+ * Android API 28+ rasterizes a `Picture` and never suspends, so the capture lands in the draw that asked
+ * for it and the blur does not trail a fast scroll. Below that the capture suspends: [obtain] keeps
+ * returning the previous capture and [invalidateOverlays] runs when the new one lands.
+ */
+internal class SkySnapshotCache(private val invalidateOverlays: () -> Unit) {
+
+  /** A capture of the whole sky. [skySize] is the full-resolution size [bitmap] stands for. */
+  internal class Snapshot(val bitmap: ImageBitmap, val skySize: IntSize, val version: Long)
+
+  private class Slot {
+    var snapshot: Snapshot? = null
+    var scaledLayer: GraphicsLayer? = null
+    var job: Job? = null
+  }
+
+  private val slots = mutableMapOf<Int, Slot>()
+  private var scope: CoroutineScope? = null
+  private var graphicsContext: GraphicsContext? = null
+
+  /** The last capture failure, cleared by the next success. */
+  var error: Exception? = null
+    private set
+
+  /** Binds the cache to the sky recorder, which outlives every capture of its layer. */
+  fun attach(scope: CoroutineScope, graphicsContext: GraphicsContext) {
+    if (this.scope === scope) return
+    clear()
+    this.scope = scope
+    this.graphicsContext = graphicsContext
+  }
+
+  fun detach(scope: CoroutineScope) {
+    if (this.scope !== scope) return
+    clear()
+    this.scope = null
+    graphicsContext = null
+  }
+
+  /**
+   * Returns the capture of [layer] at 1/[scale] for [version], capturing it if needed. May return an
+   * older capture while a suspending one is in flight, or `null` when none has landed yet.
+   */
+  fun DrawScope.obtain(layer: GraphicsLayer, version: Long, scale: Int): Snapshot? {
+    val slot = slots.getOrPut(scale) { Slot() }
+    val current = slot.snapshot
+    if (current?.version == version || slot.job?.isActive == true) return current
+    val scope = scope ?: return current
+    val skySize = layer.size
+    if (skySize.width <= 0 || skySize.height <= 0) return current
+
+    val source = if (scale > 1) downscale(slot, layer, skySize, scale) ?: return current else layer
+    var suspended = false
+    // UNDISPATCHED runs the capture inline, so on a non-suspending platform it completes before launch
+    // returns; on a suspending one the same coroutine finishes the job later.
+    slot.job = scope.launch(start = CoroutineStart.UNDISPATCHED) {
+      try {
+        slot.snapshot = Snapshot(source.toImageBitmap(), skySize, version)
+        error = null
+      } catch (e: CancellationException) {
+        throw e
+      } catch (e: Exception) {
+        error = e
+      }
+      if (suspended) {
+        slot.job = null
+        invalidateOverlays()
+      }
+    }
+    suspended = true
+    if (slot.job?.isActive != true) releaseOutdated(version)
+    return slot.snapshot
+  }
+
+  /**
+   * Blits the sky into a reusable smaller layer. `toImageBitmap()` takes no scale, and the recorder must
+   * keep recording at full size because the captures at other scales read the same layer. The result
+   * is only consumed by `toImageBitmap()`, never by the on-screen tree, so it cannot join a cycle.
+   */
+  private fun DrawScope.downscale(
+    slot: Slot,
+    layer: GraphicsLayer,
+    skySize: IntSize,
+    scale: Int,
+  ): GraphicsLayer? {
+    val context = graphicsContext ?: return null
+    // Round up and stretch to fit: truncating would leave the last pixels of the sky uncaptured.
+    val target = IntSize((skySize.width + scale - 1) / scale, (skySize.height + scale - 1) / scale)
+    val scaled = slot.scaledLayer ?: context.createGraphicsLayer().also { slot.scaledLayer = it }
+    scaled.record(target) {
+      scale(
+        target.width.toFloat() / skySize.width,
+        target.height.toFloat() / skySize.height,
+        pivot = Offset.Zero,
+      ) {
+        drawLayer(layer)
+      }
+    }
+    return scaled
+  }
+
+  /** Frees captures of older content at scales no overlay asks for anymore. */
+  private fun releaseOutdated(version: Long) {
+    for (slot in slots.values) {
+      val outdated = slot.snapshot?.let { it.version < version } ?: false
+      if (outdated && slot.job?.isActive != true) slot.snapshot = null
+    }
+  }
+
+  fun clear() {
+    for (slot in slots.values) {
+      slot.job?.cancel()
+      slot.scaledLayer?.let { graphicsContext?.releaseGraphicsLayer(it) }
+    }
+    slots.clear()
+    error = null
+  }
+}
+
+/**
+ * The whole-pixel rect of a [SkySnapshotCache.Snapshot] that covers one overlay, plus the transform
+ * that places it back. The rect is rounded outward and [topLeft] carries the sub-pixel remainder, so a
+ * downscaled capture stays aligned to the sky instead of stepping by its own coarser pixel.
+ */
+internal class SkyRegion(
+  val srcOffset: IntOffset,
+  val srcSize: IntSize,
+  /** Overlay-space position of the region's top-left corner. */
+  val topLeft: Offset,
+  /** Overlay pixels per snapshot pixel. */
+  val upscaleX: Float,
+  val upscaleY: Float,
+)
+
+/**
+ * Resolves the region under an overlay of [size] at [offset] in the sky. An overlay that overhangs the
+ * sky gets only the part it covers, in place: sliding the region back inside would shift the backdrop.
+ */
+internal fun SkySnapshotCache.Snapshot.regionFor(offset: Offset, size: Size): SkyRegion =
+  skyRegion(IntSize(bitmap.width, bitmap.height), skySize, offset, size)
+
+internal fun skyRegion(bitmap: IntSize, sky: IntSize, offset: Offset, size: Size): SkyRegion {
+  val upscaleX = sky.width.toFloat() / bitmap.width
+  val upscaleY = sky.height.toFloat() / bitmap.height
+  val left = floor(offset.x / upscaleX).toInt().coerceIn(0, bitmap.width - 1)
+  val top = floor(offset.y / upscaleY).toInt().coerceIn(0, bitmap.height - 1)
+  val right = ceil((offset.x + size.width) / upscaleX).toInt().coerceIn(left + 1, bitmap.width)
+  val bottom = ceil((offset.y + size.height) / upscaleY).toInt().coerceIn(top + 1, bitmap.height)
+  return SkyRegion(
+    srcOffset = IntOffset(left, top),
+    srcSize = IntSize(right - left, bottom - top),
+    topLeft = Offset(left * upscaleX - offset.x, top * upscaleY - offset.y),
+    upscaleX = upscaleX,
+    upscaleY = upscaleY,
+  )
+}

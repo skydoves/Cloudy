@@ -23,6 +23,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.layer.GraphicsLayer
+import com.skydoves.cloudy.internal.SkySnapshotCache
 
 /**
  * State holder for background blur (backdrop blur) functionality.
@@ -121,6 +122,9 @@ public class Sky internal constructor() {
    * frames when untouched. @see SkyFrameDriver.
    */
   internal val frameDriver: SkyFrameDriver = SkyFrameDriver()
+
+  /** Rasterized captures of [backgroundLayer], shared by all overlays. Unused on Skiko. */
+  internal val snapshots: SkySnapshotCache = SkySnapshotCache(frameDriver::invalidateOverlays)
 
   /**
    * Content version counter that increments every time [invalidate] (or the legacy capture path)

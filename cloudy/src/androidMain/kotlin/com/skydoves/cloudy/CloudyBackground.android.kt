@@ -123,11 +123,11 @@ private data class SkyModifierElement(val sky: Sky) : ModifierNodeElement<SkyMod
   override fun create(): SkyModifierNode = SkyModifierNode(sky = sky)
 
   override fun update(node: SkyModifierNode) {
-    node.sky = sky
+    node.updateSky(sky)
   }
 }
 
-private class SkyModifierNode(var sky: Sky) :
+private class SkyModifierNode(private var sky: Sky) :
   DelegatingNode(),
   DrawModifierNode,
   GlobalPositionAwareModifierNode {
@@ -168,7 +168,26 @@ private class SkyModifierNode(var sky: Sky) :
   }
 
   override fun onAttach() {
+    attachToSky()
+  }
+
+  fun updateSky(newSky: Sky) {
+    if (newSky === sky) return
+    detachFromSky()
+    sky = newSky
+    attachToSky()
+    invalidateDraw()
+  }
+
+  private fun attachToSky() {
     sky.frameDriver.attachRecorder(coroutineScope, recapture)
+    sky.snapshots.attach(coroutineScope, requireGraphicsContext())
+  }
+
+  private fun detachFromSky() {
+    sky.frameDriver.detachRecorder(coroutineScope)
+    sky.snapshots.detach(coroutineScope)
+    sky.backgroundLayer = null
   }
 
   override fun onGloballyPositioned(coordinates: LayoutCoordinates) {
@@ -205,9 +224,8 @@ private class SkyModifierNode(var sky: Sky) :
   }
 
   override fun onDetach() {
-    sky.frameDriver.detachRecorder(coroutineScope)
+    detachFromSky()
     graphicsLayer?.let { requireGraphicsContext().releaseGraphicsLayer(it) }
     graphicsLayer = null
-    sky.backgroundLayer = null
   }
 }

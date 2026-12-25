@@ -74,6 +74,13 @@ internal class SkyFrameDriver {
     }
   }
 
+  val hasOverlays: Boolean get() = overlays.isNotEmpty()
+
+  /** Redraws every overlay once, e.g. when an asynchronous capture lands. */
+  fun invalidateOverlays() {
+    for (i in overlays.indices) overlays[i]()
+  }
+
   /** Registers an overlay's re-blur invalidator. */
   fun addOverlay(invalidate: () -> Unit) {
     if (overlays.none { it === invalidate }) overlays += invalidate
@@ -136,7 +143,7 @@ internal class SkyFrameDriver {
             if (active) {
               // Re-capture the moved backdrop, then re-blur the overlays against it, this frame.
               recorderInvalidate?.invoke()
-              for (i in overlays.indices) overlays[i]()
+              invalidateOverlays()
             }
             // Stay in the loop while still inside the window; the work above schedules the next frame.
             active
