@@ -45,6 +45,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
 import com.skydoves.cloudy.internal.duotoneMatrix
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import java.io.File
@@ -182,16 +183,18 @@ internal class MirageBandScreenshotTest {
 
     val oracleMad = meanAbsDiff(actual, expected)
     if (Build.VERSION.SDK_INT >= 33) {
-      assert(oracleMad < DUOTONE_TOL) {
-        "AGSL duotone capture diverged from the duotoneMatrix oracle: MAD=$oracleMad (TOL=$DUOTONE_TOL)"
-      }
+      assertTrue(
+        "AGSL duotone capture diverged from the duotoneMatrix oracle: MAD=$oracleMad (TOL=$DUOTONE_TOL)",
+        oracleMad < DUOTONE_TOL,
+      )
     } else {
       // The FBO grade is not sRGB-comparable to the oracle; assert the grade landed and report the MAD.
       val gradeDelta = meanAbsDiff(actual, raw)
-      assert(gradeDelta > DUOTONE_MIN_GRADE_DELTA) {
+      assertTrue(
         "GLES/ColorGrade duotone did not visibly grade the backdrop: moved $gradeDelta from raw " +
-          "(needs > $DUOTONE_MIN_GRADE_DELTA); oracle MAD=$oracleMad"
-      }
+          "(needs > $DUOTONE_MIN_GRADE_DELTA); oracle MAD=$oracleMad",
+        gradeDelta > DUOTONE_MIN_GRADE_DELTA,
+      )
     }
   }
 
@@ -217,10 +220,11 @@ internal class MirageBandScreenshotTest {
     writePng("chromatic", actual = actual, expected = null)
 
     val mad = meanAbsDiff(actual, raw)
-    assert(mad > CHROMATIC_MIN_DELTA) {
+    assertTrue(
       "Chromatic band capture is indistinguishable from the raw backdrop (effect did nothing): " +
-        "MAD=$mad (needs > $CHROMATIC_MIN_DELTA)"
-    }
+        "MAD=$mad (needs > $CHROMATIC_MIN_DELTA)",
+      mad > CHROMATIC_MIN_DELTA,
+    )
   }
 
   /**
@@ -252,11 +256,12 @@ internal class MirageBandScreenshotTest {
       "api${Build.VERSION.SDK_INT} normalized sharp=$sharpNormalized blurred=$blurredNormalized " +
         "ratio=${blurredNormalized / sharpNormalized}",
     )
-    assert(blurredNormalized < sharpNormalized * BLUR_MAX_NORMALIZED_RATIO) {
+    assertTrue(
       "Blur did not soften the backdrop (normalized contrast, not just darker): " +
         "sharp=$sharpNormalized blurred=$blurredNormalized " +
-        "(needs blurred < sharp * $BLUR_MAX_NORMALIZED_RATIO)"
-    }
+        "(needs blurred < sharp * $BLUR_MAX_NORMALIZED_RATIO)",
+      blurredNormalized < sharpNormalized * BLUR_MAX_NORMALIZED_RATIO,
+    )
   }
 
   // --- Capture helpers --------------------------------------------------------------------------
