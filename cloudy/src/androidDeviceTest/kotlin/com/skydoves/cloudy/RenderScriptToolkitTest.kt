@@ -19,8 +19,10 @@ import android.graphics.Bitmap
 import android.os.Build
 import android.os.Process
 import com.skydoves.cloudy.internals.render.RenderScriptToolkit
+import com.skydoves.cloudy.internals.render.iterativeBlur
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Test
@@ -77,6 +79,35 @@ internal class RenderScriptToolkitTest {
         assertTrue("$crop r=$radius failed", success)
         assertArrayEquals("$crop r=$radius", blurred(cropped, radius).bytes(), output.bytes())
       }
+    }
+  }
+
+  @Test
+  fun iterativeBlurIsRepeatableAndMatchesSeparateBuffers() {
+    val input = noise(301, 211)
+    // 50 has no remainder pass, 51 and 76 end on opposite buffers.
+    for (radius in listOf(50, 51, 76)) {
+      var expected = if (radius % 25 == 0) input else blurred(input, radius % 25)
+      repeat(radius / 25) { expected = blurred(expected, 25) }
+      val expectedBytes = expected.bytes()
+
+      repeat(10) { run ->
+        val output = Bitmap.createBitmap(input.width, input.height, Bitmap.Config.ARGB_8888)
+        iterativeBlur(input, output, radius)
+        val actual = output.bytes()
+        val worst = actual.indices.maxOf {
+          abs((expectedBytes[it].toInt() and 0xFF) - (actual[it].toInt() and 0xFF))
+        }
+        assertEquals("largest channel difference, r=$radius run=$run", 0, worst)
+      }
+    }
+  }
+
+  @Test
+  fun blurRejectsWritingOverItsInput() {
+    val bitmap = noise(64, 48)
+    assertThrows(IllegalArgumentException::class.java) {
+      RenderScriptToolkit.blur(bitmap, bitmap, 4)
     }
   }
 

@@ -18,9 +18,6 @@
 package com.skydoves.cloudy.internals.render
 
 import android.graphics.Bitmap
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Deferred
-import kotlinx.coroutines.async
 
 // This string is used for error messages.
 private const val EXTERNAL_NAME = "RenderScript Toolkit"
@@ -148,6 +145,9 @@ internal object RenderScriptToolkit {
   ): Bitmap? {
     inputBitmap ?: return null
     validateBitmap("blur", inputBitmap)
+    require(inputBitmap !== outputBitmap) {
+      "$EXTERNAL_NAME blur. The input and output must be different bitmaps."
+    }
     if (radius == 0) return inputBitmap
     require(radius in 1..25) {
       "$EXTERNAL_NAME blur. The radius should be between 1 and 25. $radius provided."
@@ -455,40 +455,29 @@ internal fun vectorSize(bitmap: Bitmap): Int = when (bitmap.config) {
 }
 
 /**
- * Performs Gaussian blur on a bitmap with a radius greater than 25 by applying multiple blur passes asynchronously.
- *
- * The blur operation is split into several passes of radius 25 and a final pass for any remainder, as the underlying blur implementation supports a maximum radius of 25 per pass.
+ * Blurs with a radius above 25 by repeating the native blur, which accepts at most 25 per pass.
  *
  * @param androidBitmap The source bitmap to blur.
- * @param outputBitmap The bitmap where the blurred result is written.
+ * @param outputBitmap The bitmap that receives the result of the last pass.
  * @param radius The total blur radius to achieve.
- * @return A Deferred resolving to the blurred bitmap, or null if the operation fails.
  */
-internal fun CoroutineScope.iterativeBlur(
-  androidBitmap: Bitmap,
-  outputBitmap: Bitmap,
-  radius: Int,
-): Deferred<Bitmap?> = async {
-  val iterate = radius / 25
-  val remainder = radius % 25
-
-  var bitmap: Bitmap? = if (remainder == 0) {
-    androidBitmap
-  } else {
-    RenderScriptToolkit.blur(
-      inputBitmap = androidBitmap,
-      outputBitmap = outputBitmap,
-      radius = remainder,
-    )
+internal fun iterativeBlur(androidBitmap: Bitmap, outputBitmap: Bitmap, radius: Int): Bitmap {
+  val passes = buildList {
+    if (radius % 25 != 0) add(radius % 25)
+    repeat(radius / 25) { add(25) }
   }
-
-  repeat(iterate) {
-    bitmap = RenderScriptToolkit.blur(
-      inputBitmap = bitmap,
-      outputBitmap = outputBitmap,
-      radius = 25,
-    )
+  // Each pass reads neighbours of the pixels it writes, so it needs a buffer other than its input.
+  val scratch =
+    Bitmap.createBitmap(androidBitmap.width, androidBitmap.height, Bitmap.Config.ARGB_8888)
+  try {
+    var input = androidBitmap
+    passes.forEachIndexed { index, passRadius ->
+      val output = if ((passes.lastIndex - index) % 2 == 0) outputBitmap else scratch
+      RenderScriptToolkit.blur(inputBitmap = input, outputBitmap = output, radius = passRadius)
+      input = output
+    }
+    return outputBitmap
+  } finally {
+    scratch.recycle()
   }
-
-  bitmap
 }

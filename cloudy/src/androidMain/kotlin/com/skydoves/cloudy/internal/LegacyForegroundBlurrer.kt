@@ -208,7 +208,7 @@ internal class LegacyForegroundBlurrer {
               androidBitmap = capturedBitmap,
               outputBitmap = output,
               radius = scaledRadius,
-            ).await()
+            )
           }
         }
 
