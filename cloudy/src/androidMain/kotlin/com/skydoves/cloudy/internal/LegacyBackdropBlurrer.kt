@@ -98,7 +98,14 @@ internal class LegacyBackdropBlurrer {
     }
 
     val key = Key(snapshot.version, params)
-    if (key != blurred?.key && key != failedKey) {
+    val current = blurred
+    if (key == current?.key) {
+      // Back to the input on screen after another one failed.
+      failedKey = null
+      if (lastState !is CloudyState.Success) {
+        lastState = CloudyState.Success.Captured(current.bitmap)
+      }
+    } else if (key != failedKey) {
       val region = snapshot.regionFor(node.sampleOffset(), size)
       if (blurred == null) {
         adopt(key, region, runCatching { blur(snapshot, region, params, progressive) })
