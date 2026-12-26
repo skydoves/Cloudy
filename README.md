@@ -418,15 +418,15 @@ You can customize the liquid glass effect with various parameters:
 ```kotlin
 .liquidGlass(
   lensCenter = lensCenter,
-  lensSize = Size(350f, 350f),  // Size of the glass lens
-  cornerRadius = 50f,           // Rounded corners
+  lensSize = DpSize(130.dp, 130.dp), // Size of the glass lens
+  cornerRadius = 20.dp,         // Rounded corners
   refractionHeight = 0.25f,     // Width of the refracting band along the edge
   refractionAmount = 0.25f,     // Displacement at the edge
   dispersion = 0.0f,            // Chromatic dispersion (RGB separation)
   saturation = 1.0f,            // Color saturation
   contrast = 1.0f,              // Light/dark contrast
   tint = Color.Transparent,     // Optional color tint
-  rimWidth = 4f,                // Width of the lit rim in pixels
+  rimWidth = 1.5.dp,            // Width of the lit rim
 )
 ```
 
@@ -435,15 +435,15 @@ You can customize the liquid glass effect with various parameters:
 | Parameter | Default | Description | Fallback (Android 23–32) |
 |-----------|---------|-------------|------------------------|
 | `lensCenter` | - | Center position of the glass lens (required) | Yes |
-| `lensSize` | 350x350 | Size of the lens in pixels | Yes |
-| `cornerRadius` | 50f | Corner radius for rounded rectangle shape | Yes |
+| `lensSize` | 130.dp x 130.dp | Size of the lens, as a `DpSize` | Yes |
+| `cornerRadius` | 20.dp | Corner radius for rounded rectangle shape | Yes |
 | `refractionHeight` | 0.25f | Width of the band along the lens edge that refracts, as a fraction of half the lens's shorter side. `0` turns refraction off, `1` reaches the center | No (requires API 33+) |
 | `refractionAmount` | 0.25f | How far content is displaced at the lens edge, as a fraction of half the lens's shorter side. Falls to 0 across `refractionHeight` | No (requires API 33+) |
 | `dispersion` | 0.0f | Chromatic dispersion/aberration intensity | No (requires API 33+) |
 | `saturation` | 1.0f | Color saturation (1.0 = normal) | Approximation |
 | `contrast` | 1.0f | Light/dark contrast (1.0 = normal) | Approximation |
 | `tint` | Transparent | Optional color tint overlay | Yes |
-| `rimWidth` | 4f | Width of the lit rim along the lens edge, in pixels. `0` draws no rim. With the shader the rim fades out inward over this width, and `specular` sets its brightness | Yes (as a stroke of this width) |
+| `rimWidth` | 1.5.dp | Width of the lit rim along the lens edge. `0.dp` draws no rim. With the shader the rim fades out inward over this width, and `specular` sets its brightness | Yes (as a stroke of this width) |
 | `light` | Fixed | Specular light source (see [Motion-driven light sources](#motion-driven-light-sources)) | No (requires API 33+) |
 | `specular` | `LiquidGlassDefaults.Specular` | Specular highlight: brightness (`intensity`) and focus (`sharpness`, the specular exponent). Use `LiquidGlassDefaults.NoSpecular` to remove it | No (requires API 33+) |
 | `enabled` | true | Enable/disable the effect | Yes |
@@ -666,17 +666,44 @@ If you upgrade from 0.7.x, also apply these renames, which first shipped in `1.0
 
 ## Migrating to 1.0
 
-`Modifier.liquidGlass` and `LiquidGlassDefaults` now use the usual graphics terms. The refraction and specular renames do not change the rendering.
+Lengths are now in `Dp`, so an effect looks the same on every screen density, and `Modifier.liquidGlass` uses the usual graphics terms. `Modifier.sky`, `Modifier.cloudy` and `Modifier.liquidGlass` are no longer `@Composable`, except for the deprecated pixel versions.
+
+### Lengths in Dp
+
+| 0.7.x | 1.0 | Old form |
+| --- | --- | --- |
+| `cloudy(radius = 20)`, `cloudy(sky, radius = 20)` | `radius = 8.dp` | Deprecated |
+| `CloudyDefaults.BACKGROUND_RADIUS` | `CloudyDefaults.BackgroundBlurRadius` | Deprecated |
+| `liquidGlass(lensSize = Size(350f, 350f), cornerRadius = 50f)` | `lensSize = DpSize(130.dp, 130.dp)`, `cornerRadius = 20.dp` | Deprecated |
+| `LiquidGlassDefaults.LENS_SIZE`, `CORNER_RADIUS` | `LensSize`, `CornerRadius` | Deprecated |
+
+The pixel version of `liquidGlass` needs `lensSize`. A call that passes `cornerRadius` or `rimWidth` as a `Float` without `lensSize` does not compile, so convert the value to `Dp`.
+
+To keep the exact size, convert the pixel value with the density: `with(LocalDensity.current) { 350f.toDp() }`. `lensCenter` is still in pixels, like pointer positions.
+
+A call that passes no length now takes the `Dp` default. The defaults match the old pixel values at a density of about 2.6, so the effect is smaller in pixels on a lower density, such as a desktop at 1x, and larger on a higher one.
+
+### Blur on Android 11 and lower
+
+| 0.7.x | 1.0 | Old form |
+| --- | --- | --- |
+| `cloudy(sky, cpuBlurEnabled = true)` | `cloudy(sky, fallback = BlurFallback.Blur)` | Deprecated together with the pixel `radius`; without a `radius`, replace it |
+| `cloudy(sky, cpuBlurEnabled = false)` | `cloudy(sky, fallback = BlurFallback.Scrim)`, the default | Same as above |
+| `CloudyDefaults.CPP_BLUR_ENABLED` | `BlurFallback.Scrim` | Deprecated |
+
+### Liquid glass names
+
+The refraction and specular renames do not change the rendering.
 
 | 0.7.x name | 1.0 name | Old name |
 | --- | --- | --- |
 | `refraction` argument | `refractionHeight` | Removed: rename the argument |
 | `curve` argument | `refractionAmount` | Removed: rename the argument |
 | `glow` argument | `specular` | Removed: rename the argument |
-| `edge` argument | `rimWidth`, in pixels | Removed: multiply the value by 20 |
+| `edge` argument | `rimWidth` | Removed: multiply the value by 20 for the width in pixels, then convert it to `Dp` |
 | `LiquidGlassGlow` | `LiquidGlassSpecular` | Deprecated |
 | `LiquidGlassDefaults.REFRACTION`, `CURVE` | `REFRACTION_HEIGHT`, `REFRACTION_AMOUNT` | Deprecated |
-| `LiquidGlassDefaults.EDGE` | `RIM_WIDTH`, in pixels | Deprecated |
+| `LiquidGlassDefaults.EDGE` | `RimWidth` | Deprecated |
 | `LiquidGlassDefaults.Glow`, `NoGlow` | `Specular`, `NoSpecular` | Deprecated |
 | `LiquidGlassDefaults.GLOW_INTENSITY`, `GLOW_SHARPNESS` | `SPECULAR_INTENSITY`, `SPECULAR_SHARPNESS` | Deprecated |
 
@@ -700,11 +727,13 @@ Modifier.liquidGlass(
 
 `edge` was only an on/off switch on every platform with a shader. `rimWidth` is a real width everywhere:
 
-- The default looks the same on Android 23–32. On the other platforms the rim is narrower than before (4 pixels instead of a fixed 12), which is a slight difference. Pass `rimWidth = 12f` for the previous look.
-- `edge = 0f` also removed the whole highlight. Use `rimWidth = 0f` with `specular = LiquidGlassDefaults.NoSpecular` for that.
+- The default is about as wide as before on Android 23–32. On the other platforms the rim is narrower than before (1.5.dp instead of a fixed 12 pixels), which is a slight difference. Pass 12 pixels converted to `Dp` for the previous look.
+- `edge = 0f` also removed the whole highlight. Use `rimWidth = 0.dp` with `specular = LiquidGlassDefaults.NoSpecular` for that.
 - On Android 23–32 the stroke opacity is now fixed at 10%. It used to grow with `edge`.
 
-Libraries already compiled against 0.7.x keep working without a rebuild. The uniforms in `LiquidGlassShaderSource` keep their names (`refraction`, `curve`, `specStrength`, `specPower`).
+### Compiled libraries
+
+A library compiled against 0.7.x that calls `liquidGlass` keeps working without a rebuild. One that calls `sky` or `cloudy` must be rebuilt, because these functions are no longer `@Composable`. The uniforms in `LiquidGlassShaderSource` keep their names (`refraction`, `curve`, `specStrength`, `specPower`).
 
 ## Blur effect with network images
 

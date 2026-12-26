@@ -22,9 +22,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -64,9 +64,9 @@ internal class LiquidGlassModifierTest {
             .size(100.dp)
             .liquidGlass(
               lensCenter = Offset(50f, 50f),
-              lensSize = Size(60f, 60f),
-              cornerRadius = 0f,
-              rimWidth = rimWidth.toFloat(),
+              lensSize = DpSize(60.dp, 60.dp),
+              cornerRadius = 0.dp,
+              rimWidth = rimWidth.dp,
               zoom = 1f,
             )
             .background(Color.Black),
@@ -86,9 +86,9 @@ internal class LiquidGlassModifierTest {
         .size(100.dp)
         .liquidGlass(
           lensCenter = Offset(50f, 50f),
-          lensSize = Size(40f, 40f),
+          lensSize = DpSize(40.dp, 40.dp),
           saturation = 0f,
-          rimWidth = 0f,
+          rimWidth = 0.dp,
         )
         .background(Color.Green),
     )

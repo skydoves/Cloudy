@@ -19,6 +19,10 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
 
 /**
  * Validated arguments of one Liquid Glass modifier call.
@@ -26,34 +30,36 @@ import androidx.compose.ui.graphics.Color
  * Construct it before checking `enabled`, so an invalid argument throws even while the effect is
  * off.
  *
+ * Data equality lets a recomposition with the same arguments skip the node.
+ *
  * @property zoom an already resolved zoom; see [resolveLiquidGlassZoom].
  */
 @Immutable
-internal class LiquidGlassParams(
+internal data class LiquidGlassParams(
   val lensCenter: Offset,
-  val lensSize: Size,
-  val cornerRadius: Float,
+  val lensSize: DpSize,
+  val cornerRadius: Dp,
   val refractionHeight: Float,
   val refractionAmount: Float,
   val dispersion: Float,
   val saturation: Float,
   val contrast: Float,
   val tint: Color,
-  val rimWidth: Float,
+  val rimWidth: Dp,
   val light: LiquidGlassLight,
   val tuning: SpecularTuning,
   val zoom: Float,
 ) {
   init {
-    require(lensSize.width > 0f) { "lensSize.width must be > 0, but was ${lensSize.width}" }
-    require(lensSize.height > 0f) { "lensSize.height must be > 0, but was ${lensSize.height}" }
-    require(cornerRadius >= 0f) { "cornerRadius must be >= 0, but was $cornerRadius" }
+    require(lensSize.width > 0.dp) { "lensSize.width must be > 0, but was ${lensSize.width}" }
+    require(lensSize.height > 0.dp) { "lensSize.height must be > 0, but was ${lensSize.height}" }
+    require(cornerRadius >= 0.dp) { "cornerRadius must be >= 0, but was $cornerRadius" }
     require(refractionHeight >= 0f) { "refractionHeight must be >= 0, but was $refractionHeight" }
     require(refractionAmount >= 0f) { "refractionAmount must be >= 0, but was $refractionAmount" }
     require(dispersion >= 0f) { "dispersion must be >= 0, but was $dispersion" }
     require(saturation >= 0f) { "saturation must be >= 0, but was $saturation" }
     require(contrast >= 0f) { "contrast must be >= 0, but was $contrast" }
-    require(rimWidth >= 0f) { "rimWidth must be >= 0, but was $rimWidth" }
+    require(rimWidth >= 0.dp) { "rimWidth must be >= 0, but was $rimWidth" }
   }
 }
 
@@ -66,14 +72,15 @@ internal class LiquidGlassParams(
  */
 internal inline fun LiquidGlassParams.writeUniforms(
   resolution: Size,
+  density: Density,
   float: (name: String, value: Float) -> Unit,
   float2: (name: String, x: Float, y: Float) -> Unit,
   float4: (name: String, x: Float, y: Float, z: Float, w: Float) -> Unit,
 ) {
   float2("resolution", resolution.width, resolution.height)
   float2("lensCenter", lensCenter.x, lensCenter.y)
-  float2("lensSize", lensSize.width, lensSize.height)
-  float("cornerRadius", cornerRadius)
+  float2("lensSize", density.toPx(lensSize.width), density.toPx(lensSize.height))
+  float("cornerRadius", density.toPx(cornerRadius))
   float("zoom", zoom)
   float("refraction", refractionHeight)
   float("curve", refractionAmount)
@@ -88,7 +95,7 @@ internal inline fun LiquidGlassParams.writeUniforms(
   float("specStrength", tuning.intensity)
   float("specPower", tuning.sharpness)
   float("specRimMix", tuning.rimMix)
-  float("specWidthPx", rimWidth)
+  float("specWidthPx", density.toPx(rimWidth))
   float("specLightZ", tuning.lightZ)
   float("specDomeFrac", tuning.domeFrac)
   float("specBodyPower", tuning.bodyPower)
@@ -97,3 +104,5 @@ internal inline fun LiquidGlassParams.writeUniforms(
   float("specPoolFrac", tuning.poolFrac)
   float("specPoolGain", tuning.poolGain)
 }
+
+internal fun Density.toPx(length: Dp): Float = length.toPx()

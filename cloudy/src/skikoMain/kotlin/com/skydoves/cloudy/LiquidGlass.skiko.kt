@@ -16,16 +16,14 @@
 package com.skydoves.cloudy
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asComposeRenderEffect
-import androidx.compose.ui.graphics.graphicsLayer
-import org.jetbrains.skia.ImageFilter
-import org.jetbrains.skia.RuntimeEffect
-import org.jetbrains.skia.RuntimeShaderBuilder
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
+import com.skydoves.cloudy.internal.LiquidGlassLayerElement
 
 /**
  * Skiko implementation of [Modifier.liquidGlass].
@@ -35,18 +33,17 @@ import org.jetbrains.skia.RuntimeShaderBuilder
  *
  * **Note:** For blur effects, use [Modifier.cloudy] separately.
  */
-@Composable
 public actual fun Modifier.liquidGlass(
   lensCenter: Offset,
-  lensSize: Size,
-  cornerRadius: Float,
+  lensSize: DpSize,
+  cornerRadius: Dp,
   refractionHeight: Float,
   refractionAmount: Float,
   dispersion: Float,
   saturation: Float,
   contrast: Float,
   tint: Color,
-  rimWidth: Float,
+  rimWidth: Dp,
   light: LiquidGlassLight,
   specular: LiquidGlassSpecular,
   enabled: Boolean,
@@ -161,28 +158,30 @@ public actual fun Modifier.liquidGlassTuned(
   glowWidthPx: Float,
   enabled: Boolean,
   zoom: Float,
-): Modifier = liquidGlassImpl(
-  LiquidGlassParams(
-    lensCenter = lensCenter,
-    lensSize = lensSize,
-    cornerRadius = cornerRadius,
-    refractionHeight = refraction,
-    refractionAmount = curve,
-    dispersion = dispersion,
-    saturation = saturation,
-    contrast = contrast,
-    tint = tint,
-    rimWidth = glowWidthPx.coerceAtLeast(0f),
-    light = light,
-    tuning = SpecularTuning(
-      intensity = if (edge > 0f) glowIntensity else 0f,
-      sharpness = glowSharpness,
-      rimMix = glowRimMix,
+): Modifier = with(LocalDensity.current) {
+  liquidGlassImpl(
+    LiquidGlassParams(
+      lensCenter = lensCenter,
+      lensSize = lensSize.toDpSize(),
+      cornerRadius = cornerRadius.toDp(),
+      refractionHeight = refraction,
+      refractionAmount = curve,
+      dispersion = dispersion,
+      saturation = saturation,
+      contrast = contrast,
+      tint = tint,
+      rimWidth = glowWidthPx.coerceAtLeast(0f).toDp(),
+      light = light,
+      tuning = SpecularTuning(
+        intensity = if (edge > 0f) glowIntensity else 0f,
+        sharpness = glowSharpness,
+        rimMix = glowRimMix,
+      ),
+      zoom = resolveLiquidGlassZoom(zoom, fallback = false),
     ),
-    zoom = resolveLiquidGlassZoom(zoom, fallback = false),
-  ),
-  enabled = enabled,
-)
+    enabled = enabled,
+  )
+}
 
 /** Preserves the entry point used by previously compiled callers. */
 @Deprecated(message = "Binary compatibility", level = DeprecationLevel.HIDDEN)
@@ -225,51 +224,5 @@ public actual fun Modifier.liquidGlassTuned(
   zoom = LiquidGlassDefaults.ZOOM,
 )
 
-@Composable
-private fun Modifier.liquidGlassImpl(params: LiquidGlassParams, enabled: Boolean): Modifier {
-  if (!enabled) {
-    return this
-  }
-
-  // Cache the RuntimeEffect + RuntimeShaderBuilder across recompositions.
-  // Contract: a shader that fails to compile degrades gracefully (glass silently absent) rather
-  // than crashing the host — the shipped SKSL is known-good so this never fires in practice.
-  // Note: this is the inverse of MirageBackendProgram.skiko, which lets makeForShader throw
-  // (fail-fast) since a Mirage program is user-authored and a compile error is a caller bug.
-  val shaderBuilder = remember {
-    try {
-      val effect = RuntimeEffect.makeForShader(LiquidGlassShaderSource.SKSL)
-      RuntimeShaderBuilder(effect)
-    } catch (e: Exception) {
-      null
-    }
-  }
-
-  if (shaderBuilder == null) {
-    return this
-  }
-
-  return this.graphicsLayer {
-    if (size.width > 0 && size.height > 0) {
-      params.writeUniforms(
-        resolution = size,
-        float = { name, value -> shaderBuilder.uniform(name, value) },
-        float2 = { name, x, y -> shaderBuilder.uniform(name, x, y) },
-        float4 = { name, x, y, z, w -> shaderBuilder.uniform(name, x, y, z, w) },
-      )
-
-      // "content" binds to the underlying content (null input = source content).
-      // A fresh ImageFilter per draw is inherent to skiko's RenderEffect model: the layer's
-      // renderEffect setter neither reuses nor closes the prior filter, so we cannot close ours
-      // (the layer draws it after this block). skiko reclaims the orphaned native filter via its
-      // phantom-reference cleaner thread — a cost of the model, not a leak.
-      val imageFilter = ImageFilter.makeRuntimeShader(
-        runtimeShaderBuilder = shaderBuilder,
-        shaderName = "content",
-        input = null,
-      )
-
-      renderEffect = imageFilter.asComposeRenderEffect()
-    }
-  }
-}
+private fun Modifier.liquidGlassImpl(params: LiquidGlassParams, enabled: Boolean): Modifier =
+  if (enabled) this.then(LiquidGlassLayerElement(params)) else this

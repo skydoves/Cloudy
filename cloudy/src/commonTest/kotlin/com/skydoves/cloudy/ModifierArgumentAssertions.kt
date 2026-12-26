@@ -22,7 +22,9 @@ import androidx.compose.runtime.Recomposer
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.test.assertContains
 import kotlin.test.assertFailsWith
@@ -46,15 +48,15 @@ internal fun assertDisabledCloudyReturnsReceiver() {
 }
 
 internal fun assertLiquidGlassRejectsInvalidArguments() {
-  assertRejects("lensSize.width") { glass(lensSize = Size(0f, 10f)) }
-  assertRejects("lensSize.height") { glass(lensSize = Size(10f, 0f)) }
-  assertRejects("cornerRadius") { glass(cornerRadius = -1f) }
+  assertRejects("lensSize.width") { glass(lensSize = DpSize(0.dp, 10.dp)) }
+  assertRejects("lensSize.height") { glass(lensSize = DpSize(10.dp, 0.dp)) }
+  assertRejects("cornerRadius") { glass(cornerRadius = (-1).dp) }
   assertRejects("refractionHeight") { glass(refractionHeight = -0.1f) }
   assertRejects("refractionAmount") { glass(refractionAmount = -0.1f) }
   assertRejects("dispersion") { glass(dispersion = -0.1f) }
   assertRejects("saturation") { glass(saturation = -0.1f) }
   assertRejects("contrast") { glass(contrast = -0.1f) }
-  assertRejects("rimWidth") { glass(rimWidth = -0.1f) }
+  assertRejects("rimWidth") { glass(rimWidth = (-0.1).dp) }
   assertRejects("zoom") { glass(zoom = -1f) }
 }
 
@@ -65,29 +67,28 @@ internal fun assertDisabledLiquidGlassAcceptsZerosAndReturnsReceiver() {
     receiver,
     compose {
       glass(
-        cornerRadius = 0f,
+        cornerRadius = 0.dp,
         refractionHeight = 0f,
         refractionAmount = 0f,
         dispersion = 0f,
         saturation = 0f,
         contrast = 0f,
-        rimWidth = 0f,
+        rimWidth = 0.dp,
         enabled = false,
       )
     },
   )
 }
 
-@Composable
 private fun glass(
-  lensSize: Size = LiquidGlassDefaults.LENS_SIZE,
-  cornerRadius: Float = LiquidGlassDefaults.CORNER_RADIUS,
+  lensSize: DpSize = LiquidGlassDefaults.LensSize,
+  cornerRadius: Dp = LiquidGlassDefaults.CornerRadius,
   refractionHeight: Float = LiquidGlassDefaults.REFRACTION_HEIGHT,
   refractionAmount: Float = LiquidGlassDefaults.REFRACTION_AMOUNT,
   dispersion: Float = LiquidGlassDefaults.DISPERSION,
   saturation: Float = LiquidGlassDefaults.SATURATION,
   contrast: Float = LiquidGlassDefaults.CONTRAST,
-  rimWidth: Float = LiquidGlassDefaults.RIM_WIDTH,
+  rimWidth: Dp = LiquidGlassDefaults.RimWidth,
   enabled: Boolean = true,
   zoom: Float = LiquidGlassDefaults.ZOOM,
 ): Modifier = receiver.liquidGlass(
