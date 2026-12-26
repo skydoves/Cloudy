@@ -39,7 +39,9 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import com.skydoves.cloudy.LiquidGlassLight
 import com.skydoves.cloudy.LiquidGlassSpecular
@@ -285,15 +287,15 @@ private val BubbleSpecular = LiquidGlassSpecular(intensity = 0.85f, sharpness = 
 
 @Composable
 private fun Modifier.bubble(bubble: Bubble, refraction: Float): Modifier {
-  val radius = bubble.radius
+  val radius = with(LocalDensity.current) { bubble.radius.toDp() }
   return liquidGlass(
     lensCenter = bubble.center,
-    lensSize = Size(radius * 2f, radius * 2f),
+    lensSize = DpSize(radius * 2f, radius * 2f),
     cornerRadius = radius,
     refractionHeight = 0.10f + refraction * 0.75f,
     refractionAmount = 0.55f,
     dispersion = 0.30f,
-    rimWidth = 12f,
+    rimWidth = 5.dp,
     light = BubbleLight,
     specular = BubbleSpecular,
   )

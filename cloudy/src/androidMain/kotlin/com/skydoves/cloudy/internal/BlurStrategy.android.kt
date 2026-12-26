@@ -157,6 +157,10 @@ internal class BlurStrategy(private val fallback: BlurFallback, private val tint
     recordSource: DrawScope.() -> Unit,
   ) {
     val sky = node.sky
+    if (sky == null && node.isInspecting()) {
+      recordSource()
+      return
+    }
     lastState = if (sky == null) {
       // Foreground content-source CPU blur: the blurrer self-captures the node's own content.
       with(legacyForeground) { draw(node, node.radiusPx(stage), recordSource) }
@@ -174,8 +178,7 @@ internal class BlurStrategy(private val fallback: BlurFallback, private val tint
     }
   }
 
-  /** See [LegacyForegroundBlurrer.onContentDrawn]. */
-  fun onContentDrawn() = legacyForeground.onContentDrawn()
+  override fun onContentDrawn() = legacyForeground.onContentDrawn()
 
   override fun shouldDrawContentBehind(node: EffectNode): Boolean =
     BlurTier.resolve(Build.VERSION.SDK_INT >= Build.VERSION_CODES.S, fallback) ==
@@ -227,4 +230,12 @@ internal class BlurStrategy(private val fallback: BlurFallback, private val tint
     legacyBackdrop.dispose()
     backdropClear.dispose(node)
   }
+}
+
+/** A new [tint] needs a new strategy too: the scrim is drawn with it. */
+internal data class BlurStrategyFactory(
+  private val fallback: BlurFallback,
+  private val tint: Color = Color.Transparent,
+) : EffectFactory {
+  override fun create(): Effect = BlurStrategy(fallback, tint)
 }

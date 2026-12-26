@@ -30,6 +30,10 @@ internal class LiquidGlassParameterTest {
   fun `invalid arguments are rejected`() = assertLiquidGlassRejectsInvalidArguments()
 
   @Test
+  fun `pixels accept infinite and reject unspecified lengths`() =
+    assertPixelLiquidGlassAcceptsInfiniteAndRejectsUnspecifiedLengths()
+
+  @Test
   fun `disabled accepts zeros and returns the receiver`() =
     assertDisabledLiquidGlassAcceptsZerosAndReturnsReceiver()
 }

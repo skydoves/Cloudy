@@ -17,8 +17,9 @@ public final class com/skydoves/cloudy/CloudyBackgroundKt {
 }
 
 public final class com/skydoves/cloudy/CloudyBackground_skikoKt {
-	public static final fun cloudy-uaz4sy8 (Landroidx/compose/ui/Modifier;Lcom/skydoves/cloudy/Sky;FLcom/skydoves/cloudy/CloudyProgressive;JLcom/skydoves/cloudy/LiquidGlassLight;ZLcom/skydoves/cloudy/BlurFallback;Landroidx/compose/ui/graphics/Shape;Lkotlin/jvm/functions/Function1;Landroidx/compose/runtime/Composer;II)Landroidx/compose/ui/Modifier;
-	public static final fun sky (Landroidx/compose/ui/Modifier;Lcom/skydoves/cloudy/Sky;Landroidx/compose/runtime/Composer;I)Landroidx/compose/ui/Modifier;
+	public static final fun cloudy-VqL2Dr0 (Landroidx/compose/ui/Modifier;Lcom/skydoves/cloudy/Sky;FLcom/skydoves/cloudy/CloudyProgressive;JLcom/skydoves/cloudy/LiquidGlassLight;ZLcom/skydoves/cloudy/BlurFallback;Landroidx/compose/ui/graphics/Shape;Lkotlin/jvm/functions/Function1;)Landroidx/compose/ui/Modifier;
+	public static synthetic fun cloudy-VqL2Dr0$default (Landroidx/compose/ui/Modifier;Lcom/skydoves/cloudy/Sky;FLcom/skydoves/cloudy/CloudyProgressive;JLcom/skydoves/cloudy/LiquidGlassLight;ZLcom/skydoves/cloudy/BlurFallback;Landroidx/compose/ui/graphics/Shape;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Landroidx/compose/ui/Modifier;
+	public static final fun sky (Landroidx/compose/ui/Modifier;Lcom/skydoves/cloudy/Sky;)Landroidx/compose/ui/Modifier;
 }
 
 public final class com/skydoves/cloudy/CloudyDefaults {
@@ -163,7 +164,8 @@ public final class com/skydoves/cloudy/CloudyState$Success$Scrim : com/skydoves/
 }
 
 public final class com/skydoves/cloudy/Cloudy_skikoKt {
-	public static final fun cloudy-DzVHIIc (Landroidx/compose/ui/Modifier;FZLkotlin/jvm/functions/Function1;Landroidx/compose/runtime/Composer;II)Landroidx/compose/ui/Modifier;
+	public static final fun cloudy-ziNgDLE (Landroidx/compose/ui/Modifier;FZLkotlin/jvm/functions/Function1;)Landroidx/compose/ui/Modifier;
+	public static synthetic fun cloudy-ziNgDLE$default (Landroidx/compose/ui/Modifier;FZLkotlin/jvm/functions/Function1;ILjava/lang/Object;)Landroidx/compose/ui/Modifier;
 }
 
 public abstract interface annotation class com/skydoves/cloudy/ExperimentalLiquidGlassMotion : java/lang/annotation/Annotation {
@@ -189,12 +191,15 @@ public final class com/skydoves/cloudy/LiquidGlassDefaults {
 	public static final field SPECULAR_INTENSITY F
 	public static final field SPECULAR_SHARPNESS F
 	public static final field ZOOM F
+	public final fun getCornerRadius-D9Ej5fM ()F
 	public final fun getGlow ()Lcom/skydoves/cloudy/LiquidGlassGlow;
 	public final fun getLENS_SIZE-NH-jbRc ()J
 	public final fun getLIGHT_DIR-F1C5BW0 ()J
+	public final fun getLensSize-MYxV2XQ ()J
 	public final fun getLight ()Lcom/skydoves/cloudy/LiquidGlassLight;
 	public final fun getNoGlow ()Lcom/skydoves/cloudy/LiquidGlassGlow;
 	public final fun getNoSpecular ()Lcom/skydoves/cloudy/LiquidGlassSpecular;
+	public final fun getRimWidth-D9Ej5fM ()F
 	public final fun getSpecular ()Lcom/skydoves/cloudy/LiquidGlassSpecular;
 	public final fun getTINT-0d7_KjU ()J
 }
@@ -216,7 +221,10 @@ public final class com/skydoves/cloudy/LiquidGlassGlow$Companion {
 
 public final class com/skydoves/cloudy/LiquidGlassKt {
 	public static final fun LiquidGlassLight-k-4lQ0M (J)Lcom/skydoves/cloudy/LiquidGlassLight;
+	public static final fun liquidGlass-crwRqF8 (Landroidx/compose/ui/Modifier;JJFFFFFFJFLcom/skydoves/cloudy/LiquidGlassLight;Lcom/skydoves/cloudy/LiquidGlassSpecular;ZF)Landroidx/compose/ui/Modifier;
+	public static synthetic fun liquidGlass-crwRqF8$default (Landroidx/compose/ui/Modifier;JJFFFFFFJFLcom/skydoves/cloudy/LiquidGlassLight;Lcom/skydoves/cloudy/LiquidGlassSpecular;ZFILjava/lang/Object;)Landroidx/compose/ui/Modifier;
 	public static final fun liquidGlass-gA7x3C4 (Landroidx/compose/ui/Modifier;JJFFFFFFJFLcom/skydoves/cloudy/LiquidGlassLight;Lcom/skydoves/cloudy/LiquidGlassGlow;ZFLandroidx/compose/runtime/Composer;III)Landroidx/compose/ui/Modifier;
+	public static final fun liquidGlass-gA7x3C4 (Landroidx/compose/ui/Modifier;JJFFFFFFJFLcom/skydoves/cloudy/LiquidGlassLight;Lcom/skydoves/cloudy/LiquidGlassSpecular;ZFLandroidx/compose/runtime/Composer;III)Landroidx/compose/ui/Modifier;
 }
 
 public final class com/skydoves/cloudy/LiquidGlassLight {
@@ -248,7 +256,6 @@ public final class com/skydoves/cloudy/LiquidGlassSpecular$Companion {
 public final class com/skydoves/cloudy/LiquidGlass_skikoKt {
 	public static final synthetic fun liquidGlass--orAQqo (Landroidx/compose/ui/Modifier;JJFFFFFFJFLcom/skydoves/cloudy/LiquidGlassLight;Lcom/skydoves/cloudy/LiquidGlassGlow;ZLandroidx/compose/runtime/Composer;III)Landroidx/compose/ui/Modifier;
 	public static final synthetic fun liquidGlass-gA7x3C4 (Landroidx/compose/ui/Modifier;JJFFFFFFJFLcom/skydoves/cloudy/LiquidGlassLight;Lcom/skydoves/cloudy/LiquidGlassGlow;ZFLandroidx/compose/runtime/Composer;III)Landroidx/compose/ui/Modifier;
-	public static final fun liquidGlass-gA7x3C4 (Landroidx/compose/ui/Modifier;JJFFFFFFJFLcom/skydoves/cloudy/LiquidGlassLight;Lcom/skydoves/cloudy/LiquidGlassSpecular;ZFLandroidx/compose/runtime/Composer;III)Landroidx/compose/ui/Modifier;
 }
 
 public final class com/skydoves/cloudy/PlatformBitmap {

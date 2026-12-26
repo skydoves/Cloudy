@@ -74,12 +74,76 @@ internal class RenderScriptToolkitTest {
           dstBitmap = output,
           cropX = crop.x,
           cropY = crop.y,
-          radius = radius,
+          radius = radius.toFloat(),
         )
         assertTrue("$crop r=$radius failed", success)
         assertArrayEquals("$crop r=$radius", blurred(cropped, radius).bytes(), output.bytes())
       }
     }
+  }
+
+  @Test
+  fun reducedBackgroundBlurEqualsBlurOfTheAveragedBitmap() {
+    val source = noise(131, 97)
+    for (crop in CROPS) {
+      val cropped = Bitmap.createBitmap(source, crop.x, crop.y, crop.width, crop.height)
+      for (reduce in listOf(2, 4)) {
+        val averaged = averaged(cropped, reduce)
+        val output = Bitmap.createBitmap(averaged.width, averaged.height, Bitmap.Config.ARGB_8888)
+        val success = RenderScriptToolkit.backgroundBlur(
+          srcBitmap = source,
+          dstBitmap = output,
+          cropX = crop.x,
+          cropY = crop.y,
+          radius = 4f,
+          cropWidth = crop.width,
+          cropHeight = crop.height,
+          reduce = reduce,
+        )
+        assertTrue("$crop reduce=$reduce failed", success)
+        assertArrayEquals("$crop reduce=$reduce", blurred(averaged, 4).bytes(), output.bytes())
+      }
+    }
+  }
+
+  /** Blocks at the right and bottom edge average only the pixels inside the bitmap. */
+  private fun averaged(input: Bitmap, reduce: Int): Bitmap {
+    val bytes = input.bytes()
+    val width = (input.width + reduce - 1) / reduce
+    val height = (input.height + reduce - 1) / reduce
+    val result = ByteArray(width * height * 4) { index ->
+      val left = index / 4 % width * reduce
+      val top = index / 4 / width * reduce
+      val block = (top until minOf(top + reduce, input.height)).flatMap { y ->
+        (left until minOf(left + reduce, input.width)).map { x ->
+          bytes[(y * input.width + x) * 4 + index % 4].toInt() and 0xFF
+        }
+      }
+      ((block.sum() + block.size / 2) / block.size).toByte()
+    }
+    return Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+      .apply { copyPixelsFromBuffer(ByteBuffer.wrap(result)) }
+  }
+
+  @Test
+  fun backgroundBlurRejectsAnOutputThatDoesNotFitTheReducedRegion() {
+    val source = noise(64, 48)
+    val output = Bitmap.createBitmap(16, 12, Bitmap.Config.ARGB_8888)
+    for ((width, height, reduce) in listOf(
+      Triple(64, 48, 2),
+      Triple(65, 48, 4),
+      Triple(60, 48, 4),
+      Triple(16, 12, 0),
+      Triple(0, 0, 4),
+      Triple(Int.MAX_VALUE, 48, 4),
+    )) {
+      assertFalse(
+        "${width}x$height / $reduce",
+        RenderScriptToolkit.backgroundBlur(source, output, 0, 0, 4f, width, height, reduce),
+      )
+    }
+    assertArrayEquals(ByteArray(output.byteCount), output.bytes())
+    assertTrue(RenderScriptToolkit.backgroundBlur(source, output, 0, 0, 4f, 61, 45, 4))
   }
 
   @Test
@@ -144,10 +208,10 @@ internal class RenderScriptToolkitTest {
         Int.MIN_VALUE to 0,
       )
     for ((x, y) in regions) {
-      assertFalse("($x, $y)", RenderScriptToolkit.backgroundBlur(source, output, x, y, 4))
+      assertFalse("($x, $y)", RenderScriptToolkit.backgroundBlur(source, output, x, y, 4f))
     }
     assertArrayEquals(ByteArray(output.byteCount), output.bytes())
-    assertTrue(RenderScriptToolkit.backgroundBlur(source, output, 32, 16, 4))
+    assertTrue(RenderScriptToolkit.backgroundBlur(source, output, 32, 16, 4f))
   }
 
   @Test

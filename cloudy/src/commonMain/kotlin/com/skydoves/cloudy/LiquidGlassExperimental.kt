@@ -64,6 +64,7 @@ public annotation class ExperimentalLiquidGlassMotion
     "For other shader terms, write a shader for Modifier.mirage.",
   level = DeprecationLevel.WARNING,
 )
+@Suppress("DEPRECATION")
 @ExperimentalLiquidGlassMotion
 @Composable
 public expect fun Modifier.liquidGlassTuned(
@@ -88,6 +89,7 @@ public expect fun Modifier.liquidGlassTuned(
 
 /** Preserves the entry point used by previously compiled callers. */
 @Deprecated(message = "Binary compatibility", level = DeprecationLevel.HIDDEN)
+@Suppress("DEPRECATION")
 @ExperimentalLiquidGlassMotion
 @Composable
 public expect fun Modifier.liquidGlassTuned(

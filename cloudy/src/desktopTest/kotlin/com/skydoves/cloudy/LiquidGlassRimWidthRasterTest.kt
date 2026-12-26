@@ -21,9 +21,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.use
 import io.kotest.core.spec.style.FunSpec
@@ -63,8 +63,8 @@ private fun renderGlass(
       .size(RIM_SCENE_SIZE.dp)
       .liquidGlass(
         lensCenter = Offset(RIM_SCENE_SIZE / 2f, RIM_SCENE_SIZE / 2f),
-        lensSize = Size(RIM_LENS_SIZE, RIM_LENS_SIZE),
-        rimWidth = rimWidth,
+        lensSize = DpSize(RIM_LENS_SIZE.dp, RIM_LENS_SIZE.dp),
+        rimWidth = rimWidth.dp,
         specular = specular,
       )
       .background(Color.Black),

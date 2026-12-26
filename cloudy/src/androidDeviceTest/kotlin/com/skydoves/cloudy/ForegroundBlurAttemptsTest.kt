@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import androidx.test.filters.SdkSuppress
 import com.skydoves.cloudy.internal.Effect
 import com.skydoves.cloudy.internal.EffectElement
+import com.skydoves.cloudy.internal.EffectFactory
 import com.skydoves.cloudy.internal.EffectNode
 import com.skydoves.cloudy.internal.LegacyForegroundBlurrer
 import com.skydoves.cloudy.internal.PostProcess
@@ -134,23 +135,27 @@ internal class ForegroundBlurAttemptsTest {
         }
       }
 
+      override fun onContentDrawn() = blurrer.onContentDrawn()
+
       override fun currentState(node: EffectNode): CloudyState = blurrer.lastState
 
       override fun detach(node: EffectNode) = blurrer.dispose()
     }
+    val factory = object : EffectFactory {
+      override fun create() = effect
+    }
     val onStateChanged: (CloudyState) -> Unit = { states += it }
-    val probe = contentProbe(blurrer::onContentDrawn)
+    val probe = contentProbe()
     rule.setContent {
       Box(
         Modifier.size(100.dp).then(
           EffectElement(
-            effect = effect,
+            effectFactory = factory,
             sky = null,
             clock = MirageClock.Paused,
             enabled = true,
             stages = listOf(Stage.PlatformFilter(radius.pxToDp(), CloudyProgressive.None)),
             postProcess = PostProcess(RectangleShape, Color.Transparent, null),
-            effectKey = Unit,
             onStateChanged = onStateChanged,
           ),
         ).then(probe),

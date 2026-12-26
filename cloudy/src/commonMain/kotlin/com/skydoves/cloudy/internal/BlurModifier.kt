@@ -33,24 +33,22 @@ internal fun requireBlurRadius(radius: Dp) = require(radius.value >= 0f && radiu
   "Blur radius must be finite and non-negative, but was $radius"
 }
 
-/** Applies the platform blur [effect] to the content, or to the region of [sky] behind it if there is one. */
+/** Applies the platform blur of [effectFactory] to the content, or to the region of [sky] behind it if there is one. */
 internal fun Modifier.blurEffect(
-  effect: Effect,
+  effectFactory: EffectFactory,
   radius: Dp,
   onStateChanged: (CloudyState) -> Unit,
   sky: Sky? = null,
   progressive: CloudyProgressive = CloudyProgressive.None,
   postProcess: PostProcess = PostProcess(RectangleShape, Color.Transparent, light = null),
-  effectKey: Any = Unit,
 ): Modifier = this.then(
   EffectElement(
-    effect = effect,
+    effectFactory = effectFactory,
     sky = sky,
     clock = MirageClock.Paused,
     enabled = true,
     stages = listOf(Stage.PlatformFilter(radius, progressive)),
     postProcess = postProcess,
-    effectKey = effectKey,
     onStateChanged = onStateChanged,
   ),
 )
