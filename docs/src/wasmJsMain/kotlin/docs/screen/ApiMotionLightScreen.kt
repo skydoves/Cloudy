@@ -257,8 +257,10 @@ fun ApiMotionLightScreen() {
 
     Callout(
       text =
-      "The motion highlight needs the shader path: Android API 33+. On API < 33 the Liquid " +
-        "Glass fallback has no shader, so the light source is a no-op.",
+      "The Liquid Glass highlight needs the shader path: Android API 33+. The API < 33 fallback " +
+        "ignores the light source. Modifier.cloudy(sky = ...) still draws its highlight over a " +
+        "blurred backdrop there, but the gyro source stays at its base direction. On Android API " +
+        "23-30 that needs cpuBlurEnabled = true, because the default scrim draws no highlight.",
       type = CalloutType.WARNING,
     )
 
@@ -275,6 +277,7 @@ fun ApiMotionLightScreen() {
     Text(
       text = """
         • rememberGyroLightSource reads device motion; sensorless devices, Desktop, and Web keep a static light.
+        • Tilting moves the gyro light from base toward the side of the screen that points up, in portrait and landscape. A flat device stays at base.
         • rememberTransformLightSource has no sensor and is deterministic on every target.
         • In lists, hoist the source once above the list so a single sensor listener is shared.
       """.trimIndent(),

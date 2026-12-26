@@ -93,6 +93,17 @@ fun ApiMirageScreen() {
         fun Modifier.mirage(
           clock: MirageClock = MirageClock.Auto,
           enabled: Boolean = true,
+          fallback: MirageFallback = MirageFallback.None,
+          pipeline: MirageScope.() -> Unit,
+        ): Modifier
+
+        // Applies the pipeline to the backdrop captured by Modifier.sky(sky) instead. The node's own
+        // content is drawn on top.
+        @ExperimentalMirage
+        fun Modifier.mirage(
+          sky: Sky,
+          clock: MirageClock = MirageClock.Auto,
+          enabled: Boolean = true,
           pipeline: MirageScope.() -> Unit,
         ): Modifier
 
@@ -125,7 +136,8 @@ fun ApiMirageScreen() {
     Text(
       text = "Declare one filter stage with a preset. Lens-shaped presets (Specular, the " +
         "thin-film family, Foil) read a shared lens framing: lensCenter defaults to the " +
-        "content origin (Offset.Zero), so seed it with the pane center for a centered lens. " +
+        "node center and lensSize to the node size, so a preset with no uniforms block covers " +
+        "the whole node. Set them for a smaller or pointer-tracked lens. " +
         "The uniforms block runs per draw, so reading snapshot state inside it invalidates only " +
         "the draw — never a recomposition.",
       style = DocsTheme.typography.body,
@@ -139,19 +151,14 @@ fun ApiMirageScreen() {
         @OptIn(ExperimentalMirage::class)
         @Composable
         fun SpecularPoster(image: Painter) {
-          var center by remember { mutableStateOf(Offset.Zero) }
-
           Box(
-            modifier = Modifier
-              // Seed the lens center from the pane size (defaults to the content origin otherwise).
-              .onSizeChanged { center = Offset(it.width / 2f, it.height / 2f) }
-              .mirage {
-                filter(MirageShaders.Specular) {
-                  lensCenter(center)
-                  lensSize(Size(350f, 350f))
-                  cornerRadius(50f)
-                }
-              },
+            modifier = Modifier.mirage {
+              filter(MirageShaders.Specular) {
+                // lensCenter is left unset, so the lens stays centered.
+                lensSize(Size(350f, 350f))
+                cornerRadius(50f)
+              }
+            },
           ) {
             Image(painter = image, contentDescription = null)
           }
@@ -177,8 +184,8 @@ fun ApiMirageScreen() {
     Callout(
       text = "The five thin-film looks (Chromatic, OilSlick, SoapBubble, MetallicFoil, Pearl) " +
         "are one GPU program at different uniform defaults, so switching between them never " +
-        "recompiles. Applying a lens-shaped preset with no uniforms block reproduces the " +
-        "built-in liquid-glass framing.",
+        "recompiles. Applying a lens-shaped preset with no uniforms block frames the " +
+        "whole node.",
       type = CalloutType.INFO,
     )
 
@@ -251,11 +258,42 @@ fun ApiMirageScreen() {
 
           Box(
             modifier = Modifier.mirage {
-              // Refract the content, then composite the foil sparkle over it (Screen blend).
+              // Tint the content, then composite the foil sparkle over it (Screen blend).
               filter(MirageShaders.OilSlick) { framing() }
               overlay(MirageShaders.Foil, blendMode = BlendMode.Screen) { framing() }
             },
           ) { /* ... */ }
+        }
+      """,
+    )
+
+    Spacer(modifier = Modifier.height(32.dp))
+
+    // Fallback
+    Text(
+      text = "Fallback",
+      style = DocsTheme.typography.h2,
+      color = DocsTheme.colors.onBackground,
+    )
+
+    Spacer(modifier = Modifier.height(12.dp))
+
+    Text(
+      text = "When no stage can render on the device, the content passes through unchanged. Pass " +
+        "MirageFallback.Content to apply another modifier in place of the pipeline. It is " +
+        "ignored if any stage renders. The sky overload has no fallback parameter.",
+      style = DocsTheme.typography.body,
+      color = DocsTheme.colors.onSurfaceVariant,
+    )
+
+    Spacer(modifier = Modifier.height(12.dp))
+
+    CodeBlock(
+      code = """
+        Modifier.mirage(
+          fallback = MirageFallback.Content(Modifier.background(Color.White.copy(alpha = 0.2f))),
+        ) {
+          filter(MirageShaders.Chromatic)
         }
       """,
     )
@@ -364,7 +402,9 @@ fun ApiMirageScreen() {
 
     Text(
       text = """
-        • The shader path needs Android API 33+; Skia targets (iOS, macOS, Desktop, Web) run the full effect.
+        • Android API 33+ and Skia targets (iOS, macOS, Desktop, Web) run the full effect.
+        • Android API 29-32 renders one filter, on the sky overload only. It skips overlays, raw shaders, and shaders that read mirageTime or a texture other than the content.
+        • Android API 23-28 renders Duotone only.
         • The pipeline block runs once (its stage list is the node's equality key); each stage's uniforms block runs per draw.
         • Compiled programs are cached process-wide by shader source, so reusing a shader or toggling enabled never recompiles.
         • Preset defaults live in the uniforms, not as shader constants, so every value is animatable and changing one never recompiles.
