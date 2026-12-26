@@ -242,6 +242,7 @@ internal class TiltLightProvider(
   private val tiltGain: Float,
   hz: Int,
   private val mainHandler: Handler,
+  private val nowNs: () -> Long = System::nanoTime,
   private val onLight: (Offset) -> Unit,
 ) : SensorEventListener {
 
@@ -312,7 +313,7 @@ internal class TiltLightProvider(
       else -> return
     }
 
-    val light = smoother.next(raw, System.nanoTime()) ?: return
+    val light = smoother.next(raw, nowNs()) ?: return
     val g = generation // the post drops itself if start()/stop() bumped it before it ran
     mainHandler.post { if (alive && started && g == generation) onLight(light) }
   }

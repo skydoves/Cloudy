@@ -226,7 +226,7 @@ fun ApiMotionLightScreen() {
           Box(
             modifier = Modifier.cloudy(
               sky = sky,
-              radius = 20,
+              radius = 8.dp,
               light = light,
             ),
           ) { /* ... */ }

@@ -30,7 +30,9 @@ import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import com.skydoves.cloudy.cloudy
 import com.skydoves.cloudy.mirage
 import demo.shader.DepthPlate
@@ -94,12 +96,16 @@ fun Downsampled(
   }
 }
 
+/** The scenes size their art in pixels of the window, so their blurs must not follow the density. */
+@Composable
+fun Int.pxToDp(): Dp = with(LocalDensity.current) { this@pxToDp.toDp() }
+
 /** Particles with bloom: a sharp pass over a widened copy blurred by `Modifier.cloudy`. */
 @Composable
 fun GlowingParticles(particles: Particles, bloomRadius: Int = 18) {
   Box(Modifier.fillMaxSize().graphicsLayer { blendMode = BlendMode.Plus }) {
     Downsampled({ BLOOM_FACTOR.toFloat() }) {
-      Canvas(Modifier.cloudy(radius = bloomRadius / BLOOM_FACTOR)) {
+      Canvas(Modifier.cloudy(radius = (bloomRadius / BLOOM_FACTOR).pxToDp())) {
         scale(1f / BLOOM_FACTOR, Offset.Zero) { particles.draw(this, glow = 4f, opacity = 0.55f) }
       }
     }

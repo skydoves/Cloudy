@@ -76,7 +76,7 @@ internal class LiveBackdropTest {
     sky = rememberSky()
     Box(Modifier.testTag("root").size(240.dp).sky(sky), Alignment.Center) {
       Backdrop()
-      Box(card.size(120.dp, 80.dp).cloudy(sky = sky, radius = 20))
+      Box(card.size(120.dp, 80.dp).cloudy(sky = sky, radius = 20.pxToDp()))
     }
   }
 
@@ -119,7 +119,12 @@ internal class LiveBackdropTest {
       sky = rememberSky()
       Box(Modifier.testTag("root").size(240.dp).sky(sky), Alignment.Center) {
         Backdrop()
-        Box(Modifier.size(120.dp, 80.dp).cloudy(sky = sky, radius = 20, shape = shape).clip(shape))
+        Box(
+          Modifier.size(
+            120.dp,
+            80.dp,
+          ).cloudy(sky = sky, radius = 20.pxToDp(), shape = shape).clip(shape),
+        )
       }
     }
     capture()
@@ -144,7 +149,7 @@ internal class LiveBackdropTest {
         Box(
           Modifier.clip(
             RoundedCornerShape(16.dp),
-          ).size(120.dp, 80.dp).cloudy(sky = sky, radius = 20),
+          ).size(120.dp, 80.dp).cloudy(sky = sky, radius = 20.pxToDp()),
         )
       }
     }
@@ -177,7 +182,7 @@ internal class LiveBackdropTest {
         Box(
           Modifier.clip(
             RoundedCornerShape(16.dp),
-          ).size(120.dp, 80.dp).cloudy(sky = sky, radius = 20),
+          ).size(120.dp, 80.dp).cloudy(sky = sky, radius = 20.pxToDp()),
         )
       }
     }
@@ -195,7 +200,7 @@ internal class LiveBackdropTest {
 
     @Composable
     fun BoxScope.card(target: Sky, align: Alignment) =
-      Box(Modifier.align(align).size(100.dp, 60.dp).cloudy(sky = target, radius = 20))
+      Box(Modifier.align(align).size(100.dp, 60.dp).cloudy(sky = target, radius = 20.pxToDp()))
     rule.setContent {
       sky = rememberSky()
       inner = rememberSky()
@@ -224,7 +229,7 @@ internal class LiveBackdropTest {
       Box(Modifier.testTag("root").size(240.dp).background(Color.White)) {
         Box(Modifier.fillMaxSize().sky(sky)) { Backdrop() }
         if (shown > 0) {
-          Popup { Box(Modifier.size(120.dp, 80.dp).cloudy(sky = sky, radius = 20)) }
+          Popup { Box(Modifier.size(120.dp, 80.dp).cloudy(sky = sky, radius = 20.pxToDp())) }
         }
       }
     }

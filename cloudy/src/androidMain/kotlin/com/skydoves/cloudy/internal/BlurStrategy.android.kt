@@ -71,7 +71,7 @@ internal class BlurStrategy(private val cpuBlurEnabled: Boolean, private val tin
   override fun ContentDrawScope.draw(node: EffectNode, recordSource: DrawScope.() -> Unit) {
     val stage = stageOf(node) ?: return
     val sky = node.sky
-    if (sky != null && stage.radius <= 0) {
+    if (sky != null && node.radiusPx(stage) <= 0) {
       // No blur to stand in for, so every tier draws the plain backdrop. Drop the CPU result: it would
       // flash back as stale content when the radius grows again.
       legacyBackdrop.dispose()
@@ -104,14 +104,14 @@ internal class BlurStrategy(private val cpuBlurEnabled: Boolean, private val tin
       return
     }
 
-    if (stage.radius <= 0) {
+    if (node.radiusPx(stage) <= 0) {
       recordSource()
       lastState = CloudyState.Success.Applied
       return
     }
 
     // createBlurEffect takes a radius in pixels (HWUI converts to sigma internally).
-    val blurRadius = stage.radius.toFloat()
+    val blurRadius = node.radiusPx(stage).toFloat()
     val context = node.graphicsContext()
     val layer = blurLayer ?: context.createGraphicsLayer().also { blurLayer = it }
 
@@ -146,7 +146,7 @@ internal class BlurStrategy(private val cpuBlurEnabled: Boolean, private val tin
       lastState = CloudyState.Error(RuntimeException("Background layer not available"))
       return
     }
-    with(backdropClear) { draw(node, sky, layer, stage.radius, stage.progressive) }
+    with(backdropClear) { draw(node, sky, layer, node.radiusPx(stage), stage.progressive) }
     lastState = backdropClear.lastState
   }
 
@@ -158,7 +158,7 @@ internal class BlurStrategy(private val cpuBlurEnabled: Boolean, private val tin
     val sky = node.sky
     lastState = if (sky == null) {
       // Foreground content-source CPU blur: the blurrer self-captures the node's own content.
-      with(legacyForeground) { draw(node, stage.radius, recordSource) }
+      with(legacyForeground) { draw(node, node.radiusPx(stage), recordSource) }
       legacyForeground.lastState
     } else {
       val layer = sky.backgroundLayer
@@ -167,7 +167,7 @@ internal class BlurStrategy(private val cpuBlurEnabled: Boolean, private val tin
         // a defensive echo of the old node's Error state.
         CloudyState.Error(RuntimeException("Background layer not available"))
       } else {
-        with(legacyBackdrop) { draw(node, sky, layer, stage.radius, stage.progressive) }
+        with(legacyBackdrop) { draw(node, sky, layer, node.radiusPx(stage), stage.progressive) }
         legacyBackdrop.lastState
       }
     }
@@ -178,7 +178,7 @@ internal class BlurStrategy(private val cpuBlurEnabled: Boolean, private val tin
 
   override fun shouldDrawContentBehind(node: EffectNode): Boolean =
     BlurTier.resolve(Build.VERSION.SDK_INT >= Build.VERSION_CODES.S, cpuBlurEnabled) ==
-      BlurTier.Scrim && (stageOf(node)?.radius ?: 0) > 0
+      BlurTier.Scrim && (stageOf(node)?.let(node::radiusPx) ?: 0) > 0
 
   override fun ContentDrawScope.drawScrim(node: EffectNode, recordSource: DrawScope.() -> Unit) {
     // The Scrim tier is backdrop-only. The scrim carries the tint (or the default scrim when transparent).

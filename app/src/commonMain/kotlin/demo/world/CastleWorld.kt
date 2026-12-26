@@ -187,7 +187,7 @@ fun CastleWorld(art: WorldArt, stage: Stage, publish: (Recipe) -> Unit) {
               bursts(show.bursts)
             }
           }
-          Canvas(Modifier.cloudy(radius = 18))
+          Canvas(Modifier.cloudy(radius = 7.dp))
         """.trimIndent(),
         dials = listOf(
           Dial("Firework light", { glow }) { glow = it },

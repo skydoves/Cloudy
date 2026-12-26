@@ -32,6 +32,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
@@ -97,7 +98,7 @@ internal fun ScreenshotSurface(
  * Used by the smoke, passthrough, and state suites (state passes `enabled`); keeping it here avoids
  * three byte-for-byte copies and guarantees the goldens across suites describe the same shape.
  *
- * @param radius blur radius passed to `Modifier.cloudy`.
+ * @param radius blur radius in pixels, which the goldens were recorded with.
  * @param enabled whether the blur is enabled (`false` returns the receiver unchanged -> sharp).
  */
 @Composable
@@ -105,7 +106,7 @@ internal fun BlurSquareFixture(radius: Int, enabled: Boolean = true) {
   Box(
     modifier = Modifier
       .size(80.dp)
-      .cloudy(radius = radius, enabled = enabled)
+      .cloudy(radius = with(LocalDensity.current) { radius.toDp() }, enabled = enabled)
       .background(Color.White),
   )
 }

@@ -154,7 +154,7 @@ internal class MirageBandScreenshotTest {
     // cpuBlurEnabled = true so API < 31 runs the real legacy CPU blur (not the scrim fallback); on
     // 31+ RenderEffect is used and this flag is a no-op, so every band captures an actual blur.
     is CardEffect.Blur ->
-      Modifier.cloudy(sky = sky, radius = effect.radius, cpuBlurEnabled = true)
+      Modifier.cloudy(sky = sky, radius = effect.radius.pxToDp(), cpuBlurEnabled = true)
   }
 
   /**

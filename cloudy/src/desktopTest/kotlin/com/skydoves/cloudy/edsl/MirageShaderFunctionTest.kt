@@ -27,6 +27,7 @@ import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
+import io.kotest.matchers.string.shouldNotContain
 import org.jetbrains.skia.RuntimeEffect
 import org.jetbrains.skia.RuntimeShaderBuilder
 import org.jetbrains.skia.Shader
@@ -141,6 +142,100 @@ internal class MirageShaderFunctionTest :
       )
       Regex("float wave\\(").findAll(source).count() shouldBe 1
       RuntimeEffect.makeForShader(source).close()
+    }
+
+    test("a re-declared helper may call one whose name starts like a generated local") {
+      fun wave(v: Float1): Float1 {
+        val wave by shaderFunction(Float1Type, Float1Type) { p ->
+          @Suppress("ktlint:standard:backing-property-naming")
+          val _v0x by shaderFunction(Float1Type, Float1Type) { q -> q * 2f }
+          val x by local(p)
+          _v0x(x)
+        }
+        return wave(v)
+      }
+      val source = compiled(
+        MirageShader.generate("prefixed", ::EmptyUniforms) { xy -> gray(wave(xy.x) + wave(xy.y)) },
+      )
+      Regex("float wave\\(").findAll(source).count() shouldBe 1
+      RuntimeEffect.makeForShader(source).close()
+    }
+
+    test("a helper whose body threw can be traced again") {
+      var attempts = 0
+      val source = compiled(
+        MirageShader.generate("retried", ::EmptyUniforms) { xy ->
+          val flaky by shaderFunction(Float1Type, Float1Type) { p ->
+            val x by local(p)
+            check(attempts++ > 0) { "first attempt" }
+            x
+          }
+          gray(runCatching { flaky(xy.x) }.getOrElse { flaky(xy.x) })
+        },
+      )
+      attempts shouldBe 2
+      source.substringAfter("half4 main") shouldNotContain "_v0"
+      RuntimeEffect.makeForShader(source).close()
+    }
+
+    test("a helper whose body threw leaves none of its callees behind") {
+      val source = compiled(
+        MirageShader.generate("rolledBack", ::EmptyUniforms) { xy ->
+          val broken by shaderFunction(Float2Type, Float1Type) { p ->
+            val callee = ringA(p)
+            check(false) { "after the callee was registered" }
+            callee
+          }
+          gray(runCatching { broken(xy) }.getOrElse { ringB(xy) })
+        },
+      )
+      source shouldContain "9.0"
+      Regex("float ring\\(").findAll(source).count() shouldBe 1
+      RuntimeEffect.makeForShader(source).close()
+    }
+
+    test("an arm that throws leaves no helper behind, not even from the arms before it") {
+      fun fail(v: Float1): Float1 = v.also { check(false) { "after a helper was registered" } }
+      val failing = mapOf<String, (Float2) -> Float1>(
+        "When" to { xy ->
+          When {
+            (xy.x greaterThan 1f) then { ringA(xy) }
+            otherwise { fail(ringA(xy)) }
+          }
+        },
+        "Else" to { xy -> branch(xy.x greaterThan 1f) { ringA(xy) } Else { fail(xy.x) } },
+        "If" to { xy -> xy.x.also { If(xy.x greaterThan 1f) { fail(ringA(xy)) } } },
+      )
+      failing.forEach { (name, body) ->
+        val source = compiled(
+          MirageShader.generate("arm$name", ::EmptyUniforms) { xy ->
+            gray(runCatching { body(xy) }.getOrElse { ringB(xy) })
+          },
+        )
+        source shouldContain "9.0"
+        Regex("float ring\\(").findAll(source).count() shouldBe 1
+        RuntimeEffect.makeForShader(source).close()
+      }
+    }
+
+    test("a declaration first seen in a failed helper is checked again") {
+      var offset = 0.5f
+      val source = runCatching {
+        compiled(
+          MirageShader.generate("recheck", ::EmptyUniforms) { xy ->
+            val first = ringA(xy)
+            val ring by shaderFunction(Float2Type, Float1Type) { p -> length(p) - offset }
+            val broken by shaderFunction(Float2Type, Float1Type) { p ->
+              ring(p).also { check(false) { "after the declaration was accepted" } }
+            }
+            runCatching { broken(xy) }
+            offset = 9f
+            gray(first + ring(xy))
+          },
+        )
+      }
+      (source.exceptionOrNull() as? MirageDiagnosticException)?.code shouldBe
+        MirageDiagnosticCode.RESERVED_IDENTIFIER
     }
 
     test("a helper named after a uniform fails with RESERVED_IDENTIFIER") {

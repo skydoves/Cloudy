@@ -20,16 +20,23 @@ package com.skydoves.cloudy.internal
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.isFinite
 import com.skydoves.cloudy.CloudyProgressive
 import com.skydoves.cloudy.CloudyState
 import com.skydoves.cloudy.ExperimentalMirage
 import com.skydoves.cloudy.MirageClock
 import com.skydoves.cloudy.Sky
 
+/** Also rejects [Dp.Unspecified], which is NaN. */
+internal fun requireBlurRadius(radius: Dp) = require(radius.value >= 0f && radius.isFinite) {
+  "Blur radius must be finite and non-negative, but was $radius"
+}
+
 /** Applies the platform blur [effect] to the content, or to the region of [sky] behind it if there is one. */
 internal fun Modifier.blurEffect(
   effect: Effect,
-  radius: Int,
+  radius: Dp,
   onStateChanged: (CloudyState) -> Unit,
   sky: Sky? = null,
   progressive: CloudyProgressive = CloudyProgressive.None,

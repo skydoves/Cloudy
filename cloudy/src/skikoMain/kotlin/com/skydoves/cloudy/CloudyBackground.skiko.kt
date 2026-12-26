@@ -15,17 +15,18 @@
  */
 package com.skydoves.cloudy
 
-import androidx.annotation.IntRange
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.unit.Dp
 import com.skydoves.cloudy.internal.BlurStrategy
 import com.skydoves.cloudy.internal.EffectElement
 import com.skydoves.cloudy.internal.PostProcess
 import com.skydoves.cloudy.internal.SkyModifierElement
 import com.skydoves.cloudy.internal.blurEffect
+import com.skydoves.cloudy.internal.requireBlurRadius
 
 /**
  * Skiko implementation of [Modifier.sky].
@@ -45,7 +46,7 @@ public actual fun Modifier.sky(sky: Sky): Modifier = this.then(SkyModifierElemen
 @Composable
 public actual fun Modifier.cloudy(
   sky: Sky,
-  @IntRange(from = 0) radius: Int,
+  radius: Dp,
   progressive: CloudyProgressive,
   tint: Color,
   light: LiquidGlassLight?,
@@ -54,7 +55,7 @@ public actual fun Modifier.cloudy(
   shape: Shape,
   onStateChanged: (CloudyState) -> Unit,
 ): Modifier {
-  require(radius >= 0) { "Blur radius must be non-negative, but was $radius" }
+  requireBlurRadius(radius)
 
   if (!enabled) {
     return this

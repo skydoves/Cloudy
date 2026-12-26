@@ -136,7 +136,7 @@ fun ApiSkyScreen() {
         @Composable
         fun Modifier.cloudy(
           sky: Sky,
-          radius: Int = CloudyDefaults.BACKGROUND_RADIUS,
+          radius: Dp = CloudyDefaults.BackgroundBlurRadius,
           progressive: CloudyProgressive = CloudyProgressive.None,
           tint: Color = Color.Transparent,
           light: LiquidGlassLight? = null,
@@ -188,7 +188,7 @@ fun ApiSkyScreen() {
           Card(
             modifier = Modifier
               .align(Alignment.Center)
-              .cloudy(sky = sky, radius = 20)
+              .cloudy(sky = sky, radius = 8.dp)
           ) {
             Text("Glass Card")
           }
@@ -201,7 +201,7 @@ fun ApiSkyScreen() {
               .height(100.dp)
               .cloudy(
                 sky = sky,
-                radius = 25,
+                radius = 10.dp,
                 progressive = CloudyProgressive.BottomToTop(),
                 tint = Color.White.copy(alpha = 0.1f),
               )
@@ -241,7 +241,7 @@ fun ApiSkyScreen() {
             onSuccess = { sky.invalidate() } // Invalidate blur cache when image loads
           )
 
-          Card(modifier = Modifier.cloudy(sky = sky, radius = 20)) {
+          Card(modifier = Modifier.cloudy(sky = sky, radius = 8.dp)) {
             Text("Glass Card")
           }
         }
@@ -327,7 +327,7 @@ private fun BackgroundBlurParameterTable() {
     }
 
     ParamRow("sky", "required", "Sky state holder from rememberSky()")
-    ParamRow("radius", "20", "Blur radius in pixels. CPU blur on Android 30- caps it at 100")
+    ParamRow("radius", "8.dp", "Blur radius. CPU blur on Android 30- caps it at 100 pixels")
     ParamRow("progressive", "None", "Progressive blur configuration. Ignored by the scrim fallback")
     ParamRow("tint", "Transparent", "Color over the blurred background, or the scrim color")
     ParamRow(

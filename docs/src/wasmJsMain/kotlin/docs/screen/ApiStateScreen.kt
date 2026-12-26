@@ -155,7 +155,7 @@ fun ApiStateScreen() {
 
         Box(
           modifier = Modifier.cloudy(
-            radius = 15,
+            radius = 6.dp,
             onStateChanged = { blurState = it }
           )
         ) {
@@ -213,8 +213,11 @@ fun ApiStateScreen() {
     CodeBlock(
       code = """
         object CloudyDefaults {
-          // Default blur radius for background blur
-          const val BACKGROUND_RADIUS: Int = 20
+          // Default radius of the blur of a composable's own content
+          val ContentBlurRadius: Dp = 4.dp
+
+          // Default radius of the background blur
+          val BackgroundBlurRadius: Dp = 8.dp
 
           // Default end position for progressive blur fade
           const val PROGRESSIVE_FADE_END: Float = 0.5f

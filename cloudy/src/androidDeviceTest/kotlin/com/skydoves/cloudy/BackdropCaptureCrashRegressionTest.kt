@@ -97,7 +97,7 @@ internal class BackdropCaptureCrashRegressionTest {
           .size(width = 120.dp, height = 80.dp)
           .clip(RoundedCornerShape(16.dp))
           .testTag(CARD_TAG)
-          .cloudy(sky = sky, radius = radiusState, tint = tintState),
+          .cloudy(sky = sky, radius = radiusState.pxToDp(), tint = tintState),
       )
     }
   }
