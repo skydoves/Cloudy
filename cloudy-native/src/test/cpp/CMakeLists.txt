@@ -2,7 +2,7 @@
 #   cmake -B build -S cloudy-native/src/test/cpp -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++
 #   cmake --build build
 #   build/blur-bounds
-cmake_minimum_required(VERSION 3.10.2)
+cmake_minimum_required(VERSION 3.12)
 
 project(BlurBounds CXX ASM)
 
