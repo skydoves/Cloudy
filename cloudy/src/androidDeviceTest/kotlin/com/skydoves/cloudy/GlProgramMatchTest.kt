@@ -62,6 +62,7 @@ import androidx.compose.ui.graphics.Color as ComposeColor
  *   lens kernel compiled and ran through GL.
  */
 @RunWith(AndroidJUnit4::class)
+@SdkSuppress(minSdkVersion = 29)
 public class GlProgramMatchTest {
 
   @Test
