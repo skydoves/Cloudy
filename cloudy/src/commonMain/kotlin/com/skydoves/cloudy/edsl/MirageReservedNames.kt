@@ -86,7 +86,7 @@ internal object MirageReservedNames {
   )
 
   /** Trace locals (`_v0`), hoisted locals (`_t0`), the loop counter, and GLSL's own `gl_` prefix. */
-  private val GENERATED_NAME = Regex("_[vt][0-9]+|_i|gl_.*")
+  private val GENERATED_NAME = Regex("_[vt][0-9]+|_i[0-9]*|gl_.*")
 
   /** The GLSL/SkSL keywords a helper name must not collide with. */
   val GLSL_KEYWORDS: Set<String> = setOf(

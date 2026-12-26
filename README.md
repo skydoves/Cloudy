@@ -651,7 +651,16 @@ Use `val … by shaderFunction(…)` for a function that the shader calls in mor
 val ring by shaderFunction(Float2, Float1, Float1) { p, radius -> abs(length(p) - radius) }
 ```
 
-The body cannot use a Kotlin `if` on a shader value, because the value is known only when the shader runs. Use `select`, `If` or `When` for that. For the same reason, compare with `equalTo` instead of `==`, and use a uniform itself instead of its `value`. The library throws a `MirageShaderException` for both mistakes, except that `==` goes unnoticed after the body has put shader values in a set or a map.
+The body cannot use a Kotlin `if` on a shader value, because the value is known only when the shader runs. Use one of these:
+
+| To | Write |
+| --- | --- |
+| Choose between two values | `select(xy.x lessThan 10f, a, b)`, or `branch(…) { a } Else { b }` when a value is expensive |
+| Choose between more values | `When { … then { a }; otherwise { b } }` |
+| Run statements only for some pixels | `If(…) { … } Else { … }`, which change variables declared with `var c by local(…)` |
+| Repeat statements | `loop(count, maxIterations) { i -> … }`. The index also reads an array uniform: `weights[i]` |
+
+For the same reason, compare with `equalTo` instead of `==`, and use a uniform itself instead of its `value`. The library throws a `MirageShaderException` for both mistakes, except that `==` goes unnoticed after the body has put shader values in a set or a map.
 
 ### Shader source text
 

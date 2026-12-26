@@ -50,10 +50,13 @@ public enum class MirageDiagnosticCode {
   /** The block of an [If] or a [loop] neither writes to a [local] from outside nor has a [guard]. */
   EMPTY_BLOCK,
 
+  /** An `Else` does not directly follow the [If] that it belongs to. */
+  MISPLACED_ELSE,
+
   /** A number written into the shader is NaN or infinite. */
   NON_FINITE_LITERAL,
 
-  /** A [loop] or an [unroll] has a number of iterations that a shader cannot run. */
+  /** A [loop] or an [unroll] has a number of iterations that a shader, or an array it reads, does not allow. */
   INVALID_LOOP_BOUND,
 
   /** A shader body reads or sets the `value` of a uniform, which it would keep as a constant. */

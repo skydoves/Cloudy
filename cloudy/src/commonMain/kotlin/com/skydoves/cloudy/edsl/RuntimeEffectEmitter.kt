@@ -106,6 +106,7 @@ private class ScopeNames(
       when (node) {
         is UniformRef -> read(uniformNames[node.slot])
         is UniformIndexRef -> read(uniformNames[node.slot])
+        is UniformLoopIndexRef -> read(uniformNames[node.slot])
         is StandardUniform -> globals += node.name
         is SampleContent -> globals += "content"
         else -> Unit
@@ -126,7 +127,7 @@ private class ScopeNames(
 
           is LoopStatement -> {
             declared += statement.indexName
-            declared += "_i"
+            declared += loopCounter(statement.indexName)
             declare(statement.body)
           }
 
@@ -205,6 +206,8 @@ internal fun children(node: Expression): List<Expression> = when (node) {
 
   is Swizzle -> listOf(node.base)
 
+  is UniformLoopIndexRef -> listOf(node.index)
+
   is SampleContent -> listOf(node.coord)
 
   is SampleTexture -> listOf(node.texture, node.coord)
@@ -230,6 +233,8 @@ internal fun withChildren(node: Expression, transform: (Expression) -> Expressio
 
     is Swizzle -> node.copy(base = transform(node.base))
 
+    is UniformLoopIndexRef -> node.copy(index = transform(node.index))
+
     is SampleContent -> node.copy(coord = transform(node.coord))
 
     is SampleTexture -> node.copy(texture = transform(node.texture), coord = transform(node.coord))
@@ -254,7 +259,8 @@ private fun HelperFunction.shared(): HelperFunction {
   return HelperFunction(name, params, returnType, statements, result)
 }
 
-private val TRACE_LOCAL = Regex("\\b_v[0-9]+\\b")
+/** A local, or the counter of a loop, which has the number of the loop's index. */
+private val TRACE_LOCAL = Regex("\\b_([vi])([0-9]+)\\b")
 
 /** Names a uniform by its slot, for source that is compared and never compiled. */
 private object SlotNames : AbstractList<String>() {
@@ -267,7 +273,8 @@ private object SlotNames : AbstractList<String>() {
 internal fun HelperFunction.shape(): String {
   val locals = mutableMapOf<String, String>()
   return emitHelpers(listOf(shared()), SlotNames).replace(TRACE_LOCAL) { match ->
-    locals.getOrPut(match.value) { "_v${locals.size}" }
+    val (kind, number) = match.destructured
+    "_$kind" + locals.getOrPut(number) { "${locals.size}" }
   }
 }
 
@@ -323,8 +330,9 @@ private fun emitStatement(node: Statement, uniformNames: List<String>, indent: S
     is LoopStatement -> {
       val innerIndent = "$indent    "
       val body = node.body.joinToString("") { emitStatement(it, uniformNames, innerIndent) }
-      "$indent" + "for (int _i = 0; _i < ${node.maxIterations}; _i++) {\n" +
-        "$innerIndent" + "float ${node.indexName} = float(_i);\n" +
+      val counter = loopCounter(node.indexName)
+      "$indent" + "for (int $counter = 0; $counter < ${node.maxIterations}; $counter++) {\n" +
+        "$innerIndent" + "float ${node.indexName} = float($counter);\n" +
         "$innerIndent" + "if (${node.indexName} >= ${emit(node.count, uniformNames)}) break;\n" +
         body + "$indent}\n"
     }
@@ -338,6 +346,9 @@ private fun emit(node: Expression, uniformNames: List<String>): String = when (n
   is UniformRef -> uniformNames[node.slot]
 
   is UniformIndexRef -> "${uniformNames[node.slot]}[${node.index}]"
+
+  is UniformLoopIndexRef ->
+    "${uniformNames[node.slot]}[${loopCounter((node.index as VarRef).name)}]"
 
   is StandardUniform -> node.name
 

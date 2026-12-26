@@ -34,6 +34,10 @@ import com.skydoves.cloudy.ExperimentalMirage
  * `branch(...) { ... }` alone is a [BranchBuilder], **not** the value type — you cannot use it as a value
  * until you close it with [Else]. That is what makes the else mandatory: a branch with no else has no
  * defined value on the false path.
+ *
+ * When every arm is a uniform or the index of a [loop], name the type of the value, as in
+ * `branch<Float1>(condition) { gain } Else { otherGain }`. Kotlin takes the class of the uniform otherwise, and
+ * the cast to it fails. A [When] needs its type for the same reason.
  */
 @ExperimentalMirage
 public fun <T : ShaderValue> branch(condition: Bool, ifTrue: () -> T): BranchBuilder<T> =
@@ -41,7 +45,7 @@ public fun <T : ShaderValue> branch(condition: Bool, ifTrue: () -> T): BranchBui
 
 /** The half-open [branch]; only [Else] turns it into the arms' value type. */
 @ExperimentalMirage
-public class BranchBuilder<T : ShaderValue> internal constructor(
+public class BranchBuilder<out T : ShaderValue> internal constructor(
   internal val condition: Expression,
   internal val ifTrue: () -> T,
 )
