@@ -146,8 +146,27 @@ internal fun bindUniformsInto(
 
       is UniformColor -> sink.color(name, handle.value)
 
-      is UniformTexture -> sink.texture(name, handle.value, handle.tileMode)
+      // The program is shared and keeps its last child, so an unset texture has to replace it.
+      is UniformTexture -> sink.texture(name, handle.value ?: unsetTexture, handle.tileMode)
     }
+  }
+}
+
+/** Reads as transparent black, like a child that was never bound. */
+private val unsetTexture: ImageBitmap by lazy { ImageBitmap(1, 1) }
+
+/** The current value of every handle on [uniforms], in slot order, detached from later writes. */
+internal fun uniformValues(uniforms: ShaderUniforms): List<Any?> = uniforms.handles.map { handle ->
+  when (handle) {
+    is UniformFloat -> handle.value
+    is UniformOffset -> handle.value
+    is UniformSize -> handle.value
+    is UniformInt1 -> handle.value
+    is UniformVec3 -> handle.value.toList()
+    is UniformVec4 -> handle.value.toList()
+    is UniformFloatArray -> handle.value.toList()
+    is UniformColor -> handle.value
+    is UniformTexture -> handle.value to handle.tileMode
   }
 }
 
