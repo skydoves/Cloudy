@@ -77,9 +77,6 @@ internal class SkySnapshotCache(
 
     /** Whether an overlay asked for this scale since [captureRequested] last captured it. */
     var requested = false
-
-    /** The newest content version an overlay asked this scale for. */
-    var askedVersion = -1L
   }
 
   private val slots = mutableMapOf<Int, Slot>()
@@ -152,7 +149,6 @@ internal class SkySnapshotCache(
    */
   fun DrawScope.obtain(layer: GraphicsLayer, version: Long, scale: Int): Snapshot? {
     val slot = slots.getOrPut(scale) { Slot() }
-    slot.askedVersion = version
     if (!hasLayeredOverlays) return capture(slot, layer, version, scale)
     slot.requested = true
     // A failing capture must not keep the frames coming.
@@ -202,14 +198,13 @@ internal class SkySnapshotCache(
         }
         if (suspended) {
           slot.job = null
-          releaseOutdated(version, keepAsked = true)
           invalidateOverlays()
         }
       }
     }
     slot.job = job
     suspended = true
-    if (slot.job?.isActive != true) releaseOutdated(version, keepAsked = false)
+    if (slot.job?.isActive != true) releaseOutdated(version)
     return slot.snapshot
   }
 
@@ -273,18 +268,11 @@ internal class SkySnapshotCache(
     return live
   }
 
-  /**
-   * Frees captures of older content at scales no overlay asks for anymore. Besides the memory, a
-   * suspending capture would show that old content when an overlay comes back to the scale.
-   *
-   * [keepAsked] keeps a capture whose scale was asked for [version] too: a suspending one is still to
-   * be replaced, while a synchronous one that is outdated by now has failed.
-   */
-  private fun releaseOutdated(version: Long, keepAsked: Boolean) {
+  /** Frees captures of older content at scales no overlay asks for anymore. */
+  private fun releaseOutdated(version: Long) {
     for (slot in slots.values) {
       val outdated = slot.snapshot?.let { it.version < version } ?: false
-      val kept = keepAsked && slot.askedVersion >= version
-      if (outdated && !kept && slot.job?.isActive != true) slot.snapshot = null
+      if (outdated && slot.job?.isActive != true) slot.snapshot = null
     }
   }
 
