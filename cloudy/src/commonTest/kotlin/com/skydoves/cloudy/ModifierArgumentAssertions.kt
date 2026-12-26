@@ -23,6 +23,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.test.assertContains
 import kotlin.test.assertFailsWith
@@ -32,17 +34,19 @@ import kotlin.test.assertSame
 private val receiver: Modifier = Modifier.alpha(0.5f)
 
 internal fun assertCloudyRejectsNegativeRadius() {
-  assertRejects("radius") { receiver.cloudy(radius = -1) }
-  assertRejects("radius") { receiver.cloudy(sky = Sky(), radius = -1) }
+  for (radius in listOf((-1).dp, Dp.Unspecified, Dp.Infinity)) {
+    assertRejects("radius") { receiver.cloudy(radius = radius) }
+    assertRejects("radius") { receiver.cloudy(sky = Sky(), radius = radius) }
+  }
 }
 
 internal fun assertCloudyAcceptsZeroRadius() {
-  assertNotSame(receiver, compose { receiver.cloudy(radius = 0) })
+  assertNotSame(receiver, compose { receiver.cloudy(radius = 0.dp) })
 }
 
 internal fun assertDisabledCloudyReturnsReceiver() {
-  assertSame(receiver, compose { receiver.cloudy(radius = 10, enabled = false) })
-  assertSame(receiver, compose { receiver.cloudy(sky = Sky(), radius = 10, enabled = false) })
+  assertSame(receiver, compose { receiver.cloudy(radius = 10.dp, enabled = false) })
+  assertSame(receiver, compose { receiver.cloudy(sky = Sky(), radius = 10.dp, enabled = false) })
 }
 
 internal fun assertLiquidGlassRejectsInvalidArguments() {

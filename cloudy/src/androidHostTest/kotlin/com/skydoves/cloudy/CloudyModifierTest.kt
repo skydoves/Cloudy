@@ -61,7 +61,7 @@ internal class CloudyModifierTest {
       Box(
         Modifier
           .size(80.dp)
-          .cloudy(radius = 10, onStateChanged = states::add)
+          .cloudy(radius = 10.dp, onStateChanged = states::add)
           .background(Color.White),
       )
     }
@@ -88,7 +88,12 @@ internal class CloudyModifierTest {
         Box(
           Modifier
             .size(50.dp)
-            .cloudy(sky = sky, radius = 10, cpuBlurEnabled = false, onStateChanged = states::add),
+            .cloudy(
+              sky = sky,
+              radius = 10.dp,
+              cpuBlurEnabled = false,
+              onStateChanged = states::add,
+            ),
         )
       }
     }

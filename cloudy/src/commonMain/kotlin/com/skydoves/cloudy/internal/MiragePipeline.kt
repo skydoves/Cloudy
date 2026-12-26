@@ -18,6 +18,7 @@
 package com.skydoves.cloudy.internal
 
 import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.unit.Dp
 import com.skydoves.cloudy.CloudyProgressive
 import com.skydoves.cloudy.ExperimentalMirage
 import com.skydoves.cloudy.FilterShader
@@ -102,7 +103,7 @@ internal sealed class Stage {
    * (see [sameStructure]): every blur code path treats a radius change as a draw-time re-key of the
    * cached effect, so a slider animation re-keys the effect without re-warming layers.
    */
-  class PlatformFilter(val radius: Int, val progressive: CloudyProgressive) : Stage()
+  class PlatformFilter(val radius: Dp, val progressive: CloudyProgressive) : Stage()
 }
 
 /** Uses the schema the stage's own uniforms declared, so each draw binds the defaults equality compares. */

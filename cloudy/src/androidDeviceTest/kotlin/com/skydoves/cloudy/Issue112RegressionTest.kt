@@ -57,7 +57,7 @@ internal class Issue112RegressionTest {
   @Test
   fun cloudyBackdropInsideSkySubtree_reCapturesAcrossFrames_withoutCrash() {
     assertSurvivesFrames { sky ->
-      Box(modifier = Modifier.size(120.dp, 80.dp).cloudy(sky = sky, radius = 20))
+      Box(modifier = Modifier.size(120.dp, 80.dp).cloudy(sky = sky, radius = 20.pxToDp()))
     }
   }
 

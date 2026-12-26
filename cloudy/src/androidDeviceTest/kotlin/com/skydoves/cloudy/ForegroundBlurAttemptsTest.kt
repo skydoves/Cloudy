@@ -130,7 +130,7 @@ internal class ForegroundBlurAttemptsTest {
     val effect = object : Effect {
       override fun ContentDrawScope.draw(node: EffectNode, recordSource: DrawScope.() -> Unit) {
         with(blurrer) {
-          draw(node, (node.stages.single() as Stage.PlatformFilter).radius, recordSource)
+          draw(node, node.radiusPx(node.stages.single() as Stage.PlatformFilter), recordSource)
         }
       }
 
@@ -148,7 +148,7 @@ internal class ForegroundBlurAttemptsTest {
             sky = null,
             clock = MirageClock.Paused,
             enabled = true,
-            stages = listOf(Stage.PlatformFilter(radius, CloudyProgressive.None)),
+            stages = listOf(Stage.PlatformFilter(radius.pxToDp(), CloudyProgressive.None)),
             postProcess = PostProcess(RectangleShape, Color.Transparent, null),
             effectKey = Unit,
             onStateChanged = onStateChanged,

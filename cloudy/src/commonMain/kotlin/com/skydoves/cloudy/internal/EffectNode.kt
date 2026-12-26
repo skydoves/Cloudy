@@ -43,6 +43,7 @@ import com.skydoves.cloudy.Sky
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 
 /**
  * Orchestrates a pipeline against a stage-0 source: a null [sky] runs it over the node's own content, a
@@ -308,7 +309,7 @@ internal class EffectNode(
         val snapshot = if (blur != null && backdropNeedsAcyclicSnapshot()) {
           null
         } else {
-          val scale = if (blur != null) captureScaleFor(blur.radius) else 1
+          val scale = if (blur != null) captureScaleFor(radiusPx(blur)) else 1
           with(sky.snapshots) { obtain(backgroundLayer, sky.contentVersion, scale) }
         }
         recordSource = { snapshot?.let { drawSnapshotRegion(it, backdropOffset) } }
@@ -478,6 +479,9 @@ internal class EffectNode(
   }
 
   fun density(): Float = currentValueOf(LocalDensity).density
+
+  /** The radius the platform blurs take, resolved per draw so that a density change needs no update. */
+  fun radiusPx(stage: Stage.PlatformFilter): Int = (stage.radius.value * density()).roundToInt()
 
   /** Backdrop-relative sample offset for this draw; Zero for a content source. Read by the legacy blur machines. */
   fun sampleOffset(): Offset {

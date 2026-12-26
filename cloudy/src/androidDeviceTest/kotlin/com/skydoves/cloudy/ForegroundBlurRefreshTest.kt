@@ -54,7 +54,7 @@ internal class ForegroundBlurRefreshTest {
       val current = color
       Box(
         // Capturing the color makes a new callback per color, so the modifier updates with the content.
-        Modifier.testTag("blur").size(100.dp).cloudy(radius = 10) { onState(it, current) },
+        Modifier.testTag("blur").size(100.dp).cloudy(radius = 10.pxToDp()) { onState(it, current) },
       ) {
         Canvas(Modifier.fillMaxSize()) { drawRect(current) }
       }
@@ -65,7 +65,11 @@ internal class ForegroundBlurRefreshTest {
   @Test
   fun redrawnContent_isBlurredAgain() {
     rule.setContent {
-      Box(Modifier.testTag("blur").size(100.dp).cloudy(radius = 10) { onState(it, Color.Red) }) {
+      Box(
+        Modifier.testTag("blur").size(100.dp).cloudy(radius = 10.pxToDp()) {
+          onState(it, Color.Red)
+        },
+      ) {
         Canvas(Modifier.fillMaxSize()) { drawRect(color) }
       }
     }
@@ -79,7 +83,9 @@ internal class ForegroundBlurRefreshTest {
     rule.setContent {
       val current = color
       Box(
-        Modifier.testTag("blur").size(100.dp).cloudy(radius = 10, onStateChanged = onStateChanged),
+        Modifier.testTag(
+          "blur",
+        ).size(100.dp).cloudy(radius = 10.pxToDp(), onStateChanged = onStateChanged),
       ) {
         Canvas(Modifier.fillMaxSize()) { drawRect(current) }
       }
@@ -96,7 +102,7 @@ internal class ForegroundBlurRefreshTest {
       Box(Modifier.size(200.dp)) {
         Canvas(Modifier.fillMaxSize()) { drawCircle(Color.Green, radius = frame.toFloat()) }
         Box(
-          Modifier.testTag("blur").size(100.dp).cloudy(radius = 10) {
+          Modifier.testTag("blur").size(100.dp).cloudy(radius = 10.pxToDp()) {
             if (it is CloudyState.Success.Captured) captures += it
             onState(it, Color.Red)
           },

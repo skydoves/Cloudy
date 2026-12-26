@@ -131,7 +131,7 @@ internal class ProgressiveBackdropTest {
         Box(
           Modifier.offset(x = offsetX).requiredSize(size).cloudy(
             sky = sky,
-            radius = 25,
+            radius = 25.pxToDp(),
             // Keeps the blur opaque until the end of the fade.
             progressive = CloudyProgressive.Edges(easing = { if (it < 1f) 0f else 1f }),
             cpuBlurEnabled = true,
@@ -165,7 +165,7 @@ internal class ProgressiveBackdropTest {
         Box(
           Modifier.size(100.dp).cloudy(
             sky = sky,
-            radius = 20,
+            radius = 20.pxToDp(),
             progressive = CloudyProgressive.Edges(fadeDistance = 0.5f),
             cpuBlurEnabled = true,
             onStateChanged = { state = it },

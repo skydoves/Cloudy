@@ -15,13 +15,14 @@
  */
 package com.skydoves.cloudy
 
-import androidx.annotation.IntRange
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Dp
 import com.skydoves.cloudy.internal.BlurStrategy
 import com.skydoves.cloudy.internal.EffectElement
 import com.skydoves.cloudy.internal.blurEffect
+import com.skydoves.cloudy.internal.requireBlurRadius
 
 /**
  * Skiko implementation of the foreground [Modifier.cloudy], shared across iOS, macOS, JVM Desktop, and
@@ -30,11 +31,11 @@ import com.skydoves.cloudy.internal.blurEffect
  */
 @Composable
 public actual fun Modifier.cloudy(
-  @IntRange(from = 0) radius: Int,
+  radius: Dp,
   enabled: Boolean,
   onStateChanged: (CloudyState) -> Unit,
 ): Modifier {
-  require(radius >= 0) { "Blur radius must be non-negative, but was $radius" }
+  requireBlurRadius(radius)
 
   if (!enabled) {
     return this

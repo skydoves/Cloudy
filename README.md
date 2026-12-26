@@ -114,7 +114,7 @@ You can change the degree of the blur effect by changing the `radius` parameter 
 
 ```kotlin
 Column(
-  modifier = Modifier.cloudy(radius = 15)
+  modifier = Modifier.cloudy(radius = 6.dp)
 ) {
   Image(..)
 
@@ -148,7 +148,7 @@ GlideImage(
   modifier = Modifier
     .size(400.dp)
     .cloudy(
-      radius = 25,
+      radius = 10.dp,
       onStateChanged = { state ->
         when (state) {
           is CloudyState.Success.Applied -> {
@@ -207,7 +207,7 @@ private fun HomePoster(poster: Poster) {
       val (image, title, content) = createRefs()
       GlideImage(
         modifier = Modifier
-          .cloudy(radius = 15)
+          .cloudy(radius = 6.dp)
           .aspectRatio(0.8f)
           .constrainAs(image) {
             centerHorizontallyTo(parent)
@@ -268,7 +268,7 @@ Box(modifier = Modifier.fillMaxSize()) {
       .height(56.dp)
       .cloudy(
         sky = sky,
-        radius = 20,
+        radius = 8.dp,
         tint = MaterialTheme.colorScheme.surface.copy(alpha = 0.3f),
       )
   ) {
@@ -287,7 +287,7 @@ val barShape = RoundedCornerShape(36.dp)
 Row(
   modifier = Modifier
     .clip(barShape)
-    .cloudy(sky = sky, radius = 24, shape = barShape)
+    .cloudy(sky = sky, radius = 10.dp, shape = barShape)
     .background(Color.White.copy(alpha = 0.15f)),
 ) {
   // tabs
@@ -302,7 +302,7 @@ Use the `progressive` parameter to fade the blur across the surface — ideal fo
 // Blur is strongest at the top and fades to clear toward the bottom
 Modifier.cloudy(
   sky = sky,
-  radius = 25,
+  radius = 10.dp,
   progressive = CloudyProgressive.TopToBottom(),
 )
 ```
@@ -341,7 +341,7 @@ LaunchedEffect(selectedTab) {
 | Parameter | Default | Description |
 |-----------|---------|-------------|
 | `sky` | – | The `Sky` holding the captured background (required). |
-| `radius` | `20` (`CloudyDefaults.BACKGROUND_RADIUS`) | Blur radius in pixels. Must be non-negative. `0` draws the backdrop without a blur or scrim. The CPU blur on Android 30 and below does not blur more above 100. |
+| `radius` | `8.dp` (`CloudyDefaults.BackgroundBlurRadius`) | Blur radius. Must be non-negative. `0.dp` draws the backdrop without a blur or scrim. The CPU blur on Android 30 and below does not blur more above 100 pixels. |
 | `progressive` | `CloudyProgressive.None` | Gradient blur configuration. |
 | `tint` | `Color.Transparent` | Optional color blended over the blurred backdrop. |
 | `light` | `null` | Optional experimental `LiquidGlassLight`; when non-null, a moving specular highlight is drawn over the blurred backdrop. `null` leaves the blur unchanged. Requires Android API 33+ for the shader highlight (no-op below). |
@@ -381,7 +381,7 @@ Box(
         lensCenter = change.position
       }
     }
-    .cloudy(radius = 15) // Use Cloudy for blur (independent)
+    .cloudy(radius = 6.dp) // Use Cloudy for blur (independent)
     .liquidGlass(lensCenter = lensCenter) // Lens distortion effect
 ) {
   Image(
@@ -398,13 +398,13 @@ The `liquidGlass()` and `cloudy()` modifiers are independent and composable:
 
 ```kotlin
 // Blur only
-.cloudy(radius = 20)
+.cloudy(radius = 8.dp)
 
 // Lens effect only
 .liquidGlass(lensCenter = lensCenter)
 
 // Both effects combined
-.cloudy(radius = 15)
+.cloudy(radius = 6.dp)
 .liquidGlass(lensCenter = lensCenter)
 ```
 
