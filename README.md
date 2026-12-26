@@ -312,7 +312,7 @@ Modifier.cloudy(
 | `CloudyProgressive.None` | Uniform blur (default) |
 | `CloudyProgressive.TopToBottom(start, end, easing)` | Blur fades from top → bottom |
 | `CloudyProgressive.BottomToTop(start, end, easing)` | Blur fades from bottom → top |
-| `CloudyProgressive.Edges(fadeDistance, easing)` | Blur at the edges, clear in the center (vignette) |
+| `CloudyProgressive.Edges(fadeDistance, easing)` | Blur at all four edges, clear in the center |
 
 > Progressive blur fades the blurred layer out over the sharp content beneath it on Android 31+, and on Android 30 and below when `cpuBlurEnabled = true`.
 
