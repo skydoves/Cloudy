@@ -441,7 +441,8 @@ public expect fun Modifier.liquidGlass(
 /** [liquidGlass] with lengths in pixels, which make the lens smaller the denser the screen is. */
 @Deprecated(
   "Pass lensSize, cornerRadius and rimWidth in Dp. The replacement keeps the pixel lengths; " +
-    "for the same lens on every screen pass Dp values.",
+    "for the same lens on every screen pass Dp values. " +
+    "A tenth argument written for the 0.7.x edge has to be multiplied by 20 first.",
   ReplaceWith(
     "liquidGlass(lensCenter, with(LocalDensity.current) { lensSize.toDpSize() }, " +
       "with(LocalDensity.current) { cornerRadius.toDp() }, refractionHeight, refractionAmount, " +
@@ -540,8 +541,10 @@ public expect fun Modifier.liquidGlass(
 @Suppress("DEPRECATION")
 @Deprecated(
   "The arguments were renamed: refraction to refractionHeight, curve to refractionAmount, " +
-    "glow to specular. Replace edge with rimWidth = edge * 20f; for edge = 0f, also pass " +
-    "specular = LiquidGlassDefaults.NoSpecular.",
+    "glow to specular. Replace edge with rimWidth, whose width in pixels is edge * 20; for " +
+    "edge = 0f, also pass specular = LiquidGlassDefaults.NoSpecular. lensSize, cornerRadius and " +
+    "rimWidth are in Dp: convert pixels with LocalDensity. Without a lensSize the new names use " +
+    "130.dp instead of 350 pixels.",
 )
 @Composable
 public fun <M : Modifier> M.liquidGlass(

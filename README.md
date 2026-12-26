@@ -699,7 +699,7 @@ To choose the color on those devices, pass it: `BlurFallback.ColorOverlay(color)
 
 ### Liquid glass names
 
-The refraction and specular renames do not change the rendering.
+The refraction and specular renames do not change the rendering of a call that also passes its lengths. A call without `lensSize` or `cornerRadius` moves from the pixel defaults of the old names to the `Dp` defaults of the new ones, so its lens changes size. To keep the size, convert 350 and 50 pixels to `Dp` and pass them.
 
 | 0.7.x name | 1.0 name | Old name |
 | --- | --- | --- |
@@ -739,7 +739,7 @@ Modifier.liquidGlass(
 
 Calls that use the 0.7.x argument names still compile, with a deprecation warning. `edge` is multiplied by 20 for you, and `edge = 0f` still removes the whole highlight. Two kinds of call need a manual change:
 
-- **`edge` passed by position**, when `glow` is not passed: the value is now read as `rimWidth`, in pixels, and the compiler does not warn. This is the tenth argument, after `tint`. Multiply it by 20, and for 0 also pass `specular = LiquidGlassDefaults.NoSpecular`.
+- **`edge` passed by position**, when `glow` is not passed: the value is now read as `rimWidth`, in pixels. This is the tenth argument, after `tint`. The deprecation warning is about the change to `Dp`; it does not find these calls for you. Multiply it by 20, and for 0 also pass `specular = LiquidGlassDefaults.NoSpecular`.
 - **Old and new names in one call**, such as `refraction` with `specular`: this does not compile. Rename all the arguments of the call.
 
 ### Compiled libraries
