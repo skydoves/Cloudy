@@ -27,6 +27,8 @@ import org.jetbrains.skia.Bitmap
 import org.jetbrains.skia.EncodedImageFormat
 import org.jetbrains.skia.Image
 import java.io.File
+import java.lang.reflect.InvocationTargetException
+import javax.swing.SwingUtilities
 import kotlin.math.abs
 import kotlin.random.Random
 import kotlin.test.Test
@@ -143,7 +145,7 @@ class ShowcaseTest {
   }
 
   @Test
-  fun aVeryShortWindowStillDraws() {
+  fun aVeryShortWindowStillDraws() = onUiThread {
     val scene = ImageComposeScene(800, 200, Density(1f)) { CloudyDemoApp() }
     try {
       Player(scene, emptyList(), touching = false).awaitArtwork()
@@ -178,26 +180,37 @@ class ShowcaseTest {
     }
   }
 
-  private fun play(world: World?, touching: Boolean = true, script: Player.() -> Unit) {
-    chance = Random(7)
-    val backStack = mutableStateListOf<Route>(Route.Shelf)
-    if (world != null) backStack += Route.Inside(world)
-    val scene =
-      ImageComposeScene((540 * SCALE).toInt(), (1080 * SCALE).toInt(), Density(1.35f * SCALE)) {
-        CloudyDemoApp(backStack)
-      }
-    try {
-      Player(scene, backStack, touching).apply {
-        awaitArtwork()
-        chance = Random(7)
-        advance(if (world == null) 0.4f else 2.2f)
-        script()
-      }
-    } finally {
-      scene.close()
-      chance = Random.Default
-    }
+  /**
+   * Compose reports state changes from the UI thread. Drawing on any other thread races with that,
+   * and now and then a frame still shows the state before it.
+   */
+  private fun onUiThread(block: () -> Unit) = try {
+    SwingUtilities.invokeAndWait(block)
+  } catch (e: InvocationTargetException) {
+    throw e.targetException
   }
+
+  private fun play(world: World?, touching: Boolean = true, script: Player.() -> Unit) =
+    onUiThread {
+      chance = Random(7)
+      val backStack = mutableStateListOf<Route>(Route.Shelf)
+      if (world != null) backStack += Route.Inside(world)
+      val scene =
+        ImageComposeScene((540 * SCALE).toInt(), (1080 * SCALE).toInt(), Density(1.35f * SCALE)) {
+          CloudyDemoApp(backStack)
+        }
+      try {
+        Player(scene, backStack, touching).apply {
+          awaitArtwork()
+          chance = Random(7)
+          advance(if (world == null) 0.4f else 2.2f)
+          script()
+        }
+      } finally {
+        scene.close()
+        chance = Random.Default
+      }
+    }
 
   private class Player(
     val scene: ImageComposeScene,
