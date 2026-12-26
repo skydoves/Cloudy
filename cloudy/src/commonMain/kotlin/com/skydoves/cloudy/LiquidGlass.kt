@@ -109,7 +109,7 @@ public class LiquidGlassGlow internal constructor(
 /**
  * Full specular tuning (internal). The public surface exposes only [intensity]/[sharpness] via
  * [LiquidGlassGlow]; the extra knobs are reachable through the experimental
- * [Modifier.liquidGlassTuned]. Every platform binding writes all knobs as uniforms each draw.
+ * [Modifier.liquidGlassTuned]. [writeUniforms] writes all knobs on each draw.
  *
  * @property intensity peak highlight brightness (screen-blended; stays `<= 1.0`).
  * @property sharpness rim/back lobe sharpness (Blinn).
@@ -142,7 +142,7 @@ internal class GlowTuning(
   val poolGain: Float = 1.3f,
 )
 
-/** Widens a public [LiquidGlassGlow] into the internal 4-knob [GlowTuning] (extra knobs default). */
+/** Widens a public [LiquidGlassGlow] into the internal [GlowTuning] (extra knobs default). */
 internal fun LiquidGlassGlow.toTuning(): GlowTuning =
   GlowTuning(intensity = intensity, sharpness = sharpness)
 
