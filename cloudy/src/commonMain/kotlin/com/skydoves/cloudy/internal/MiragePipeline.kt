@@ -25,6 +25,7 @@ import com.skydoves.cloudy.GeneratorShader
 import com.skydoves.cloudy.MirageScope
 import com.skydoves.cloudy.MirageShader
 import com.skydoves.cloudy.ShaderUniforms
+import com.skydoves.cloudy.UniformTexture
 
 /** The shading language the current platform runs (Android = AGSL, every skiko target = SKSL). */
 internal expect fun currentDialect(): Dialect
@@ -144,10 +145,10 @@ internal fun mirageElement(
 
 /**
  * True when two stage lists describe the same pipeline structure: same length and, in order, the same
- * stage kind, shader, and (for overlays) blend mode. The per-draw uniforms blocks are deliberately not
- * compared — this is the "would the same programs and layer stack be built?" test that decides whether
- * [EffectNode.update] can take the cheap blocks-only path. Kept beside [EffectElement.equals], which
- * runs the identical comparison to decide element equality.
+ * stage kind, shader program, and (for overlays) blend mode. The uniform defaults and the per-draw
+ * uniforms blocks are deliberately not compared — this is the "would the same programs and layer stack
+ * be built?" test that decides whether [EffectNode.update] can take the cheap uniforms-only path. Kept
+ * beside [EffectElement.equals], which starts from the same comparison to decide element equality.
  *
  * [Stage.PlatformFilter] matches by kind only: its radius/progressive are draw-time cache keys (a
  * blur re-keys the cached effect at draw time without a re-warm), so they must not force a structural
@@ -162,12 +163,41 @@ internal fun sameStructure(a: List<Stage>, b: List<Stage>): Boolean {
     if (x::class != y::class) return false
     when {
       x is Stage.ProgramFilter && y is Stage.ProgramFilter ->
-        if (x.shader != y.shader) return false
+        if (!x.shader.runsSameProgram(y.shader)) return false
 
       x is Stage.Overlay && y is Stage.Overlay ->
-        if (x.shader != y.shader || x.blendMode != y.blendMode) return false
+        if (!x.shader.runsSameProgram(y.shader) || x.blendMode != y.blendMode) return false
 
       // PlatformFilter: kind match suffices — radius/progressive are draw-time keys.
+    }
+  }
+  return true
+}
+
+/** True when [a] and [b] declare the same uniforms with the same defaults. */
+@OptIn(ExperimentalMirage::class)
+internal fun sameDefaults(a: ShaderUniforms, b: ShaderUniforms): Boolean {
+  if (a.schemaEntries.size != b.schemaEntries.size) return false
+  for (i in a.schemaEntries.indices) {
+    val x = a.schemaEntries[i]
+    val y = b.schemaEntries[i]
+    if (x.name != y.name || x.glslType != y.glslType) return false
+    if (x.isColor != y.isColor || x.isTexture != y.isTexture) return false
+    val xDefault = x.default
+    val yDefault = y.default
+    val sameDefault = if (xDefault is FloatArray && yDefault is FloatArray) {
+      xDefault.contentEquals(yDefault)
+    } else {
+      xDefault == yDefault
+    }
+    if (!sameDefault) return false
+    // The tile mode is declared with the texture but lives on the handle, not in the schema entry.
+    val xHandle = a.handles[i]
+    val yHandle = b.handles[i]
+    if (xHandle is UniformTexture && yHandle is UniformTexture &&
+      xHandle.tileMode != yHandle.tileMode
+    ) {
+      return false
     }
   }
   return true

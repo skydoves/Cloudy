@@ -22,12 +22,14 @@ import androidx.compose.ui.platform.InspectorInfo
 import com.skydoves.cloudy.CloudyState
 import com.skydoves.cloudy.ExperimentalMirage
 import com.skydoves.cloudy.MirageClock
+import com.skydoves.cloudy.ShaderUniforms
 import com.skydoves.cloudy.Sky
 
 /**
  * Element that reconciles an [EffectNode]. Equatable on the stage-0 [sky] (the backdrop's [Sky], or
  * null for a content source), [clock], [enabled], the pipeline's ordered stage structure, the
- * per-program-stage uniforms-block identities, the [postProcess] (by value), and the [effectKey].
+ * per-program-stage uniform defaults and uniforms-block identities, the [postProcess] (by value), and
+ * the [effectKey].
  *
  * ## effectKey
  * The [effect] instance is not compared directly (a fresh `MirageEffect`/`BlurStrategy` each
@@ -42,6 +44,10 @@ import com.skydoves.cloudy.Sky
  * (e.g. to feed a freshly measured lens center) is *not* equal and [update] runs to adopt them.
  * [update] takes a cheap path when only the blocks changed. Blur's [Stage.PlatformFilter] has no
  * uniforms block, so it contributes nothing to this loop.
+ *
+ * ## uniform defaults
+ * [sameStructure] ignores the defaults a stage's shader declares, so they are compared here, by value.
+ * A look change then reaches [update], which keeps the program and draws with the new defaults.
  */
 @OptIn(ExperimentalMirage::class)
 internal class EffectElement(
@@ -85,6 +91,11 @@ internal class EffectElement(
     if (!sameStructure(stages, other.stages)) return false
     for (i in stages.indices) {
       if (uniformsBlockOf(stages[i]) !== uniformsBlockOf(other.stages[i])) return false
+      val uniforms = uniformsOf(stages[i])
+      val otherUniforms = uniformsOf(other.stages[i])
+      if (uniforms != null && otherUniforms != null && !sameDefaults(uniforms, otherUniforms)) {
+        return false
+      }
       // Blur radius/progressive are draw-time keys (excluded from sameStructure so an update stays on
       // the cheap path), but a change must still make the element unequal so update() runs at all and
       // the node adopts the new stages — mirroring the old cloudy element's data-class radius equality.
@@ -122,6 +133,12 @@ internal class EffectElement(
 private fun uniformsBlockOf(stage: Stage): Any? = when (stage) {
   is Stage.ProgramFilter -> stage.uniformsBlock
   is Stage.Overlay -> stage.uniformsBlock
+  is Stage.PlatformFilter -> null
+}
+
+private fun uniformsOf(stage: Stage): ShaderUniforms? = when (stage) {
+  is Stage.ProgramFilter -> stage.uniforms
+  is Stage.Overlay -> stage.uniforms
   is Stage.PlatformFilter -> null
 }
 
