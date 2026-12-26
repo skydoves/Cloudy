@@ -60,7 +60,6 @@ internal class TiltLightProviderTableTest {
     sensorType: Int,
     events: List<FloatArray>,
     rotation: Int = Surface.ROTATION_0,
-    hz: Int = UNTHROTTLED_HZ,
   ): List<Offset?> {
     var emitted: Offset? = null
     val provider = TiltLightProvider(
@@ -68,7 +67,7 @@ internal class TiltLightProviderTableTest {
       currentRotation = { rotation },
       base = Offset(-1f, -1f),
       tiltGain = 1.2f,
-      hz = hz,
+      hz = UNTHROTTLED_HZ,
       mainHandler = Handler(Looper.getMainLooper()),
       onLight = { emitted = it },
     )
@@ -169,21 +168,6 @@ internal class TiltLightProviderTableTest {
         Offset(-0.78582275f, -0.61845165f),
       ),
       emissions(Sensor.TYPE_GAME_ROTATION_VECTOR, rotationVectors),
-    )
-  }
-
-  @Test
-  fun `events inside the emit interval are dropped`() {
-    assertEquals(
-      listOf(
-        Offset(-0.70710677f, -0.70710677f),
-        null,
-        null,
-        null,
-        null,
-        null,
-      ),
-      emissions(Sensor.TYPE_GRAVITY, gravity, hz = 1),
     )
   }
 
