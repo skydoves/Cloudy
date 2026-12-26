@@ -34,6 +34,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.toArgb
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.filters.SdkSuppress
 import com.skydoves.cloudy.internal.CompiledProgram
 import com.skydoves.cloudy.internal.Dialect
 import com.skydoves.cloudy.internal.GlProgram
@@ -123,11 +124,13 @@ public class GlProgramMatchTest {
    * on refracted (sub-pixel) coords is where any real divergence shows up.
    */
   @Test
+  @SdkSuppress(minSdkVersion = 33)
   public fun chromaticGlMatchesAgslReference() {
     assertLensShaderMatches(MirageShaders.Chromatic)
   }
 
   @Test
+  @SdkSuppress(minSdkVersion = 33)
   public fun specularGlMatchesAgslReference() {
     assertLensShaderMatches(MirageShaders.Specular)
   }
