@@ -16,6 +16,7 @@
 package com.skydoves.cloudy.edsl
 
 import com.skydoves.cloudy.internal.PREAMBLE_HELPER_NAMES
+import kotlin.math.abs
 
 /**
  * Prints a [ShaderModule] to a ColorFilter `kernel(float2 p, half4 src)` body. One printer for both AGSL
@@ -392,13 +393,14 @@ private fun emitCall(node: Call, uniformNames: List<String>): String {
 
 internal fun unresolved(): Nothing = error("a read of a local was not resolved")
 
+/** GPUs treat a smaller number as zero, and Skia refuses to parse it. */
+private const val SMALLEST_LITERAL = 1.17549435E-38f
+
 /** GLSL float literals always carry a decimal point; whole values print e.g. `1.0`, not `1`. */
-private fun formatLiteral(v: Float): String = if (v ==
-  v.toLong().toFloat()
-) {
-  "${v.toLong()}.0"
-} else {
-  v.toString()
+private fun formatLiteral(v: Float): String = when {
+  abs(v) < SMALLEST_LITERAL -> "0.0"
+  v == v.toLong().toFloat() -> "${v.toLong()}.0"
+  else -> v.toString()
 }
 
 private fun typeToken(type: ShaderType): String = when (type) {

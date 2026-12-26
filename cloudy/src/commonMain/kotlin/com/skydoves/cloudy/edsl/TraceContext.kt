@@ -41,8 +41,11 @@ internal class TraceContext {
   private val variables = mutableMapOf<String, TracedVariable>()
 
   /** The function whose body is running. */
-  var function: TracedFunction = TracedFunction(null)
+  var function: TracedFunction = TracedFunction(null, ShaderType.Half4)
     private set
+
+  /** Whether the body put a shader value into a set or a map. */
+  var hasHashedValues: Boolean = false
 
   fun freshName(): String = "_v${nextVarId++}"
 
@@ -82,7 +85,12 @@ internal class TraceContext {
    * name is traced too and must match the registered helper: a Kotlin function that declares its helper
    * locally re-declares it on every call, which is fine, but a different body would silently be dropped.
    */
-  fun declareHelper(name: String, declaration: Any, traceBody: () -> HelperFunction) {
+  fun declareHelper(
+    name: String,
+    returnType: ShaderType,
+    declaration: Any,
+    traceBody: () -> HelperFunction,
+  ) {
     if (name to declaration in declarations) return
 
     val open = openHelpers.indexOfFirst { it.first == name }
@@ -98,7 +106,7 @@ internal class TraceContext {
 
     val caller = function
     openHelpers += name to declaration
-    function = TracedFunction(name)
+    function = TracedFunction(name, returnType)
     try {
       rollingBackOnFailure {
         val helper = traceBody()
@@ -269,11 +277,20 @@ public val mirageDensity: Float1 get() =
 
 /**
  * Ends the shader with the color [value] where [condition] is true. What [value] writes and samples runs
- * only there.
+ * only there. In a [shaderFunction], it ends that function, which has to return a [Half4] then.
  */
 @ExperimentalMirage
 public fun guard(condition: Bool, value: () -> Half4) {
   val trace = activeTrace()
+  val function = trace.function
+  if (function.returnType != ShaderType.Half4) {
+    throw MirageShaderException(
+      MirageDiagnosticCode.FUNCTION_RETURN_TYPE_MISMATCH,
+      "'guard' returns a Half4, but shader function '${function.name}' returns " +
+        "${function.returnType.name}",
+      "use select or branch for the returned value",
+    )
+  }
   val (body, color) = trace.traceHelper(value)
   trace.statements += EarlyReturn(condition.e, body, color.e)
 }
@@ -354,7 +371,7 @@ internal fun defineHelper(
   traceBody: () -> Expression,
 ): Expression {
   val trace = activeTrace()
-  trace.declareHelper(name, declaration) {
+  trace.declareHelper(name, returnType, declaration) {
     val (statements, result) = trace.traceHelper(traceBody)
     val (body, value) = trace.resolveReads(trace.function, statements, result)
     HelperFunction(name, params, returnType, body, value)
@@ -396,6 +413,7 @@ internal object Content : ContentScope {
 @ExperimentalMirage
 public fun unroll(times: Int, body: (Int) -> Unit) {
   activeTrace() // fail loudly outside a body, before the (possibly empty) loop runs nothing
+  if (times < 0) throw invalidBound("'unroll' runs $times times", "pass 0 or more")
   for (i in 0 until times) body(i)
 }
 
@@ -407,13 +425,26 @@ public fun unroll(times: Int, body: (Int) -> Unit) {
  * ceiling (SDF marching, adaptive blur); use [unroll] when the count is a compile-time constant.
  *
  * [count] is the value before the loop, even when [body] writes to a [local] that it was read from. The
- * body has to write to a [local] or have a [guard], as for [If].
+ * body has to write to a [local] or have a [guard], as for [If]. [maxIterations] is at least 1 and below
+ * 100,000.
  */
 @ExperimentalMirage
 public fun loop(count: Float1, maxIterations: Int, body: (index: Float1) -> Unit) {
   val trace = activeTrace()
+  if (maxIterations !in 1..MAX_LOOP_ITERATIONS) {
+    throw invalidBound(
+      "maxIterations of 'loop' is $maxIterations",
+      "pass a number from 1 to $MAX_LOOP_ITERATIONS",
+    )
+  }
   val index = trace.newVariable("the index of a loop")
   trace.loop(count.e, maxIterations, index.name) {
     body(Float1(trace.read(index, ShaderType.Float1)))
   }
 }
+
+/** Skia and Android refuse a loop that can run 100,000 times. */
+private const val MAX_LOOP_ITERATIONS = 99_999
+
+private fun invalidBound(problem: String, hint: String) =
+  MirageShaderException(MirageDiagnosticCode.INVALID_LOOP_BOUND, problem, hint)

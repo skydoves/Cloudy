@@ -35,7 +35,7 @@ public enum class MirageDiagnosticCode {
   /** Shader functions call each other in a cycle. */
   FUNCTION_CYCLE,
 
-  /** The body of a [shaderFunction] returns another type than the declared one. */
+  /** The body of a [shaderFunction], or a [guard] in it, returns another type than the declared one. */
   FUNCTION_RETURN_TYPE_MISMATCH,
 
   /** The arms of a [branch] or a [When] return different types. */
@@ -49,6 +49,18 @@ public enum class MirageDiagnosticCode {
 
   /** The block of an [If] or a [loop] neither writes to a [local] from outside nor has a [guard]. */
   EMPTY_BLOCK,
+
+  /** A number written into the shader is NaN or infinite. */
+  NON_FINITE_LITERAL,
+
+  /** A [loop] or an [unroll] has a number of iterations that a shader cannot run. */
+  INVALID_LOOP_BOUND,
+
+  /** A shader body reads or sets the `value` of a uniform, which it would keep as a constant. */
+  UNIFORM_VALUE_IN_BODY,
+
+  /** A shader body compares two shader values with `==` or `!=`, which Kotlin decides, not the shader. */
+  KOTLIN_EQUALS_IN_BODY,
 
   /** The source uses something that no runtime shader has, such as `fwidth` or a preprocessor line. */
   FORBIDDEN_TOKEN,

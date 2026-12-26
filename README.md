@@ -651,7 +651,7 @@ Use `val … by shaderFunction(…)` for a function that the shader calls in mor
 val ring by shaderFunction(Float2, Float1, Float1) { p, radius -> abs(length(p) - radius) }
 ```
 
-The body cannot use a Kotlin `if` on a shader value, because the value is known only when the shader runs. Use `select`, `If` or `When` for that.
+The body cannot use a Kotlin `if` on a shader value, because the value is known only when the shader runs. Use `select`, `If` or `When` for that. For the same reason, compare with `equalTo` instead of `==`, and use a uniform itself instead of its `value`. The library throws a `MirageShaderException` for both mistakes, except that `==` goes unnoticed after the body has put shader values in a set or a map.
 
 ### Shader source text
 
@@ -754,6 +754,8 @@ fun shifted(content: ContentScope, xy: Float2): Half4 = content.eval(xy + float2
 ```
 
 A mistake that the library detects in a shader throws a `MirageShaderException`, which is still an `IllegalArgumentException`. Its `code` tells what is wrong, and its `hint` how to fix it. A mistake in a Kotlin body throws where you create the shader. A source that uses a forbidden token, or `content` where there is none, throws later, when the shader is compiled for drawing. A syntax error in a source is reported by the platform, with its own exception.
+
+These mistakes in a shader body now throw it too: `==` between two shader values, the `value` of a uniform, a number that is NaN or infinite, a `loop` with fewer than 1 or more than 99,999 iterations, and a `guard` in a shader function that does not return a `Half4`.
 
 In a shader body, `clamp` of a `Half1` now returns a `Half1` instead of a `Float1`. Write `float1(clamp(v, 0f, 1f))` where a `Float1` is needed.
 
