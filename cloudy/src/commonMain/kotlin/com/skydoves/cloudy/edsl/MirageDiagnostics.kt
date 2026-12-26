@@ -44,6 +44,12 @@ public enum class MirageDiagnosticCode {
   /** A [When] block does not end in `otherwise`. */
   WHEN_WITHOUT_OTHERWISE,
 
+  /** A value is used outside the block or the shader function that it belongs to. */
+  VALUE_OUT_OF_SCOPE,
+
+  /** The block of an [If] or a [loop] neither writes to a [local] from outside nor has a [guard]. */
+  EMPTY_BLOCK,
+
   /** The source uses something that no runtime shader has, such as `fwidth` or a preprocessor line. */
   FORBIDDEN_TOKEN,
 

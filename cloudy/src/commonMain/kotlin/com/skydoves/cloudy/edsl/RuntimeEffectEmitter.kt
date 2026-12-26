@@ -129,7 +129,9 @@ private class ScopeNames(
             declare(statement.body)
           }
 
-          is Reassign, is EarlyReturn -> Unit
+          is EarlyReturn -> declare(statement.body)
+
+          is Reassign, is ReadMark -> Unit
         }
       }
     }
@@ -217,12 +219,13 @@ private fun expressionRoots(
       when (s) {
         is Assign -> add(s.value)
 
-        is DeclareLocal -> Unit
+        is DeclareLocal, is ReadMark -> Unit
 
         is Reassign -> add(s.value)
 
         is EarlyReturn -> {
           add(s.condition)
+          collect(s.body)
           add(s.value)
         }
 
@@ -267,12 +270,13 @@ private fun substituteStatement(node: Statement, names: Map<Expression, String>)
   when (node) {
     is Assign -> Assign(node.name, substitute(node.value, names, self = null))
 
-    is DeclareLocal -> node
+    is DeclareLocal, is ReadMark -> node
 
     is Reassign -> Reassign(node.name, substitute(node.value, names, self = null))
 
     is EarlyReturn -> EarlyReturn(
       substitute(node.condition, names, self = null),
+      node.body.map { substituteStatement(it, names) },
       substitute(node.value, names, self = null),
     )
 
@@ -292,7 +296,10 @@ private fun substituteStatement(node: Statement, names: Map<Expression, String>)
 
 /** Trivial leaves and position-dependent nodes (`content.eval`, mutable locals) are never lifted. */
 private fun isLiftable(node: Expression): Boolean = when (node) {
-  is Literal, is Argument, is UniformRef, is UniformIndexRef, is StandardUniform, is VarRef -> false
+  is Literal, is Argument, is UniformRef, is UniformIndexRef, is StandardUniform, is VarRef,
+  is VariableRead,
+  -> false
+
   else -> !containsPositionDependent(node)
 }
 
@@ -301,8 +308,10 @@ private fun containsPositionDependent(node: Expression): Boolean = when (node) {
   else -> children(node).any { containsPositionDependent(it) }
 }
 
-private fun children(node: Expression): List<Expression> = when (node) {
-  is Literal, is Argument, is UniformRef, is UniformIndexRef, is StandardUniform, is VarRef ->
+internal fun children(node: Expression): List<Expression> = when (node) {
+  is Literal, is Argument, is UniformRef, is UniformIndexRef, is StandardUniform, is VarRef,
+  is VariableRead,
+  ->
     emptyList()
 
   is Unary -> listOf(node.operand)
@@ -325,9 +334,11 @@ private fun children(node: Expression): List<Expression> = when (node) {
 private fun nodeCount(node: Expression): Int = 1 + children(node).sumOf { nodeCount(it) }
 
 /** Rebuilds [node] with each child mapped through [transform], preserving its type. */
-private fun withChildren(node: Expression, transform: (Expression) -> Expression): Expression =
+internal fun withChildren(node: Expression, transform: (Expression) -> Expression): Expression =
   when (node) {
-    is Literal, is Argument, is UniformRef, is UniformIndexRef, is StandardUniform, is VarRef ->
+    is Literal, is Argument, is UniformRef, is UniformIndexRef, is StandardUniform, is VarRef,
+    is VariableRead,
+    ->
       node
 
     is Unary -> node.copy(operand = transform(node.operand))
@@ -383,9 +394,18 @@ private fun emitStatement(node: Statement, uniformNames: List<String>, indent: S
 
     is Reassign -> "$indent${node.name} = ${emit(node.value, uniformNames)};\n"
 
-    is EarlyReturn ->
-      "$indent" +
-        "if (${emit(node.condition, uniformNames)}) { return ${emit(node.value, uniformNames)}; }\n"
+    is ReadMark -> unresolved()
+
+    is EarlyReturn -> {
+      val head = "${indent}if (${emit(node.condition, uniformNames)}) {"
+      val exit = "return ${emit(node.value, uniformNames)};"
+      if (node.body.isEmpty()) {
+        "$head $exit }\n"
+      } else {
+        val body = node.body.joinToString("") { emitStatement(it, uniformNames, "$indent    ") }
+        "$head\n$body$indent    $exit\n$indent}\n"
+      }
+    }
 
     is IfBlock -> {
       val innerIndent = "$indent    "
@@ -423,6 +443,8 @@ private fun emit(node: Expression, uniformNames: List<String>): String = when (n
   is StandardUniform -> node.name
 
   is VarRef -> node.name
+
+  is VariableRead -> unresolved()
 
   is SampleContent -> "content.eval(${emit(node.coord, uniformNames)})"
 
@@ -469,6 +491,8 @@ private fun emitCall(node: Call, uniformNames: List<String>): String {
     "${node.functionName}($args)"
   }
 }
+
+private fun unresolved(): Nothing = error("a read of a local was not resolved")
 
 /** GLSL float literals always carry a decimal point; whole values print e.g. `1.0`, not `1`. */
 private fun formatLiteral(v: Float): String = if (v ==

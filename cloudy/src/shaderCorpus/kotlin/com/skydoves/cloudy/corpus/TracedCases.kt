@@ -22,7 +22,6 @@ import androidx.compose.ui.graphics.Color
 import com.skydoves.cloudy.ExperimentalMirage
 import com.skydoves.cloudy.MirageShader
 import com.skydoves.cloudy.ShaderUniforms
-import com.skydoves.cloudy.corpus.KnownDefect.DrawsWrong
 import com.skydoves.cloudy.edsl.Bool
 import com.skydoves.cloudy.edsl.ContentScope
 import com.skydoves.cloudy.edsl.Else
@@ -261,25 +260,25 @@ internal val tracedCases: List<ShaderCase> = listOf(
   },
 
   // A value read from a `local` must not follow later writes to it.
-  traced("local copied before a write", DrawsWrong, expected = { _, _ -> RED }) { _, _ ->
+  traced("local copied before a write", expected = { _, _ -> RED }) { _, _ ->
     var c by local(red)
     val old = c
     c = blue
     old
   },
-  traced("channels copied before a write", DrawsWrong, expected = { _, _ -> RED }) { _, _ ->
+  traced("channels copied before a write", expected = { _, _ -> RED }) { _, _ ->
     var c by local(red)
     val old = c.rgb
     c = blue
     half4(old, half(1f))
   },
-  traced("local copied before a write in an If", DrawsWrong, expected = { _, _ -> RED }) { _, xy ->
+  traced("local copied before a write in an If", expected = { _, _ -> RED }) { _, xy ->
     var c by local(red)
     val old = c
     If(xy.x greaterThan 16f) { c = blue }
     old
   },
-  traced("local copied before a loop that writes it", DrawsWrong, expected = { _, _ ->
+  traced("local copied before a loop that writes it", expected = { _, _ ->
     RED
   }) { _, _ ->
     var c by local(red)
@@ -294,7 +293,6 @@ internal val tracedCases: List<ShaderCase> = listOf(
   },
   traced(
     "loop count written in the loop",
-    DrawsWrong,
     expected = { _, _ -> Rgb(0.8f, 0f, 0f) },
   ) { _, _ ->
     var n by local(float1(4f))
@@ -307,7 +305,6 @@ internal val tracedCases: List<ShaderCase> = listOf(
   },
   traced(
     "sample taken before its coordinate moves",
-    DrawsWrong,
     expected = { x, y -> corpusContent(x, y) },
   ) { content, xy ->
     var p by local(xy)
@@ -317,7 +314,6 @@ internal val tracedCases: List<ShaderCase> = listOf(
   },
   traced(
     "write in a guard value",
-    DrawsWrong,
     expected = { x, _ -> if (x >= 16) BLUE else RED },
   ) { _, xy ->
     var c by local(red)
@@ -326,5 +322,79 @@ internal val tracedCases: List<ShaderCase> = listOf(
       c
     }
     c
+  },
+  traced("copy of a color with another channel", expected = { _, _ -> RED }) { _, _ ->
+    var c by local(red)
+    val old = c
+    c = c.copy(rgb = blue.rgb)
+    old
+  },
+  traced("read in a loop that writes it later", expected = { _, _ -> Rgb(0.3f, 0f, 0f) }) { _, _ ->
+    var n by local(float1(0f))
+    var sum by local(float1(0f))
+    loop(count = float1(3f), maxIterations = 4) {
+      val before = n
+      n = n + 0.1f
+      sum = sum + before
+    }
+    half4(half3(float3(sum, float1(0f), float1(0f))), half(1f))
+  },
+  traced("local read before a nested loop", expected = { _, _ -> Rgb(0.2f, 0f, 0f) }) { _, _ ->
+    var n by local(float1(0.1f))
+    var last by local(float1(0f))
+    loop(count = float1(2f), maxIterations = 2) {
+      val before = n
+      loop(count = float1(2f), maxIterations = 2) {
+        last = before
+        n = n + 0.05f
+      }
+    }
+    half4(half3(float3(last, float1(0f), float1(0f))), half(1f))
+  },
+  traced("local written after a nested loop that uses its value", expected = { _, _ ->
+    Rgb(0.4f, 0f, 0f)
+  }) { _, _ ->
+    var n by local(float1(0.1f))
+    var sum by local(float1(0f))
+    val before = n
+    loop(count = float1(2f), maxIterations = 2) {
+      loop(count = float1(2f), maxIterations = 2) { sum = sum + before }
+      n = n + 0.05f
+    }
+    half4(half3(float3(sum, float1(0f), float1(0f))), half(1f))
+  },
+  traced("local copied before a branch writes it", expected = { x, _ ->
+    if (x >= 16) RED else BLUE
+  }) { _, xy ->
+    var c by local(red)
+    val old = c
+    branch(xy.x greaterThan 16f) {
+      c = blue
+      old
+    } Else {
+      c = blue
+      c
+    }
+  },
+  traced("guard that samples and writes only where it ends", expected = { x, y ->
+    if (x >= 16) corpusContent(x - 16, y) else RED
+  }) { content, xy ->
+    var p by local(xy)
+    guard(xy.x greaterThan 16f) {
+      p = float2(p.x - 16f, p.y)
+      content.eval(p)
+    }
+    branch(p.x lessThan 16f) { red } Else { blue }
+  },
+  traced("local read in a shaderFunction before a write", expected = { _, _ ->
+    Rgb(0.25f, 0f, 0f)
+  }) { _, _ ->
+    val first by shaderFunction(Float1, Float1) { v ->
+      var x by local(v)
+      val old = x
+      x = x * 2f
+      old
+    }
+    half4(half3(float3(first(float1(0.25f)), float1(0f), float1(0f))), half(1f))
   },
 )

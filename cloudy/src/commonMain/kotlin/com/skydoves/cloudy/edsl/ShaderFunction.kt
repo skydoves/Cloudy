@@ -72,7 +72,7 @@ public fun <A, R> shaderFunction(
         returnType = returns.shaderType,
         args = listOf(param.unwrap(a)),
       ) {
-        val result = body(param.wrap(Argument("p0", param.shaderType)))
+        val result = body(param.wrap(functionArgument("p0", param.shaderType)))
         checkReturnType(name, returns.shaderType, returns.unwrap(result))
       }
       returns.wrap(node)
@@ -98,8 +98,8 @@ public fun <A, B, R> shaderFunction(
         args = listOf(param0.unwrap(a), param1.unwrap(b)),
       ) {
         val result = body(
-          param0.wrap(Argument("p0", param0.shaderType)),
-          param1.wrap(Argument("p1", param1.shaderType)),
+          param0.wrap(functionArgument("p0", param0.shaderType)),
+          param1.wrap(functionArgument("p1", param1.shaderType)),
         )
         checkReturnType(name, returns.shaderType, returns.unwrap(result))
       }
@@ -131,9 +131,9 @@ public fun <A, B, C, R> shaderFunction(
         args = listOf(param0.unwrap(a), param1.unwrap(b), param2.unwrap(c)),
       ) {
         val result = body(
-          param0.wrap(Argument("p0", param0.shaderType)),
-          param1.wrap(Argument("p1", param1.shaderType)),
-          param2.wrap(Argument("p2", param2.shaderType)),
+          param0.wrap(functionArgument("p0", param0.shaderType)),
+          param1.wrap(functionArgument("p1", param1.shaderType)),
+          param2.wrap(functionArgument("p2", param2.shaderType)),
         )
         checkReturnType(name, returns.shaderType, returns.unwrap(result))
       }
@@ -168,10 +168,10 @@ public fun <A, B, C, D, R> shaderFunction(
         args = listOf(param0.unwrap(a), param1.unwrap(b), param2.unwrap(c), param3.unwrap(d)),
       ) {
         val result = body(
-          param0.wrap(Argument("p0", param0.shaderType)),
-          param1.wrap(Argument("p1", param1.shaderType)),
-          param2.wrap(Argument("p2", param2.shaderType)),
-          param3.wrap(Argument("p3", param3.shaderType)),
+          param0.wrap(functionArgument("p0", param0.shaderType)),
+          param1.wrap(functionArgument("p1", param1.shaderType)),
+          param2.wrap(functionArgument("p2", param2.shaderType)),
+          param3.wrap(functionArgument("p3", param3.shaderType)),
         )
         checkReturnType(name, returns.shaderType, returns.unwrap(result))
       }
@@ -217,11 +217,11 @@ public fun <A, B, C, D, E, R> shaderFunction(
         ),
       ) {
         val result = body(
-          param0.wrap(Argument("p0", param0.shaderType)),
-          param1.wrap(Argument("p1", param1.shaderType)),
-          param2.wrap(Argument("p2", param2.shaderType)),
-          param3.wrap(Argument("p3", param3.shaderType)),
-          param4.wrap(Argument("p4", param4.shaderType)),
+          param0.wrap(functionArgument("p0", param0.shaderType)),
+          param1.wrap(functionArgument("p1", param1.shaderType)),
+          param2.wrap(functionArgument("p2", param2.shaderType)),
+          param3.wrap(functionArgument("p3", param3.shaderType)),
+          param4.wrap(functionArgument("p4", param4.shaderType)),
         )
         checkReturnType(name, returns.shaderType, returns.unwrap(result))
       }

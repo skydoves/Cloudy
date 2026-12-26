@@ -35,7 +35,10 @@ internal class EmittedNodesTranslateTest :
           it::class.java
         } + SampleTexture::class.java
         ).map { it.simpleName }
-      nodeTypes().map { it.simpleName }.sorted() shouldBe sampled.distinct().sorted()
+      // A finished trace has none of these: resolveReads replaces them.
+      val beforeResolving = setOf("VariableRead", "ReadMark")
+      (nodeTypes().map { it.simpleName } - beforeResolving).sorted() shouldBe
+        sampled.distinct().sorted()
     }
 
     for (sample in SAMPLES) {
@@ -81,7 +84,7 @@ private val SAMPLES: List<Any> = listOf(
   Assign("w", COLOR),
   DeclareLocal("w", ShaderType.Half3),
   Reassign("v", X),
-  EarlyReturn(IS_RIGHT, COLOR),
+  EarlyReturn(IS_RIGHT, listOf(Reassign("v", X)), COLOR),
   IfBlock(IS_RIGHT, listOf(Reassign("v", X)), elseBody = listOf(Reassign("v", ONE))),
   LoopStatement(X, 4, "n", listOf(Reassign("v", VarRef("n", ShaderType.Float1)))),
 ) + listOf("+", "-", "*", "/").map { Binary(it, XY, X, ShaderType.Float2) } +
