@@ -79,6 +79,10 @@ jobs:
           key: robolectric-${{ hashFiles('gradle/libs.versions.toml') }}
           restore-keys: robolectric-
 
+      # The shader corpus test compiles the GLSL ES translations with the reference compiler.
+      - name: Install glslang
+        run: sudo apt-get update && sudo apt-get install -y glslang-tools
+
       - name: Build with Gradle
         run: ./gradlew build
 
