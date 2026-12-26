@@ -24,7 +24,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.test.filters.SdkSuppress
@@ -70,7 +69,7 @@ internal class MaterialReferenceDeviceTest(private val case: MaterialCase) {
 
   private fun capture(): Bitmap {
     rule.waitForIdle()
-    return rule.onNodeWithTag("scene").captureToImage().asAndroidBitmap()
+    return rule.onNodeWithTag("scene").captureFrame().asAndroidBitmap()
       .copy(Bitmap.Config.ARGB_8888, false)
   }
 
