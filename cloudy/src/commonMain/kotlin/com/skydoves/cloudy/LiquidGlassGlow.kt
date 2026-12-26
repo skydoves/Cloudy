@@ -54,5 +54,6 @@ public class LiquidGlassGlow internal constructor(
 }
 
 @Suppress("DEPRECATION")
-internal fun LiquidGlassGlow.toSpecular(): LiquidGlassSpecular =
-  LiquidGlassSpecular(intensity, sharpness)
+internal fun LiquidGlassGlow.toSpecular(edge: Float): LiquidGlassSpecular =
+  // An edge of 0 used to turn the whole highlight off, not only the rim.
+  if (edge > 0f) LiquidGlassSpecular(intensity, sharpness) else LiquidGlassDefaults.NoSpecular

@@ -54,6 +54,32 @@ internal class LiquidGlassModifierTest {
     assertNotEquals(FALLBACK_OVERLAY_ON_GREEN, renderDesaturatingLens().getPixel(CENTER, CENTER))
   }
 
+  @Test
+  @Config(sdk = [Build.VERSION_CODES.S])
+  fun `below API 33 the rim is a stroke as wide as rimWidth`() {
+    for (rimWidth in listOf(4, 12)) {
+      val image = render {
+        Box(
+          Modifier
+            .size(100.dp)
+            .liquidGlass(
+              lensCenter = Offset(50f, 50f),
+              lensSize = Size(60f, 60f),
+              cornerRadius = 0f,
+              rimWidth = rimWidth.toFloat(),
+              zoom = 1f,
+            )
+            .background(Color.Black),
+        )
+      }
+      val lit = (BOX_TOP until CENTER).count { y ->
+        image.getPixel(CENTER, y) !=
+          Color.Black.toArgb()
+      }
+      assertEquals(rimWidth, lit)
+    }
+  }
+
   private fun renderDesaturatingLens(): Bitmap = render {
     Box(
       Modifier
@@ -62,7 +88,7 @@ internal class LiquidGlassModifierTest {
           lensCenter = Offset(50f, 50f),
           lensSize = Size(40f, 40f),
           saturation = 0f,
-          edge = 0f,
+          rimWidth = 0f,
         )
         .background(Color.Green),
     )
@@ -70,6 +96,7 @@ internal class LiquidGlassModifierTest {
 
   private companion object {
     const val CENTER = 100
+    const val BOX_TOP = 50
     const val OUTSIDE_LENS = 60
 
     /** 30% gray over green; the shader would turn green into gray instead. */

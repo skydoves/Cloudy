@@ -234,6 +234,8 @@ final object com.skydoves.cloudy/LiquidGlassDefaults { // com.skydoves.cloudy/Li
         final fun <get-REFRACTION_AMOUNT>(): kotlin/Float // com.skydoves.cloudy/LiquidGlassDefaults.REFRACTION_AMOUNT.<get-REFRACTION_AMOUNT>|<get-REFRACTION_AMOUNT>(){}[0]
     final const val REFRACTION_HEIGHT // com.skydoves.cloudy/LiquidGlassDefaults.REFRACTION_HEIGHT|{}REFRACTION_HEIGHT[0]
         final fun <get-REFRACTION_HEIGHT>(): kotlin/Float // com.skydoves.cloudy/LiquidGlassDefaults.REFRACTION_HEIGHT.<get-REFRACTION_HEIGHT>|<get-REFRACTION_HEIGHT>(){}[0]
+    final const val RIM_WIDTH // com.skydoves.cloudy/LiquidGlassDefaults.RIM_WIDTH|{}RIM_WIDTH[0]
+        final fun <get-RIM_WIDTH>(): kotlin/Float // com.skydoves.cloudy/LiquidGlassDefaults.RIM_WIDTH.<get-RIM_WIDTH>|<get-RIM_WIDTH>(){}[0]
     final const val SATURATION // com.skydoves.cloudy/LiquidGlassDefaults.SATURATION|{}SATURATION[0]
         final fun <get-SATURATION>(): kotlin/Float // com.skydoves.cloudy/LiquidGlassDefaults.SATURATION.<get-SATURATION>|<get-SATURATION>(){}[0]
     final const val SPECULAR_INTENSITY // com.skydoves.cloudy/LiquidGlassDefaults.SPECULAR_INTENSITY|{}SPECULAR_INTENSITY[0]

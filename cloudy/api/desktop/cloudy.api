@@ -160,6 +160,7 @@ public final class com/skydoves/cloudy/LiquidGlassDefaults {
 	public static final field REFRACTION F
 	public static final field REFRACTION_AMOUNT F
 	public static final field REFRACTION_HEIGHT F
+	public static final field RIM_WIDTH F
 	public static final field SATURATION F
 	public static final field SPECULAR_INTENSITY F
 	public static final field SPECULAR_SHARPNESS F
