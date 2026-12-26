@@ -29,6 +29,7 @@ import android.opengl.EGLSurface
 import android.opengl.GLES30
 import android.os.Handler
 import android.os.HandlerThread
+import android.util.Log
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -60,6 +61,9 @@ import java.util.concurrent.Executors
  * listener returns null, so the listener bridge ([awaitImage]) is required, not optional.
  */
 internal object GlEnv {
+
+  private const val TAG = "MirageGles"
+  private const val TIMEOUT_MS = 2_000L
 
   private val glDispatcher =
     Executors.newSingleThreadExecutor { r -> Thread(r, "mirage-gl") }.asCoroutineDispatcher()
@@ -123,20 +127,24 @@ internal object GlEnv {
       } catch (e: CancellationException) {
         throw e
       } catch (e: RuntimeException) {
+        Log.w(TAG, "GLES render of ${width}x$height failed", e)
         // GL / EGL failure (lost context, unsupported format, a failed `check()`): degrade to no-op.
         // This frame passes through; the band's original no-op is preserved, so it is not a regression.
         // Narrow to RuntimeException so an Error (e.g. OOM) still propagates and is never masked.
         null
       }
     }
+    var finished = false
     try {
-      return withTimeoutOrNull(2_000) { deferred.await() }
+      val bitmap = withTimeoutOrNull(TIMEOUT_MS) { deferred.await().also { finished = true } }
+      if (!finished) Log.w(TAG, "GLES render of ${width}x$height timed out after $TIMEOUT_MS ms")
+      return bitmap
     } finally {
       deferred.cancel()
     }
   }
 
-  private suspend fun renderOnGlThread(width: Int, height: Int, block: () -> Unit): Bitmap? {
+  private suspend fun renderOnGlThread(width: Int, height: Int, block: () -> Unit): Bitmap {
     ensureContext()
     val t = ensureTarget(width, height)
 
@@ -168,7 +176,7 @@ internal object GlEnv {
       }
 
       ready.await()
-      return t.reader.acquireLatestImage()?.use(::readBack)
+      return checkNotNull(t.reader.acquireLatestImage()) { "no image" }.use(::readBack)
     } finally {
       // Detach on every exit (success, timeout-cancel, GL failure) so a later frame never fires this
       // reader's listener for the wrong render; drain (next render) is the only leftover consumer.
@@ -177,13 +185,17 @@ internal object GlEnv {
   }
 
   /** Copies [image] out, because the wrapped bitmap shares its buffer and is only valid while it is open. */
-  private fun readBack(image: Image): Bitmap? = image.hardwareBuffer?.use { buffer ->
-    val wrapped = Bitmap.wrapHardwareBuffer(buffer, ColorSpace.get(ColorSpace.Named.SRGB))
-      ?: return null
-    try {
-      wrapped.copy(Bitmap.Config.ARGB_8888, false)
-    } finally {
-      wrapped.recycle()
+  private fun readBack(image: Image): Bitmap {
+    val source = checkNotNull(image.hardwareBuffer) { "image has no hardware buffer" }
+    return source.use { buffer ->
+      val wrapped = checkNotNull(
+        Bitmap.wrapHardwareBuffer(buffer, ColorSpace.get(ColorSpace.Named.SRGB)),
+      ) { "hardware buffer cannot be wrapped" }
+      try {
+        checkNotNull(wrapped.copy(Bitmap.Config.ARGB_8888, false)) { "frame cannot be copied" }
+      } finally {
+        wrapped.recycle()
+      }
     }
   }
 
