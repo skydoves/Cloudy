@@ -17,7 +17,6 @@
 
 package com.skydoves.cloudy.internal
 
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
@@ -40,11 +39,9 @@ import com.skydoves.cloudy.ShaderUniforms
  * left, [MirageFilterChain] draws the raw `recordSource` (pass-through).
  */
 @OptIn(ExperimentalMirage::class)
-internal data class MirageEffect(override val cover: Color) :
-  Effect,
-  EffectFactory {
+internal object MirageEffect : Effect, EffectFactory {
 
-  /** Holds no caches, so the nodes can share it. */
+  /** Stateless, so every node shares it. */
   override fun create(): Effect = this
 
   override fun captureScale(node: EffectNode): Int? =

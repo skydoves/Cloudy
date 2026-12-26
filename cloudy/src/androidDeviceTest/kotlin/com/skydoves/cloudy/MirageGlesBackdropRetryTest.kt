@@ -59,6 +59,7 @@ internal class MirageGlesBackdropRetryTest {
   private var draws = 0
   private var placeholders = 0
   private var blit: (ImageBitmap) -> ImageBitmap = { it }
+  private var capture: () -> ImageBitmap = { input }
 
   private fun setNode() {
     rule.setContent {
@@ -86,7 +87,7 @@ internal class MirageGlesBackdropRetryTest {
               ),
               recordRaw = { placeholders++ },
               recordInput = {},
-              captureInput = { input },
+              captureInput = { capture() },
               invalidate = { frame++ },
             )
           }
@@ -108,6 +109,22 @@ internal class MirageGlesBackdropRetryTest {
     drawFrames(FRAMES)
 
     assertEquals("one failure, one success, then the cache", 2, blits)
+    val before = placeholders
+    drawFrames(3)
+    assertEquals("the filtered result stays on screen", before, placeholders)
+  }
+
+  @Test
+  fun aCaptureThatThrowsCountsAsAFailedBlit() {
+    blit = { filtered }
+    capture = {
+      capture = { input }
+      error("no pixels")
+    }
+    setNode()
+    drawFrames(FRAMES)
+
+    assertEquals("the second attempt works", 1, blits)
     val before = placeholders
     drawFrames(3)
     assertEquals("the filtered result stays on screen", before, placeholders)

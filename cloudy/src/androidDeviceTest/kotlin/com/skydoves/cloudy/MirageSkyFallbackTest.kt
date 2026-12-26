@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -36,7 +37,6 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.dp
 import androidx.test.filters.SdkSuppress
-import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -55,24 +55,27 @@ internal class MirageSkyFallbackTest {
 
   private val solid = MirageFallback.Solid(Color.Green)
   private var cardSize by mutableIntStateOf(100)
+  private var skySize by mutableIntStateOf(200)
+  private var current by mutableStateOf<FilterShader<NoUniforms>?>(HIDE)
 
   private fun setCard(
     fallback: MirageFallback,
-    shader: FilterShader<NoUniforms> = HIDE,
     layered: Boolean = false,
     recording: Boolean = true,
   ) {
     rule.setContent {
       val sky = rememberSky()
       Box(
-        Modifier.testTag("root").size(200.dp).then(if (recording) Modifier.sky(sky) else Modifier),
+        Modifier.testTag(
+          "root",
+        ).size(skySize.dp).then(if (recording) Modifier.sky(sky) else Modifier),
       ) {
         Box(Modifier.fillMaxSize().background(Color.Red))
         Box(
           Modifier
             .size(cardSize.dp)
             .then(if (layered) Modifier.graphicsLayer() else Modifier)
-            .mirage(sky = sky, fallback = fallback) { filter(shader) },
+            .mirage(sky = sky, fallback = fallback) { current?.let { filter(it) } },
         )
       }
     }
@@ -101,7 +104,8 @@ internal class MirageSkyFallbackTest {
 
   @Test
   @SdkSuppress(minSdkVersion = 29)
-  fun theEffectReplacesEveryFallbackWhereItIsSupported() {
+  fun solidHidesTheBackdropUntilTheFirstResult() {
+    rule.mainClock.autoAdvance = false
     setCard(solid)
     awaitEffect(Color.Green)
   }
@@ -115,34 +119,53 @@ internal class MirageSkyFallbackTest {
 
   @Test
   @SdkSuppress(minSdkVersion = 29, maxSdkVersion = 32)
-  fun solidHidesTheBackdropUntilTheFirstResult() {
-    rule.mainClock.autoAdvance = false
-    setCard(solid)
-    // The result lands on a coroutine of the test clock, so the first frame stays on screen.
-    assertCard(Color.Green)
-    awaitEffect(Color.Green)
-  }
-
-  @Test
-  @SdkSuppress(minSdkVersion = 29, maxSdkVersion = 32)
   fun solidHidesTheBackdropAfterAChangeOfSize() {
     setCard(solid)
     awaitEffect(Color.Green)
-    rule.mainClock.autoAdvance = false
     cardSize = 160
-    rule.mainClock.advanceTimeByFrame()
-    assertCard(Color.Green)
+    assertHiddenForAWhile()
     awaitEffect(Color.Green)
   }
 
   @Test
   @SdkSuppress(minSdkVersion = 29, maxSdkVersion = 32)
   fun solidHidesTheBackdropOfAShaderThatNeverRenders() {
-    setCard(solid, REFUSED)
+    current = REFUSED
+    setCard(solid)
     repeat(ATTEMPT_FRAMES) {
       rule.mainClock.advanceTimeBy(FRAME_MS)
       assertCard(Color.Green)
     }
+  }
+
+  /** The result of the first shader must not stand in for one that never renders. */
+  @Test
+  @SdkSuppress(minSdkVersion = 29, maxSdkVersion = 32)
+  fun solidReplacesTheResultOfAnotherShader() {
+    setCard(solid)
+    awaitEffect(Color.Green)
+    current = REFUSED
+    assertCard(Color.Green)
+  }
+
+  /** The capture of the smaller sky does not reach the far corner of the card. */
+  @Test
+  @SdkSuppress(minSdkVersion = 29)
+  fun solidHidesTheBackdropAfterTheSkyGrows() {
+    skySize = 120
+    cardSize = 400
+    setCard(solid)
+    awaitEffect(Color.Green)
+    skySize = 200
+    assertHiddenForAWhile()
+    awaitEffect(Color.Green)
+  }
+
+  @Test
+  fun solidShowsForAnEmptyPipeline() {
+    current = null
+    setCard(solid)
+    assertCard(Color.Green)
   }
 
   @Test
@@ -158,6 +181,12 @@ internal class MirageSkyFallbackTest {
     rule.mainClock.autoAdvance = false
     setCard(solid, layered = true)
     awaitEffect(Color.Green)
+  }
+
+  /** Whatever draws in the next frames, it is not the backdrop. */
+  private fun assertHiddenForAWhile() = repeat(5) {
+    rule.mainClock.advanceTimeByFrame()
+    assertCard(Color.Green, Color.Blue)
   }
 
   /** Advances to the effect. Until then every frame shows [before]. */
@@ -178,15 +207,12 @@ internal class MirageSkyFallbackTest {
     )
   }
 
+  /** The far corner of the card, which is the last part that a stale capture or result reaches. */
   private fun card(): Int {
     rule.waitForIdle()
     val root = rule.onNodeWithTag("root").captureToImage().asAndroidBitmap()
-    assertEquals(
-      "the backdrop beside the card",
-      hex(Color.Red.toArgb()),
-      hex(root.getPixel(root.width - 2, 2)),
-    )
-    return root.getPixel(root.width / 4, root.height / 4)
+    val corner = with(rule.density) { (minOf(cardSize, skySize) - 5).dp.roundToPx() }
+    return root.getPixel(corner, corner)
   }
 
   private fun hex(color: Int): String = "#${Integer.toHexString(color)}"
@@ -212,7 +238,7 @@ internal class MirageSkyFallbackTest {
       return MirageShader.imageFilter(name, ::NoUniforms, agsl = source, sksl = source)
     }
 
-    val HIDE = hide("hide", "return half4(0.0, 0.0, content.eval(p).r, 1.0);")
+    val HIDE = hide("hide", "half4 c = content.eval(p); return half4(0.0, 0.0, c.r, c.a);")
 
     /** Translates to GLSL ES, but no driver compiles it. */
     val REFUSED = hide("refused", "return half4(notDeclared(p), 0.0, 0.0, 1.0);")

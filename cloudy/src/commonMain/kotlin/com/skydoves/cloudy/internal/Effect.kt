@@ -15,7 +15,6 @@
  */
 package com.skydoves.cloudy.internal
 
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import com.skydoves.cloudy.CloudyState
@@ -31,9 +30,6 @@ import com.skydoves.cloudy.CloudyState
  * `requireGraphicsContext()` are extension functions on the node — not reachable through an interface.
  */
 internal interface Effect {
-
-  /** Drawn over a sky in place of its raw content while the effect has nothing to show. Unspecified = none. */
-  val cover: Color get() = Color.Unspecified
 
   /**
    * Draws the effect. [recordSource] records the stage-0 input (the node's own content for a content
