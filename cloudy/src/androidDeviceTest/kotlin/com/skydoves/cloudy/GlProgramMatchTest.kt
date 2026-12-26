@@ -39,9 +39,9 @@ import com.skydoves.cloudy.internal.CompiledProgram
 import com.skydoves.cloudy.internal.Dialect
 import com.skydoves.cloudy.internal.GlProgram
 import com.skydoves.cloudy.internal.MirageCompiler
-import com.skydoves.cloudy.internal.MirageGlslEs
 import com.skydoves.cloudy.internal.UniformSink
 import com.skydoves.cloudy.internal.colorGradeMatrixOf
+import com.skydoves.cloudy.internal.glesSourceOf
 import com.skydoves.cloudy.internal.resetToDefaults
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertNotNull
@@ -70,7 +70,7 @@ public class GlProgramMatchTest {
     val content = gradientContent(64, 64)
 
     val compiled = MirageCompiler.compile(MirageShaders.Duotone, Dialect.GlslEs)
-    val program = GlProgram(MirageGlslEs.translate(compiled.source))
+    val program = GlProgram(compiled.name, glesSourceOf(compiled).fragment)
 
     // Bind the shader's schema defaults through the recording sink, exactly as the node's binder does.
     val (sink, writes) = program.uniformSink()
@@ -92,7 +92,7 @@ public class GlProgramMatchTest {
   public fun chromaticGlActuallyTransformsContent() {
     val content = gradientContent(64, 64)
     val compiled = MirageCompiler.compile(MirageShaders.Chromatic, Dialect.GlslEs)
-    val program = GlProgram(MirageGlslEs.translate(compiled.source))
+    val program = GlProgram(compiled.name, glesSourceOf(compiled).fragment)
 
     val (sink, writes) = program.uniformSink()
     bindSchemaDefaults(sink, compiled)
@@ -157,7 +157,7 @@ private fun assertLensShaderMatches(shader: MirageShader<*>) {
   // GLES path: translate AGSL -> GLSL ES, bind schema defaults through the recording sink, override the
   // lens frame, render offscreen through GlEnv's FBO. Same setup the node's binder uses.
   val compiled = MirageCompiler.compile(shader, Dialect.GlslEs)
-  val glProgram = GlProgram(MirageGlslEs.translate(compiled.source))
+  val glProgram = GlProgram(compiled.name, glesSourceOf(compiled).fragment)
   val (glSink, glWrites) = glProgram.uniformSink()
   bindSchemaDefaults(glSink, compiled)
   frameLens(glSink)

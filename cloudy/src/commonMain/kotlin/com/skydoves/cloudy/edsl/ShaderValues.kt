@@ -689,8 +689,8 @@ public fun size(s: Size): Float2 =
 public fun mix(a: Half4, b: Color, t: Float1): Half4 = mix(a, color(b), t)
 
 /**
- * `<texture>.eval(coord)` — samples an arbitrary `uniform shader` texture child (RainyWindow's
- * `wipeMask` finger-wipe mask), the texture counterpart of [sampleContent]. Position-dependent: each
+ * `<texture>.eval(coord)` — samples an arbitrary `uniform shader` texture child (a mask or a
+ * lookup map), the texture counterpart of [sampleContent]. Position-dependent: each
  * tap stays where written (the four bilinear taps of a mask read are never CSE-merged) — see
  * [SampleTexture].
  */
@@ -712,9 +712,8 @@ public operator fun UniformFloatArray.get(index: Int): Float1 {
   return Float1(UniformIndexRef(slot, index))
 }
 
-// --- Builtins / operators / swizzles the RainyWindow ("Heartfelt") port needs, added one-per-line in
-// the same factory style as the block above. Each mirrors an AGSL/SkSL builtin or GLSL operator the
-// hand-written kernel spells out. ---
+// --- More builtins / operators / swizzles, one per line in the same factory style as the block above.
+// Each mirrors an AGSL/SkSL builtin or GLSL operator. ---
 
 /** `mod(x, y)` — GLSL floating modulo (`x - y * floor(x/y)`), a real AGSL/SkSL builtin. */
 @ExperimentalMirage
@@ -736,12 +735,12 @@ public operator fun Float2.minus(o: Float): Float2 =
 public fun max(a: Float2, b: Float2): Float2 =
   Float2(Call("max", listOf(a.e, b.e), ShaderType.Float2))
 
-/** `min(float1, float)` — scalar min (`min(nLen, 24.0)`, the refraction-offset length clamp). */
+/** `min(float1, float)` — scalar min (`min(len, 24.0)`, an upper bound). */
 @ExperimentalMirage
 public fun min(a: Float1, b: Float): Float1 =
   Float1(Call("min", listOf(a.e, Literal(b)), ShaderType.Float1))
 
-/** `max(half1, float)` — the droplet-brightness floor (`max(0.0, sin(...) - st.y)` in `DropLayer2`). */
+/** `max(half1, float)` — a lower bound (`max(a, 0.0)`). */
 @ExperimentalMirage
 public fun max(a: Half1, b: Float): Half1 =
   Half1(Call("max", listOf(a.e, Literal(b)), ShaderType.Half1))
@@ -757,10 +756,10 @@ public fun clamp(a: Float2, lo: Float, hi: Float): Float2 =
   Float2(Call("clamp", listOf(a.e, Literal(lo), Literal(hi)), ShaderType.Float2))
 
 /**
- * `clamp(float(half1), float, float)` — the mask-read channel clamp
- * (`clamp(float(wipeMask.eval(...).r), 0, 1)`). The `half` read is cast to `float` so the call
+ * `clamp(float(half1), float, float)` — clamps a channel read from a texture
+ * (`clamp(float(mask.eval(...).r), 0, 1)`). The `half` read is cast to `float` so the call
  * resolves against SkSL/AGSL's `clamp($genType, float, float)` overload instead of relying on
- * implicit `half`→`float` promotion; this mirrors the original hand-written kernel's explicit cast.
+ * implicit `half`→`float` promotion.
  */
 @ExperimentalMirage
 public fun clamp(a: Half1, lo: Float, hi: Float): Float1 = Float1(
@@ -776,68 +775,68 @@ public fun clamp(a: Half1, lo: Float, hi: Float): Float1 = Float1(
 public fun mix(a: Float, b: Float, t: Float1): Float1 =
   Float1(Call("mix", listOf(Literal(a), Literal(b), t.e), ShaderType.Float1))
 
-/** `half4 + half4` — the 5-tap box-blur accumulation (`sharpBg + content.eval(...) + ...`). */
+/** `half4 + half4` — sums content taps (`content.eval(a) + content.eval(b)`). */
 @ExperimentalMirage
 public operator fun Half4.plus(o: Half4): Half4 = Half4(Binary("+", e, o.e, ShaderType.Half4))
 
-/** `mix(half4, half4, half1)` — blend by a `half` factor (`mix(sharpBg, blur, half(foggy))`). */
+/** `mix(half4, half4, half1)` — blend by a `half` factor (`mix(sharp, blurred, half(amount))`). */
 @ExperimentalMirage
 public fun mix(a: Half4, b: Half4, t: Half1): Half4 =
   Half4(Call("mix", listOf(a.e, b.e, t.e), ShaderType.Half4))
 
-/** `half4 * half1` — normalizing the blur sum (`blur *= half(1.0 / 5.0)`). */
+/** `half4 * half1` — scales a color, e.g. to average summed taps (`sum * half(0.25)`). */
 @ExperimentalMirage
 public operator fun Half4.times(o: Half1): Half4 = Half4(Binary("*", e, o.e, ShaderType.Half4))
 
-/** `half1 * half1` — `half(foggy) * half(hazeStrength)`. */
+/** `half1 * half1` — scalar product. */
 @ExperimentalMirage
 public operator fun Half1.times(o: Half1): Half1 = Half1(Binary("*", e, o.e, ShaderType.Half1))
 
-/** `half3(r, g, b)` from bare floats — the haze constant `half3(0.86, 0.90, 0.94)`. */
+/** `half3(r, g, b)` from bare floats — a constant color. */
 @ExperimentalMirage
 public fun half3(r: Float, g: Float, b: Float): Half3 =
   Half3(Call("half3", listOf(Literal(r), Literal(g), Literal(b)), ShaderType.Half3))
 
-/** `float3(x, y, z)` from three scalar expressions (`float3(p, p, p)`, the hash lane spread). */
+/** `float3(x, y, z)` from three scalar expressions (`float3(p, p, p)`). */
 @ExperimentalMirage
 public fun float3(x: Float1, y: Float1, z: Float1): Float3 =
   Float3(Call("float3", listOf(x.e, y.e, z.e), ShaderType.Float3))
 
-/** `half(v)` from a bare Kotlin float (`half(1.0 / 5.0)`, the box-blur normalizer). */
+/** `half(v)` from a bare Kotlin float (`half(0.25)`). */
 @ExperimentalMirage
 public fun half(v: Float): Half1 = Half1(Call("half", listOf(Literal(v)), ShaderType.Half1))
 
-// Swizzles the drop-field math reads.
+// Swizzles.
 
-/** `.yx` on a `float2` — component swap (`(st - p) * a.yx`, the anisotropic drop-distance stretch). */
+/** `.yx` on a `float2` — component swap. */
 @ExperimentalMirage
 public val Float2.yx: Float2 get() = Float2(Swizzle(e, "yx", ShaderType.Float2))
 
-/** `.y` on a `float3` — the green lane of a hash triple (`p3.y` in `N13`). */
+/** `.y` on a `float3` — the second component. */
 @ExperimentalMirage
 public val Float3.y: Float1 get() = Float1(Swizzle(e, "y", ShaderType.Float1))
 
-/** `.z` on a `float3` — the blue lane of a hash triple (`p3.z` / `n.z` in `N13`/`DropLayer2`). */
+/** `.z` on a `float3` — the third component. */
 @ExperimentalMirage
 public val Float3.z: Float1 get() = Float1(Swizzle(e, "z", ShaderType.Float1))
 
-/** `.xy` on a `float3` — the first two hash lanes (`n.xy` seeding the static-drop offset). */
+/** `.xy` on a `float3` — the first two components. */
 @ExperimentalMirage
 public val Float3.xy: Float2 get() = Float2(Swizzle(e, "xy", ShaderType.Float2))
 
-/** `.yzx` on a `float3` — the rotated-lane self-dot term (`p3.yzx + 19.19` in `N13`). */
+/** `.yzx` on a `float3` — the components rotated by one. */
 @ExperimentalMirage
 public val Float3.yzx: Float3 get() = Float3(Swizzle(e, "yzx", ShaderType.Float3))
 
-/** `.r` on a `half4` — the wipe-mask alpha/red channel read. */
+/** `.r` on a `half4` — the red channel. */
 @ExperimentalMirage
 public val Half4.r: Half1 get() = Half1(Swizzle(e, "r", ShaderType.Half1))
 
-/** `float3 + float` scalar-broadcast (`p3.yzx + 19.19`). */
+/** `float3 + float` scalar-broadcast (`v + 0.5`). */
 @ExperimentalMirage
 public operator fun Float3.plus(o: Float): Float3 =
   Float3(Binary("+", e, Literal(o), ShaderType.Float3))
 
-/** `float3 + float1` scalar-broadcast (`p3 += dot(...)`, adding a scalar to every lane). */
+/** `float3 + float1` scalar-broadcast, adding a scalar expression to every component. */
 @ExperimentalMirage
 public operator fun Float3.plus(o: Float1): Float3 = Float3(Binary("+", e, o.e, ShaderType.Float3))

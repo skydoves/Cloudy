@@ -31,9 +31,6 @@ private const val TOLERANCE = 2
 
 /** A defect the corpus already knows about. A case must keep showing it until the fix removes the mark. */
 internal enum class KnownDefect {
-  /** The GLSL ES translation of the source does not compile, so the effect is missing on API 29-32. */
-  GlesDoesNotCompile,
-
   /** API 29-34 repeats the edge color outside the content, where the other platforms read transparent. */
   RepeatsTheEdge,
 

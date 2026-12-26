@@ -24,6 +24,7 @@ import org.jetbrains.skia.Bitmap
 import org.jetbrains.skia.ImageFilter
 import org.jetbrains.skia.Paint
 import org.jetbrains.skia.Rect
+import org.jetbrains.skia.RuntimeShaderBuilder
 import org.jetbrains.skia.Surface
 
 /** The defects that the Skia platforms (iOS, macOS, desktop, web) share. */
@@ -43,9 +44,14 @@ internal fun renderWithSkiko(case: ShaderCase): (x: Int, y: Int) -> Int {
     density = 1f,
     time = 0f,
   )
+  return drawOverCorpusContent(program.builder)::getColor
+}
+
+/** The corpus image, filtered by the runtime effect of [builder]. */
+internal fun drawOverCorpusContent(builder: RuntimeShaderBuilder): Bitmap {
   val surface = Surface.makeRasterN32Premul(CORPUS_SIZE, CORPUS_SIZE)
   val canvas = surface.canvas
-  val filter = ImageFilter.makeRuntimeShader(program.builder, "content", null)
+  val filter = ImageFilter.makeRuntimeShader(builder, "content", null)
   canvas.saveLayer(null, Paint().apply { imageFilter = filter })
   val texel = Paint().apply { isAntiAlias = false }
   for (y in 0 until CORPUS_SIZE) {
@@ -59,5 +65,5 @@ internal fun renderWithSkiko(case: ShaderCase): (x: Int, y: Int) -> Int {
   pixels.allocN32Pixels(CORPUS_SIZE, CORPUS_SIZE)
   surface.readPixels(pixels, 0, 0)
   surface.close()
-  return pixels::getColor
+  return pixels
 }

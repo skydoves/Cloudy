@@ -57,17 +57,19 @@ public infix fun <T : ShaderValue> BranchBuilder<T>.Else(ifFalse: () -> T): T {
   val trace = activeTrace()
   val temp = trace.freshName()
 
-  val (trueStmts, trueValue) = trace.traceHelper(ifTrue)
-  val (falseStmts, falseValue) = trace.traceHelper(ifFalse)
-  val type = armType(trueValue.e, falseValue.e)
+  return trace.rollingBackOnFailure {
+    val (trueStmts, trueValue) = trace.traceHelper(ifTrue)
+    val (falseStmts, falseValue) = trace.traceHelper(ifFalse)
+    val type = armType(trueValue.e, falseValue.e)
 
-  trace.statements += DeclareLocal(temp, type)
-  trace.statements += IfBlock(
-    condition,
-    trueStmts + Reassign(temp, trueValue.e),
-    falseStmts + Reassign(temp, falseValue.e),
-  )
-  return wrapNode(type, VarRef(temp, type)) as T
+    trace.statements += DeclareLocal(temp, type)
+    trace.statements += IfBlock(
+      condition,
+      trueStmts + Reassign(temp, trueValue.e),
+      falseStmts + Reassign(temp, falseValue.e),
+    )
+    wrapNode(type, VarRef(temp, type)) as T
+  }
 }
 
 /** A DSL scope for [When], so a nested `When`'s [WhenScope.then] can't leak into an outer scope. */
@@ -97,20 +99,21 @@ public annotation class MirageWhenDsl
  * would collapse to `Any`) — the two shapes are [branch]…[Else] (2-way) and this `When` (n-way).
  */
 @ExperimentalMirage
-public fun <T : ShaderValue> When(block: (@MirageWhenDsl WhenScope<T>).() -> T): T {
-  val scope = WhenScope<T>()
-  val result = scope.block()
-  // The block's final expression must be the object otherwise() returned. A block that forgets otherwise
-  // ends in some other value (a stray arm), so identity differs — caught here as a trace diagnostic.
-  if (result !== scope.otherwiseSentinel) {
-    throw MirageDiagnosticException(
-      MirageDiagnosticCode.WHEN_WITHOUT_OTHERWISE,
-      "a When block must end in otherwise { ... }",
-      "add a final otherwise { ... } arm supplying the fallthrough value",
-    )
+public fun <T : ShaderValue> When(block: (@MirageWhenDsl WhenScope<T>).() -> T): T =
+  activeTrace().rollingBackOnFailure {
+    val scope = WhenScope<T>()
+    val result = scope.block()
+    // The block's final expression must be the object otherwise() returned. A block that forgets otherwise
+    // ends in some other value (a stray arm), so identity differs — caught here as a trace diagnostic.
+    if (result !== scope.otherwiseSentinel) {
+      throw MirageDiagnosticException(
+        MirageDiagnosticCode.WHEN_WITHOUT_OTHERWISE,
+        "a When block must end in otherwise { ... }",
+        "add a final otherwise { ... } arm supplying the fallthrough value",
+      )
+    }
+    scope.lower()
   }
-  return scope.lower()
-}
 
 /** The receiver of a [When] block: records `then` cases and closes them with the mandatory `otherwise`. */
 @MirageWhenDsl
