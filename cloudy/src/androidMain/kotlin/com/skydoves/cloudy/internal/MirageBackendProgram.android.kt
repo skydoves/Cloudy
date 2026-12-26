@@ -205,9 +205,6 @@ private class AndroidUniformSink(private val shader: RuntimeShader) : UniformSin
 
   override fun float2(name: String, x: Float, y: Float): Unit = shader.setFloatUniform(name, x, y)
 
-  override fun float4(name: String, x: Float, y: Float, z: Float, w: Float): Unit =
-    shader.setFloatUniform(name, x, y, z, w)
-
   override fun int(name: String, v: Int): Unit = shader.setIntUniform(name, v)
 
   override fun floatArray(name: String, v: FloatArray): Unit = shader.setFloatUniform(name, v)
@@ -235,7 +232,6 @@ private class AndroidUniformSink(private val shader: RuntimeShader) : UniformSin
 private object NoOpUniformSink : UniformSink {
   override fun float(name: String, v: Float) = Unit
   override fun float2(name: String, x: Float, y: Float) = Unit
-  override fun float4(name: String, x: Float, y: Float, z: Float, w: Float) = Unit
   override fun int(name: String, v: Int) = Unit
   override fun floatArray(name: String, v: FloatArray) = Unit
   override fun color(name: String, c: Color) = Unit
@@ -279,7 +275,6 @@ private class ColorGradeSink(private val leaf: AndroidBackend.ColorGrade) : Unif
   }
 
   override fun float2(name: String, x: Float, y: Float) = Unit
-  override fun float4(name: String, x: Float, y: Float, z: Float, w: Float) = Unit
   override fun int(name: String, v: Int) = Unit
   override fun floatArray(name: String, v: FloatArray) = Unit
   override fun texture(name: String, img: ImageBitmap?, tileMode: TileMode) = Unit

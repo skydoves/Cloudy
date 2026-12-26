@@ -235,10 +235,6 @@ private class GlRecordingSink(
     out += { p -> GLES30.glUniform2f(GLES30.glGetUniformLocation(p, name), x, y) }
   }
 
-  override fun float4(name: String, x: Float, y: Float, z: Float, w: Float) {
-    out += { p -> GLES30.glUniform4f(GLES30.glGetUniformLocation(p, name), x, y, z, w) }
-  }
-
   override fun int(name: String, v: Int) {
     out += { p -> GLES30.glUniform1i(GLES30.glGetUniformLocation(p, name), v) }
   }

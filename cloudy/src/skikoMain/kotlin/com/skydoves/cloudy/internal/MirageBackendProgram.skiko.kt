@@ -144,9 +144,6 @@ private class SkikoUniformSink(private val program: MirageBackendProgram) : Unif
 
   override fun float2(name: String, x: Float, y: Float): Unit = builder.uniform(name, x, y)
 
-  override fun float4(name: String, x: Float, y: Float, z: Float, w: Float): Unit =
-    builder.uniform(name, x, y, z, w)
-
   override fun int(name: String, v: Int): Unit = builder.uniform(name, v)
 
   override fun floatArray(name: String, v: FloatArray): Unit = builder.uniform(name, v)
