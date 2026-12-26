@@ -21,7 +21,8 @@ import com.skydoves.cloudy.internal.PREAMBLE_HELPER_NAMES
  * The identifiers a user-authored helper (`shaderFunction`) must not reuse — reusing one would shadow a
  * builtin/preamble/keyword and fail to compile or silently miscompile on the GPU. [BUILTIN_FUNCTIONS] is
  * fenced by the "every emitted builtin is reserved" test so the list can't drift from what
- * `ShaderValues` emits. Uniform names are per-shader, so the emitter checks those instead.
+ * `ShaderValues` emits. Uniform names are per-shader, so the emitter checks those against what each
+ * shader really declares; only [UNUSABLE_AS_UNIFORM] is off limits to every one of them.
  */
 internal object MirageReservedNames {
 
@@ -96,6 +97,16 @@ internal object MirageReservedNames {
 
   val RESERVED: Set<String> = BUILTIN_FUNCTIONS + OTHER_INTRINSICS + TYPE_NAMES + RESERVED_WORDS +
     EMITTED_NAMES + PREAMBLE_HELPER_NAMES + GLSL_KEYWORDS
+
+  /**
+   * Names no uniform can have in an emitted shader, whatever its body: the language already defines them
+   * at the scope uniforms are declared in. The removed ones are only taken when a shader emits them.
+   */
+  val UNUSABLE_AS_UNIFORM: Set<String> = BUILTIN_FUNCTIONS + OTHER_INTRINSICS + TYPE_NAMES +
+    RESERVED_WORDS + GLSL_KEYWORDS - setOf("foilHash", "mirage_luma", "premul", "kernel")
+
+  fun isUnusableAsUniform(name: String): Boolean =
+    name in UNUSABLE_AS_UNIFORM || name.startsWith("gl_")
 
   fun isReserved(name: String): Boolean = name in RESERVED || GENERATED_NAME.matches(name)
 }

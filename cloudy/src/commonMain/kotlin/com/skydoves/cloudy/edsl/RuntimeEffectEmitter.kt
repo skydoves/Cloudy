@@ -15,6 +15,8 @@
  */
 package com.skydoves.cloudy.edsl
 
+import com.skydoves.cloudy.internal.PREAMBLE_HELPER_NAMES
+
 /**
  * Prints a [ShaderModule] to a Colorize `kernel(float2 p, half4 src)` body. One printer for both AGSL
  * and SkSL: AGSL is Skia's public (ES2-restricted) runtime-effect profile, so any expression this
@@ -24,7 +26,8 @@ package com.skydoves.cloudy.edsl
  * name the hand-written kernels read (`shadow`, `highlight`, `amount`, ...).
  */
 internal fun emitColorizeKernel(module: ShaderModule, uniformNames: List<String>): String =
-  hoist(module).let { hoisted ->
+  hoistAll(module).let { hoisted ->
+    checkNames(hoisted, uniformNames, args = setOf("p", "src"), globals = COLORIZE_NAMES)
     emitHelpers(hoisted.helpers, uniformNames) +
       "half4 kernel(float2 p, half4 src) {\n" +
       emitBody(hoisted, uniformNames, indent = "    ") +
@@ -37,12 +40,106 @@ internal fun emitColorizeKernel(module: ShaderModule, uniformNames: List<String>
  * traced expressions rather than synthesized by a wrapper (unlike Colorize).
  */
 internal fun emitCompositeOrGenerateMain(module: ShaderModule, uniformNames: List<String>): String =
-  hoist(module).let { hoisted ->
+  hoistAll(module).let { hoisted ->
+    checkNames(hoisted, uniformNames, args = setOf("xy"), globals = PREAMBLE_NAMES)
     emitHelpers(hoisted.helpers, uniformNames) +
       "half4 main(float2 xy) {\n" +
       emitBody(hoisted, uniformNames, indent = "    ") +
       "}"
   }
+
+/** What the compiler declares around a Colorize kernel, whose content-sampling `main` it appends. */
+private val COLORIZE_NAMES: Set<String> = setOf("kernel", "content")
+
+/** What the preamble declares ahead of a Composite/Generate `main`; a Colorize kernel gets none of it. */
+private val PREAMBLE_NAMES: Set<String> =
+  PREAMBLE_HELPER_NAMES + setOf("SMOOTH_EDGE_PX", "SEAM_BLEND_PX")
+
+/**
+ * Rejects a uniform whose name the emitted source declares as well. Redeclaring a global fails to
+ * compile, but a parameter or local of the same name compiles and silently shadows the uniform, so that
+ * case is an error exactly where a function reads the uniform it hides.
+ */
+private fun checkNames(
+  module: ShaderModule,
+  uniformNames: List<String>,
+  args: Set<String>,
+  globals: Set<String>,
+) {
+  val scopes = module.helpers.map { helper ->
+    ScopeNames(helper.body, helper.returnExpr, helper.params.map { it.first }, uniformNames)
+  } + ScopeNames(module.statements, module.returnExpr, args, uniformNames)
+  val taken = globals + module.helpers.map { it.name } + scopes.flatMap { it.globals }
+
+  for (name in uniformNames) {
+    if (MirageReservedNames.isUnusableAsUniform(name) || name in taken ||
+      scopes.any { name in it.reads && name in it.declared }
+    ) {
+      throw MirageDiagnosticException(
+        MirageDiagnosticCode.RESERVED_IDENTIFIER,
+        "uniform name '$name' is already used by the emitted shader source",
+        "rename the uniform property, e.g. '${name}Value'",
+      )
+    }
+  }
+}
+
+/** The names one emitted function declares, and the uniforms and compiler-supplied globals it uses. */
+private class ScopeNames(
+  statements: List<Statement>,
+  returnExpr: Expression,
+  params: Collection<String>,
+  uniformNames: List<String>,
+) {
+  val declared: MutableSet<String> = params.toMutableSet()
+  val reads: MutableSet<String> = mutableSetOf()
+  val globals: MutableSet<String> = mutableSetOf()
+
+  init {
+    fun visit(node: Expression) {
+      when (node) {
+        is UniformRef -> read(uniformNames[node.slot])
+        is UniformIndexRef -> read(uniformNames[node.slot])
+        is StandardUniform -> globals += node.name
+        is SampleContent -> globals += "content"
+        else -> Unit
+      }
+      children(node).forEach(::visit)
+    }
+    fun declare(statements: List<Statement>) {
+      for (statement in statements) {
+        when (statement) {
+          is Assign -> declared += statement.name
+
+          is DeclareLocal -> declared += statement.name
+
+          is IfBlock -> {
+            declare(statement.body)
+            declare(statement.elseBody)
+          }
+
+          is LoopStatement -> {
+            declared += statement.indexName
+            declared += "_i"
+            declare(statement.body)
+          }
+
+          is Reassign, is EarlyReturn -> Unit
+        }
+      }
+    }
+    declare(statements)
+    expressionRoots(statements, returnExpr).forEach(::visit)
+  }
+
+  /** Naming a standard uniform is what makes the compiler declare it, so reading one's namesake does too. */
+  private fun read(name: String) {
+    reads += name
+    if (name in STANDARD_UNIFORM_NAMES) globals += name
+  }
+}
+
+private val STANDARD_UNIFORM_NAMES = setOf("mirageTime", "mirageResolution", "mirageDensity")
 
 private fun emitBody(module: ShaderModule, uniformNames: List<String>, indent: String): String {
   val statements = module.statements.joinToString("") { emitStatement(it, uniformNames, indent) }
@@ -73,37 +170,7 @@ private fun emitBody(module: ShaderModule, uniformNames: List<String>, indent: S
  * that guard kept as real control flow rather than folded into a lifted expression.
  */
 private fun hoist(module: ShaderModule): ShaderModule {
-  val roots = buildList {
-    add(module.returnExpr)
-    fun collect(statements: List<Statement>) {
-      for (s in statements) {
-        when (s) {
-          is Assign -> add(s.value)
-
-          is DeclareLocal -> Unit
-
-          is Reassign -> add(s.value)
-
-          is EarlyReturn -> {
-            add(s.condition)
-            add(s.value)
-          }
-
-          is IfBlock -> {
-            add(s.condition)
-            collect(s.body)
-            collect(s.elseBody)
-          }
-
-          is LoopStatement -> {
-            add(s.count)
-            collect(s.body)
-          }
-        }
-      }
-    }
-    collect(module.statements)
-  }
+  val roots = expressionRoots(module.statements, module.returnExpr)
 
   val counts = mutableMapOf<Expression, Int>()
   for (root in roots) countSubtrees(root, counts)
@@ -132,6 +199,42 @@ private fun hoist(module: ShaderModule): ShaderModule {
     substitute(module.returnExpr, names, self = null),
     module.helpers,
   )
+}
+
+/** Every top-level expression of a function: its return value, then each statement's, nested ones included. */
+private fun expressionRoots(
+  statements: List<Statement>,
+  returnExpr: Expression,
+): List<Expression> = buildList {
+  add(returnExpr)
+  fun collect(nested: List<Statement>) {
+    for (s in nested) {
+      when (s) {
+        is Assign -> add(s.value)
+
+        is DeclareLocal -> Unit
+
+        is Reassign -> add(s.value)
+
+        is EarlyReturn -> {
+          add(s.condition)
+          add(s.value)
+        }
+
+        is IfBlock -> {
+          add(s.condition)
+          collect(s.body)
+          collect(s.elseBody)
+        }
+
+        is LoopStatement -> {
+          add(s.count)
+          collect(s.body)
+        }
+      }
+    }
+  }
+  collect(statements)
 }
 
 /** Counts every structurally distinct liftable subtree; recurses through children regardless. */
@@ -243,23 +346,25 @@ private fun withChildren(node: Expression, transform: (Expression) -> Expression
     is Call -> node.copy(args = node.args.map(transform))
   }
 
+/** [hoist] over the kernel body and, each as its own scope, every helper body. */
+private fun hoistAll(module: ShaderModule): ShaderModule {
+  val kernel = hoist(module)
+  val helpers = module.helpers.map { helper ->
+    val body = hoist(ShaderModule(helper.body, helper.returnExpr))
+    HelperFunction(helper.name, helper.params, helper.returnType, body.statements, body.returnExpr)
+  }
+  return ShaderModule(kernel.statements, kernel.returnExpr, helpers)
+}
+
 private fun emitHelpers(helpers: List<HelperFunction>, uniformNames: List<String>): String =
   helpers.joinToString("") { helper ->
-    if (helper.name in uniformNames) {
-      throw MirageDiagnosticException(
-        MirageDiagnosticCode.RESERVED_IDENTIFIER,
-        "shader function name '${helper.name}' is also a uniform of this shader",
-        "rename the shader function or the uniform",
-      )
-    }
-    val hoisted = hoist(ShaderModule(helper.body, helper.returnExpr))
     val params = helper.params.joinToString(", ") { (name, type) -> "${typeToken(type)} $name" }
     val signature = "${typeToken(helper.returnType)} ${helper.name}($params)"
-    if (hoisted.statements.isEmpty()) {
-      "$signature { return ${emit(hoisted.returnExpr, uniformNames)}; }\n"
+    if (helper.body.isEmpty()) {
+      "$signature { return ${emit(helper.returnExpr, uniformNames)}; }\n"
     } else {
-      val body = hoisted.statements.joinToString("") { emitStatement(it, uniformNames, "    ") }
-      "$signature {\n" + body + "    return ${emit(hoisted.returnExpr, uniformNames)};\n}\n"
+      val body = helper.body.joinToString("") { emitStatement(it, uniformNames, "    ") }
+      "$signature {\n" + body + "    return ${emit(helper.returnExpr, uniformNames)};\n}\n"
     }
   }
 
