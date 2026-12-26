@@ -27,8 +27,8 @@ import com.skydoves.cloudy.internal.CompiledProgram
 import com.skydoves.cloudy.internal.Dialect
 import com.skydoves.cloudy.internal.GlProgram
 import com.skydoves.cloudy.internal.MirageCompiler
-import com.skydoves.cloudy.internal.MirageGlslEs
 import com.skydoves.cloudy.internal.UniformSink
+import com.skydoves.cloudy.internal.glesSourceOf
 import kotlinx.coroutines.runBlocking
 import org.junit.Rule
 import org.junit.Test
@@ -69,7 +69,7 @@ internal class GlesRoundtripBenchmark(private val case: Case) {
 
   private fun setUp() {
     compiled = MirageCompiler.compile(case.shader, Dialect.GlslEs)
-    program = GlProgram(MirageGlslEs.translate(compiled.source))
+    program = GlProgram(compiled.name, glesSourceOf(compiled).fragment)
     content = gradientContent(case.width, case.height)
   }
 

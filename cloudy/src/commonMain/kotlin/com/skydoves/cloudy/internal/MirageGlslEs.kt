@@ -39,7 +39,7 @@ package com.skydoves.cloudy.internal
  * content sampler's V is derived from that same flipped fragCoord, keeping content and geometry in one
  * consistent top-left frame. Get this wrong and the whole effect renders upside down.
  *
- * Not every program can be translated, see [supports].
+ * Not every program can be translated, see [whyUnsupported].
  */
 internal object MirageGlslEs {
 
@@ -59,16 +59,19 @@ internal object MirageGlslEs {
       "}\n"
 
   /**
-   * Whether the GLES band can run [compiled]. Declined:
-   * - a raw shader, which owns its full source and has no known structure to translate;
-   * - a time-driven one, because this band does not animate;
-   * - a Generate overlay, which is a ShaderBrush rather than a filter;
-   * - one with a texture child: only the content has a sampler and a pixel-space `eval` here.
+   * Why [compiled] cannot run on Android 10 to 12L, as the end of a sentence, or `null` when it can:
+   * - a raw shader owns its full source and has no known structure to translate;
+   * - this band does not animate;
+   * - a Generate overlay is a ShaderBrush rather than a filter;
+   * - only the content has a sampler and a pixel-space `eval` here.
    */
-  fun supports(compiled: CompiledProgram): Boolean = !compiled.isRaw &&
-    !compiled.usesTime &&
-    compiled.category != ShaderCategory.Generate &&
-    compiled.schema.entries.none { it.isTexture }
+  fun whyUnsupported(compiled: CompiledProgram): String? = when {
+    compiled.isRaw -> "it is a raw shader. Build it with composite or colorize instead"
+    compiled.usesTime -> "it reads mirageTime, and shaders do not move there"
+    compiled.category == ShaderCategory.Generate -> "it is an overlay"
+    compiled.schema.entries.any { it.isTexture } -> "it has a texture uniform"
+    else -> null
+  }
 
   /** The name that a uniform declared as [name] in the AGSL source has in the translated program. */
   fun glslName(name: String): String = when {
