@@ -31,7 +31,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.dp
@@ -182,7 +181,7 @@ internal class SkyDownscaledCaptureTest {
    * re-renders the cross-tree sky layer reference into a cyclic graph (issue #112).
    */
   private fun captureCardRegion(): Capture {
-    val map = composeTestRule.onNodeWithTag(ROOT_TAG).captureToImage().toPixelMap()
+    val map = composeTestRule.onNodeWithTag(ROOT_TAG).captureFrame().toPixelMap()
     val scale = map.width.toFloat() / surfaceDp
     val cardW = (cardWidthDp * scale).toInt().coerceAtMost(map.width)
     val cardH = (cardHeightDp * scale).toInt().coerceAtMost(map.height)

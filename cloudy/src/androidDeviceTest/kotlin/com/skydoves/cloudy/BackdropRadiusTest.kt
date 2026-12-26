@@ -29,7 +29,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.dp
@@ -75,7 +74,7 @@ internal class BackdropRadiusTest {
         rule.waitUntil(10_000) { blurredRadius == next }
       }
       rule.waitForIdle()
-      spread(rule.onNodeWithTag("sky").captureToImage().asAndroidBitmap())
+      spread(rule.onNodeWithTag("sky").captureFrame().asAndroidBitmap())
     }
 
     for ((smaller, larger) in spreads.zipWithNext()) {

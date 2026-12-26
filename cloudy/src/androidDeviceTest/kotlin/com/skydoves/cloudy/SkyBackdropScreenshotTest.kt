@@ -34,7 +34,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.dp
@@ -193,7 +192,7 @@ internal class SkyBackdropScreenshotTest {
 
   /** Captures the sky root and crops the centered card region. */
   private fun captureCardRegion(): Capture {
-    val map = composeTestRule.onNodeWithTag(ROOT_TAG).captureToImage().toPixelMap()
+    val map = composeTestRule.onNodeWithTag(ROOT_TAG).captureFrame().toPixelMap()
 
     // Crop the centered card region. The card is centered in a square surface, so the pixel scale is
     // captureWidth / surfaceDp; derive the card's pixel box from that scale (independent of density).
