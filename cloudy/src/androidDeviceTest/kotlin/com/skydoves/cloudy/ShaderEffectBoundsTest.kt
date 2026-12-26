@@ -29,7 +29,6 @@ import androidx.compose.ui.graphics.PixelMap
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.dp
@@ -55,7 +54,7 @@ internal class ShaderEffectBoundsTest {
 
   @Test
   fun mirage_paintsOnlyInsideItsBounds() {
-    assertPaintsOnlyInside { Modifier.mirage { filter(MirageShaders.Duotone) } }
+    assertPaintsOnlyInside { Modifier.mirage { filter(TestShaders.Duotone) } }
   }
 
   private fun assertPaintsOnlyInside(effect: @Composable () -> Modifier) {
@@ -80,6 +79,6 @@ internal class ShaderEffectBoundsTest {
       }
     }
     composeTestRule.waitForIdle()
-    return composeTestRule.onNodeWithTag("root").captureToImage().toPixelMap()
+    return composeTestRule.onNodeWithTag("root").captureFrame().toPixelMap()
   }
 }

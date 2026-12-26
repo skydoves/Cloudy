@@ -32,7 +32,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.dp
@@ -108,7 +107,7 @@ internal class BackdropCaptureCrashRegressionTest {
     composeTestRule.setContent { Fixture() }
     radiusState = 20
     composeTestRule.waitForIdle()
-    composeTestRule.onNodeWithTag(ROOT_TAG).captureToImage()
+    composeTestRule.onNodeWithTag(ROOT_TAG).captureFrame()
   }
 
   /** Capturing radius 0 first, then swapping to a blur and re-capturing (re-keys the cached effect). */
@@ -116,10 +115,10 @@ internal class BackdropCaptureCrashRegressionTest {
   fun rootCapture_swapZeroThenBlur_doesNotCrash() {
     composeTestRule.setContent { Fixture() }
     composeTestRule.waitForIdle()
-    composeTestRule.onNodeWithTag(ROOT_TAG).captureToImage()
+    composeTestRule.onNodeWithTag(ROOT_TAG).captureFrame()
     radiusState = 20
     composeTestRule.waitForIdle()
-    composeTestRule.onNodeWithTag(ROOT_TAG).captureToImage()
+    composeTestRule.onNodeWithTag(ROOT_TAG).captureFrame()
   }
 
   /** Radius 0 + a non-transparent tint: the over-draw composites the sampled region back into the tree. */
@@ -128,7 +127,7 @@ internal class BackdropCaptureCrashRegressionTest {
     composeTestRule.setContent { Fixture() }
     tintState = Color(0x66FFFFFF)
     composeTestRule.waitForIdle()
-    composeTestRule.onNodeWithTag(ROOT_TAG).captureToImage()
+    composeTestRule.onNodeWithTag(ROOT_TAG).captureFrame()
   }
 
   /** Capturing the blurred card SUB-NODE directly (an isolated PixelCopy tree that used to cycle). */
@@ -137,7 +136,7 @@ internal class BackdropCaptureCrashRegressionTest {
     composeTestRule.setContent { Fixture() }
     radiusState = 20
     composeTestRule.waitForIdle()
-    composeTestRule.onNodeWithTag(CARD_TAG).captureToImage()
+    composeTestRule.onNodeWithTag(CARD_TAG).captureFrame()
   }
 
   /**
@@ -161,15 +160,15 @@ internal class BackdropCaptureCrashRegressionTest {
           modifier = Modifier
             .size(width = 120.dp, height = 80.dp)
             .clip(RoundedCornerShape(16.dp))
-            .mirage(sky = sky) { filter(MirageShaders.Duotone) },
+            .mirage(sky = sky) { filter(TestShaders.Duotone) },
         )
       }
     }
     composeTestRule.waitForIdle()
     // Capture twice: the first may land before the sky's first capture pass (passthrough card); the
     // second runs after the pipeline has drawn through the filter chain, which is the cyclic structure.
-    composeTestRule.onNodeWithTag(ROOT_TAG).captureToImage()
+    composeTestRule.onNodeWithTag(ROOT_TAG).captureFrame()
     composeTestRule.waitForIdle()
-    composeTestRule.onNodeWithTag(ROOT_TAG).captureToImage()
+    composeTestRule.onNodeWithTag(ROOT_TAG).captureFrame()
   }
 }

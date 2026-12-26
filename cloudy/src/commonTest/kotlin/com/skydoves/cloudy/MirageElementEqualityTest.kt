@@ -23,9 +23,9 @@ import com.skydoves.cloudy.FilterShader
 import com.skydoves.cloudy.MirageClock
 import com.skydoves.cloudy.MirageScope
 import com.skydoves.cloudy.MirageShader
-import com.skydoves.cloudy.MirageShaders
 import com.skydoves.cloudy.ShaderUniforms
 import com.skydoves.cloudy.Sky
+import com.skydoves.cloudy.TestShaders
 import com.skydoves.cloudy.ThinFilmLooks
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe

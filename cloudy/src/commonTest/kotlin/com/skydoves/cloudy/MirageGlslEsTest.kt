@@ -36,11 +36,11 @@ internal class MirageGlslEsTest :
   FunSpec({
 
     // Translate the real assembled Duotone (color filter) program the way the GLES backend will.
-    val duotone = MirageCompiler.compile(MirageShaders.Duotone, Dialect.GlslEs)
+    val duotone = MirageCompiler.compile(TestShaders.Duotone, Dialect.GlslEs)
     val glslDuotone = glesSourceOf(duotone)
 
     // And the ThinFilm (image filter, lens preamble + free content sampling) program.
-    val thinFilm = MirageCompiler.compile(MirageShaders.ThinFilm, Dialect.GlslEs)
+    val thinFilm = MirageCompiler.compile(TestShaders.ThinFilm, Dialect.GlslEs)
     val glslThinFilm = glesSourceOf(thinFilm)
 
     test("emits the GLSL ES 3.0 header and highp precision") {

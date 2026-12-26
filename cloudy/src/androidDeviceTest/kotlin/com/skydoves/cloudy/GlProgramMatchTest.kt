@@ -69,7 +69,7 @@ public class GlProgramMatchTest {
   public fun duotoneGlMatchesTheColorMatrixReference() {
     val content = gradientContent(64, 64)
 
-    val compiled = MirageCompiler.compile(MirageShaders.Duotone, Dialect.GlslEs)
+    val compiled = MirageCompiler.compile(TestShaders.Duotone, Dialect.GlslEs)
     val program = GlProgram(compiled.name, glesSourceOf(compiled))
 
     // Bind the shader's schema defaults through the recording sink, exactly as the node's binder does.
@@ -91,7 +91,7 @@ public class GlProgramMatchTest {
   @Test
   public fun thinFilmGlActuallyTransformsContent() {
     val content = gradientContent(64, 64)
-    val compiled = MirageCompiler.compile(MirageShaders.ThinFilm, Dialect.GlslEs)
+    val compiled = MirageCompiler.compile(TestShaders.ThinFilm, Dialect.GlslEs)
     val program = GlProgram(compiled.name, glesSourceOf(compiled))
 
     val (sink, writes) = program.uniformSink()
@@ -127,7 +127,7 @@ public class GlProgramMatchTest {
   @Test
   @SdkSuppress(minSdkVersion = 33) // the reference is a RuntimeShader
   public fun thinFilmGlMatchesAgslReference() {
-    assertLensShaderMatches(MirageShaders.ThinFilm)
+    assertLensShaderMatches(TestShaders.ThinFilm)
   }
 }
 
@@ -243,7 +243,7 @@ private fun renderAgslToBitmap(shader: RuntimeShader, content: Bitmap): Bitmap {
 /** A uniforms instance reset to [compiled]'s schema defaults — what colorGradeMatrixOf reads per draw. */
 @OptIn(ExperimentalMirage::class)
 private fun defaultUniforms(compiled: CompiledProgram): ShaderUniforms {
-  val uniforms = MirageShaders.Duotone.uniformsFactory()
+  val uniforms = TestShaders.Duotone.uniformsFactory()
   resetToDefaults(uniforms, compiled.schema)
   return uniforms
 }

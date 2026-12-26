@@ -30,7 +30,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -78,7 +77,7 @@ internal class LiquidGlassSeamTest {
     for (current in lenses) {
       composeTestRule.runOnIdle { lens = current }
       composeTestRule.waitForIdle()
-      val image = composeTestRule.onNodeWithTag("lens").captureToImage().asAndroidBitmap()
+      val image = composeTestRule.onNodeWithTag("lens").captureFrame().asAndroidBitmap()
         .copy(Bitmap.Config.ARGB_8888, false)
       save(image, current.name)
       val bend = largestBend(image, current)
