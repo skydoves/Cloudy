@@ -386,7 +386,7 @@ half4 main(float2 xy) {
     float3 cN     = normalize(float3(cDir * n_cos, n_sin + 1.0e-3));
     float3 cL     = normalize(float3(cLightVec, 0.55));
 
-    // --- thin-film Newton's rings (per-look uniforms are uniforms, no mode step-mask) ---
+    // --- thin-film Newton's rings (per-look values are uniforms, no mode step-mask) ---
     float cosT     = clamp(dot(cN, cL), 0.0, 1.0);
     float thick    = 1.0 - n_cos;
     float ringTerm = thick / max(1.0 - 0.6 * cosT, 1.0e-2);      // grazing-angle blow-up guard
@@ -471,7 +471,7 @@ half4 main(float2 xy) {
     float3 cN     = normalize(float3(cDir * n_cos, n_sin + 1.0e-3));
     float3 cL     = normalize(float3(cLightVec, 0.55));
 
-    // --- thin-film Newton's rings (per-look uniforms are uniforms, no mode step-mask) ---
+    // --- thin-film Newton's rings (per-look values are uniforms, no mode step-mask) ---
     float cosT     = clamp(dot(cN, cL), 0.0, 1.0);
     float thick    = 1.0 - n_cos;
     float ringTerm = thick / max(1.0 - 0.6 * cosT, 1.0e-2);      // grazing-angle blow-up guard

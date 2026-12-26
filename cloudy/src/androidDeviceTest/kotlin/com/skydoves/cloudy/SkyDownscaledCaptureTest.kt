@@ -55,7 +55,7 @@ import kotlin.math.abs
  * turns any drift in the sampled band into a large red/blue shift.
  *
  * A normalized blur kernel preserves the mean of a linear gradient, so the assertion is that the
- * blurred card's mean color still matches the un-blurred passthrough's. The companion assertion —
+ * blurred card's mean color still matches the radius-0 card's. The companion assertion —
  * that the blur measurably flattened the gradient — keeps the test from passing vacuously if the blur
  * silently stopped being applied at all.
  */
@@ -76,13 +76,17 @@ internal class SkyDownscaledCaptureTest {
   private var radiusState by mutableStateOf(0)
   private var contentSet = false
 
+  // Written on the main thread, read on the test thread.
+  @Volatile
+  private var blurState: CloudyState = CloudyState.Nothing
+
   private companion object {
     const val ROOT_TAG = "sky-root"
 
     // radius >= 16 is the tier that captures at 1/4 scale (captureScaleFor).
     const val DOWNSCALED_RADIUS = 20
 
-    const val SETTLE_TIMEOUT_NANOS = 1_500_000_000L
+    const val SETTLE_TIMEOUT_NANOS = 5_000_000_000L
 
     // Mean-channel tolerance. Blurring a linear gradient preserves its mean exactly apart from edge
     // clamping, so a correct sample lands well inside this; a 1/4-scale offset drift moves the
@@ -107,7 +111,13 @@ internal class SkyDownscaledCaptureTest {
         modifier = Modifier
           .padding(top = cardTopPaddingDp.dp)
           .size(width = cardWidthDp.dp, height = cardHeightDp.dp)
-          .cloudy(sky = sky, radius = radiusState),
+          // Below API 31 the default is a scrim that ignores the radius, so there is no blur to compare.
+          .cloudy(
+            sky = sky,
+            radius = radiusState,
+            cpuBlurEnabled = true,
+            onStateChanged = { blurState = it },
+          ),
       )
     }
   }
@@ -152,15 +162,17 @@ internal class SkyDownscaledCaptureTest {
     composeTestRule.waitForIdle()
 
     // The snapshot lands over the first draw passes after a state change, so poll until two
-    // consecutive captures are identical rather than sleeping a fixed amount.
+    // consecutive captures are identical rather than sleeping a fixed amount. The CPU blur below API 31
+    // keeps the previous result on screen while it reports Loading, so those captures do not count.
     var previous: Capture? = null
     val deadline = System.nanoTime() + SETTLE_TIMEOUT_NANOS
     while (true) {
       composeTestRule.waitForIdle()
       val current = captureCardRegion()
-      if (previous != null && meanAbsDiff(previous, current) == 0.0) return current
+      val stale = blurState is CloudyState.Loading
+      if (!stale && previous != null && meanAbsDiff(previous, current) == 0.0) return current
       check(System.nanoTime() < deadline) { "backdrop capture did not settle within timeout" }
-      previous = current
+      previous = current.takeUnless { stale }
     }
   }
 

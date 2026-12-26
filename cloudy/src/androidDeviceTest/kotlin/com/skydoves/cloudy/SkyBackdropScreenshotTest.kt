@@ -61,7 +61,8 @@ import kotlin.math.abs
  *
  * The card sits over a high-frequency striped backdrop. Each capture reads the composed pixels of the
  * card region; assertions compare captures against each other, not against a stored image:
- *  - radius-0 == raw backdrop (passthrough), and deterministic.
+ *  - radius-0 shows the backdrop stripes and is deterministic. It is the raw backdrop on API 31+; the CPU
+ *    blur below API 31 has a minimum radius, so there it is slightly soft.
  *  - radius-20 softens the backdrop (less stripe contrast than radius-0) and is deterministic.
  *  - tint at radius 0 changes the composed result.
  *
@@ -91,12 +92,16 @@ internal class SkyBackdropScreenshotTest {
   private var tintState by mutableStateOf(Color.Transparent)
   private var contentSet = false
 
+  // Written on the main thread, read on the test thread.
+  @Volatile
+  private var blurState: CloudyState = CloudyState.Nothing
+
   private companion object {
     const val ROOT_TAG = "sky-root"
 
     // Upper bound on the settle poll: the inline snapshot lands within a couple of frames, so this only
-    // guards against a never-settling frame (fail, not hang). ~1.5s is generous headroom on a slow emulator.
-    const val SETTLE_TIMEOUT_NANOS = 1_500_000_000L
+    // guards against a never-settling frame (fail, not hang). ~5s is generous headroom on a slow emulator.
+    const val SETTLE_TIMEOUT_NANOS = 5_000_000_000L
   }
 
   /**
@@ -128,7 +133,14 @@ internal class SkyBackdropScreenshotTest {
         modifier = Modifier
           .size(width = cardWidthDp.dp, height = cardHeightDp.dp)
           .clip(RoundedCornerShape(16.dp))
-          .cloudy(sky = sky, radius = radiusState, tint = tintState),
+          // Below API 31 the default is a scrim that ignores the radius, so there is no blur to compare.
+          .cloudy(
+            sky = sky,
+            radius = radiusState,
+            tint = tintState,
+            cpuBlurEnabled = true,
+            onStateChanged = { blurState = it },
+          ),
       )
     }
   }
@@ -161,16 +173,19 @@ internal class SkyBackdropScreenshotTest {
     // the backdrop node captures + blurs it), so the very first capture can be a cold-start transparent.
     // Poll until two consecutive captures are byte-identical — the same determinism the assertions rely
     // on — rather than a fixed sleep. Bounded so a genuinely non-settling frame fails instead of hanging.
+    // The CPU blur below API 31 keeps the previous result on screen while the next one is computed, so
+    // captures taken while it reports Loading are stale and do not count.
     var previous: Capture? = null
     val deadline = System.nanoTime() + SETTLE_TIMEOUT_NANOS
     while (true) {
       composeTestRule.waitForIdle()
       val current = captureCardRegion()
-      if (previous != null && meanAbsDiff(previous, current) == 0.0) {
+      val stale = blurState is CloudyState.Loading
+      if (!stale && previous != null && meanAbsDiff(previous, current) == 0.0) {
         return current
       }
       check(System.nanoTime() < deadline) { "backdrop capture did not settle within timeout" }
-      previous = current
+      previous = current.takeUnless { stale }
     }
   }
 
@@ -213,10 +228,8 @@ internal class SkyBackdropScreenshotTest {
 
   @Test
   fun backdrop_passthrough_isDeterministicAndShowsBackdrop() {
-    // radius 0 + transparent draws the raw backdrop region unmodified (a plain drawLayer, no compositing
-    // over-draw). This is the ONLY backdrop capture that survives captureToImage on device — see the
-    // capture-crash finding below. Assert it is deterministic (two captures are byte-identical) and that
-    // it actually shows the striped backdrop (not a blank card).
+    // radius 0 + transparent draws the backdrop region without tint. Assert it is deterministic
+    // (two captures are byte-identical) and that it actually shows the striped backdrop (not a blank card).
     val ref = captureCard(radius = 0, tint = Color.Transparent)
     val again = captureCard(radius = 0, tint = Color.Transparent)
     assertEquals("radius-0 passthrough must be deterministic", 0.0, meanAbsDiff(ref, again), 0.0)
