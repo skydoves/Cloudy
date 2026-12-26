@@ -73,8 +73,8 @@ internal class MirageGlesBackdrop {
   private var abandoned: GlesBackdropKey? = null
 
   /**
-   * Draws the blit-filtered backdrop for this frame: the cached result, or the [recordRaw] placeholder
-   * region when there is none for this content and size. Unless the cache matches [key] exactly, an async
+   * Draws the blit-filtered backdrop for this frame: the last result, or the [recordRaw] placeholder
+   * region when there is none for this size. Unless the cache matches [key] exactly, an async
    * capture + blit runs (single-slot gate, latest key wins).
    *
    * Two sources by design: [recordRaw] is drawn on-screen, so it must be acyclic (a snapshot bitmap, not
@@ -103,11 +103,9 @@ internal class MirageGlesBackdrop {
     invalidate: () -> Unit,
   ) {
     val size = key.size
-    val current = result?.takeIf {
-      it.key.contentVersion == key.contentVersion && it.key.size == size
-    }
-    // Showing the previous result until the next one lands keeps an animated uniform or a moving node
-    // from flashing the unfiltered backdrop on every step.
+    val current = result?.takeIf { it.key.size == size }
+    // Showing the previous result until the next one lands keeps an animated uniform, a moving node or a
+    // scrolling backdrop, which changes every frame, from showing the unfiltered backdrop on every step.
     if (current != null) drawImage(current.image, dstSize = size) else recordRaw()
     if (current?.key == key || abandoned == key || job?.isActive == true) return
 
@@ -129,7 +127,13 @@ internal class MirageGlesBackdrop {
         failures = 0
         abandoned = null
       } else {
-        if (failures < MAX_RETRIES) failures++ else abandoned = key
+        if (failures < MAX_RETRIES) {
+          failures++
+        } else {
+          abandoned = key
+          // Nothing will replace it, so it would show content that is long gone.
+          if (result?.key?.contentVersion != key.contentVersion) result = null
+        }
         // A GL timeout is usually a busy moment, so leave it some time. This also spaces out the
         // attempts of a shader that never works while its request changes every frame.
         delay(RETRY_DELAY_MS * failures)

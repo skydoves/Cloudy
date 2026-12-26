@@ -21,13 +21,13 @@ import com.skydoves.cloudy.internal.PREAMBLE_HELPER_NAMES
  * The identifiers a user-authored helper (`shaderFunction`) must not reuse — reusing one would shadow a
  * builtin/preamble/keyword and fail to compile or silently miscompile on the GPU. [BUILTIN_FUNCTIONS] is
  * fenced by the "every emitted builtin is reserved" test so the list can't drift from what
- * `ShaderValues` emits. Uniform names are per-shader, so the emitter checks those against what each
+ * the DSL emits. Uniform names are per-shader, so the emitter checks those against what each
  * shader really declares; only [UNUSABLE_AS_UNIFORM] is off limits to every one of them.
  */
 internal object MirageReservedNames {
 
   /**
-   * The GLSL intrinsic/type-constructor names `ShaderValues` prints via `Call("name", ...)`, plus
+   * The GLSL intrinsic/type-constructor names that `ShaderValues` and `ShaderMath` print, plus
    * `foilHash` — a trace-registered helper, not a GLSL builtin or a [PREAMBLE_HELPER_NAMES] preamble
    * constant, so it has no other single source to draw from. Kept in sync with the emitter by
    * [MirageReservedNamesTest]'s divergence gate. Preamble helpers (`boxRoundedSDF`, ...) are *also*
@@ -35,22 +35,22 @@ internal object MirageReservedNames {
    * be a second source for the same name.
    */
   val BUILTIN_FUNCTIONS: Set<String> = setOf(
-    "abs", "clamp", "cos", "dot", "exp", "floor", "fract", "half", "half3", "half4",
-    "float2", "float3", "float4", "length", "max", "min", "mirage_luma", "mix", "mod",
-    "normalize", "pow", "sin", "smoothstep", "sqrt", "step", "foilHash",
+    "abs", "acos", "asin", "atan", "ceil", "clamp", "cos", "cross", "degrees", "distance",
+    "dot", "exp", "exp2", "float", "float2", "float3", "float4", "floor", "foilHash", "fract",
+    "half", "half3", "half4", "inversesqrt", "length", "log", "log2", "max", "min",
+    "mirage_luma", "mix", "mod", "normalize", "pow", "radians", "reflect", "refract", "sign",
+    "sin", "smoothstep", "sqrt", "step", "tan",
   )
 
   /**
-   * Runtime-effect intrinsics `ShaderValues` does not emit yet. Whether redefining one compiles depends
+   * Runtime-effect intrinsics that the DSL does not emit. Whether redefining one compiles depends
    * on the signature and the Skia version, so the names are rejected outright.
    */
   private val OTHER_INTRINSICS: Set<String> = setOf(
-    "acos", "acosh", "all", "any", "asin", "asinh", "atan", "atanh", "ceil", "cosh", "cross",
-    "dFdx", "dFdy", "degrees", "distance", "equal", "exp2", "faceforward", "fromLinearSrgb",
-    "fwidth", "greaterThan", "greaterThanEqual", "inverse", "inversesqrt", "isinf", "isnan",
-    "lessThan", "lessThanEqual", "log", "log2", "matrixCompMult", "not", "notEqual", "premul",
-    "radians", "reflect", "refract", "round", "roundEven", "saturate", "sign", "sinh", "tan",
-    "tanh", "toLinearSrgb", "trunc", "unpremul",
+    "acosh", "all", "any", "asinh", "atanh", "cosh", "dFdx", "dFdy", "equal", "faceforward",
+    "fromLinearSrgb", "fwidth", "greaterThan", "greaterThanEqual", "inverse", "isinf", "isnan",
+    "lessThan", "lessThanEqual", "matrixCompMult", "not", "notEqual", "premul", "round",
+    "roundEven", "saturate", "sinh", "tanh", "toLinearSrgb", "trunc", "unpremul",
   )
 
   /** Type names beyond the ones listed above; SkSL rejects any of them as an identifier. */

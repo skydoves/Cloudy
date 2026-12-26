@@ -200,6 +200,11 @@ public val mirageTime: Float1 get() = Float1(StandardUniform("mirageTime", Shade
 public val mirageResolution: Float2 get() =
   Float2(StandardUniform("mirageResolution", ShaderType.Float2))
 
+/** The screen density: multiply a length in dp by it to get px, the unit of every shader position. */
+@ExperimentalMirage
+public val mirageDensity: Float1 get() =
+  Float1(StandardUniform("mirageDensity", ShaderType.Float1))
+
 /** `if (<condition>) return <value>;` — Foil's lens-bounds early-out is this shape exactly. */
 @ExperimentalMirage
 public fun guard(condition: Bool, value: () -> Half4) {
@@ -323,8 +328,8 @@ internal fun defineHelper(
 /**
  * `sampleContent(coord)` — the `content.eval(coord)` sample point, Composite-only.
  *
- * Reads transparent outside the content, and possibly in the parts that a parent clips away. To repeat the
- * color of the edge instead, limit the coordinates to the centers of the outermost pixels:
+ * Reads transparent more than half a pixel outside the content, and possibly in the parts that a parent
+ * clips away. To repeat the color of the edge instead, limit the coordinates to the centers of the outermost pixels:
  * `sampleContent(clamp(p, float2(0.5f, 0.5f), mirageResolution - 0.5f))`.
  */
 @ExperimentalMirage
