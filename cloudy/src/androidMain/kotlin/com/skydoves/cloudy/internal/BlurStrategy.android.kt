@@ -30,7 +30,6 @@ import androidx.compose.ui.graphics.layer.drawLayer
 import com.skydoves.cloudy.CloudyDefaults
 import com.skydoves.cloudy.CloudyState
 import com.skydoves.cloudy.ExperimentalMirage
-import com.skydoves.cloudy.internals.SkySnapshot
 import androidx.compose.ui.graphics.RenderEffect as ComposeRenderEffect
 
 /**
@@ -151,17 +150,7 @@ internal class BlurStrategy(private val cpuBlurEnabled: Boolean, private val tin
         // a defensive echo of the old node's Error state.
         CloudyState.Error(RuntimeException("Background layer not available"))
       } else {
-        val offset = node.sampleOffset()
-        val snapshot = SkySnapshot.fromProgressive(
-          radius = stage.radius,
-          offsetX = offset.x,
-          offsetY = offset.y,
-          childWidth = size.width,
-          childHeight = size.height,
-          progressive = stage.progressive,
-          tintColor = tint,
-        )
-        with(legacyBackdrop) { draw(node, sky, layer, snapshot, stage.progressive) }
+        with(legacyBackdrop) { draw(node, sky, layer, stage.radius, stage.progressive) }
         legacyBackdrop.lastState
       }
     }
