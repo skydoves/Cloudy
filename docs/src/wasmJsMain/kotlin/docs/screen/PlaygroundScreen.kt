@@ -61,6 +61,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import com.skydoves.cloudy.CloudyProgressive
 import com.skydoves.cloudy.ExperimentalMirage
@@ -256,11 +257,11 @@ private fun BasicBlurDemo() {
 @Composable
 private fun LiquidGlassDemo() {
   var lensCenter by remember { mutableStateOf(Offset.Zero) }
-  var cornerRadius by remember { mutableFloatStateOf(50f) }
+  var cornerRadius by remember { mutableFloatStateOf(20f) }
   var refraction by remember { mutableFloatStateOf(0.25f) }
   var curve by remember { mutableFloatStateOf(0.25f) }
   var dispersion by remember { mutableFloatStateOf(0f) }
-  var rimWidth by remember { mutableFloatStateOf(4f) }
+  var rimWidth by remember { mutableFloatStateOf(1.5f) }
   var saturation by remember { mutableFloatStateOf(1f) }
   var enabled by remember { mutableStateOf(true) }
 
@@ -294,7 +295,7 @@ private fun LiquidGlassDemo() {
         Column(modifier = Modifier.weight(1f)) {
           // Corner Radius Slider
           Text(
-            text = "Corner Radius: ${cornerRadius.toInt()}",
+            text = "Corner Radius: ${cornerRadius.toInt()}.dp",
             style = DocsTheme.typography.bodySmall,
             color = DocsTheme.colors.onSurface,
           )
@@ -366,14 +367,14 @@ private fun LiquidGlassDemo() {
 
           // Edge Slider
           Text(
-            text = "Rim width: ${rimWidth.format()}",
+            text = "Rim width: ${rimWidth.format()}.dp",
             style = DocsTheme.typography.bodySmall,
             color = DocsTheme.colors.onSurface,
           )
           Slider(
             value = rimWidth,
             onValueChange = { rimWidth = it },
-            valueRange = 0f..48f,
+            valueRange = 0f..16f,
             colors = SliderDefaults.colors(
               thumbColor = DocsTheme.colors.primary,
               activeTrackColor = DocsTheme.colors.primary,
@@ -434,12 +435,12 @@ private fun LiquidGlassDemo() {
             }
             .liquidGlass(
               lensCenter = lensCenter,
-              lensSize = Size(200f, 200f),
-              cornerRadius = cornerRadius,
+              lensSize = DpSize(100.dp, 100.dp),
+              cornerRadius = cornerRadius.dp,
               refractionHeight = refraction,
               refractionAmount = curve,
               dispersion = dispersion,
-              rimWidth = rimWidth,
+              rimWidth = rimWidth.dp,
               saturation = saturation,
               enabled = enabled,
             ),
@@ -482,9 +483,9 @@ private fun LiquidGlassDemo() {
         append("    }\n")
         append("    .liquidGlass(\n")
         append("      lensCenter = lensCenter,\n")
-        append("      lensSize = Size(200f, 200f),\n")
-        if (cornerRadius != LiquidGlassDefaults.CORNER_RADIUS) {
-          append("      cornerRadius = ${cornerRadius.toInt()}f,\n")
+        append("      lensSize = DpSize(100.dp, 100.dp),\n")
+        if (cornerRadius != LiquidGlassDefaults.CornerRadius.value) {
+          append("      cornerRadius = ${cornerRadius.toInt()}.dp,\n")
         }
         if (refraction != LiquidGlassDefaults.REFRACTION_HEIGHT) {
           append("      refractionHeight = ${refraction.format()}f,\n")
@@ -495,8 +496,8 @@ private fun LiquidGlassDemo() {
         if (dispersion != LiquidGlassDefaults.DISPERSION) {
           append("      dispersion = ${dispersion.format()}f,\n")
         }
-        if (rimWidth != LiquidGlassDefaults.RIM_WIDTH) {
-          append("      rimWidth = ${rimWidth.format()}f,\n")
+        if (rimWidth != LiquidGlassDefaults.RimWidth.value) {
+          append("      rimWidth = ${rimWidth.format()}.dp,\n")
         }
         if (saturation != LiquidGlassDefaults.SATURATION) {
           append("      saturation = ${saturation.format()}f,\n")
