@@ -136,9 +136,9 @@ internal class MirageGlesBackdropRetryTest {
   }
 
   private companion object {
-    const val FRAME_MS = 16L
+    const val FRAME_MS = 50L
 
-    /** Two seconds, well past the last retry. */
-    const val FRAMES = 125
+    /** 800 ms in all, past the last retry at 600 ms. */
+    const val FRAMES = 16
   }
 }
