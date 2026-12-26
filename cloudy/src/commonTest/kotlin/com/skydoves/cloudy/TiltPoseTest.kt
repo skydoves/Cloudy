@@ -62,7 +62,7 @@ internal class TiltPoseTest {
   @Test
   fun iosGravityMovesTheLightTowardWorldUp() {
     TiltPose.entries.forEach { pose ->
-      val light = projectGravityPortrait(pose.ios.x, pose.ios.y, base, 1.2f)
+      val light = projectGravity(pose.ios.x, pose.ios.y, base, 1.2f)
       assertLightEquals(pose.light(base, 1.2f), light, pose.name)
     }
   }

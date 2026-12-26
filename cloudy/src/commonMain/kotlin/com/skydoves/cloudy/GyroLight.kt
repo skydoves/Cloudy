@@ -47,8 +47,7 @@ import kotlin.math.sqrt
  *
  * ## iOS
  * The consuming app's `Info.plist` **must** declare `NSMotionUsageDescription`, or recent iOS
- * terminates the app on the first device-motion read. v1 uses a portrait-oriented projection;
- * landscape on iOS is not yet remapped.
+ * terminates the app on the first device-motion read.
  *
  * @param enabled When false, the light is frozen at [base] and no sensors are registered.
  * @param hz Target emit rate (Hz). The value is throttled to this rate regardless of the raw
@@ -166,8 +165,8 @@ internal fun normalizeOr(o: Offset, fallback: Offset): Offset {
 }
 
 /**
- * Projects a gravity vector in **G units** (~[-1, 1], as CoreMotion reports) onto a portrait
- * screen-space light direction (y-down).
+ * Projects a gravity vector in **G units** (~[-1, 1], as CoreMotion reports) onto a screen-space
+ * light direction (y-down). [gx] and [gy] are in screen axes, after any orientation remap.
  *
  * Unlike [gravityToLight] (m/s², divides by ~9.81), the input here is already in G and used
  * directly; reusing [gravityToLight] would make the sweep ~10x too weak. Used by the iOS provider.
@@ -176,5 +175,5 @@ internal fun normalizeOr(o: Offset, fallback: Offset): Offset {
  * axes are negated; y then flips again from y-up to y-down. A flat device (gx≈gy≈0) returns the
  * normalized [base] exactly.
  */
-internal fun projectGravityPortrait(gx: Float, gy: Float, base: Offset, tiltGain: Float): Offset =
+internal fun projectGravity(gx: Float, gy: Float, base: Offset, tiltGain: Float): Offset =
   displaceLight(dx = -gx, dy = gy, base = base, gain = tiltGain)

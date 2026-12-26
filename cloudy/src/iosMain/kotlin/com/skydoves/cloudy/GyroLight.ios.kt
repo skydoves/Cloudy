@@ -18,13 +18,18 @@
 package com.skydoves.cloudy
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocal
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.State
+import androidx.compose.runtime.compositionLocalWithComputedDefaultOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.uikit.LocalUIView
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.useContents
 import platform.CoreMotion.CMAttitudeReferenceFrameXArbitraryCorrectedZVertical
@@ -34,18 +39,26 @@ import platform.Foundation.NSOperationQueue
 import platform.Foundation.NSProcessInfo
 import platform.UIKit.UIAccessibilityIsReduceMotionEnabled
 import platform.UIKit.UIAccessibilityReduceMotionStatusDidChangeNotification
+import platform.UIKit.UIInterfaceOrientation
+import platform.UIKit.UIInterfaceOrientationLandscapeLeft
+import platform.UIKit.UIInterfaceOrientationLandscapeRight
+import platform.UIKit.UIInterfaceOrientationPortrait
+import platform.UIKit.UIInterfaceOrientationPortraitUpsideDown
+import platform.UIKit.UIInterfaceOrientationUnknown
+import platform.UIKit.UIView
 import platform.darwin.dispatch_async
 import platform.darwin.dispatch_get_main_queue
 
 /**
- * iOS tilt source. Streams a smoothed, throttled portrait-space light direction from CoreMotion's
+ * iOS tilt source. Streams a smoothed, throttled screen-space light direction from CoreMotion's
  * device-motion gravity vector. No-op when disabled, when Reduce Motion is on, or when device
  * motion is unavailable (e.g. the simulator).
  *
  * The consuming app's `Info.plist` must declare `NSMotionUsageDescription`, or recent iOS
  * terminates the app on the first device-motion read.
  *
- * v1 projects gravity assuming portrait orientation; landscape is not yet remapped.
+ * Gravity is remapped to the orientation of the window scene hosting this composable. That is not the
+ * device orientation, which ignores rotation lock and the orientations the app allows.
  */
 @Composable
 internal actual fun rememberTiltSource(
@@ -59,6 +72,8 @@ internal actual fun rememberTiltSource(
   // triggers the NSMotionUsageDescription prompt); keying the effect on it makes toggling reversible.
   val reduceMotion by rememberReduceMotionState()
 
+  val hostView = LocalHostView.current
+
   TiltLightEffect(
     active = enabled && !reduceMotion,
     hz = hz,
@@ -66,13 +81,29 @@ internal actual fun rememberTiltSource(
     tiltGain = tiltGain,
     out = out,
     source = SharedMotionManager,
+    interfaceOrientation = {
+      hostView?.window?.windowScene?.interfaceOrientation ?: UIInterfaceOrientationUnknown
+    },
     postToMain = { block -> dispatch_async(dispatch_get_main_queue()) { block() } },
   )
 }
 
+/** The [UIView] hosting the composition, or null in one without a view (e.g. an offscreen scene). */
+private val LocalHostView: CompositionLocal<UIView?> = compositionLocalWithComputedDefaultOf {
+  // LocalUIView has no default and throws when nothing provides it.
+  try {
+    LocalUIView.currentValue
+  } catch (_: IllegalStateException) {
+    null
+  }
+}
+
 /**
- * Subscribes to [source] while [active] and writes the resulting light into [out], but only through
- * [postToMain]: [source] calls back off the main thread and Compose state is written on main.
+ * Subscribes to [source] while [active] and writes the resulting light into [out].
+ *
+ * Every sample is handled inside [postToMain]: [source] calls back off the main thread, while
+ * [interfaceOrientation] reads UIKit and [out] is Compose state. Reading the orientation per sample
+ * also catches a half-turn, which changes neither the size nor the layout of the view.
  */
 @Composable
 internal fun TiltLightEffect(
@@ -82,23 +113,31 @@ internal fun TiltLightEffect(
   tiltGain: Float,
   out: MutableState<Offset>,
   source: GravitySource,
+  interfaceOrientation: () -> UIInterfaceOrientation,
   postToMain: (() -> Unit) -> Unit,
 ) {
+  val currentOrientation by rememberUpdatedState(interfaceOrientation)
+  // Outlives the effect, so a re-keyed effect still has a value while the orientation is unknown.
+  val quarterTurns = remember { mutableIntStateOf(0) }
+
   DisposableEffect(active, hz, base, tiltGain, source) {
     // A resting device may never emit, so the base has to be written here rather than by a callback.
     out.value = base
     if (!active || !source.available) return@DisposableEffect onDispose { }
 
-    // Confined to main, like the writes it guards: release() cannot recall a write already queued.
+    // Confined to main, like the blocks it guards: release() cannot recall a block already queued.
     var disposed = false
 
     val smoother = TiltLightSmoother(base, hz)
 
     val token = source.acquire(intervalSec = 1.0 / hz.coerceAtLeast(1)) { gx, gy ->
-      val raw = projectGravityPortrait(gx, gy, base, tiltGain)
       val now = (NSProcessInfo.processInfo.systemUptime * 1e9).toLong()
-      val light = smoother.next(raw, now) ?: return@acquire
-      postToMain { if (!disposed) out.value = light }
+      postToMain {
+        if (disposed) return@postToMain
+        quarterTurnsOf(currentOrientation())?.let { quarterTurns.intValue = it }
+        val (sx, sy) = deviceToScreen(gx, gy, quarterTurns.intValue)
+        smoother.next(projectGravity(sx, sy, base, tiltGain), now)?.let { out.value = it }
+      }
     }
 
     onDispose {
@@ -107,6 +146,18 @@ internal fun TiltLightEffect(
       out.value = base
     }
   }
+}
+
+/**
+ * Clockwise quarter turns from the device to its content, or null when [orientation] is unknown.
+ * Landscape right has the device's top edge at the screen's left.
+ */
+private fun quarterTurnsOf(orientation: UIInterfaceOrientation): Int? = when (orientation) {
+  UIInterfaceOrientationPortrait -> 0
+  UIInterfaceOrientationLandscapeRight -> 1
+  UIInterfaceOrientationPortraitUpsideDown -> 2
+  UIInterfaceOrientationLandscapeLeft -> 3
+  else -> null
 }
 
 /**

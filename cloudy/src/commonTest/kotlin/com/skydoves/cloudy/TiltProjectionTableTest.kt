@@ -120,7 +120,7 @@ internal class TiltProjectionTableTest {
         Offset(8.81f, 8.81f),
         Offset(-31.0f, -46.0f),
       ),
-      table(::projectGravityPortrait),
+      table(::projectGravity),
       0f,
     )
   }

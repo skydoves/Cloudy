@@ -19,11 +19,17 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
+import platform.UIKit.UIInterfaceOrientationLandscapeLeft
+import platform.UIKit.UIInterfaceOrientationLandscapeRight
+import platform.UIKit.UIInterfaceOrientationPortrait
+import platform.UIKit.UIInterfaceOrientationPortraitUpsideDown
+import platform.UIKit.UIInterfaceOrientationUnknown
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
 
 /** Drives [TiltLightEffect] with a fake gravity source and a manually drained main queue. */
+@OptIn(ExperimentalLiquidGlassMotion::class)
 internal class TiltLightEffectTest {
 
   private class FakeGravitySource(override val available: Boolean = true) : GravitySource {
@@ -51,6 +57,7 @@ internal class TiltLightEffectTest {
   }
 
   private var hz by mutableStateOf(UNTHROTTLED_HZ)
+  private var orientation = UIInterfaceOrientationPortrait
   private var active by mutableStateOf(true)
   private var base by mutableStateOf(Offset(-1f, -1f))
   private val out = mutableStateOf(base)
@@ -65,6 +72,7 @@ internal class TiltLightEffectTest {
           tiltGain = 1.2f,
           out = out,
           source = source,
+          interfaceOrientation = { orientation },
           postToMain = { mainQueue += it },
         )
       },
@@ -110,6 +118,114 @@ internal class TiltLightEffectTest {
         drainMain()
         assertLightEquals(pose.firstEmission(base, 1.2f), out.value, pose.name)
       }
+    }
+  }
+
+  /** CoreMotion's in-plane gravity when the content drawn in each orientation is upright. */
+  private val uprightContent = mapOf(
+    UIInterfaceOrientationPortrait to Offset(0f, -1f),
+    // The device's top edge is at the screen's left, so its right edge points up.
+    UIInterfaceOrientationLandscapeRight to Offset(-1f, 0f),
+    UIInterfaceOrientationPortraitUpsideDown to Offset(0f, 1f),
+    // The device's top edge is at the screen's right, so its left edge points up.
+    UIInterfaceOrientationLandscapeLeft to Offset(1f, 0f),
+  )
+
+  /** The same poses as `Surface.ROTATION_*` and the raw reading Android reports for them. */
+  private val uprightContentOnAndroid = mapOf(
+    UIInterfaceOrientationPortrait to (0 to Offset(0f, 9.81f)),
+    UIInterfaceOrientationLandscapeRight to (1 to Offset(9.81f, 0f)),
+    UIInterfaceOrientationPortraitUpsideDown to (2 to Offset(0f, -9.81f)),
+    UIInterfaceOrientationLandscapeLeft to (3 to Offset(-9.81f, 0f)),
+  )
+
+  private fun FakeGravitySource.settle(gravity: Offset) {
+    repeat(200) {
+      callbacks.last()(gravity.x, gravity.y)
+      drainMain()
+    }
+  }
+
+  private fun assertSettled(pose: TiltPose, message: String) {
+    val expected = normalizeOr(pose.light(base, 1.2f), base)
+    assertEquals(expected.x, out.value.x, 0.02f, "$message x")
+    assertEquals(expected.y, out.value.y, 0.02f, "$message y")
+  }
+
+  @Test
+  fun uprightContentIsLitFromTheTopInEveryOrientation() {
+    uprightContent.forEach { (value, gravity) ->
+      orientation = value
+      out.value = base
+      val source = FakeGravitySource()
+      runTiltTest(source) {
+        source.callbacks.single()(gravity.x, gravity.y)
+        drainMain()
+        assertLightEquals(TiltPose.Upright.firstEmission(base, 1.2f), out.value, "$value")
+      }
+    }
+  }
+
+  @Test
+  fun everyOrientationMatchesAndroid() {
+    uprightContent.forEach { (value, gravity) ->
+      orientation = value
+      out.value = base
+      val (quarterTurns, reading) = uprightContentOnAndroid.getValue(value)
+      val (gx, gy) = deviceToScreen(reading.x, reading.y, quarterTurns)
+      val android =
+        TiltLightSmoother(base, hz).next(gravityToLight(gx, gy, base, 1.2f), 1_000_000_000L)
+      val source = FakeGravitySource()
+      runTiltTest(source) {
+        source.callbacks.single()(gravity.x, gravity.y)
+        drainMain()
+        assertLightEquals(android!!, out.value, "$value")
+      }
+    }
+  }
+
+  @Test
+  fun orientationChangeWhileStillConvergesToTheNewDirection() {
+    val source = FakeGravitySource()
+    runTiltTest(source) {
+      // The device stays still, held with its right edge up, while only the content rotates.
+      val gravity = uprightContent.getValue(UIInterfaceOrientationLandscapeRight)
+      source.settle(gravity)
+      assertSettled(TiltPose.LeftEdgeDown, "portrait")
+
+      orientation = UIInterfaceOrientationLandscapeRight
+      source.settle(gravity)
+      assertSettled(TiltPose.Upright, "landscape right")
+
+      orientation = UIInterfaceOrientationLandscapeLeft
+      source.settle(gravity)
+      assertSettled(TiltPose.UpsideDown, "landscape left, half a turn away")
+      assertEquals(1, source.callbacks.size)
+    }
+  }
+
+  @Test
+  fun unknownOrientationKeepsTheLastKnownOne() {
+    val source = FakeGravitySource()
+    runTiltTest(source) {
+      orientation = UIInterfaceOrientationUnknown
+      source.settle(uprightContent.getValue(UIInterfaceOrientationPortrait))
+      assertSettled(TiltPose.Upright, "never known")
+
+      val landscape = uprightContent.getValue(UIInterfaceOrientationLandscapeLeft)
+      orientation = UIInterfaceOrientationLandscapeLeft
+      source.settle(landscape)
+      orientation = UIInterfaceOrientationUnknown
+      source.settle(landscape)
+      assertSettled(TiltPose.Upright, "known before")
+    }
+  }
+
+  @Test
+  fun lightSourceComposesWithoutAHostView() {
+    lateinit var light: LiquidGlassLight
+    runEffectTest(content = { light = rememberGyroLightSource(base = base) }) {
+      assertEquals(base, light.direction.value)
     }
   }
 
