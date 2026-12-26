@@ -28,6 +28,7 @@ import com.skydoves.cloudy.internal.GlProgram
 import com.skydoves.cloudy.internal.MirageCompiler
 import com.skydoves.cloudy.internal.UniformSink
 import com.skydoves.cloudy.internal.glesSourceOf
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -189,7 +190,14 @@ internal class GlProgramRenderTest {
 
     val broken = programOf(::NoUniforms, "half4 kernel(float2 p, half4 src) { return missing; }")
     repeat(3) { assertNull(broken.renderBlocking()) }
-    assertTrue("the driver is asked again", broken.isRefused)
+    assertTrue(broken.isRefused)
+    // A render that asks the driver suspends to reach the GL thread.
+    runBlocking {
+      val again = async(start = CoroutineStart.UNDISPATCHED) {
+        broken.render(solid(8, 8, Color.WHITE), emptyList())
+      }
+      assertTrue("the driver is asked again", again.isCompleted)
+    }
     assertPixel("after a compile failure", Color.WHITE, good.renderBlocking())
 
     // Larger than any GPU surface, so the render target itself cannot be used.

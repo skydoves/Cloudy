@@ -27,18 +27,11 @@ internal class GlslEsTranslation(val helpers: String, val body: String) {
   fun fragmentShader(linesBeforeKernel: Int = 0): String =
     "#version 300 es\nprecision highp float;\nprecision highp int;\n" +
       MirageGlslEs.CONTENT_HELPER + "out vec4 _glesFragColor;\n" + helpers +
-      withKernelAsLineOne(linesBeforeKernel) +
+      countLinesAfter(linesBeforeKernel, body) +
       // AGSL counts rows from the top, and gl_FragCoord from the bottom.
       "\nvoid main() {\n" +
       "  vec2 xy = vec2(gl_FragCoord.x, _glesResolution.y - gl_FragCoord.y);\n" +
       "  _glesFragColor = $ENTRY_POINT(xy);\n}\n"
-
-  // The translation keeps every line break of the source.
-  private fun withKernelAsLineOne(linesBefore: Int): String {
-    var start = 0
-    repeat(linesBefore) { start = body.indexOf('\n', start) + 1 }
-    return body.substring(0, start) + "#line 1\n" + body.substring(start)
-  }
 }
 
 /**

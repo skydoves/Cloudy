@@ -17,7 +17,8 @@ package com.skydoves.cloudy.internal
 
 /**
  * Translates an assembled AGSL mirage program into a `#version 300 es` GLSL ES fragment shader for the
- * API 29-32 GLES backend. AGSL is a restricted skewer of SkSL that is *very* close to GLSL ES 3.0
+ * API 29-32 GLES backend by replacing text. Only a source that [translateAgsl] refuses comes here, see
+ * [glesSourceOf]. AGSL is a restricted skewer of SkSL that is *very* close to GLSL ES 3.0
  * already; the divergences are mechanical:
  *
  * - `half`/`halfN` are not GLSL types -> `float`/`vecN` (AGSL runs everything at fp16 for the shader's
@@ -190,9 +191,10 @@ internal object MirageGlslEs {
     val body = src.substring(bodyStart)
 
     val newEntry = buildString {
-      append("void main() {\n")
+      // On one line, so that the lines of the body keep their numbers.
+      append("void main() {")
       // Y-flip: gl_FragCoord is bottom-left; kernels assume top-left.
-      append("  vec2 $argName = vec2(gl_FragCoord.x, _glesResolution.y - gl_FragCoord.y);\n")
+      append(" vec2 $argName = vec2(gl_FragCoord.x, _glesResolution.y - gl_FragCoord.y);")
       append(rewriteReturns(body))
     }
     return head + newEntry

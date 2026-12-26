@@ -29,9 +29,17 @@ internal fun glesSourceOf(compiled: CompiledProgram): GlesSource {
   return try {
     GlesSource(translateAgsl(compiled.source).fragmentShader(lines), rejection = null)
   } catch (e: UnsupportedAgslException) {
+    val place = if (e.line > lines) "in line ${e.line - lines}" else "among its uniforms"
     GlesSource(
-      MirageGlslEs.translate(compiled.source),
-      rejection = "${e.construct} in line ${e.line - lines}",
+      MirageGlslEs.translate(countLinesAfter(lines, compiled.source)),
+      rejection = "${e.construct} $place",
     )
   }
+}
+
+/** Makes a compiler count the lines of [source] from the one after the first [lines]. */
+internal fun countLinesAfter(lines: Int, source: String): String {
+  var start = 0
+  repeat(lines) { start = source.indexOf('\n', start) + 1 }
+  return source.substring(0, start) + "#line 1\n" + source.substring(start)
 }

@@ -60,10 +60,34 @@ internal class GlesSourceTest :
 
     test("a source that the parser does not know keeps the older translation") {
       val compiled =
-        composite("half4 main(float2 xy) {", "  while (true) {}", "  return half4(1.0);", "}")
+        composite("half4 main(float2 xy) {", "  while (false) {}", "  return half4(1.0);", "}")
       val source = glesSourceOf(compiled)
       source.rejection!! shouldContain "in line 2"
-      source.fragment shouldBe MirageGlslEs.translate(compiled.source)
+      source.fragment.replace("#line 1\n", "") shouldBe MirageGlslEs.translate(compiled.source)
+    }
+
+    test("the older translation counts the lines like the parser")
+      .config(enabled = Glslang.isUsable) {
+        val source = glesSourceOf(
+          composite(
+            "half4 main(float2 xy) {",
+            "  while (false) {}",
+            "  amount = 0.5; return half4(1.0);",
+            "}",
+          ),
+        )
+        source.rejection!! shouldContain "in line 2"
+        Glslang.errorOf(source.fragment)!! shouldContain "0:3:"
+      }
+
+    test("a uniform that the parser refuses has no line") {
+      val shader = MirageShader.composite(
+        "clamp",
+        ::BuiltInName,
+        agsl = "half4 main(float2 xy) { return half4(1.0); }",
+        sksl = "",
+      )
+      glesSourceOf(compile(shader)).rejection!! shouldContain "'clamp' among its uniforms"
     }
 
     test("the reason says why a shader cannot run on this band") {
@@ -92,6 +116,10 @@ internal class GlesSourceTest :
 
 private class OneUniform : ShaderUniforms() {
   val amount by uniform(1f)
+}
+
+private class BuiltInName : ShaderUniforms() {
+  val clamp by uniform(1f)
 }
 
 private class OneTexture : ShaderUniforms() {
