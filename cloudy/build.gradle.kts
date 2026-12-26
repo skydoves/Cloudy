@@ -184,6 +184,13 @@ kotlin {
       implementation(libs.compose.ui)
     }
 
+    // The shaders that every backend must draw alike. The device tests are not part of the commonTest tree,
+    // so both source sets compile this folder.
+    commonTest { kotlin.srcDir("src/shaderCorpus/kotlin") }
+    getByName("androidDeviceTest") { kotlin.srcDir("src/shaderCorpus/kotlin") }
+    // The skiko group covers the iOS targets but not the shared iosTest source set.
+    iosTest { dependsOn(getByName("skikoTest")) }
+
     commonTest.dependencies {
       implementation(libs.kotlin.test)
       implementation(libs.kotlinx.coroutines.test)

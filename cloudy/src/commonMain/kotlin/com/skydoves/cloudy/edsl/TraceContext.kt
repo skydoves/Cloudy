@@ -13,13 +13,11 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-@file:OptIn(ExperimentalMirage::class, ExperimentalAtomicApi::class)
+@file:OptIn(ExperimentalMirage::class)
 
 package com.skydoves.cloudy.edsl
 
 import com.skydoves.cloudy.ExperimentalMirage
-import kotlin.concurrent.atomics.AtomicReference
-import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlin.reflect.KProperty
 
 /**
@@ -146,39 +144,38 @@ internal class TraceContext {
 }
 
 /**
- * The one live trace, or `null` outside a shader body. A single global slot, not a parameter threaded
- * through every intrinsic, so a plain `val g = luma(src.rgb)` reads as ordinary Kotlin — the intrinsics
- * find the trace here. A trace runs exactly once per shader construction (then the source is cached
- * forever), so contention is a non-goal; the CAS only turns an accidental nested/concurrent trace into
- * a loud failure instead of silent statement interleaving. Mirrors MirageProgramCache.kt's stdlib
- * [AtomicReference] use (KMP `commonMain` has no `ThreadLocal`).
+ * The trace this thread is running, or `null` outside a shader body. A slot rather than a parameter
+ * threaded through every intrinsic, so a plain `val g = luma(src.rgb)` reads as ordinary Kotlin — the
+ * intrinsics find the trace here. Each thread has its own, so shaders can be built on several threads at
+ * once without mixing their statements.
  */
-private val currentTrace = AtomicReference<TraceContext?>(null)
+internal expect var currentTrace: TraceContext?
 
 /**
  * Installs a fresh [TraceContext], runs [body] with [uniforms] as receiver so the body reads its uniform
- * handles bare, and returns the body's result paired with the recorded trace. The [check] fails loudly
- * if a trace is already open (a nested or concurrent shader construction), which would otherwise
- * interleave two bodies' statements into one list.
+ * handles bare, and returns the body's result paired with the recorded trace. Fails loudly if this thread
+ * is already tracing (a shader built inside another's body), which would otherwise interleave two bodies'
+ * statements into one list.
  */
 internal fun <P, R> trace(uniforms: P, body: P.() -> R): Pair<R, TraceContext> {
-  val ctx = TraceContext()
-  if (!currentTrace.compareAndSet(null, ctx)) {
+  if (currentTrace != null) {
     throw MirageDiagnosticException(
       MirageDiagnosticCode.NESTED_TRACE,
       "a mirage shader body started while another was still tracing",
-      "build one shader at a time; do not construct a MirageShader from inside another's body lambda",
+      "do not construct a MirageShader from inside another's body lambda",
     )
   }
+  val ctx = TraceContext()
+  currentTrace = ctx
   try {
     return uniforms.body() to ctx
   } finally {
-    currentTrace.store(null)
+    currentTrace = null
   }
 }
 
 /** The open trace, or a loud failure when an intrinsic that records a statement runs outside a body. */
-internal fun activeTrace(): TraceContext = currentTrace.load() ?: throw MirageDiagnosticException(
+internal fun activeTrace(): TraceContext = currentTrace ?: throw MirageDiagnosticException(
   MirageDiagnosticCode.INTRINSIC_OUTSIDE_BODY,
   "a mirage intrinsic was used outside a shader body",
   "call it only inside a colorize/composite/generate body lambda",
