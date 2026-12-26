@@ -17,6 +17,7 @@
 
 package com.skydoves.cloudy.shaders
 
+import com.skydoves.cloudy.ColorFilterShader
 import com.skydoves.cloudy.ExperimentalMirage
 import com.skydoves.cloudy.ImageFilterShader
 import com.skydoves.cloudy.MirageShader
@@ -36,6 +37,7 @@ import com.skydoves.cloudy.edsl.half3
 import com.skydoves.cloudy.edsl.half4
 import com.skydoves.cloudy.edsl.lessThan
 import com.skydoves.cloudy.edsl.local
+import com.skydoves.cloudy.edsl.luma
 import com.skydoves.cloudy.edsl.max
 import com.skydoves.cloudy.edsl.minus
 import com.skydoves.cloudy.edsl.mirageDensity
@@ -69,7 +71,8 @@ private const val GOLDEN_ANGLE = 2.3999632f
  * Materials for panels that lie over a photo, a video or any other moving backdrop.
  *
  * Each one is a single filter without time or textures, so it draws the backdrop of a
- * [Sky][com.skydoves.cloudy.Sky] on Android 10 and above, iOS, macOS, desktop and the web. Lengths are in dp.
+ * [Sky][com.skydoves.cloudy.Sky] on Android 10 and above, iOS, macOS, desktop and the web.
+ * [Duotone] also does on Android 6 to 9. Lengths are in dp.
  * ```kotlin
  * Modifier.skyMaterial(sky, CloudyShaders.Reeded, RoundedCornerShape(24.dp)) { ribWidth(24.dp) }
  * ```
@@ -166,5 +169,22 @@ public object CloudyShaders {
         sum = sum + content.eval(clamp(corner + inCell * size, first, last))
       }
       mix(content.eval(xy), sum * half(1f / (GRID * GRID)), strength)
+    }
+
+  /**
+   * Two colors in place of all others: dark parts take the [shadow][DuotoneUniforms.shadow] color and bright
+   * parts the [highlight][DuotoneUniforms.highlight] color, so any photo fits the colors of a brand.
+   *
+   * It also draws on Android 6 to 9, through a color matrix.
+   */
+  public val Duotone: ColorFilterShader<DuotoneUniforms> =
+    MirageShader.colorFilter(
+      name = "duotone",
+      uniformsFactory = ::DuotoneUniforms,
+      colorMatrix = { duotoneMatrix(shadow.value, highlight.value, amount.value) },
+    ) { src ->
+      // The colors of src are multiplied by its alpha, so the shadow has to be too.
+      val tone = shadow.rgb * src.a + (highlight.rgb - shadow.rgb) * luma(src.rgb)
+      half4(mix(src.rgb, tone, amount), src.a)
     }
 }

@@ -46,8 +46,16 @@ internal const val SCENE_WIDTH = 160
 internal const val SCENE_HEIGHT = 120
 internal val SCENE_DENSITY = Density(2f)
 
-/** One material whose picture has to be the same everywhere. Its reference is `<name>.png`. */
-internal class MaterialCase(val name: String, val panel: (Sky) -> Modifier) {
+/**
+ * One material whose picture has to be the same everywhere. Its reference is `<name>.png`.
+ *
+ * Android 6 to 9 only draws it when it has a color matrix, see [hasMatrix].
+ */
+internal class MaterialCase(
+  val name: String,
+  val hasMatrix: Boolean = false,
+  val panel: (Sky) -> Modifier,
+) {
   override fun toString(): String = name
 }
 
@@ -70,6 +78,9 @@ internal val materialCases: List<MaterialCase> = listOf(
   },
   MaterialCase("mosaic") { sky ->
     Modifier.mirage(sky = sky) { filter(CloudyShaders.Mosaic) { cellSize(9.dp) } }
+  },
+  MaterialCase("duotone", hasMatrix = true) { sky ->
+    Modifier.mirage(sky = sky) { filter(CloudyShaders.Duotone) }
   },
   MaterialCase("sky_material") { sky ->
     Modifier.skyMaterial(
