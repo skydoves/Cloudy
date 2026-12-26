@@ -32,6 +32,7 @@ import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asComposeRenderEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
@@ -43,7 +44,7 @@ import androidx.compose.ui.platform.LocalInspectionMode
  * Android implementation of [Modifier.liquidGlass].
  *
  * Uses RuntimeShader with RenderEffect on API 33+ for GPU-accelerated glass effects.
- * On older API levels, provides a fallback with saturation, contrast, tint, and edge effects.
+ * On older API levels, provides a fallback with saturation, contrast, tint, and rim effects.
  *
  * **Note:** For blur effects, use [Modifier.cloudy] separately.
  */
@@ -58,7 +59,7 @@ public actual fun Modifier.liquidGlass(
   saturation: Float,
   contrast: Float,
   tint: Color,
-  edge: Float,
+  rimWidth: Float,
   light: LiquidGlassLight,
   specular: LiquidGlassSpecular,
   enabled: Boolean,
@@ -74,7 +75,7 @@ public actual fun Modifier.liquidGlass(
     saturation = saturation,
     contrast = contrast,
     tint = tint,
-    edge = edge,
+    rimWidth = rimWidth,
     light = light,
     tuning = specular.toTuning(),
     zoom = resolvePlatformZoom(zoom),
@@ -111,9 +112,9 @@ public actual fun Modifier.liquidGlass(
   saturation = saturation,
   contrast = contrast,
   tint = tint,
-  edge = edge,
+  rimWidth = edgeToRimWidth(edge),
   light = light,
-  specular = glow.toSpecular(),
+  specular = glow.toSpecular(edge),
   enabled = enabled,
   zoom = zoom,
 )
@@ -146,9 +147,9 @@ public actual fun Modifier.liquidGlass(
   saturation = saturation,
   contrast = contrast,
   tint = tint,
-  edge = edge,
+  rimWidth = edgeToRimWidth(edge),
   light = light,
-  specular = glow.toSpecular(),
+  specular = glow.toSpecular(edge),
   enabled = enabled,
   zoom = LiquidGlassDefaults.ZOOM,
 )
@@ -184,13 +185,12 @@ public actual fun Modifier.liquidGlassTuned(
     saturation = saturation,
     contrast = contrast,
     tint = tint,
-    edge = edge,
+    rimWidth = if (usesShader) glowWidthPx.coerceAtLeast(0f) else edgeToRimWidth(edge),
     light = light,
     tuning = SpecularTuning(
-      intensity = glowIntensity,
+      intensity = if (edge > 0f) glowIntensity else 0f,
       sharpness = glowSharpness,
       rimMix = glowRimMix,
-      widthPx = glowWidthPx,
     ),
     zoom = resolvePlatformZoom(zoom),
   ),
@@ -238,9 +238,12 @@ public actual fun Modifier.liquidGlassTuned(
   zoom = LiquidGlassDefaults.ZOOM,
 )
 
+private val usesShader: Boolean
+  get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+
 /** The automatic zoom differs between the shader and the fallback, so resolve it per API level. */
 private fun resolvePlatformZoom(zoom: Float): Float =
-  resolveLiquidGlassZoom(zoom, fallback = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU)
+  resolveLiquidGlassZoom(zoom, fallback = !usesShader)
 
 @Composable
 private fun Modifier.liquidGlassImpl(params: LiquidGlassParams, enabled: Boolean): Modifier {
@@ -261,7 +264,7 @@ private fun Modifier.liquidGlassImpl(params: LiquidGlassParams, enabled: Boolean
       saturation = params.saturation,
       contrast = params.contrast,
       tint = params.tint,
-      edge = params.edge,
+      rimWidth = params.rimWidth,
     )
   }
 }
@@ -303,7 +306,7 @@ private fun Modifier.liquidGlassApi33(params: LiquidGlassParams): Modifier {
 /**
  * Fallback implementation for Android < 33.
  *
- * Provides lens-centered magnification with approximate color overlays, tint, and edge effects.
+ * Provides lens-centered magnification with approximate color overlays, tint, and rim effects.
  * The lens refraction/distortion effect is not available without RuntimeShader (API 33+).
  *
  * For blur effects, use [Modifier.cloudy] separately.
@@ -317,7 +320,7 @@ private fun Modifier.liquidGlassFallback(
   saturation: Float,
   contrast: Float,
   tint: Color,
-  edge: Float,
+  rimWidth: Float,
 ): Modifier {
   // No layer allocation/recording when callers opt out of magnification.
   val contentLayer = if (zoom != 1f) rememberGraphicsLayer() else null
@@ -384,16 +387,15 @@ private fun Modifier.liquidGlassFallback(
         }
       }
 
-      if (edge > 0f) {
-        val strokeWidth = edge * 20f // scale edge value to a reasonable stroke width
-        val edgeColor = Color.White.copy(alpha = (edge * 0.5f).coerceIn(0f, 0.8f))
-
+      if (rimWidth > 0f) {
         drawPath(
           path = lensPath,
-          color = edgeColor,
-          style = androidx.compose.ui.graphics.drawscope.Stroke(width = strokeWidth),
+          color = FALLBACK_RIM_COLOR,
+          style = Stroke(width = rimWidth),
         )
       }
     }
   }
 }
+
+private val FALLBACK_RIM_COLOR = Color.White.copy(alpha = 0.1f)

@@ -18,8 +18,8 @@ package com.skydoves.cloudy
 import androidx.compose.runtime.Immutable
 
 /**
- * Former name of [LiquidGlassSpecular]. Kept so that already compiled callers still link; no current
- * API accepts it.
+ * Former name of [LiquidGlassSpecular]. Only the deprecated `glow` argument of
+ * [Modifier.liquidGlass][liquidGlass] accepts it.
  */
 @Deprecated(
   "Renamed to LiquidGlassSpecular.",
@@ -54,5 +54,6 @@ public class LiquidGlassGlow internal constructor(
 }
 
 @Suppress("DEPRECATION")
-internal fun LiquidGlassGlow.toSpecular(): LiquidGlassSpecular =
-  LiquidGlassSpecular(intensity, sharpness)
+internal fun LiquidGlassGlow.toSpecular(edge: Float): LiquidGlassSpecular =
+  // An edge of 0 used to turn the whole highlight off, not only the rim.
+  if (edge > 0f) LiquidGlassSpecular(intensity, sharpness) else LiquidGlassDefaults.NoSpecular

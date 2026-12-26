@@ -68,8 +68,8 @@ internal class LiquidGlassTest :
         LiquidGlassDefaults.TINT.shouldBe(Color.Transparent)
       }
 
-      test("should have valid default edge") {
-        LiquidGlassDefaults.EDGE.shouldBe(0.2f)
+      test("should have valid default rim width") {
+        LiquidGlassDefaults.RIM_WIDTH.shouldBe(4f)
       }
 
       test("should have valid default specular intensity") {

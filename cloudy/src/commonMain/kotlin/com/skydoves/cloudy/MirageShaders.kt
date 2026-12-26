@@ -190,7 +190,7 @@ public object MirageShaders {
    * The liquid-glass specular glint (moving focal hotspot + Blinn rim). A [CompositeShader] because it
    * shares intermediates (SDF, bevel normal) across the refraction and specular terms. Its defaults
    * are the `SpecularTuning` values, so applying it over the default lens framing reproduces the built-in
-   * `liquidGlass` glint bit-for-bit.
+   * `liquidGlass` glint, except for the rim: `specWidthPx` is 12 here and `rimWidth` defaults to 4.
    *
    * Authored as an eDSL body lambda — a mutable `pixel` ([local]) reassigned from a `content.eval`
    * fallback and again inside a non-exiting [If], a `&&`-gated highlight, and multiple

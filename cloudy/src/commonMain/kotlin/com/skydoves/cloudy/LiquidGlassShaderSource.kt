@@ -47,12 +47,12 @@ uniform float dispersion;
 uniform float saturation;
 uniform float contrast;
 uniform float4 tint;
-uniform float edge;
+uniform float edge;           // 0 turns the specular highlight off
 uniform float2 lightDir;
 uniform float specStrength;
 uniform float specPower;
 uniform float specRimMix;     // body<->rim crossfade
-uniform float specWidthPx;
+uniform float specWidthPx;    // rimWidth: rim band width (px)
 uniform float specLightZ;
 uniform float specDomeFrac;
 uniform float specBodyPower;
@@ -204,7 +204,8 @@ half4 main(float2 xy) {
         // Tight Blinn rim glint, confined to the rim band. max(specWidthPx, 1.0) guards the
         // zero-width (implementation-defined hard-step) smoothstep.
         float3 H       = normalize(L + V);
-        float  rimBand = smoothstep(-max(specWidthPx, 1.0), 0.0, sdf);
+        // Below 1px the band fades out instead, so a width of 0 draws no rim.
+        float  rimBand = smoothstep(-max(specWidthPx, 1.0), 0.0, sdf) * clamp(specWidthPx, 0.0, 1.0);
         float  glint   = pow(max(dot(N, H), 0.0), specPower) * specStrength;
         float  rim     = glint * rimBand;
 

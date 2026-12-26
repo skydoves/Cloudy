@@ -84,7 +84,7 @@ fun ApiLiquidGlassScreen() {
           saturation: Float = LiquidGlassDefaults.SATURATION,
           contrast: Float = LiquidGlassDefaults.CONTRAST,
           tint: Color = LiquidGlassDefaults.TINT,
-          edge: Float = LiquidGlassDefaults.EDGE,
+          rimWidth: Float = LiquidGlassDefaults.RIM_WIDTH,
           light: LiquidGlassLight = LiquidGlassDefaults.Light,
           specular: LiquidGlassSpecular = LiquidGlassDefaults.Specular,
           enabled: Boolean = true,
@@ -165,7 +165,7 @@ fun ApiLiquidGlassScreen() {
               refractionAmount = 0.25f,
               dispersion = 0.0f,
               saturation = 1.0f,
-              edge = 0.2f,
+              rimWidth = 4f,
             )
         ) {
           Image(painter = imagePainter, contentDescription = null)
@@ -283,7 +283,7 @@ private fun LiquidGlassParameterTable() {
     LiquidGlassParamRow("saturation", "Float", "Color saturation. 1.0 = normal.")
     LiquidGlassParamRow("contrast", "Float", "Contrast adjustment. 1.0 = normal.")
     LiquidGlassParamRow("tint", "Color", "Optional color tint overlay.")
-    LiquidGlassParamRow("edge", "Float", "Edge lighting/rim width.")
+    LiquidGlassParamRow("rimWidth", "Float", "Width of the lit rim in pixels. 0 = no rim.")
     LiquidGlassParamRow(
       "light",
       "LiquidGlassLight",
@@ -375,7 +375,7 @@ private fun DefaultValuesTable() {
     DefaultValueRow("SATURATION", "1.0f")
     DefaultValueRow("CONTRAST", "1.0f")
     DefaultValueRow("TINT", "Color.Transparent")
-    DefaultValueRow("EDGE", "0.2f")
+    DefaultValueRow("RIM_WIDTH", "4f")
   }
 }
 
@@ -448,7 +448,7 @@ private fun LiquidGlassPlatformTable() {
     LiquidGlassPlatformRow(
       "Android 23–32",
       "Fallback",
-      "Zoom + tint + edge + shape (no lens refraction)",
+      "Zoom + tint + rim + shape (no lens refraction)",
     )
     LiquidGlassPlatformRow("iOS", "Skia RuntimeEffect (SKSL)", "Full effect")
     LiquidGlassPlatformRow("macOS", "Skia RuntimeEffect (SKSL)", "Full effect")

@@ -113,7 +113,6 @@ public class LiquidGlassSpecular internal constructor(
  * @property intensity peak highlight brightness (screen-blended; stays `<= 1.0`).
  * @property sharpness rim/back lobe sharpness (Blinn).
  * @property rimMix body↔rim crossfade: `0` = pure body sheen, `1` = pure rim glint.
- * @property widthPx rim band thickness, decoupled from `edge`.
  * @property lightZ fake-3D light z-height; tilts the synthesized bevel normal toward the viewer.
  * @property domeFrac bevel depth as a fraction of the lens half-extent; `> 1` removes the static
  *   dead-core.
@@ -131,7 +130,6 @@ internal class SpecularTuning(
   val sharpness: Float = LiquidGlassDefaults.SPECULAR_SHARPNESS,
   // Biased toward the body so the moving focal pool, not the thin rim, carries the visible motion.
   val rimMix: Float = 0.4f,
-  val widthPx: Float = 12.0f,
   val lightZ: Float = 0.55f,
   val domeFrac: Float = 1.15f,
   val bodyPower: Float = 2.5f,
@@ -177,8 +175,8 @@ public object LiquidGlassDefaults {
   /** Default tint color (transparent = no tint). */
   public val TINT: Color = Color.Transparent
 
-  /** Default edge lighting. 0.0 = no edge lighting; see `edge` on [Modifier.liquidGlass]. */
-  public const val EDGE: Float = 0.2f
+  /** Default rim width in pixels. */
+  public const val RIM_WIDTH: Float = 4f
 
   /**
    * Default specular light direction (screen-space, y-down). Unnormalized; the shader applies
@@ -213,6 +211,12 @@ public object LiquidGlassDefaults {
 
   /** Minimum Android API level for fallback support. */
   public const val MIN_ANDROID_API_FALLBACK: Int = 23
+
+  /** Replaced by [RIM_WIDTH], which is a width in pixels. `0.2` corresponds to 4 pixels. */
+  @Deprecated(
+    "Replaced by RIM_WIDTH, a width in pixels. Multiply an edge value by 20 to convert it.",
+  )
+  public const val EDGE: Float = 0.2f
 
   /** Renamed to [REFRACTION_HEIGHT]. */
   @Deprecated(
@@ -291,7 +295,7 @@ public object LiquidGlassDefaults {
  * | Platform | Implementation | Features |
  * |----------|----------------|----------|
  * | Android API 33+ | RuntimeShader (AGSL) | Full effect |
- * | Android API 23-32 | Fallback | Zoom + color overlays + edge (no refraction/dispersion) |
+ * | Android API 23-32 | Fallback | Zoom + color overlays + rim (no refraction/dispersion) |
  * | iOS/macOS/Desktop | Skia RuntimeEffect (SKSL) | Full effect |
  *
  * ## Example Usage
@@ -358,10 +362,12 @@ public object LiquidGlassDefaults {
  *   Use Color.Transparent for no tint.
  *   Default: [LiquidGlassDefaults.TINT] (Transparent).
  *
- * @param edge Turns the edge lighting on. Set to 0 to disable it, including the specular highlight.
- *   With the shader, every value above 0 looks the same; shape the highlight with [specular] instead.
- *   On Android API < 33, a higher value draws a wider, more opaque edge stroke.
- *   Default: [LiquidGlassDefaults.EDGE] (0.2).
+ * @param rimWidth Width of the lit rim along the lens edge, in pixels. With the shader, the rim
+ *   highlight fades to nothing over this distance, measured inward from the edge, and [specular]
+ *   sets its brightness. On Android API < 33 it is the width of a translucent white stroke centered
+ *   on the edge. 0 draws no rim; to remove the whole highlight, pass
+ *   [LiquidGlassDefaults.NoSpecular] as [specular].
+ *   Default: [LiquidGlassDefaults.RIM_WIDTH] (4).
  *
  * @param light The specular light source driving the rim highlight. Defaults to a fixed
  *   light ([LiquidGlassDefaults.Light]) that reproduces the previous behavior. Pass a
@@ -403,7 +409,7 @@ public expect fun Modifier.liquidGlass(
   saturation: Float = LiquidGlassDefaults.SATURATION,
   contrast: Float = LiquidGlassDefaults.CONTRAST,
   tint: Color = LiquidGlassDefaults.TINT,
-  edge: Float = LiquidGlassDefaults.EDGE,
+  rimWidth: Float = LiquidGlassDefaults.RIM_WIDTH,
   light: LiquidGlassLight = LiquidGlassDefaults.Light,
   specular: LiquidGlassSpecular = LiquidGlassDefaults.Specular,
   enabled: Boolean = true,
@@ -424,7 +430,7 @@ public expect fun Modifier.liquidGlass(
   saturation: Float = LiquidGlassDefaults.SATURATION,
   contrast: Float = LiquidGlassDefaults.CONTRAST,
   tint: Color = LiquidGlassDefaults.TINT,
-  edge: Float = LiquidGlassDefaults.EDGE,
+  edge: Float = 0.2f,
   light: LiquidGlassLight = LiquidGlassDefaults.Light,
   glow: LiquidGlassGlow = LiquidGlassDefaults.Glow,
   enabled: Boolean = true,
@@ -445,11 +451,65 @@ public expect fun Modifier.liquidGlass(
   saturation: Float = LiquidGlassDefaults.SATURATION,
   contrast: Float = LiquidGlassDefaults.CONTRAST,
   tint: Color = LiquidGlassDefaults.TINT,
-  edge: Float = LiquidGlassDefaults.EDGE,
+  edge: Float = 0.2f,
   light: LiquidGlassLight = LiquidGlassDefaults.Light,
   glow: LiquidGlassGlow = LiquidGlassDefaults.Glow,
   enabled: Boolean = true,
 ): Modifier
+
+/**
+ * Accepts the 0.7.x argument names, so that existing sources keep compiling. A call needs at least
+ * one of `refraction`, `curve`, `edge` or `glow` to end up here.
+ *
+ * [refraction] is now `refractionHeight`, [curve] is `refractionAmount` and [glow] is `specular`.
+ * [edge] is now `rimWidth`: it is multiplied by 20 to get pixels, and 0 turns off the whole specular
+ * highlight, as it did before.
+ */
+// Generic only to rank below the current function: when both accept a call, Kotlin prefers the one
+// without type parameters, so a call without old names stays unambiguous.
+@Suppress("DEPRECATION")
+@Deprecated(
+  "The arguments were renamed: refraction to refractionHeight, curve to refractionAmount, " +
+    "glow to specular. Replace edge with rimWidth = edge * 20f; for edge = 0f, also pass " +
+    "specular = LiquidGlassDefaults.NoSpecular.",
+)
+@Composable
+public fun <M : Modifier> M.liquidGlass(
+  lensCenter: Offset,
+  lensSize: Size = LiquidGlassDefaults.LENS_SIZE,
+  cornerRadius: Float = LiquidGlassDefaults.CORNER_RADIUS,
+  refraction: Float = LiquidGlassDefaults.REFRACTION_HEIGHT,
+  curve: Float = LiquidGlassDefaults.REFRACTION_AMOUNT,
+  dispersion: Float = LiquidGlassDefaults.DISPERSION,
+  saturation: Float = LiquidGlassDefaults.SATURATION,
+  contrast: Float = LiquidGlassDefaults.CONTRAST,
+  tint: Color = LiquidGlassDefaults.TINT,
+  edge: Float = 0.2f,
+  light: LiquidGlassLight = LiquidGlassDefaults.Light,
+  glow: LiquidGlassGlow = LiquidGlassDefaults.Glow,
+  enabled: Boolean = true,
+  zoom: Float = LiquidGlassDefaults.ZOOM,
+): Modifier = liquidGlass(
+  lensCenter = lensCenter,
+  lensSize = lensSize,
+  cornerRadius = cornerRadius,
+  refractionHeight = refraction,
+  refractionAmount = curve,
+  dispersion = dispersion,
+  saturation = saturation,
+  contrast = contrast,
+  tint = tint,
+  rimWidth = edgeToRimWidth(edge),
+  light = light,
+  specular = glow.toSpecular(edge),
+  enabled = enabled,
+  zoom = zoom,
+)
+
+/** Pixels per unit of the former `edge` argument, from the stroke Android API < 33 drew for it. */
+private const val RIM_WIDTH_PER_EDGE = 20f
+
+internal fun edgeToRimWidth(edge: Float): Float = edge * RIM_WIDTH_PER_EDGE
 
 /** Resolves the public auto sentinel before it reaches a canvas transform or shader uniform. */
 internal fun resolveLiquidGlassZoom(zoom: Float, fallback: Boolean): Float {

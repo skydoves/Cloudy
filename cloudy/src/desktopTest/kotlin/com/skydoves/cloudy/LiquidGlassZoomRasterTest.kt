@@ -123,7 +123,7 @@ private fun renderZoom(
         saturation = 1f,
         contrast = 1f,
         tint = Color.Transparent,
-        edge = 0f,
+        rimWidth = 0f,
         specular = LiquidGlassDefaults.NoSpecular,
         enabled = enabled,
         zoom = zoom,
