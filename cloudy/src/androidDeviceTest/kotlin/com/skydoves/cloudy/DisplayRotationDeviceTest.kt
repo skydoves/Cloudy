@@ -17,27 +17,29 @@ package com.skydoves.cloudy
 
 import android.app.Activity
 import android.app.UiAutomation
-import android.os.Handler
-import android.os.Looper
+import android.os.SystemClock
 import android.view.Surface
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.ComposeView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.filters.SdkSuppress
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.After
-import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
-import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
 
-/** A half-turn must reach [RealDisplayRotationSource] although the activity never sees it. */
+/** A half-turn must turn the light although the activity is never told about it. */
 @RunWith(AndroidJUnit4::class)
+@SdkSuppress(minSdkVersion = 33) // the gyro light is static below
+@OptIn(ExperimentalLiquidGlassMotion::class)
 internal class DisplayRotationDeviceTest {
 
   private val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+  private val base = LiquidGlassDefaults.LIGHT_DIR
 
   @After
   fun unfreeze() {
@@ -45,39 +47,74 @@ internal class DisplayRotationDeviceTest {
   }
 
   @Test
-  fun portraitHalfTurnIsReported() =
-    assertHalfTurnIsReported(Surface.ROTATION_0, Surface.ROTATION_180)
+  fun portraitHalfTurn_turnsTheLight() =
+    assertLightFollows(Surface.ROTATION_0, Surface.ROTATION_180)
 
   @Test
-  fun landscapeHalfTurnIsReported() =
-    assertHalfTurnIsReported(Surface.ROTATION_90, Surface.ROTATION_270)
+  fun landscapeHalfTurn_turnsTheLight() =
+    assertLightFollows(Surface.ROTATION_90, Surface.ROTATION_270)
 
-  private fun assertHalfTurnIsReported(from: Int, to: Int) {
-    automation.setRotation(from)
-    Thread.sleep(SETTLE_MS)
+  private fun assertLightFollows(from: Int, to: Int) {
     ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
-      Thread.sleep(SETTLE_MS)
+      rotate(scenario, from)
+      lateinit var light: LiquidGlassLight
       lateinit var before: Activity
-      lateinit var source: RealDisplayRotationSource
-      val reached = CountDownLatch(1)
       scenario.onActivity { activity ->
         before = activity
-        source = RealDisplayRotationSource(activity, Handler(Looper.getMainLooper()))
-        assertEquals(from, source.current)
-        source.start { if (source.current == to) reached.countDown() }
+        activity.setContentView(
+          ComposeView(activity).apply {
+            setContent { light = rememberGyroLightSource(base = base, tiltGain = GAIN) }
+          },
+        )
       }
+      awaitLight(from) { light }
 
-      automation.setRotation(to)
+      rotate(scenario, to)
 
-      assertTrue("no change to $to reported", reached.await(10, TimeUnit.SECONDS))
-      scenario.onActivity { activity ->
-        assertSame("the activity must survive the half-turn", before, activity)
-        source.stop()
-      }
+      awaitLight(to) { light }
+      scenario.onActivity { assertSame("the activity must survive the half-turn", before, it) }
     }
   }
 
+  /**
+   * Returns once the activity itself reads [rotation], so that a later failure is the light's. The
+   * request is repeated because one made while another activity is closing can get lost.
+   */
+  private fun rotate(scenario: ActivityScenario<ComponentActivity>, rotation: Int) {
+    var current = -1
+    repeat(ROTATE_ATTEMPTS) {
+      automation.setRotation(rotation)
+      val deadline = SystemClock.uptimeMillis() + ROTATE_TIMEOUT_MS
+      while (SystemClock.uptimeMillis() < deadline) {
+        @Suppress("DEPRECATION")
+        scenario.onActivity { current = it.windowManager.defaultDisplay.rotation }
+        if (current == rotation) return
+        SystemClock.sleep(50)
+      }
+    }
+    fail("the activity stays at rotation $current instead of $rotation")
+  }
+
+  /** The emulator's gravity sensor reports a device held upright, whatever the display rotation. */
+  private fun awaitLight(rotation: Int, light: () -> LiquidGlassLight) {
+    val up = deviceToScreen(0f, 9.81f, quarterTurns = rotation)
+    val expected = normalizeOr(gravityToLight(up.x, up.y, base, GAIN), base)
+    val deadline = SystemClock.uptimeMillis() + LIGHT_TIMEOUT_MS
+    var direction = Offset.Unspecified
+    while (SystemClock.uptimeMillis() < deadline) {
+      InstrumentationRegistry.getInstrumentation().runOnMainSync {
+        direction = light().direction.value
+      }
+      if ((direction - expected).getDistance() < 0.05f) return
+      SystemClock.sleep(50)
+    }
+    fail("rotation $rotation: expected the light at $expected, but it stays at $direction")
+  }
+
   private companion object {
-    const val SETTLE_MS = 2_000L
+    const val GAIN = 1.2f
+    const val ROTATE_ATTEMPTS = 3
+    const val ROTATE_TIMEOUT_MS = 5_000L
+    const val LIGHT_TIMEOUT_MS = 10_000L
   }
 }
