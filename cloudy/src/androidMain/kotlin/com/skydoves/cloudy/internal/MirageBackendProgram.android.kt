@@ -82,7 +82,7 @@ internal sealed interface AndroidBackend {
  *
  * - [MirageBackendBand.Agsl] : a [RuntimeShader] from the AGSL source.
  * - [MirageBackendBand.Gles] : a translated GLSL ES [GlProgram]; `null` for shaders this band can't
- *   reproduce (raw / time-driven / Generate), which then no-op.
+ *   reproduce (see [MirageGlslEs.supports]), which then no-op.
  * - [MirageBackendBand.ColorGrade] : a [android.graphics.ColorMatrix] for a reproducible Colorize;
  *   `null` for any other shader, which then no-ops.
  *
@@ -106,19 +106,16 @@ internal actual fun createBackendProgram(compiled: CompiledProgram): MirageBacke
         null
       }
 
-    // API 29-32: translate the AGSL to GLSL ES and build a GL program, for content-filtering shaders
-    // only. Declined (-> null -> no-op): a raw shader (untranslatable), a time-driven shader (animation
-    // is out of scope for this band), and a Generate overlay (overlays use a ShaderBrush, not the FBO
-    // filter path). The backdrop node runs the result via an async capture, so a self-lit node still
-    // no-ops on this band (self-lit has no content-version cache key — see the backdrop path in EffectNode).
-    MirageBackendBand.Gles -> when {
-      compiled.isRaw || compiled.usesTime || compiled.category == ShaderCategory.Generate -> null
-
-      else -> {
+    // API 29-32: translate the AGSL to GLSL ES and build a GL program. The backdrop node runs the
+    // result via an async capture, so a self-lit node still no-ops on this band (self-lit has no
+    // content-version cache key — see the backdrop path in EffectNode).
+    MirageBackendBand.Gles ->
+      if (MirageGlslEs.supports(compiled)) {
         val glsl = MirageGlslEs.translate(compiled.source)
         MirageBackendProgram(AndroidBackend.Gles(GlProgram(glsl)))
+      } else {
+        null
       }
-    }
   }
 
 internal actual fun MirageBackendProgram.uniformSink(): UniformSink = when (val b = backend) {
@@ -208,9 +205,6 @@ private class AndroidUniformSink(private val shader: RuntimeShader) : UniformSin
 
   override fun float2(name: String, x: Float, y: Float): Unit = shader.setFloatUniform(name, x, y)
 
-  override fun float4(name: String, x: Float, y: Float, z: Float, w: Float): Unit =
-    shader.setFloatUniform(name, x, y, z, w)
-
   override fun int(name: String, v: Int): Unit = shader.setIntUniform(name, v)
 
   override fun floatArray(name: String, v: FloatArray): Unit = shader.setFloatUniform(name, v)
@@ -238,7 +232,6 @@ private class AndroidUniformSink(private val shader: RuntimeShader) : UniformSin
 private object NoOpUniformSink : UniformSink {
   override fun float(name: String, v: Float) = Unit
   override fun float2(name: String, x: Float, y: Float) = Unit
-  override fun float4(name: String, x: Float, y: Float, z: Float, w: Float) = Unit
   override fun int(name: String, v: Int) = Unit
   override fun floatArray(name: String, v: FloatArray) = Unit
   override fun color(name: String, c: Color) = Unit
@@ -282,7 +275,6 @@ private class ColorGradeSink(private val leaf: AndroidBackend.ColorGrade) : Unif
   }
 
   override fun float2(name: String, x: Float, y: Float) = Unit
-  override fun float4(name: String, x: Float, y: Float, z: Float, w: Float) = Unit
   override fun int(name: String, v: Int) = Unit
   override fun floatArray(name: String, v: FloatArray) = Unit
   override fun texture(name: String, img: ImageBitmap?, tileMode: TileMode) = Unit

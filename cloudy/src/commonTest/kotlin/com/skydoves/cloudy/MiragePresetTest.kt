@@ -29,7 +29,7 @@ import io.kotest.matchers.shouldBe
  * regression would move. This test mints a fresh uniforms instance from each shader's `uniformsFactory` and
  * asserts the handle defaults in lockstep over the typed schema.
  *
- * The `spec*` defaults are cross-checked against the shared `LiquidGlassDefaults.GLOW_*` constants so
+ * The `spec*` defaults are cross-checked against the shared `LiquidGlassDefaults.SPECULAR_*` constants so
  * the test moves with them if those defaults ever change (the built-in `liquidGlass` glint contract).
  */
 internal class MiragePresetTest :
@@ -54,11 +54,11 @@ internal class MiragePresetTest :
       }
     }
 
-    context("Specular carries the GlowTuning defaults (bit-exact liquid-glass glint)") {
-      test("the 11 spec* defaults match the historical GlowTuning values") {
+    context("Specular carries the SpecularTuning defaults (bit-exact liquid-glass glint)") {
+      test("the 11 spec* defaults match the historical SpecularTuning values") {
         val p = MirageShaders.Specular.uniformsFactory()
-        p.specStrength.value.shouldBe(LiquidGlassDefaults.GLOW_INTENSITY) // 0.7
-        p.specPower.value.shouldBe(LiquidGlassDefaults.GLOW_SHARPNESS) // 10.0
+        p.specStrength.value.shouldBe(LiquidGlassDefaults.SPECULAR_INTENSITY) // 0.7
+        p.specPower.value.shouldBe(LiquidGlassDefaults.SPECULAR_SHARPNESS) // 10.0
         p.specRimMix.value.shouldBe(0.4f)
         p.specWidthPx.value.shouldBe(12.0f)
         p.specLightZ.value.shouldBe(0.55f)

@@ -88,7 +88,7 @@ fun LiquidGlassDemoScreen(onBackClick: () -> Unit) {
   var cornerRadius by remember { mutableFloatStateOf(50f) }
   var refraction by remember { mutableFloatStateOf(0.25f) }
   var curve by remember { mutableFloatStateOf(0.25f) }
-  var edge by remember { mutableFloatStateOf(0.2f) }
+  var rimWidth by remember { mutableFloatStateOf(4f) }
   var saturation by remember { mutableFloatStateOf(1.0f) }
   var dispersion by remember { mutableFloatStateOf(0.0f) }
 
@@ -166,9 +166,9 @@ fun LiquidGlassDemoScreen(onBackClick: () -> Unit) {
             lensCenter = lensCenter,
             lensSize = Size(350f, 350f),
             cornerRadius = cornerRadius,
-            refraction = refraction,
-            curve = curve,
-            edge = edge,
+            refractionHeight = refraction,
+            refractionAmount = curve,
+            rimWidth = rimWidth,
             saturation = saturation,
             dispersion = dispersion,
             zoom = zoom,
@@ -238,24 +238,24 @@ fun LiquidGlassDemoScreen(onBackClick: () -> Unit) {
       )
 
       ParameterSlider(
-        label = "Refraction",
+        label = "Refraction height",
         value = refraction,
         onValueChange = { refraction = it },
         valueRange = 0f..1f,
       )
 
       ParameterSlider(
-        label = "Curve",
+        label = "Refraction amount",
         value = curve,
         onValueChange = { curve = it },
         valueRange = 0f..1f,
       )
 
       ParameterSlider(
-        label = "Edge",
-        value = edge,
-        onValueChange = { edge = it },
-        valueRange = 0f..1f,
+        label = "Rim width (px)",
+        value = rimWidth,
+        onValueChange = { rimWidth = it },
+        valueRange = 0f..48f,
       )
 
       ParameterSlider(

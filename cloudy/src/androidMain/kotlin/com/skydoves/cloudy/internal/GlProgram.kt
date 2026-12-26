@@ -43,6 +43,9 @@ internal class GlProgram(private val fragmentSource: String) {
   private var contentTex = 0
   private var initialized = false
 
+  /** GL type of each active uniform. Only the GL thread touches it. */
+  private val uniformTypes = HashMap<String, Int>()
+
   /**
    * A [UniformSink] backed by a fresh per-draw list of GL uniform writes. GL writes must run on the GL
    * thread inside glUseProgram, but the shared binder runs on the (main) capture thread, so the sink
@@ -55,7 +58,7 @@ internal class GlProgram(private val fragmentSource: String) {
    */
   fun uniformSink(): Pair<UniformSink, List<(Int) -> Unit>> {
     val writes = ArrayList<(Int) -> Unit>()
-    return GlRecordingSink(writes) to writes
+    return GlRecordingSink(writes, uniformTypes::get) to writes
   }
 
   /**
@@ -74,7 +77,7 @@ internal class GlProgram(private val fragmentSource: String) {
       GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
       GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, contentTex)
       GLES30.glUniform1i(GLES30.glGetUniformLocation(program, "content"), 0)
-      val resLoc = GLES30.glGetUniformLocation(program, "uResolution")
+      val resLoc = GLES30.glGetUniformLocation(program, "_glesResolution")
       GLES30.glUniform2f(resLoc, w.toFloat(), h.toFloat())
 
       for (write in writes) write(program)
@@ -86,14 +89,35 @@ internal class GlProgram(private val fragmentSource: String) {
   private fun ensureInitialized() {
     if (initialized) return
     program = link(VERTEX_SOURCE, fragmentSource)
+    readUniformTypes()
     quadVbo = createQuad()
     contentTex = createTexture()
     initialized = true
   }
 
+  private fun readUniformTypes() {
+    val count = IntArray(1)
+    GLES30.glGetProgramiv(program, GLES30.GL_ACTIVE_UNIFORMS, count, 0)
+    val size = IntArray(1)
+    val type = IntArray(1)
+    for (i in 0 until count[0]) {
+      val name = GLES30.glGetActiveUniform(program, i, size, 0, type, 0)
+      // GL reports an array under the name of its first element.
+      uniformTypes[name.removeSuffix("[0]")] = type[0]
+    }
+  }
+
   private fun uploadContent(content: Bitmap) {
     GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, contentTex)
-    GLUtils.texImage2D(GLES30.GL_TEXTURE_2D, 0, content, 0)
+    if (content.config != Bitmap.Config.HARDWARE) {
+      GLUtils.texImage2D(GLES30.GL_TEXTURE_2D, 0, content, 0)
+      return
+    }
+    // What Compose captures from API 28 on. It has no CPU pixels, and on API 30-32 GLUtils uploads an
+    // empty texture for it instead of failing.
+    val software = checkNotNull(content.copy(Bitmap.Config.ARGB_8888, false)) { "readback failed" }
+    GLUtils.texImage2D(GLES30.GL_TEXTURE_2D, 0, software, 0)
+    software.recycle()
   }
 
   private fun drawQuad() {
@@ -151,19 +175,27 @@ internal class GlProgram(private val fragmentSource: String) {
         "void main() { gl_Position = vec4(aPos, 0.0, 1.0); }\n"
 
     fun link(vertexSource: String, fragmentSource: String): Int {
-      val vs = compile(GLES30.GL_VERTEX_SHADER, vertexSource)
-      val fs = compile(GLES30.GL_FRAGMENT_SHADER, fragmentSource)
+      var vs = 0
+      var fs = 0
       val program = GLES30.glCreateProgram()
-      GLES30.glAttachShader(program, vs)
-      GLES30.glAttachShader(program, fs)
-      GLES30.glLinkProgram(program)
-      val status = IntArray(1)
-      GLES30.glGetProgramiv(program, GLES30.GL_LINK_STATUS, status, 0)
-      check(status[0] != 0) { "program link failed: ${GLES30.glGetProgramInfoLog(program)}" }
-      // Shaders can be deleted once linked; the program keeps the compiled binaries.
-      GLES30.glDeleteShader(vs)
-      GLES30.glDeleteShader(fs)
-      return program
+      var linked = false
+      try {
+        vs = compile(GLES30.GL_VERTEX_SHADER, vertexSource)
+        fs = compile(GLES30.GL_FRAGMENT_SHADER, fragmentSource)
+        GLES30.glAttachShader(program, vs)
+        GLES30.glAttachShader(program, fs)
+        GLES30.glLinkProgram(program)
+        val status = IntArray(1)
+        GLES30.glGetProgramiv(program, GLES30.GL_LINK_STATUS, status, 0)
+        linked = status[0] != 0
+        check(linked) { "program link failed: ${GLES30.glGetProgramInfoLog(program)}" }
+        return program
+      } finally {
+        // A linked program keeps the compiled binaries, so the shaders go either way. GL ignores a 0.
+        GLES30.glDeleteShader(vs)
+        GLES30.glDeleteShader(fs)
+        if (!linked) GLES30.glDeleteProgram(program)
+      }
     }
 
     fun compile(type: Int, source: String): Int {
@@ -172,8 +204,10 @@ internal class GlProgram(private val fragmentSource: String) {
       GLES30.glCompileShader(shader)
       val status = IntArray(1)
       GLES30.glGetShaderiv(shader, GLES20.GL_COMPILE_STATUS, status, 0)
-      check(status[0] != 0) {
-        "shader compile failed: ${GLES30.glGetShaderInfoLog(shader)}\n--- source ---\n$source"
+      if (status[0] == 0) {
+        val log = GLES30.glGetShaderInfoLog(shader)
+        GLES30.glDeleteShader(shader)
+        error("shader compile failed: $log\n--- source ---\n$source")
       }
       return shader
     }
@@ -184,10 +218,14 @@ internal class GlProgram(private val fragmentSource: String) {
  * [UniformSink] that *records* each write as a closure over the program id; [GlProgram.render] replays
  * them on the GL thread (where uniform locations resolve and `glUniform*` is legal). Keys by name like
  * the AGSL/skiko sinks. A `layout(color)` uniform arrives as sRGB float4 (the translator dropped the
- * color layout), matching how skiko converts colors by hand. A texture child other than `content` is
- * unsupported on GLES (no built-in shader declares one), so it is dropped.
+ * color layout), matching how skiko converts colors by hand. A shader with a texture
+ * child other than `content` never gets here ([MirageGlslEs.supports]).
  */
-private class GlRecordingSink(private val out: MutableList<(Int) -> Unit>) : UniformSink {
+private class GlRecordingSink(
+  private val out: MutableList<(Int) -> Unit>,
+  /** Looks up the declared GL type of a uniform. Only valid during the replay. */
+  private val typeOf: (String) -> Int?,
+) : UniformSink {
 
   override fun float(name: String, v: Float) {
     out += { p -> GLES30.glUniform1f(GLES30.glGetUniformLocation(p, name), v) }
@@ -195,10 +233,6 @@ private class GlRecordingSink(private val out: MutableList<(Int) -> Unit>) : Uni
 
   override fun float2(name: String, x: Float, y: Float) {
     out += { p -> GLES30.glUniform2f(GLES30.glGetUniformLocation(p, name), x, y) }
-  }
-
-  override fun float4(name: String, x: Float, y: Float, z: Float, w: Float) {
-    out += { p -> GLES30.glUniform4f(GLES30.glGetUniformLocation(p, name), x, y, z, w) }
   }
 
   override fun int(name: String, v: Int) {
@@ -210,10 +244,11 @@ private class GlRecordingSink(private val out: MutableList<(Int) -> Unit>) : Uni
     val copy = v.copyOf()
     out += { p ->
       val loc = GLES30.glGetUniformLocation(p, name)
-      when (copy.size) {
-        2 -> GLES30.glUniform2fv(loc, 1, copy, 0)
-        3 -> GLES30.glUniform3fv(loc, 1, copy, 0)
-        4 -> GLES30.glUniform4fv(loc, 1, copy, 0)
+      // The length cannot tell a vector from a float array, and GL ignores a write of the wrong type.
+      when (typeOf(name)) {
+        GLES30.GL_FLOAT_VEC2 -> GLES30.glUniform2fv(loc, 1, copy, 0)
+        GLES30.GL_FLOAT_VEC3 -> GLES30.glUniform3fv(loc, 1, copy, 0)
+        GLES30.GL_FLOAT_VEC4 -> GLES30.glUniform4fv(loc, 1, copy, 0)
         else -> GLES30.glUniform1fv(loc, copy.size, copy, 0)
       }
     }
