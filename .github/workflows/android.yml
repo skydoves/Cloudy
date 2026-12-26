@@ -39,6 +39,22 @@ jobs:
       - name: API check
         run: ./gradlew checkKotlinAbi
 
+  ios_test:
+    name: iOS simulator tests
+    # The ubuntu build job skips these: Kotlin/Native can only link and run them on a macOS host.
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v6.0.1
+      - name: Set up JDK
+        uses: actions/setup-java@v5.1.0
+        with:
+          distribution: 'zulu'
+          java-version: 21
+      - name: iOS simulator tests
+        run: ./gradlew :cloudy:iosSimulatorArm64Test
+
   build:
     runs-on: ubuntu-latest
     steps:
@@ -49,7 +65,7 @@ jobs:
           distribution: zulu
           java-version: 21
 
-      - uses: gradle/gradle-build-action@v3.4.2
+      - uses: gradle/actions/setup-gradle@v4
       - name: Make Gradle executable
         run: chmod +x ./gradlew
 

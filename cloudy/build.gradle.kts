@@ -172,7 +172,6 @@ kotlin {
       // Native .so backend; must be a project() dep (an external-coordinate string dep is dropped
       // from published metadata).
       implementation(project(":cloudy-native"))
-      implementation(libs.androidx.core.ktx)
       implementation(libs.androidx.compose.ui)
       implementation(libs.androidx.compose.runtime)
       implementation(libs.androidx.lifecycle.runtime.compose)
@@ -184,7 +183,6 @@ kotlin {
       implementation(libs.compose.runtime)
       implementation(libs.compose.foundation)
       implementation(libs.compose.ui)
-      implementation(libs.compose.ui.tooling.preview)
     }
 
     commonTest.dependencies {
