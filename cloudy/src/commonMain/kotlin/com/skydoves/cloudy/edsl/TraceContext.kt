@@ -232,8 +232,8 @@ public class LocalHalf4 internal constructor(private val name: String) {
 }
 
 /**
- * `var uv by local(initial)` for a `float2` — the mutable-local form the RainyWindow helpers need for
- * their sequential in-place updates (`uv.y += t`, `x *= 0.7`, ... rewritten as full reassignment). Same
+ * `var uv by local(initial)` for a `float2` — the mutable-local form for sequential in-place
+ * updates (`uv.y += t`, `x *= 0.7`, ... rewritten as full reassignment). Same
  * shape as [local] over [Half4]; the getter always reads the one source variable, a set never renames.
  */
 @ExperimentalMirage
@@ -290,9 +290,8 @@ private fun HelperFunction.shape(): String {
  * declaring mutable [local]s and calling other helpers as needed, and returns the helper's final
  * expression; everything it records under [TraceContext.traceHelper] becomes the helper's own body.
  *
- * The caller passes the [args] the call site supplies and the [returnType]; a `internal fun N13(...)`
- * wrapper in the kernel file wraps the returned node in its value type. Such a wrapper builds a new
- * [traceBody] per call and owns its [name], so the name itself identifies the [declaration].
+ * The caller passes the [args] the call site supplies and the [returnType], and wraps the returned node
+ * in its value type.
  */
 @ExperimentalMirage
 internal fun defineHelper(
@@ -300,7 +299,7 @@ internal fun defineHelper(
   params: List<Pair<String, ShaderType>>,
   returnType: ShaderType,
   args: List<Expression>,
-  declaration: Any = name,
+  declaration: Any,
   traceBody: () -> Expression,
 ): Expression {
   val trace = activeTrace()
