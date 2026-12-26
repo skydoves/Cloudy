@@ -34,7 +34,6 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.DpSize
@@ -201,7 +200,7 @@ internal class LiquidGlassZoomTest {
       contentSet = true
     }
     composeTestRule.waitForIdle()
-    val image = composeTestRule.onNodeWithTag("zoom-root").captureToImage()
+    val image = composeTestRule.onNodeWithTag("zoom-root").captureFrame()
     val context = InstrumentationRegistry.getInstrumentation().targetContext
     val directory = File(
       context.getExternalFilesDir(null) ?: context.filesDir,

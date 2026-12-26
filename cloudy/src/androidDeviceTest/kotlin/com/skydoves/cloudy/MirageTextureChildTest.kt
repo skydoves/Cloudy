@@ -31,7 +31,6 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.dp
@@ -77,7 +76,7 @@ internal class MirageTextureChildTest {
 
   private fun assertCenter(label: String, expected: Color) {
     rule.waitForIdle()
-    val node = rule.onNodeWithTag("node").captureToImage().asAndroidBitmap()
+    val node = rule.onNodeWithTag("node").captureFrame().asAndroidBitmap()
     val actual = node.getPixel(node.width / 2, node.height / 2)
     assertEquals(label, Integer.toHexString(expected.toArgb()), Integer.toHexString(actual))
   }

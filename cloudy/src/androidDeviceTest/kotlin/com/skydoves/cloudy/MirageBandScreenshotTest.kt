@@ -39,7 +39,6 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.dp
@@ -292,7 +291,7 @@ internal class MirageBandScreenshotTest {
   private fun captureCard(): Bitmap = cropCard(captureRoot())
 
   private fun captureRoot(): Bitmap =
-    composeTestRule.onNodeWithTag("root").captureToImage().asAndroidBitmap()
+    composeTestRule.onNodeWithTag("root").captureFrame().asAndroidBitmap()
 
   /** Crops [root] to the card's pixel bounds, read from the card node's root-relative layout rect. */
   private fun cropCard(root: Bitmap): Bitmap {
