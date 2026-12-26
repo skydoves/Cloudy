@@ -55,6 +55,7 @@ internal class MirageGlesBackdropRetryTest {
   private var version by mutableIntStateOf(0)
   private var uniform by mutableIntStateOf(0)
   private var blits = 0
+  private var draws = 0
   private var placeholders = 0
   private var blit: (ImageBitmap) -> ImageBitmap = { it }
 
@@ -65,6 +66,7 @@ internal class MirageGlesBackdropRetryTest {
       Box(
         Modifier.size(4.dp).drawWithContent {
           frame
+          draws++
           with(backdrop) {
             draw(
               context = context,
@@ -150,6 +152,36 @@ internal class MirageGlesBackdropRetryTest {
       drawFrames(1)
     }
     assertTrue("$blits attempts in $FRAMES frames", blits in 2..10)
+  }
+
+  @Test
+  fun keepsTheLastResultWhileTheBackdropKeepsChanging() {
+    blit = { filtered }
+    setNode()
+    drawFrames(FRAMES)
+    val before = placeholders
+
+    repeat(FRAMES) {
+      version++
+      drawFrames(1)
+    }
+    assertEquals("the unfiltered backdrop never shows", before, placeholders)
+  }
+
+  @Test
+  fun dropsAnOutdatedResultWhenTheNewBackdropCannotBeFiltered() {
+    blit = { filtered }
+    setNode()
+    drawFrames(FRAMES)
+
+    blit = { it }
+    version++
+    drawFrames(FRAMES)
+    draws = 0
+    placeholders = 0
+    drawFrames(3)
+    assertTrue("drew again", draws > 0)
+    assertEquals("every draw shows the unfiltered backdrop", draws, placeholders)
   }
 
   private companion object {
