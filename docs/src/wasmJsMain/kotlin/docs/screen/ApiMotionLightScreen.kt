@@ -259,7 +259,8 @@ fun ApiMotionLightScreen() {
       text =
       "The Liquid Glass highlight needs the shader path: Android API 33+. The API < 33 fallback " +
         "ignores the light source. Modifier.cloudy(sky = ...) still draws its highlight over a " +
-        "blurred backdrop there, but the gyro source stays at its base direction.",
+        "blurred backdrop there, but the gyro source stays at its base direction. On Android API " +
+        "23-30 that needs cpuBlurEnabled = true, because the default scrim draws no highlight.",
       type = CalloutType.WARNING,
     )
 

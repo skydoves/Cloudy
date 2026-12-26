@@ -190,7 +190,8 @@ fun ApiLiquidGlassScreen() {
         • Chromatic dispersion creates a prism-like RGB channel separation effect
         • For blur effects, use Modifier.cloudy() separately - the two modifiers are independent
         • On Android API < 33, refraction and dispersion have no effect (fallback mode)
-        • Use edge = 0f to turn the highlight off, and glow to change its brightness and focus
+        • Use edge = 0f to turn the highlight off
+        • glow changes the brightness and focus of the highlight. The Android API < 33 fallback ignores it
         • Set cornerRadius to half of lensSize for a circular lens shape
         • The lensCenter should be updated based on touch/pointer input for interactive effects
       """.trimIndent(),
