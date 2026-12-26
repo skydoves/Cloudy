@@ -17,6 +17,7 @@
 
 package com.skydoves.cloudy
 
+import android.os.Build
 import androidx.annotation.IntRange
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -30,6 +31,7 @@ import com.skydoves.cloudy.internal.BlurStrategy
 import com.skydoves.cloudy.internal.EffectElement
 import com.skydoves.cloudy.internal.PostProcess
 import com.skydoves.cloudy.internal.Stage
+import com.skydoves.cloudy.internal.contentProbe
 
 /**
  * Android implementation of the foreground [Modifier.cloudy] on the unified [EffectElement] spine.
@@ -56,7 +58,7 @@ public actual fun Modifier.cloudy(
   // Foreground always has a CPU path below API 31, so cpuBlurEnabled is fixed true (no scrim tier). The
   // effect carries no config that varies, so it is stable across radius changes (radius rides stages).
   val effect = remember { BlurStrategy(cpuBlurEnabled = true, tint = Color.Transparent) }
-  return this.then(
+  val blurred = this.then(
     EffectElement(
       effect = effect,
       sky = null,
@@ -68,4 +70,7 @@ public actual fun Modifier.cloudy(
       onStateChanged = onStateChanged,
     ),
   )
+  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) return blurred
+  // The CPU blur draws a cached bitmap, so it has to be told when the content below it changes.
+  return blurred.then(remember(effect) { contentProbe(effect::onContentDrawn) })
 }

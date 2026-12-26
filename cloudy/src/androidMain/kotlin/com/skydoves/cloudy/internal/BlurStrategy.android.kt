@@ -167,6 +167,9 @@ internal class BlurStrategy(private val cpuBlurEnabled: Boolean, private val tin
     }
   }
 
+  /** See [LegacyForegroundBlurrer.onContentDrawn]. */
+  fun onContentDrawn() = legacyForeground.onContentDrawn()
+
   override fun shouldDrawContentBehind(node: EffectNode): Boolean =
     BlurTier.resolve(Build.VERSION.SDK_INT >= Build.VERSION_CODES.S, cpuBlurEnabled) ==
       BlurTier.Scrim

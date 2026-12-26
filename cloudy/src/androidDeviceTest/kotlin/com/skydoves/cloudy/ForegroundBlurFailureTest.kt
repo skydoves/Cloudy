@@ -1,0 +1,153 @@
+/*
+ * Designed and developed by 2022 skydoves (Jaewoong Eum)
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+@file:OptIn(ExperimentalMirage::class)
+
+package com.skydoves.cloudy
+
+import android.os.Build
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.drawscope.ContentDrawScope
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.unit.dp
+import androidx.test.filters.SdkSuppress
+import com.skydoves.cloudy.internal.Effect
+import com.skydoves.cloudy.internal.EffectElement
+import com.skydoves.cloudy.internal.EffectNode
+import com.skydoves.cloudy.internal.LegacyForegroundBlurrer
+import com.skydoves.cloudy.internal.PostProcess
+import com.skydoves.cloudy.internal.Stage
+import com.skydoves.cloudy.internal.contentProbe
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import java.util.concurrent.atomic.AtomicInteger
+
+/** A failed CPU blur is reported once and tried again only when its input changes. */
+@SdkSuppress(maxSdkVersion = Build.VERSION_CODES.R)
+internal class ForegroundBlurFailureTest {
+
+  @get:Rule
+  val rule = createComposeRule()
+
+  private var color by mutableStateOf(Color.Red)
+  private var radius by mutableStateOf(10)
+  private val attempts = AtomicInteger()
+
+  @Volatile
+  private var fails = true
+  private val states = mutableListOf<CloudyState>()
+
+  @Test
+  fun failure_isReportedAfterOneAttempt() {
+    setContent()
+    settle()
+    assertEquals("attempts", 1, attempts.get())
+    assertTrue("$states", states.last() is CloudyState.Error)
+  }
+
+  @Test
+  fun changedContent_isTriedAgain() {
+    setContent()
+    settle()
+    fails = false
+    color = Color.Blue
+    settle()
+    assertTrue("${attempts.get()} attempts", attempts.get() in 2..3)
+    assertTrue("$states", states.last() is CloudyState.Success)
+  }
+
+  @Test
+  fun changedRadius_isTriedAgain() {
+    setContent()
+    settle()
+    fails = false
+    radius = 20
+    settle()
+    assertTrue("${attempts.get()} attempts", attempts.get() in 2..3)
+    assertTrue("$states", states.last() is CloudyState.Success)
+  }
+
+  /** The last good blur stays on screen, but the state must not claim it is the current one. */
+  @Test
+  fun failureAfterASuccess_isReported() {
+    fails = false
+    setContent()
+    settle()
+    assertTrue("$states", states.last() is CloudyState.Success)
+    fails = true
+    val before = attempts.get()
+    color = Color.Blue
+    settle()
+    assertTrue("${attempts.get() - before} attempts", attempts.get() - before in 1..2)
+    assertTrue("$states", states.last() is CloudyState.Error)
+  }
+
+  private fun setContent() {
+    val blurrer = LegacyForegroundBlurrer { _, _, _ ->
+      attempts.incrementAndGet()
+      !fails
+    }
+    val effect = object : Effect {
+      override fun ContentDrawScope.draw(node: EffectNode, recordSource: DrawScope.() -> Unit) {
+        with(blurrer) {
+          draw(node, (node.stages.single() as Stage.PlatformFilter).radius, recordSource)
+        }
+      }
+
+      override fun currentState(node: EffectNode): CloudyState = blurrer.lastState
+
+      override fun detach(node: EffectNode) = blurrer.dispose()
+    }
+    val onStateChanged: (CloudyState) -> Unit = { states += it }
+    val probe = contentProbe(blurrer::onContentDrawn)
+    rule.setContent {
+      Box(
+        Modifier.size(100.dp).then(
+          EffectElement(
+            effect = effect,
+            sky = null,
+            clock = MirageClock.Paused,
+            enabled = true,
+            stages = listOf(Stage.PlatformFilter(radius, CloudyProgressive.None)),
+            postProcess = PostProcess(RectangleShape, Color.Transparent, null),
+            effectKey = Unit,
+            onStateChanged = onStateChanged,
+          ),
+        ).then(probe),
+      ) {
+        Canvas(Modifier.fillMaxSize()) { drawRect(color) }
+      }
+    }
+  }
+
+  /** Lets real time pass, which the debounce and the blur thread run on. */
+  private fun settle() {
+    rule.waitForIdle()
+    Thread.sleep(1_000)
+    rule.waitForIdle()
+  }
+}
