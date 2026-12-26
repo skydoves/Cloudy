@@ -80,10 +80,14 @@ public:
     }
 };
 
+static bool sawDifference = false;
+
 /** SIMD and plain code round differently, so they may differ by one. */
 static void compare(const uint8_t* actual, const uint8_t* expected, size_t size, int tolerance) {
     for (size_t i = 0; i < size; i++) {
-        if (abs(actual[i] - expected[i]) > tolerance) {
+        const int difference = abs(actual[i] - expected[i]);
+        sawDifference |= difference != 0;
+        if (difference > tolerance) {
             fprintf(stderr, "byte %zu is %d instead of %d\n", i, actual[i], expected[i]);
             fail("wrong pixel");
         }
@@ -131,7 +135,8 @@ static std::vector<uint8_t> cropAndReduce(const uint8_t* image, size_t imageWidt
     return result;
 }
 
-static void testBackgroundBlur(size_t cropWidth, size_t cropHeight, std::mt19937& random) {
+static void testBackgroundBlur(size_t cropWidth, size_t cropHeight, RenderScriptToolkit& reused,
+                               std::mt19937& random) {
     const size_t srcWidth = 41, srcHeight = 35;
     for (bool guardEnd : {true, false}) {
         GuardedImage src(srcWidth, srcHeight, guardEnd);
@@ -150,17 +155,21 @@ static void testBackgroundBlur(size_t cropWidth, size_t cropHeight, std::mt19937
                          guardEnd ? "end" : "start");
                 GuardedImage out(width, height, guardEnd);
                 GuardedImage expected(width, height, guardEnd);
-                // A toolkit keeps its crop buffer, and a larger one would hide an overflow.
-                std::unique_ptr<RenderScriptToolkit> toolkit{newToolkit(true)};
+                std::unique_ptr<RenderScriptToolkit> fresh{newToolkit(true)};
                 const std::vector<uint8_t> crop = cropAndReduce(src.pixels, srcWidth, left, top,
                                                                 cropWidth, cropHeight, reduce);
-                toolkit->blur(crop.data(), expected.pixels, width, height, radius);
-                if (!toolkit->backgroundBlur(src.pixels, out.pixels, srcWidth, left, top, cropWidth,
-                                             cropHeight, radius, reduce)) {
-                    fail("no memory for the crop");
+                fresh->blur(crop.data(), expected.pixels, width, height, radius);
+                // A toolkit keeps its crop buffer. A new one shows writes past a buffer of the exact
+                // size, and a reused one shows a buffer that did not grow.
+                for (RenderScriptToolkit* toolkit : {fresh.get(), &reused}) {
+                    std::fill_n(out.pixels, out.size, 0x5a);
+                    if (!toolkit->backgroundBlur(src.pixels, out.pixels, srcWidth, left, top,
+                                                 cropWidth, cropHeight, radius, reduce)) {
+                        fail("no memory for the crop");
+                    }
+                    compare(out.pixels, expected.pixels, out.size, 0);
+                    blurs++;
                 }
-                compare(out.pixels, expected.pixels, out.size, 0);
-                blurs++;
             }
         }
     }
@@ -194,8 +203,11 @@ int main(int argc, char** argv) {
     }
     for (size_t width = 1; width <= 41; width++) {
         for (size_t height : {1, 2, 3, 7, 8, 9, 16, 17, 35}) {
-            if (mine()) testBackgroundBlur(width, height, random);
+            if (mine()) testBackgroundBlur(width, height, *simd, random);
         }
+    }
+    if (!sawDifference) {
+        fail("The SIMD code did not run: its results never differ from the plain code by rounding");
     }
     printf("OK: %zu blurs in part %zu of %zu\n", blurs, part + 1, parts);
 }
