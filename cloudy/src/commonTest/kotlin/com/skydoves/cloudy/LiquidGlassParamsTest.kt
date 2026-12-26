@@ -63,12 +63,12 @@ internal class LiquidGlassParamsTest :
           "saturation" to listOf(5f),
           "contrast" to listOf(6f),
           "tint" to listOf(1f, 0f, 1f, 0f),
-          "edge" to listOf(7f),
+          "edge" to listOf(1f),
           "lightDir" to listOf(-3f, 8f),
           "specStrength" to listOf(21f),
           "specPower" to listOf(22f),
           "specRimMix" to listOf(23f),
-          "specWidthPx" to listOf(24f),
+          "specWidthPx" to listOf(7f),
           "specLightZ" to listOf(25f),
           "specDomeFrac" to listOf(26f),
           "specBodyPower" to listOf(27f),
@@ -90,7 +90,7 @@ internal class LiquidGlassParamsTest :
         "dispersion must be >= 0, but was -1.0" to { params(dispersion = -1f) },
         "saturation must be >= 0, but was -1.0" to { params(saturation = -1f) },
         "contrast must be >= 0, but was -1.0" to { params(contrast = -1f) },
-        "edge must be >= 0, but was -1.0" to { params(edge = -1f) },
+        "rimWidth must be >= 0, but was -1.0" to { params(rimWidth = -1f) },
       )
       invalid.forEach { (message, create) ->
         shouldThrow<IllegalArgumentException> { create() }.message.shouldBe(message)
@@ -106,7 +106,7 @@ private fun params(
   dispersion: Float = 4f,
   saturation: Float = 5f,
   contrast: Float = 6f,
-  edge: Float = 7f,
+  rimWidth: Float = 7f,
 ): LiquidGlassParams = LiquidGlassParams(
   lensCenter = Offset(10f, 20f),
   lensSize = lensSize,
@@ -117,13 +117,12 @@ private fun params(
   saturation = saturation,
   contrast = contrast,
   tint = Color(red = 1f, green = 0f, blue = 1f, alpha = 0f),
-  edge = edge,
+  rimWidth = rimWidth,
   light = LiquidGlassLight(Offset(-3f, 8f)),
   tuning = SpecularTuning(
     intensity = 21f,
     sharpness = 22f,
     rimMix = 23f,
-    widthPx = 24f,
     lightZ = 25f,
     domeFrac = 26f,
     bodyPower = 27f,

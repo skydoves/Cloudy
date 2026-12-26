@@ -124,7 +124,7 @@ private fun gradientContent(w: Int, h: Int): Bitmap {
 
 /**
  * Binds [compiled]'s schema defaults through the recording sink, as the node's binder does. The
- * `mirageResolution` uniform is not written here: the translator aliases it to `uResolution`, which
+ * `mirageResolution` uniform is not written here: the translator aliases it to `_glesResolution`, which
  * [GlProgram.render] binds to the content size itself (see GlProgram).
  */
 @OptIn(ExperimentalMirage::class)

@@ -58,8 +58,6 @@ internal interface UniformSink {
 
   fun float2(name: String, x: Float, y: Float)
 
-  fun float4(name: String, x: Float, y: Float, z: Float, w: Float)
-
   fun int(name: String, v: Int)
 
   fun floatArray(name: String, v: FloatArray)

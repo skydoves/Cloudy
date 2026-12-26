@@ -50,6 +50,7 @@ public annotation class ExperimentalLiquidGlassMotion
  *
  * All other parameters mirror [Modifier.liquidGlass]; see that modifier for their semantics.
  * [refraction] is its `refractionHeight` and [curve] its `refractionAmount`.
+ * [edge] turns the highlight on above 0; below Android API 33 it is also the stroke width / 20.
  *
  * @param glowIntensity peak highlight brightness (`0..1`, screen-blended).
  * @param glowSharpness lobe sharpness; higher = one tighter glint.
@@ -76,7 +77,7 @@ public expect fun Modifier.liquidGlassTuned(
   saturation: Float = LiquidGlassDefaults.SATURATION,
   contrast: Float = LiquidGlassDefaults.CONTRAST,
   tint: Color = LiquidGlassDefaults.TINT,
-  edge: Float = LiquidGlassDefaults.EDGE,
+  edge: Float = 0.2f,
   light: LiquidGlassLight = LiquidGlassDefaults.Light,
   glowIntensity: Float = LiquidGlassDefaults.SPECULAR_INTENSITY,
   glowSharpness: Float = LiquidGlassDefaults.SPECULAR_SHARPNESS,
@@ -100,7 +101,7 @@ public expect fun Modifier.liquidGlassTuned(
   saturation: Float = LiquidGlassDefaults.SATURATION,
   contrast: Float = LiquidGlassDefaults.CONTRAST,
   tint: Color = LiquidGlassDefaults.TINT,
-  edge: Float = LiquidGlassDefaults.EDGE,
+  edge: Float = 0.2f,
   light: LiquidGlassLight = LiquidGlassDefaults.Light,
   glowIntensity: Float = LiquidGlassDefaults.SPECULAR_INTENSITY,
   glowSharpness: Float = LiquidGlassDefaults.SPECULAR_SHARPNESS,
