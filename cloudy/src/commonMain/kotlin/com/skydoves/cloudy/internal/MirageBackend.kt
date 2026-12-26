@@ -41,6 +41,9 @@ internal expect class MirageBackendProgram
  */
 internal expect fun createBackendProgram(compiled: CompiledProgram): MirageBackendProgram?
 
+/** Logs once why [stage] is skipped on this device, unless [createBackendProgram] did so. */
+internal expect fun warnSkippedStage(stage: Stage.Program, overSky: Boolean)
+
 /**
  * Per-draw typed uniform writer. The cache/node walks the [UniformSchema] in declaration order and
  * pushes each handle's current value through the matching method. The `name` is the codegen uniform
