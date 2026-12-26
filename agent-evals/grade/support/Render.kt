@@ -1,0 +1,43 @@
+package app
+
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.ImageComposeScene
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toComposeImageBitmap
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.use
+import kotlin.math.abs
+
+const val SIDE = 240
+
+/** The colors of a rendered [SIDE]-square scene. */
+class Picture(private val pixels: Array<Color>) {
+  operator fun get(x: Int, y: Int): Color = pixels[y * SIDE + x]
+}
+
+/** Pumps frames, running [between] after the first half of them, and returns the last one. */
+fun render(between: () -> Unit = {}, content: @Composable () -> Unit): Picture =
+  ImageComposeScene(SIDE, SIDE, Density(1f), content = content).use { scene ->
+    var last: Picture? = null
+    for (frame in 1..8) {
+      if (frame == 5) between()
+      scene.render(frame * 16_000_000L).use { image ->
+        if (frame == 8) {
+          val map = image.toComposeImageBitmap().toPixelMap()
+          last = Picture(Array(SIDE * SIDE) { map[it % SIDE, it / SIDE] })
+        }
+      }
+    }
+    last!!
+  }
+
+/** The largest channel difference, from 0 to 255. */
+fun difference(a: Color, b: Color): Float =
+  255f * maxOf(abs(a.red - b.red), abs(a.green - b.green), abs(a.blue - b.blue))
+
+fun maxDifference(a: Picture, b: Picture, xs: IntRange, ys: IntRange): Float =
+  ys.maxOf { y -> xs.maxOf { x -> difference(a[x, y], b[x, y]) } }
+
+fun meanDifference(a: Picture, b: Picture, xs: IntRange, ys: IntRange): Float =
+  ys.map { y -> xs.map { x -> difference(a[x, y], b[x, y]) }.average() }.average().toFloat()

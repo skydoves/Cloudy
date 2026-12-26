@@ -1,0 +1,41 @@
+@file:OptIn(ExperimentalMirage::class)
+
+package app
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import com.skydoves.cloudy.ExperimentalMirage
+import com.skydoves.cloudy.MirageShaders
+import com.skydoves.cloudy.mirage
+import kotlin.test.Test
+import kotlin.test.assertTrue
+
+class Check {
+  private val picture = render {
+    HeroCard(image = { Checkers() }, title = { Box(Modifier.size(80.dp, 30.dp).background(Color.Red)) })
+  }
+
+  @Test
+  fun keepsTheLook() {
+    val expected = render {
+      Checkers(Modifier.mirage { filter(MirageShaders.Chromatic) { cornerRadius(0f) } })
+    }
+    val difference = maxDifference(picture, expected, 0 until SIDE, 0 until 205)
+    assertTrue(difference <= 2f, "difference $difference")
+  }
+
+  @Test
+  fun leavesTheTitleAlone() = assertTrue(difference(picture[20, 225], Color.Red) <= 1f)
+
+  /** Android 10 to 12 only runs a filter on a captured backdrop. */
+  @Test
+  fun filtersTheBackdrop() {
+    assertTrue(Regex("\\.sky\\(") in source, "nothing records a backdrop")
+    assertTrue(Regex("mirage\\(\\s*(sky\\s*=\\s*)?\\w+") in source, "mirage does not take the sky")
+    assertTrue("rememberSky()" in source)
+  }
+}
