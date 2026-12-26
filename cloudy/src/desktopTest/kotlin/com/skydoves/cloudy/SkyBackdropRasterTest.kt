@@ -22,6 +22,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
@@ -32,6 +33,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
@@ -92,6 +94,17 @@ internal class SkyBackdropRasterTest :
         // The layered card blurs a downscaled capture, so it is close to the inline one, not equal.
         cardMeanAbsDiff(layered, inline).shouldBeLessThan(6.0)
       }
+    }
+
+    test("a layer between the sky and the overlay supports shapes in dp") {
+      // A dp corner makes the shape read the density while the overlay's layer records.
+      val shape = RoundedCornerShape(32.dp)
+      val inline = renderScene { CloudyCard(radius = 20, shape = shape) }
+      val layered = renderScene(frames = 6) { LayeredCard(layers = 1, shape = shape) }
+      val rectangle = renderScene(frames = 6) { LayeredCard(layers = 1) }
+      cardMeanAbsDiff(layered, inline).shouldBeLessThan(6.0)
+      // The corners show the sharp backdrop, so the shape did clip.
+      cardMeanAbsDiff(layered, rectangle).shouldBeGreaterThan(1.0)
     }
 
     test("an overlay inside a layer does not sample its own tint") {
@@ -162,26 +175,36 @@ private fun BackdropScene(overlay: @Composable (Sky) -> Unit) {
 private fun StripedBackdrop() = BackdropScene { }
 
 @Composable
-private fun CloudyCard(radius: Int, tint: Color = Color.Transparent) = BackdropScene { sky ->
+private fun CloudyCard(
+  radius: Int,
+  tint: Color = Color.Transparent,
+  shape: Shape = RectangleShape,
+) = BackdropScene { sky ->
   Box(
-    modifier = Modifier.size(CARD_W.dp, CARD_H.dp).cloudy(sky = sky, radius = radius, tint = tint),
+    modifier = Modifier
+      .size(CARD_W.dp, CARD_H.dp)
+      .cloudy(sky = sky, radius = radius, tint = tint, shape = shape),
   )
 }
 
 /** The blurred card below [layers] layers. [refresh] keeps re-capturing the sky. */
 @Composable
-private fun LayeredCard(layers: Int, tint: Color = Color.Transparent, refresh: Boolean = false) =
-  BackdropScene { sky ->
-    if (refresh) LaunchedEffect(sky) { sky.invalidate(durationMillis = 10_000) }
-    Box(if (layers > 1) Modifier.graphicsLayer { alpha = 0.999f } else Modifier) {
-      Box(
-        modifier = Modifier
-          .clip(RectangleShape)
-          .size(CARD_W.dp, CARD_H.dp)
-          .cloudy(sky = sky, radius = 20, tint = tint),
-      )
-    }
+private fun LayeredCard(
+  layers: Int,
+  tint: Color = Color.Transparent,
+  shape: Shape = RectangleShape,
+  refresh: Boolean = false,
+) = BackdropScene { sky ->
+  if (refresh) LaunchedEffect(sky) { sky.invalidate(durationMillis = 10_000) }
+  Box(if (layers > 1) Modifier.graphicsLayer { alpha = 0.999f } else Modifier) {
+    Box(
+      modifier = Modifier
+        .clip(RectangleShape)
+        .size(CARD_W.dp, CARD_H.dp)
+        .cloudy(sky = sky, radius = 20, tint = tint, shape = shape),
+    )
   }
+}
 
 @Composable
 private fun MirageCard(enabled: Boolean) = BackdropScene { sky ->
