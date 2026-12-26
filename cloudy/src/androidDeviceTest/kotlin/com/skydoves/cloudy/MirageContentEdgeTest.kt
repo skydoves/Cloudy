@@ -19,7 +19,6 @@ package com.skydoves.cloudy
 
 import android.graphics.Bitmap
 import android.graphics.Color
-import android.os.Build
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentSize
@@ -45,16 +44,12 @@ import androidx.compose.ui.graphics.Color as ComposeColor
  * What `content.eval` reads past the edge of the content on the AGSL band. Each shader paints a pixel red
  * where the sample was opaque and green where it was transparent. The content is opaque in some quarters
  * only, so that a shader that ignores its offset shows as well.
- *
- * API 33 and 34 repeat the edge color, and later versions read transparent.
  */
 @SdkSuppress(minSdkVersion = 33)
 internal class MirageContentEdgeTest {
 
   @get:Rule
   val composeTestRule = createComposeRule()
-
-  private val repeatsTheEdge = Build.VERSION.SDK_INT < 35
 
   private class NoUniforms : ShaderUniforms()
 
@@ -110,7 +105,7 @@ internal class MirageContentEdgeTest {
     val actual = capture {
       Box(Modifier.size(80.dp).mirage { filter(shader) }.opaqueColumns(0, 3))
     }
-    assertEquals(if (repeatsTheEdge) "GGRR/GGRR/GGRR/GGRR" else "GGRG/GGRG/GGRG/GGRG", actual)
+    assertEquals("GGRG/GGRG/GGRG/GGRG", actual)
   }
 
   @Test
@@ -119,7 +114,7 @@ internal class MirageContentEdgeTest {
     val actual = capture {
       Box(Modifier.size(80.dp).mirage { filter(shader) }.opaqueRows(0, 3))
     }
-    assertEquals(if (repeatsTheEdge) "RRRR/RRRR/GGGG/GGGG" else "GGGG/RRRR/GGGG/GGGG", actual)
+    assertEquals("GGGG/RRRR/GGGG/GGGG", actual)
   }
 
   @Test
@@ -132,7 +127,7 @@ internal class MirageContentEdgeTest {
         Box(Modifier.size(80.dp).mirage(sky = sky) { filter(shader) })
       }
     }
-    assertEquals(if (repeatsTheEdge) "GGRR/GGRR/GGRR/GGRR" else "GGRG/GGRG/GGRG/GGRG", actual)
+    assertEquals("GGRG/GGRG/GGRG/GGRG", actual)
   }
 
   /** The parent shows the left half of the content, and only the quarter right after that is opaque. */

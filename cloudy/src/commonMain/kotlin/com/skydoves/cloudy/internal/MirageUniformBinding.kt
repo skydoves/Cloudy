@@ -100,6 +100,7 @@ internal fun bindUniformsInto(
   // Standard uniforms first, each gated on whether the compiled kernel declared it: Android's
   // RuntimeShader throws on a write to an undeclared uniform name.
   val compiled = cached.compiled
+  if (compiled.usesContent) sink.contentSize(width, height)
   if (compiled.usesResolution) sink.float2(STD_RESOLUTION, width, height)
   if (compiled.usesTime) sink.float(STD_TIME, time)
   if (compiled.usesDensity) sink.float(STD_DENSITY, density)
