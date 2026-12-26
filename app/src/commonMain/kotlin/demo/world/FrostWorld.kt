@@ -178,9 +178,9 @@ fun FrostWorld(art: WorldArt, frost: ImageBitmap, stage: Stage, publish: (Recipe
         }
       },
     ) {
-      Downsampled({
-        4f
-      }) { DepthPlateImage(art, { stage.tilt }, Modifier.cloudy(radius = 7.pxToDp())) }
+      Downsampled({ 4f }) {
+        DepthPlateImage(art, { stage.tilt }, Modifier.cloudy(radius = 7.pxToDp()))
+      }
       Canvas(Modifier.fillMaxSize()) {
         trail.frame
         trail.forEach { wipe ->
