@@ -369,8 +369,8 @@ private fun DefaultValuesTable() {
 
     DefaultValueRow("LENS_SIZE", "Size(350f, 350f)")
     DefaultValueRow("CORNER_RADIUS", "50f")
-    DefaultValueRow("REFRACTION", "0.25f")
-    DefaultValueRow("CURVE", "0.25f")
+    DefaultValueRow("REFRACTION_HEIGHT", "0.25f")
+    DefaultValueRow("REFRACTION_AMOUNT", "0.25f")
     DefaultValueRow("DISPERSION", "0.0f")
     DefaultValueRow("SATURATION", "1.0f")
     DefaultValueRow("CONTRAST", "1.0f")
