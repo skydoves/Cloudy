@@ -40,6 +40,44 @@ public actual fun Modifier.liquidGlass(
   lensCenter: Offset,
   lensSize: Size,
   cornerRadius: Float,
+  refractionHeight: Float,
+  refractionAmount: Float,
+  dispersion: Float,
+  saturation: Float,
+  contrast: Float,
+  tint: Color,
+  rimWidth: Float,
+  light: LiquidGlassLight,
+  specular: LiquidGlassSpecular,
+  enabled: Boolean,
+  zoom: Float,
+): Modifier = liquidGlassImpl(
+  LiquidGlassParams(
+    lensCenter = lensCenter,
+    lensSize = lensSize,
+    cornerRadius = cornerRadius,
+    refractionHeight = refractionHeight,
+    refractionAmount = refractionAmount,
+    dispersion = dispersion,
+    saturation = saturation,
+    contrast = contrast,
+    tint = tint,
+    rimWidth = rimWidth,
+    light = light,
+    tuning = specular.toTuning(),
+    zoom = resolveLiquidGlassZoom(zoom, fallback = false),
+  ),
+  enabled = enabled,
+)
+
+/** Keeps the entry point that takes a [LiquidGlassGlow] available to already compiled callers. */
+@Suppress("DEPRECATION")
+@Deprecated(message = "Binary compatibility", level = DeprecationLevel.HIDDEN)
+@Composable
+public actual fun Modifier.liquidGlass(
+  lensCenter: Offset,
+  lensSize: Size,
+  cornerRadius: Float,
   refraction: Float,
   curve: Float,
   dispersion: Float,
@@ -51,26 +89,25 @@ public actual fun Modifier.liquidGlass(
   glow: LiquidGlassGlow,
   enabled: Boolean,
   zoom: Float,
-): Modifier = liquidGlassImpl(
-  LiquidGlassParams(
-    lensCenter = lensCenter,
-    lensSize = lensSize,
-    cornerRadius = cornerRadius,
-    refraction = refraction,
-    curve = curve,
-    dispersion = dispersion,
-    saturation = saturation,
-    contrast = contrast,
-    tint = tint,
-    edge = edge,
-    light = light,
-    tuning = glow.toTuning(),
-    zoom = resolveLiquidGlassZoom(zoom, fallback = false),
-  ),
+): Modifier = liquidGlass(
+  lensCenter = lensCenter,
+  lensSize = lensSize,
+  cornerRadius = cornerRadius,
+  refractionHeight = refraction,
+  refractionAmount = curve,
+  dispersion = dispersion,
+  saturation = saturation,
+  contrast = contrast,
+  tint = tint,
+  rimWidth = edgeToRimWidth(edge),
+  light = light,
+  specular = glow.toSpecular(edge),
   enabled = enabled,
+  zoom = zoom,
 )
 
 /** Keeps the pre-zoom entry point available to already compiled callers. */
+@Suppress("DEPRECATION")
 @Deprecated(message = "Binary compatibility", level = DeprecationLevel.HIDDEN)
 @Composable
 public actual fun Modifier.liquidGlass(
@@ -91,15 +128,15 @@ public actual fun Modifier.liquidGlass(
   lensCenter = lensCenter,
   lensSize = lensSize,
   cornerRadius = cornerRadius,
-  refraction = refraction,
-  curve = curve,
+  refractionHeight = refraction,
+  refractionAmount = curve,
   dispersion = dispersion,
   saturation = saturation,
   contrast = contrast,
   tint = tint,
-  edge = edge,
+  rimWidth = edgeToRimWidth(edge),
   light = light,
-  glow = glow,
+  specular = glow.toSpecular(edge),
   enabled = enabled,
   zoom = LiquidGlassDefaults.ZOOM,
 )
@@ -129,19 +166,18 @@ public actual fun Modifier.liquidGlassTuned(
     lensCenter = lensCenter,
     lensSize = lensSize,
     cornerRadius = cornerRadius,
-    refraction = refraction,
-    curve = curve,
+    refractionHeight = refraction,
+    refractionAmount = curve,
     dispersion = dispersion,
     saturation = saturation,
     contrast = contrast,
     tint = tint,
-    edge = edge,
+    rimWidth = glowWidthPx.coerceAtLeast(0f),
     light = light,
-    tuning = GlowTuning(
-      intensity = glowIntensity,
+    tuning = SpecularTuning(
+      intensity = if (edge > 0f) glowIntensity else 0f,
       sharpness = glowSharpness,
       rimMix = glowRimMix,
-      widthPx = glowWidthPx,
     ),
     zoom = resolveLiquidGlassZoom(zoom, fallback = false),
   ),

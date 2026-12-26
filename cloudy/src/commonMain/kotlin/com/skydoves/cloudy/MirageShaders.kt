@@ -189,8 +189,8 @@ public object MirageShaders {
   /**
    * The liquid-glass specular glint (moving focal hotspot + Blinn rim). A [CompositeShader] because it
    * shares intermediates (SDF, bevel normal) across the refraction and specular terms. Its defaults
-   * are the `GlowTuning` values, so applying it over the default lens framing reproduces the built-in
-   * `liquidGlass` glint bit-for-bit.
+   * are the `SpecularTuning` values, so applying it over the default lens framing reproduces the built-in
+   * `liquidGlass` glint, except for the rim: `specWidthPx` is 12 here and `rimWidth` defaults to 4.
    *
    * Authored as an eDSL body lambda — a mutable `pixel` ([local]) reassigned from a `content.eval`
    * fallback and again inside a non-exiting [If], a `&&`-gated highlight, and multiple
@@ -468,7 +468,7 @@ public abstract class MirageLensUniforms : ShaderUniforms() {
 }
 
 /**
- * Uniforms for [MirageShaders.Specular]. The 11 `spec*` defaults are the `GlowTuning` values (= the
+ * Uniforms for [MirageShaders.Specular]. The 11 `spec*` defaults are the `SpecularTuning` values (= the
  * built-in `liquidGlass` glint), so the schema defines the look: changing a default here changes the
  * visual result.
  */

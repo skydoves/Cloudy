@@ -260,7 +260,7 @@ private fun LiquidGlassDemo() {
   var refraction by remember { mutableFloatStateOf(0.25f) }
   var curve by remember { mutableFloatStateOf(0.25f) }
   var dispersion by remember { mutableFloatStateOf(0f) }
-  var edge by remember { mutableFloatStateOf(0.2f) }
+  var rimWidth by remember { mutableFloatStateOf(4f) }
   var saturation by remember { mutableFloatStateOf(1f) }
   var enabled by remember { mutableStateOf(true) }
 
@@ -312,7 +312,7 @@ private fun LiquidGlassDemo() {
 
           // Refraction Slider
           Text(
-            text = "Refraction: ${refraction.format()}",
+            text = "Refraction height: ${refraction.format()}",
             style = DocsTheme.typography.bodySmall,
             color = DocsTheme.colors.onSurface,
           )
@@ -330,7 +330,7 @@ private fun LiquidGlassDemo() {
 
           // Curve Slider
           Text(
-            text = "Curve: ${curve.format()}",
+            text = "Refraction amount: ${curve.format()}",
             style = DocsTheme.typography.bodySmall,
             color = DocsTheme.colors.onSurface,
           )
@@ -366,14 +366,14 @@ private fun LiquidGlassDemo() {
 
           // Edge Slider
           Text(
-            text = "Edge: ${edge.format()}",
+            text = "Rim width: ${rimWidth.format()}",
             style = DocsTheme.typography.bodySmall,
             color = DocsTheme.colors.onSurface,
           )
           Slider(
-            value = edge,
-            onValueChange = { edge = it },
-            valueRange = 0f..1f,
+            value = rimWidth,
+            onValueChange = { rimWidth = it },
+            valueRange = 0f..48f,
             colors = SliderDefaults.colors(
               thumbColor = DocsTheme.colors.primary,
               activeTrackColor = DocsTheme.colors.primary,
@@ -436,10 +436,10 @@ private fun LiquidGlassDemo() {
               lensCenter = lensCenter,
               lensSize = Size(200f, 200f),
               cornerRadius = cornerRadius,
-              refraction = refraction,
-              curve = curve,
+              refractionHeight = refraction,
+              refractionAmount = curve,
               dispersion = dispersion,
-              edge = edge,
+              rimWidth = rimWidth,
               saturation = saturation,
               enabled = enabled,
             ),
@@ -486,17 +486,17 @@ private fun LiquidGlassDemo() {
         if (cornerRadius != LiquidGlassDefaults.CORNER_RADIUS) {
           append("      cornerRadius = ${cornerRadius.toInt()}f,\n")
         }
-        if (refraction != LiquidGlassDefaults.REFRACTION) {
-          append("      refraction = ${refraction.format()}f,\n")
+        if (refraction != LiquidGlassDefaults.REFRACTION_HEIGHT) {
+          append("      refractionHeight = ${refraction.format()}f,\n")
         }
-        if (curve != LiquidGlassDefaults.CURVE) {
-          append("      curve = ${curve.format()}f,\n")
+        if (curve != LiquidGlassDefaults.REFRACTION_AMOUNT) {
+          append("      refractionAmount = ${curve.format()}f,\n")
         }
         if (dispersion != LiquidGlassDefaults.DISPERSION) {
           append("      dispersion = ${dispersion.format()}f,\n")
         }
-        if (edge != LiquidGlassDefaults.EDGE) {
-          append("      edge = ${edge.format()}f,\n")
+        if (rimWidth != LiquidGlassDefaults.RIM_WIDTH) {
+          append("      rimWidth = ${rimWidth.format()}f,\n")
         }
         if (saturation != LiquidGlassDefaults.SATURATION) {
           append("      saturation = ${saturation.format()}f,\n")

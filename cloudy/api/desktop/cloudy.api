@@ -182,13 +182,20 @@ public final class com/skydoves/cloudy/LiquidGlassDefaults {
 	public static final field MIN_ANDROID_API_FALLBACK I
 	public static final field MIN_ANDROID_API_FULL I
 	public static final field REFRACTION F
+	public static final field REFRACTION_AMOUNT F
+	public static final field REFRACTION_HEIGHT F
+	public static final field RIM_WIDTH F
 	public static final field SATURATION F
+	public static final field SPECULAR_INTENSITY F
+	public static final field SPECULAR_SHARPNESS F
 	public static final field ZOOM F
 	public final fun getGlow ()Lcom/skydoves/cloudy/LiquidGlassGlow;
 	public final fun getLENS_SIZE-NH-jbRc ()J
 	public final fun getLIGHT_DIR-F1C5BW0 ()J
 	public final fun getLight ()Lcom/skydoves/cloudy/LiquidGlassLight;
 	public final fun getNoGlow ()Lcom/skydoves/cloudy/LiquidGlassGlow;
+	public final fun getNoSpecular ()Lcom/skydoves/cloudy/LiquidGlassSpecular;
+	public final fun getSpecular ()Lcom/skydoves/cloudy/LiquidGlassSpecular;
 	public final fun getTINT-0d7_KjU ()J
 }
 
@@ -209,6 +216,7 @@ public final class com/skydoves/cloudy/LiquidGlassGlow$Companion {
 
 public final class com/skydoves/cloudy/LiquidGlassKt {
 	public static final fun LiquidGlassLight-k-4lQ0M (J)Lcom/skydoves/cloudy/LiquidGlassLight;
+	public static final fun liquidGlass-gA7x3C4 (Landroidx/compose/ui/Modifier;JJFFFFFFJFLcom/skydoves/cloudy/LiquidGlassLight;Lcom/skydoves/cloudy/LiquidGlassGlow;ZFLandroidx/compose/runtime/Composer;III)Landroidx/compose/ui/Modifier;
 }
 
 public final class com/skydoves/cloudy/LiquidGlassLight {
@@ -222,9 +230,25 @@ public final class com/skydoves/cloudy/LiquidGlassShaderSource {
 	public static final field SKSL Ljava/lang/String;
 }
 
+public final class com/skydoves/cloudy/LiquidGlassSpecular {
+	public static final field $stable I
+	public static final field Companion Lcom/skydoves/cloudy/LiquidGlassSpecular$Companion;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getIntensity ()F
+	public final fun getSharpness ()F
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/skydoves/cloudy/LiquidGlassSpecular$Companion {
+	public final fun invoke (FF)Lcom/skydoves/cloudy/LiquidGlassSpecular;
+	public static synthetic fun invoke$default (Lcom/skydoves/cloudy/LiquidGlassSpecular$Companion;FFILjava/lang/Object;)Lcom/skydoves/cloudy/LiquidGlassSpecular;
+}
+
 public final class com/skydoves/cloudy/LiquidGlass_skikoKt {
 	public static final synthetic fun liquidGlass--orAQqo (Landroidx/compose/ui/Modifier;JJFFFFFFJFLcom/skydoves/cloudy/LiquidGlassLight;Lcom/skydoves/cloudy/LiquidGlassGlow;ZLandroidx/compose/runtime/Composer;III)Landroidx/compose/ui/Modifier;
-	public static final fun liquidGlass-gA7x3C4 (Landroidx/compose/ui/Modifier;JJFFFFFFJFLcom/skydoves/cloudy/LiquidGlassLight;Lcom/skydoves/cloudy/LiquidGlassGlow;ZFLandroidx/compose/runtime/Composer;III)Landroidx/compose/ui/Modifier;
+	public static final synthetic fun liquidGlass-gA7x3C4 (Landroidx/compose/ui/Modifier;JJFFFFFFJFLcom/skydoves/cloudy/LiquidGlassLight;Lcom/skydoves/cloudy/LiquidGlassGlow;ZFLandroidx/compose/runtime/Composer;III)Landroidx/compose/ui/Modifier;
+	public static final fun liquidGlass-gA7x3C4 (Landroidx/compose/ui/Modifier;JJFFFFFFJFLcom/skydoves/cloudy/LiquidGlassLight;Lcom/skydoves/cloudy/LiquidGlassSpecular;ZFLandroidx/compose/runtime/Composer;III)Landroidx/compose/ui/Modifier;
 }
 
 public final class com/skydoves/cloudy/PlatformBitmap {
