@@ -131,7 +131,7 @@ fun ApiCloudyScreen() {
                   // CPU blur done, bitmap available: state.bitmap
                 }
                 CloudyState.Success.Scrim -> {
-                  // Scrim fallback (Android 30- with BlurFallback.ColorOverlay())
+                  // Only Modifier.cloudy(sky = ...) reports this (Android 30-)
                 }
                 CloudyState.Loading -> { /* Processing */ }
                 is CloudyState.Error -> { /* Handle error */ }
@@ -158,8 +158,9 @@ fun ApiCloudyScreen() {
 
     Text(
       text = """
-        • The radius is converted to sigma internally using sigma = 0.57735 * radius + 0.5, in pixels
-        • On Android API 30 and below, values above 25 use iterative passes
+        • GPU blur converts the radius to a Gaussian sigma of 0.57735 * radius + 0.5, in pixels
+        • On Android API 30 and below, the CPU blurs a capture scaled down to as little as 1/4 size
+        • Self blur never falls back to a color overlay. Only Modifier.cloudy(sky = ...) does
         • GPU-accelerated blur does not provide a bitmap (performance optimization)
         • CPU-based blur (Android 30-) provides the blurred bitmap via CloudyState.Success.Captured
       """.trimIndent(),
