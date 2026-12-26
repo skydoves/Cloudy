@@ -65,6 +65,9 @@ public class BlurFallback private constructor(internal val kind: Kind) {
      * over a sharp background; pass a more opaque color here. Without a [color] the overlay is the
      * `tint`, or [CloudyDefaults.DefaultScrimColor] when there is no tint either.
      *
+     * `ColorOverlay(Color.Transparent)` draws nothing, not even the `tint`, so the sharp background
+     * shows as it is. `ColorOverlay()` still covers it with the `tint` or the default color.
+     *
      * @param color The color to draw, or [Color.Unspecified] to follow the `tint`.
      */
     @Stable
