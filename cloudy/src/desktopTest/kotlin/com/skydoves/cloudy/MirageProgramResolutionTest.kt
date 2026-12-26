@@ -28,8 +28,15 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.use
+import com.skydoves.cloudy.internal.MiragePipelineBuilder
+import com.skydoves.cloudy.internal.MirageProgramCache
+import com.skydoves.cloudy.internal.Stage
+import com.skydoves.cloudy.internal.currentDialect
 import io.kotest.core.spec.style.FunSpec
+import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.types.shouldBeSameInstanceAs
+import io.kotest.matchers.types.shouldNotBeSameInstanceAs
 
 private const val FRAMES = 5
 
@@ -37,14 +44,11 @@ private class CountedUniforms : ShaderUniforms() {
   val amount by uniform(0f)
 }
 
-/**
- * Lowering a shader mints a probe from its uniforms factory, so counting factory calls counts how often
- * the pipeline resolves a program. Redrawing with new uniform values must not resolve it again.
- */
+/** Redrawing with new uniform values must neither mint uniforms nor lower a shader again. */
 internal class MirageProgramResolutionTest :
   FunSpec({
 
-    test("redrawing a filter and an overlay does not lower their shaders again") {
+    test("redrawing a filter and an overlay does not mint their uniforms again") {
       var minted = 0
       var draws = 0
       var amount by mutableFloatStateOf(0f)
@@ -78,6 +82,25 @@ internal class MirageProgramResolutionTest :
         }
         draws - firstDraws shouldBe FRAMES
         minted - afterFirstFrame shouldBe 0
+      }
+    }
+
+    // Every lowering returns a new CachedProgram, so the same instance means it was not lowered again.
+    test("a stage lowers its shader once however often the draw path reads its program") {
+      val kernel = "half4 kernel(float2 p, half4 src) { return src * half(amount); }"
+      val generator = "half4 main(float2 xy) { return half4(half(amount)); }"
+      val stages = MiragePipelineBuilder().apply {
+        filter(MirageShader.colorize("once-filter", ::CountedUniforms, kernel, kernel))
+        overlay(MirageShader.generate("once-overlay", ::CountedUniforms, generator, generator))
+      }.stages
+
+      for (stage in stages) {
+        stage as Stage.Program
+        val first = stage.program.shouldNotBeNull()
+        stage.program shouldBeSameInstanceAs first
+        val loweredAgain =
+          MirageProgramCache.obtain(stage.shader, currentDialect(), first.compiled.schema)
+        loweredAgain shouldNotBeSameInstanceAs first
       }
     }
   })
