@@ -314,7 +314,7 @@ Modifier.cloudy(
 | `CloudyProgressive.BottomToTop(start, end, easing)` | Blur fades from bottom → top |
 | `CloudyProgressive.Edges(fadeDistance, easing)` | Blur at all four edges, clear in the center |
 
-> Progressive blur fades the blurred layer out over the sharp content beneath it on Android 31+, and on Android 30 and below with `fallback = BlurFallback.Blur`.
+> Progressive blur fades the blurred layer out over the sharp content beneath it on Android 31+, and on Android 30 and below with `fallback = BlurFallback.CpuBlur`.
 
 ### Refreshing the Blur
 
@@ -346,7 +346,7 @@ LaunchedEffect(selectedTab) {
 | `tint` | `Color.Transparent` | Optional color blended over the blurred backdrop. |
 | `light` | `null` | Optional experimental `LiquidGlassLight`; when non-null, a moving specular highlight is drawn over the blurred backdrop. `null` leaves the blur unchanged. Requires Android API 33+ for the shader highlight (no-op below). |
 | `enabled` | `true` | When `false`, the effect is disabled (renders nothing). |
-| `fallback` | `BlurFallback.Scrim` | What to show on Android 30-: `Scrim`, or `Blur`, which costs more. |
+| `fallback` | `BlurFallback.ColorOverlay()` | What to show on Android 30-: a color over the sharp background, or `BlurFallback.CpuBlur`, which costs more. |
 | `shape` | `RectangleShape` | Shape the blurred backdrop is clipped to. |
 | `onStateChanged` | `{}` | Callback for `CloudyState` changes. |
 
@@ -355,10 +355,21 @@ LaunchedEffect(selectedTab) {
 | Platform | API Level | Implementation | Progressive Blur |
 |----------|-----------|----------------|------------------|
 | Android | 31+ | RenderEffect | Supported |
-| Android | 30- | Scrim, or bitmap + CPU with `BlurFallback.Blur` | Supported with `BlurFallback.Blur` |
+| Android | 30- | Color overlay, or bitmap + CPU with `BlurFallback.CpuBlur` | Supported with `BlurFallback.CpuBlur` |
 | iOS / macOS / Desktop / WASM | – | Skia BlurEffect | Supported |
 
-> On Android 30 and below, the default is a semi-transparent scrim (`CloudyState.Success.Scrim`) instead of a blur, following a performance-first approach. Pass `fallback = BlurFallback.Blur` to blur on those devices.
+On Android 30 and below, the default is a translucent color (`CloudyState.Success.Scrim`) instead of a blur, following a performance-first approach. Choose what those devices show with `fallback`:
+
+```kotlin
+// The tint, or CloudyDefaults.DefaultScrimColor without one. This is the default.
+Modifier.cloudy(sky = sky, tint = tint)
+
+// This color instead of the tint, for example a more opaque one that keeps text readable.
+Modifier.cloudy(sky = sky, tint = tint, fallback = BlurFallback.ColorOverlay(Color.White.copy(alpha = 0.8f)))
+
+// A real blur on the CPU, with the tint over it.
+Modifier.cloudy(sky = sky, tint = tint, fallback = BlurFallback.CpuBlur)
+```
 
 ## Liquid Glass
 

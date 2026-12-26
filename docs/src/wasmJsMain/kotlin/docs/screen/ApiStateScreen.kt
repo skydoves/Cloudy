@@ -125,7 +125,7 @@ fun ApiStateScreen() {
       name = "CloudyState.Success.Scrim",
       description = "Scrim-only fallback was applied instead of blur. " +
         "A semi-transparent overlay is shown.",
-      when_ = "Android 30- with BlurFallback.Scrim (default).",
+      when_ = "Android 30- with BlurFallback.ColorOverlay() (default).",
     )
 
     Spacer(modifier = Modifier.height(16.dp))
@@ -180,7 +180,7 @@ fun ApiStateScreen() {
             // Can use bitmap for other purposes
           }
           CloudyState.Success.Scrim -> {
-            // Scrim fallback applied (Android 30- with BlurFallback.Scrim)
+            // Scrim fallback applied (Android 30- with BlurFallback.ColorOverlay())
           }
           is CloudyState.Error -> {
             // Handle error
@@ -224,7 +224,7 @@ fun ApiStateScreen() {
           // Default fade distance for Edges progressive
           const val EDGES_FADE_DISTANCE: Float = 0.2f
 
-          // Default scrim color of BlurFallback.Scrim
+          // Default scrim color of BlurFallback.ColorOverlay()
           val DefaultScrimColor: Color = Color.Black.copy(alpha = 0.3f)
         }
       """,

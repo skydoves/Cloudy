@@ -106,7 +106,7 @@ fun PlatformSupportScreen() {
 
     Callout(
       text = "Android API 30 and below: Background blur (Modifier.cloudy(sky:)) shows a scrim " +
-        "overlay by default. To blur instead, pass fallback = BlurFallback.Blur. " +
+        "overlay by default. To blur instead, pass fallback = BlurFallback.CpuBlur. " +
         "Note that this blur may impact performance on lower-end devices.",
       type = CalloutType.WARNING,
     )
@@ -207,7 +207,11 @@ private fun ProgressiveBlurTable() {
 
     // Rows
     ProgressiveRow("Android 31+", "Full", "RenderEffect blur with a gradient mask")
-    ProgressiveRow("Android 23-30", "With a blur fallback", "Requires fallback = BlurFallback.Blur")
+    ProgressiveRow(
+      "Android 23-30",
+      "With a blur fallback",
+      "Requires fallback = BlurFallback.CpuBlur",
+    )
     ProgressiveRow("iOS/macOS/Desktop/WASM", "Full", "Skia shader support")
   }
 }
