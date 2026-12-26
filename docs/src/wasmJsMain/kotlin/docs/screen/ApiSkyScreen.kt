@@ -107,7 +107,6 @@ fun ApiSkyScreen() {
 
     CodeBlock(
       code = """
-        @Composable
         fun Modifier.sky(sky: Sky): Modifier
       """,
     )
@@ -133,7 +132,6 @@ fun ApiSkyScreen() {
 
     CodeBlock(
       code = """
-        @Composable
         fun Modifier.cloudy(
           sky: Sky,
           radius: Dp = CloudyDefaults.BackgroundBlurRadius,
