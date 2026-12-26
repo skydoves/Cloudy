@@ -26,6 +26,7 @@ import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.unit.dp
 import com.skydoves.cloudy.internal.BlurTier
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertSame
 import org.junit.Test
@@ -50,13 +51,22 @@ internal class CloudyModifierTest {
   fun `disabled returns the receiver`() = assertDisabledCloudyReturnsReceiver()
 
   @Test
-  fun `blur tier prefers the GPU and uses the scrim only with the scrim fallback`() {
-    assertEquals(BlurTier.Gpu, BlurTier.resolve(isApi31Plus = true, fallback = BlurFallback.Blur))
-    assertEquals(BlurTier.Gpu, BlurTier.resolve(isApi31Plus = true, fallback = BlurFallback.Scrim))
-    assertEquals(BlurTier.Cpu, BlurTier.resolve(isApi31Plus = false, fallback = BlurFallback.Blur))
+  fun `blur tier prefers the GPU and uses the scrim only with a color overlay`() {
+    assertEquals(
+      BlurTier.Gpu,
+      BlurTier.resolve(isApi31Plus = true, fallback = BlurFallback.CpuBlur),
+    )
+    assertEquals(
+      BlurTier.Gpu,
+      BlurTier.resolve(isApi31Plus = true, fallback = BlurFallback.ColorOverlay()),
+    )
+    assertEquals(
+      BlurTier.Cpu,
+      BlurTier.resolve(isApi31Plus = false, fallback = BlurFallback.CpuBlur),
+    )
     assertEquals(
       BlurTier.Scrim,
-      BlurTier.resolve(isApi31Plus = false, fallback = BlurFallback.Scrim),
+      BlurTier.resolve(isApi31Plus = false, fallback = BlurFallback.ColorOverlay()),
     )
   }
 
@@ -90,15 +100,20 @@ internal class CloudyModifierTest {
   @Test
   fun `only a new fallback or tint replaces the backdrop effect`() {
     val sky = Sky()
-    val before = Modifier.cloudy(sky, 4.dp, fallback = BlurFallback.Blur)
+    val before = Modifier.cloudy(sky, 4.dp, fallback = BlurFallback.CpuBlur)
 
-    val radius = Modifier.cloudy(sky, 8.dp, fallback = BlurFallback.Blur)
+    val radius = Modifier.cloudy(sky, 8.dp, fallback = BlurFallback.CpuBlur)
     effectsAcrossUpdate(before, radius).let { (old, new) -> assertSame(old, new) }
 
-    val fallback = Modifier.cloudy(sky, 4.dp, fallback = BlurFallback.Scrim)
+    val fallback = Modifier.cloudy(sky, 4.dp, fallback = BlurFallback.ColorOverlay())
     effectsAcrossUpdate(before, fallback).let { (old, new) -> assertNotSame(old, new) }
 
-    val tint = Modifier.cloudy(sky, 4.dp, tint = Color.Red, fallback = BlurFallback.Blur)
+    val overlay = Modifier.cloudy(sky, 4.dp, fallback = BlurFallback.ColorOverlay(Color.Red))
+    val sameOverlay = Modifier.cloudy(sky, 4.dp, fallback = BlurFallback.ColorOverlay(Color.Red))
+    effectsAcrossUpdate(overlay, sameOverlay).let { (old, new) -> assertSame(old, new) }
+    effectsAcrossUpdate(fallback, overlay).let { (old, new) -> assertNotSame(old, new) }
+
+    val tint = Modifier.cloudy(sky, 4.dp, tint = Color.Red, fallback = BlurFallback.CpuBlur)
     effectsAcrossUpdate(before, tint).let { (old, new) -> assertNotSame(old, new) }
   }
 
@@ -123,6 +138,33 @@ internal class CloudyModifierTest {
     assertEquals(listOf<CloudyState>(CloudyState.Nothing), states)
   }
 
+  @Test
+  @Config(sdk = [Build.VERSION_CODES.R])
+  fun `a color overlay replaces the tint and follows it without a color`() {
+    val red = Color.Red.copy(alpha = 0.5f)
+    val blue = Color.Blue.copy(alpha = 0.5f)
+    fun center(tint: Color, fallback: BlurFallback) = renderBackdropCenter(tint, fallback)
+
+    val overlay = center(tint = Color.Transparent, BlurFallback.ColorOverlay(red))
+    assertEquals(overlay, center(tint = blue, BlurFallback.ColorOverlay(red)))
+    assertEquals(overlay, center(tint = red, BlurFallback.ColorOverlay()))
+    assertNotEquals(overlay, center(tint = blue, BlurFallback.ColorOverlay()))
+    assertEquals(
+      center(tint = Color.Transparent, BlurFallback.ColorOverlay(CloudyDefaults.DefaultScrimColor)),
+      center(tint = Color.Transparent, BlurFallback.ColorOverlay()),
+    )
+  }
+
+  private fun renderBackdropCenter(tint: Color, fallback: BlurFallback): Int {
+    val sky = Sky()
+    val image = render {
+      Box(Modifier.size(100.dp).sky(sky).background(Color.White)) {
+        Box(Modifier.size(100.dp).cloudy(sky, 10.dp, tint = tint, fallback = fallback))
+      }
+    }
+    return image.getPixel(image.width / 2, image.height / 2)
+  }
+
   private fun renderBackdrop(): List<CloudyState> {
     val sky = Sky()
     val states = mutableListOf<CloudyState>()
@@ -134,7 +176,7 @@ internal class CloudyModifierTest {
             .cloudy(
               sky = sky,
               radius = 10.dp,
-              fallback = BlurFallback.Scrim,
+              fallback = BlurFallback.ColorOverlay(),
               onStateChanged = states::add,
             ),
         )

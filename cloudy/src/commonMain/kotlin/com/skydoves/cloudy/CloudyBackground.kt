@@ -73,7 +73,7 @@ public expect fun Modifier.sky(sky: Sky): Modifier
  * | Platform | API Level | Implementation | Progressive Blur |
  * |----------|-----------|----------------|------------------|
  * | Android | 31+ | RenderEffect | Supported |
- * | Android | 30- | Scrim, or bitmap + CPU with [BlurFallback.Blur] | Supported with [BlurFallback.Blur] |
+ * | Android | 30- | Color overlay, or bitmap + CPU with [BlurFallback.CpuBlur] | Supported with [BlurFallback.CpuBlur] |
  * | iOS/macOS/Desktop/WASM | - | Skia BlurEffect | Supported |
  *
  * ## Usage
@@ -106,7 +106,7 @@ public expect fun Modifier.sky(sky: Sky): Modifier
  * ```
  *
  * @param sky The [Sky] state holder containing the captured background content.
- * @param radius The blur radius. Must be non-negative. `0.dp` draws the backdrop without a blur or scrim.
+ * @param radius The blur radius. Must be non-negative. `0.dp` draws the backdrop without a blur or fallback.
  *               It is converted to pixels and passed to the platform blur (RenderEffect on API 31+,
  *               Skia BlurEffect on Skiko targets), which converts it to a Gaussian sigma
  *               internally (HWUI uses `sigma = 0.57735 * radius + 0.5`).
@@ -119,8 +119,9 @@ public expect fun Modifier.sky(sky: Sky): Modifier
  *             Defaults to [Color.Transparent] (no tint).
  * @param light Optional experimental [LiquidGlassLight]; when non-null, a moving specular highlight is drawn over the blurred backdrop. Defaults to null (no highlight).
  * @param enabled If false, disables the blur effect and renders nothing (transparent).
- * @param fallback What to show on Android 30 and below, where the platform has no blur: a scrim, which
- *                 is the default, or a blur that costs more. Other platforms ignore it.
+ * @param fallback What to show on Android 30 and below, where the platform has no blur: a color, which
+ *                 is the default, or a CPU blur that costs more. A color given to
+ *                 [BlurFallback.ColorOverlay] replaces [tint] there. Other platforms ignore it.
  * @param shape The shape the blurred backdrop is clipped to. Use a rounded shape to match a
  *              rounded glass surface so the blur follows its corners instead of leaving a hard
  *              rectangular inner box. Defaults to [RectangleShape] (a plain rectangular clip),
@@ -140,7 +141,7 @@ public expect fun Modifier.cloudy(
   tint: Color = Color.Transparent,
   light: LiquidGlassLight? = null,
   enabled: Boolean = true,
-  fallback: BlurFallback = BlurFallback.Scrim,
+  fallback: BlurFallback = BlurFallback.ColorOverlay(),
   shape: Shape = RectangleShape,
   onStateChanged: (CloudyState) -> Unit = IgnoreState,
 ): Modifier
@@ -151,8 +152,8 @@ public expect fun Modifier.cloudy(
     "for the same blur on every screen pass a Dp value, such as 8.dp.",
   ReplaceWith(
     "cloudy(sky, with(LocalDensity.current) { radius.toDp() }, progressive, tint, light, " +
-      "enabled, if (cpuBlurEnabled) BlurFallback.Blur else BlurFallback.Scrim, shape, " +
-      "onStateChanged)",
+      "enabled, if (cpuBlurEnabled) BlurFallback.CpuBlur else BlurFallback.ColorOverlay(), " +
+      "shape, onStateChanged)",
     "androidx.compose.ui.platform.LocalDensity",
     "com.skydoves.cloudy.BlurFallback",
   ),
@@ -176,7 +177,7 @@ public fun Modifier.cloudy(
   tint = tint,
   light = light,
   enabled = enabled,
-  fallback = if (cpuBlurEnabled) BlurFallback.Blur else BlurFallback.Scrim,
+  fallback = if (cpuBlurEnabled) BlurFallback.CpuBlur else BlurFallback.ColorOverlay(),
   shape = shape,
   onStateChanged = onStateChanged,
 )

@@ -70,7 +70,7 @@ internal class LayeredOverlayTest {
         card.size(
           120.dp,
           80.dp,
-        ).cloudy(sky = sky, radius = 20.pxToDp(), fallback = BlurFallback.Blur),
+        ).cloudy(sky = sky, radius = 20.pxToDp(), fallback = BlurFallback.CpuBlur),
       )
     }
   }
@@ -99,7 +99,7 @@ internal class LayeredOverlayTest {
         Box(Modifier.graphicsLayer { alpha = 0.999f }) {
           Box(
             Modifier.clip(RoundedCornerShape(16.dp)).size(120.dp, 80.dp)
-              .cloudy(sky = sky, radius = 20.pxToDp(), fallback = BlurFallback.Blur),
+              .cloudy(sky = sky, radius = 20.pxToDp(), fallback = BlurFallback.CpuBlur),
           )
         }
       }
@@ -121,7 +121,7 @@ internal class LayeredOverlayTest {
               sky = sky,
               radius = 20.pxToDp(),
               tint = Color.White.copy(alpha = 0.3f),
-              fallback = BlurFallback.Blur,
+              fallback = BlurFallback.CpuBlur,
             ),
         )
       }
@@ -148,7 +148,7 @@ internal class LayeredOverlayTest {
               sky = sky,
               radius = 20.pxToDp(),
               shape = RoundedCornerShape(32.dp),
-              fallback = BlurFallback.Blur,
+              fallback = BlurFallback.CpuBlur,
             ),
         )
       }

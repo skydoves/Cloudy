@@ -90,7 +90,7 @@ internal class SkyBackdropScreenshotTest {
   private var radiusState by mutableStateOf(0)
   private var tintState by mutableStateOf(Color.Transparent)
   private var enabledState by mutableStateOf(true)
-  private var fallbackState by mutableStateOf(BlurFallback.Blur)
+  private var fallbackState by mutableStateOf(BlurFallback.CpuBlur)
   private var contentSet = false
 
   // Written on the main thread, read on the test thread.
@@ -264,7 +264,7 @@ internal class SkyBackdropScreenshotTest {
     enabledState = false
     val raw = captureCard(radius = 0, tint = Color.Transparent)
     enabledState = true
-    for (fallback in BlurFallback.entries) {
+    for (fallback in listOf(BlurFallback.ColorOverlay(), BlurFallback.CpuBlur)) {
       fallbackState = fallback
       val passthrough = captureCard(radius = 0, tint = Color.Transparent)
       assertTrue(
@@ -277,7 +277,7 @@ internal class SkyBackdropScreenshotTest {
   @Test
   fun backdrop_withoutCpuBlur_changesOnlyAboveRadiusZero() {
     // Below API 31 the change is the scrim, on API 31+ it is the GPU blur.
-    fallbackState = BlurFallback.Scrim
+    fallbackState = BlurFallback.ColorOverlay()
     val zero = captureCard(radius = 0, tint = Color.Transparent)
     val twenty = captureCard(radius = 20, tint = Color.Transparent)
     assertTrue("radius 20 must differ from radius 0", meanAbsDiff(zero, twenty) > 1.0)

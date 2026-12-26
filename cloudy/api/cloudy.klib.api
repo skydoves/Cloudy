@@ -12,17 +12,6 @@ open annotation class com.skydoves.cloudy/ExperimentalLiquidGlassMotion : kotlin
     constructor <init>() // com.skydoves.cloudy/ExperimentalLiquidGlassMotion.<init>|<init>(){}[0]
 }
 
-final enum class com.skydoves.cloudy/BlurFallback : kotlin/Enum<com.skydoves.cloudy/BlurFallback> { // com.skydoves.cloudy/BlurFallback|null[0]
-    enum entry Blur // com.skydoves.cloudy/BlurFallback.Blur|null[0]
-    enum entry Scrim // com.skydoves.cloudy/BlurFallback.Scrim|null[0]
-
-    final val entries // com.skydoves.cloudy/BlurFallback.entries|#static{}entries[0]
-        final fun <get-entries>(): kotlin.enums/EnumEntries<com.skydoves.cloudy/BlurFallback> // com.skydoves.cloudy/BlurFallback.entries.<get-entries>|<get-entries>#static(){}[0]
-
-    final fun valueOf(kotlin/String): com.skydoves.cloudy/BlurFallback // com.skydoves.cloudy/BlurFallback.valueOf|valueOf#static(kotlin.String){}[0]
-    final fun values(): kotlin/Array<com.skydoves.cloudy/BlurFallback> // com.skydoves.cloudy/BlurFallback.values|values#static(){}[0]
-}
-
 sealed interface com.skydoves.cloudy/CloudyProgressive { // com.skydoves.cloudy/CloudyProgressive|null[0]
     final class BottomToTop : com.skydoves.cloudy/CloudyProgressive { // com.skydoves.cloudy/CloudyProgressive.BottomToTop|null[0]
         constructor <init>(kotlin/Float = ..., kotlin/Float = ..., androidx.compose.animation.core/Easing = ...) // com.skydoves.cloudy/CloudyProgressive.BottomToTop.<init>|<init>(kotlin.Float;kotlin.Float;androidx.compose.animation.core.Easing){}[0]
@@ -136,6 +125,19 @@ sealed interface com.skydoves.cloudy/CloudyState { // com.skydoves.cloudy/Cloudy
         final fun equals(kotlin/Any?): kotlin/Boolean // com.skydoves.cloudy/CloudyState.Nothing.equals|equals(kotlin.Any?){}[0]
         final fun hashCode(): kotlin/Int // com.skydoves.cloudy/CloudyState.Nothing.hashCode|hashCode(){}[0]
         final fun toString(): kotlin/String // com.skydoves.cloudy/CloudyState.Nothing.toString|toString(){}[0]
+    }
+}
+
+final class com.skydoves.cloudy/BlurFallback { // com.skydoves.cloudy/BlurFallback|null[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.skydoves.cloudy/BlurFallback.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.skydoves.cloudy/BlurFallback.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.skydoves.cloudy/BlurFallback.toString|toString(){}[0]
+
+    final object Companion { // com.skydoves.cloudy/BlurFallback.Companion|null[0]
+        final val CpuBlur // com.skydoves.cloudy/BlurFallback.Companion.CpuBlur|{}CpuBlur[0]
+            final fun <get-CpuBlur>(): com.skydoves.cloudy/BlurFallback // com.skydoves.cloudy/BlurFallback.Companion.CpuBlur.<get-CpuBlur>|<get-CpuBlur>(){}[0]
+
+        final fun ColorOverlay(androidx.compose.ui.graphics/Color = ...): com.skydoves.cloudy/BlurFallback // com.skydoves.cloudy/BlurFallback.Companion.ColorOverlay|ColorOverlay(androidx.compose.ui.graphics.Color){}[0]
     }
 }
 
@@ -271,6 +273,9 @@ final val com.skydoves.cloudy.internal/com_skydoves_cloudy_internal_EffectNode_T
 final val com.skydoves.cloudy.internal/com_skydoves_cloudy_internal_Stage_Overlay$stableprop // com.skydoves.cloudy.internal/com_skydoves_cloudy_internal_Stage_Overlay$stableprop|#static{}com_skydoves_cloudy_internal_Stage_Overlay$stableprop[0]
 final val com.skydoves.cloudy.internal/com_skydoves_cloudy_internal_Stage_PlatformFilter$stableprop // com.skydoves.cloudy.internal/com_skydoves_cloudy_internal_Stage_PlatformFilter$stableprop|#static{}com_skydoves_cloudy_internal_Stage_PlatformFilter$stableprop[0]
 final val com.skydoves.cloudy.internal/com_skydoves_cloudy_internal_Stage_ProgramFilter$stableprop // com.skydoves.cloudy.internal/com_skydoves_cloudy_internal_Stage_ProgramFilter$stableprop|#static{}com_skydoves_cloudy_internal_Stage_ProgramFilter$stableprop[0]
+final val com.skydoves.cloudy/com_skydoves_cloudy_BlurFallback$stableprop // com.skydoves.cloudy/com_skydoves_cloudy_BlurFallback$stableprop|#static{}com_skydoves_cloudy_BlurFallback$stableprop[0]
+final val com.skydoves.cloudy/com_skydoves_cloudy_BlurFallback_Kind_ColorOverlay$stableprop // com.skydoves.cloudy/com_skydoves_cloudy_BlurFallback_Kind_ColorOverlay$stableprop|#static{}com_skydoves_cloudy_BlurFallback_Kind_ColorOverlay$stableprop[0]
+final val com.skydoves.cloudy/com_skydoves_cloudy_BlurFallback_Kind_CpuBlur$stableprop // com.skydoves.cloudy/com_skydoves_cloudy_BlurFallback_Kind_CpuBlur$stableprop|#static{}com_skydoves_cloudy_BlurFallback_Kind_CpuBlur$stableprop[0]
 final val com.skydoves.cloudy/com_skydoves_cloudy_ChromaticUniforms$stableprop // com.skydoves.cloudy/com_skydoves_cloudy_ChromaticUniforms$stableprop|#static{}com_skydoves_cloudy_ChromaticUniforms$stableprop[0]
 final val com.skydoves.cloudy/com_skydoves_cloudy_CloudyDefaults$stableprop // com.skydoves.cloudy/com_skydoves_cloudy_CloudyDefaults$stableprop|#static{}com_skydoves_cloudy_CloudyDefaults$stableprop[0]
 final val com.skydoves.cloudy/com_skydoves_cloudy_CloudyProgressive_BottomToTop$stableprop // com.skydoves.cloudy/com_skydoves_cloudy_CloudyProgressive_BottomToTop$stableprop|#static{}com_skydoves_cloudy_CloudyProgressive_BottomToTop$stableprop[0]
@@ -343,6 +348,9 @@ final fun com.skydoves.cloudy.internal/com_skydoves_cloudy_internal_Stage_Overla
 final fun com.skydoves.cloudy.internal/com_skydoves_cloudy_internal_Stage_PlatformFilter$stableprop_getter(): kotlin/Int // com.skydoves.cloudy.internal/com_skydoves_cloudy_internal_Stage_PlatformFilter$stableprop_getter|com_skydoves_cloudy_internal_Stage_PlatformFilter$stableprop_getter(){}[0]
 final fun com.skydoves.cloudy.internal/com_skydoves_cloudy_internal_Stage_ProgramFilter$stableprop_getter(): kotlin/Int // com.skydoves.cloudy.internal/com_skydoves_cloudy_internal_Stage_ProgramFilter$stableprop_getter|com_skydoves_cloudy_internal_Stage_ProgramFilter$stableprop_getter(){}[0]
 final fun com.skydoves.cloudy/LiquidGlassLight(androidx.compose.ui.geometry/Offset): com.skydoves.cloudy/LiquidGlassLight // com.skydoves.cloudy/LiquidGlassLight|LiquidGlassLight(androidx.compose.ui.geometry.Offset){}[0]
+final fun com.skydoves.cloudy/com_skydoves_cloudy_BlurFallback$stableprop_getter(): kotlin/Int // com.skydoves.cloudy/com_skydoves_cloudy_BlurFallback$stableprop_getter|com_skydoves_cloudy_BlurFallback$stableprop_getter(){}[0]
+final fun com.skydoves.cloudy/com_skydoves_cloudy_BlurFallback_Kind_ColorOverlay$stableprop_getter(): kotlin/Int // com.skydoves.cloudy/com_skydoves_cloudy_BlurFallback_Kind_ColorOverlay$stableprop_getter|com_skydoves_cloudy_BlurFallback_Kind_ColorOverlay$stableprop_getter(){}[0]
+final fun com.skydoves.cloudy/com_skydoves_cloudy_BlurFallback_Kind_CpuBlur$stableprop_getter(): kotlin/Int // com.skydoves.cloudy/com_skydoves_cloudy_BlurFallback_Kind_CpuBlur$stableprop_getter|com_skydoves_cloudy_BlurFallback_Kind_CpuBlur$stableprop_getter(){}[0]
 final fun com.skydoves.cloudy/com_skydoves_cloudy_ChromaticUniforms$stableprop_getter(): kotlin/Int // com.skydoves.cloudy/com_skydoves_cloudy_ChromaticUniforms$stableprop_getter|com_skydoves_cloudy_ChromaticUniforms$stableprop_getter(){}[0]
 final fun com.skydoves.cloudy/com_skydoves_cloudy_CloudyDefaults$stableprop_getter(): kotlin/Int // com.skydoves.cloudy/com_skydoves_cloudy_CloudyDefaults$stableprop_getter|com_skydoves_cloudy_CloudyDefaults$stableprop_getter(){}[0]
 final fun com.skydoves.cloudy/com_skydoves_cloudy_CloudyProgressive_BottomToTop$stableprop_getter(): kotlin/Int // com.skydoves.cloudy/com_skydoves_cloudy_CloudyProgressive_BottomToTop$stableprop_getter|com_skydoves_cloudy_CloudyProgressive_BottomToTop$stableprop_getter(){}[0]

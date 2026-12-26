@@ -115,7 +115,7 @@ internal class SkyDownscaledCaptureTest {
           .cloudy(
             sky = sky,
             radius = radiusState.pxToDp(),
-            fallback = BlurFallback.Blur,
+            fallback = BlurFallback.CpuBlur,
             onStateChanged = { blurState = it },
           ),
       )

@@ -97,7 +97,7 @@ internal class BackdropFrameBenchmark {
               sky = sky,
               radius = radius.pxToDp(),
               progressive = progressive,
-              fallback = BlurFallback.Blur,
+              fallback = BlurFallback.CpuBlur,
               onStateChanged = onState,
             ),
         )

@@ -139,7 +139,7 @@ fun ApiSkyScreen() {
           tint: Color = Color.Transparent,
           light: LiquidGlassLight? = null,
           enabled: Boolean = true,
-          fallback: BlurFallback = BlurFallback.Scrim,
+          fallback: BlurFallback = BlurFallback.ColorOverlay(),
           shape: Shape = RectangleShape,
           onStateChanged: (CloudyState) -> Unit = {},
         ): Modifier
@@ -332,7 +332,7 @@ private fun BackgroundBlurParameterTable() {
       "Optional motion-driven specular highlight (API 33+); see Motion Light",
     )
     ParamRow("enabled", "true", "Enable/disable the blur effect")
-    ParamRow("fallback", "Scrim", "Scrim or Blur on Android 30-")
+    ParamRow("fallback", "ColorOverlay()", "ColorOverlay(color) or CpuBlur on Android 30-")
     ParamRow("shape", "RectangleShape", "Shape the blurred backdrop is clipped to")
     ParamRow("onStateChanged", "{}", "State change callback")
   }

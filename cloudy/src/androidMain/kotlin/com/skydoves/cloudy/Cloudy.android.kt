@@ -42,7 +42,7 @@ public actual fun Modifier.cloudy(
   }
 
   // Foreground always has a CPU path below API 31, so the fallback is always a blur (no scrim tier).
-  val blurred = blurEffect(BlurStrategyFactory(BlurFallback.Blur), radius, onStateChanged)
+  val blurred = blurEffect(BlurStrategyFactory(BlurFallback.CpuBlur), radius, onStateChanged)
   if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) return blurred
   // The CPU blur draws a cached bitmap, so it has to be told when the content below it changes.
   return blurred.then(contentProbe())
