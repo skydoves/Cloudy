@@ -162,17 +162,38 @@ class ReefUniforms : PlateUniforms() {
 val ReefWater = MirageShader.composite("reefWater", ::ReefUniforms, REEF_KERNEL, REEF_KERNEL)
 
 private const val REEF_KERNEL: String = PLATE_KERNEL + """
-float causticNet(float2 p, float t) {
-    p = mod(p, 6.2831853) - 250.0;
-    float2 i = p;
-    float c = 1.0;
-    for (int n = 0; n < 4; n++) {
-        float k = t * (1.0 - 3.0 / float(n + 2));
-        i = p + float2(cos(k - i.x) + sin(k + i.y), sin(k - i.y) + cos(k + i.x));
-        c += 1.0 / length(p / float2(sin(i.x + k) / 0.005 + 0.0001, cos(i.y + k) / 0.005 + 0.0001));
+// Sunlight focused by a wavy surface. The surface is a sum of six plane waves. Refraction moves the
+// light that enters at q to q + DEPTH * gradient(q) on the floor. Two fixed-point steps approximate
+// the q whose light reaches p. Its brightness is how much the surface around q shrinks on the way
+// down: one over the determinant of that mapping's Jacobian.
+const float DEPTH = 0.32;
+
+float focusedLight(float2 p, float t) {
+    float2 q = p;
+    float3 bend = float3(0.0);
+    for (int pass = 0; pass < 3; pass++) {
+        float2 slope = float2(0.0);
+        float2 dir = float2(0.765, 0.644);
+        float k = 1.35;
+        float phase = 0.0;
+        for (int n = 0; n < 6; n++) {
+            float a = k * dot(dir, q) + sqrt(k) * t + phase;
+            if (pass < 2) {
+                slope += dir * cos(a) / k;
+            } else {
+                bend -= float3(dir * dir, dir.x * dir.y) * sin(a);
+            }
+            dir = float2(-0.737 * dir.x - 0.675 * dir.y, 0.675 * dir.x - 0.737 * dir.y);
+            k *= 1.25;
+            phase += 1.9;
+        }
+        if (pass < 2) {
+            q = p - DEPTH * slope;
+        }
     }
-    c = 1.17 - pow(c / 4.0, 1.4);
-    return clamp(pow(abs(c), 8.0), 0.0, 1.0);
+    float area = (1.0 + DEPTH * bend.x) * (1.0 + DEPTH * bend.y) - DEPTH * DEPTH * bend.z * bend.z;
+    float gathered = 1.0 / (abs(area) + 0.2);
+    return clamp(0.34 * pow(max(0.0, gathered - 0.4), 1.2), 0.0, 1.0);
 }
 
 half4 main(float2 xy) {
@@ -201,8 +222,8 @@ half4 main(float2 xy) {
     half3 color = half3(content.eval(p + split).r, content.eval(p).g, content.eval(p - split).b);
 
     float near = float(g.r);
-    float2 ground = float2(uv.x - 0.5, uv.y * 0.55) * mix(30.0, 12.0, near);
-    float net = causticNet(ground + 20.0, t * 0.55);
+    float2 ground = float2(uv.x - 0.5, (uv.y - 0.8) * 1.8) * mix(56.0, 24.0, near);
+    float net = focusedLight(ground + 20.0, t * 0.55);
     float up = smoothstep(0.05, 0.85, -n.y) * (1.0 - skyMask(g));
     color += (color * 1.4 + 0.05) * half3(0.75, 1.0, 0.92) * half(net * up * caustics * 0.95);
 
