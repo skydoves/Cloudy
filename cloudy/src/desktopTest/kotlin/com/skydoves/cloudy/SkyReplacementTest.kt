@@ -39,9 +39,7 @@ internal class SkyReplacementTest :
       }
     }
 
-    // Disabled: the recorder stays registered with the frame driver of the replaced sky.
-    test("invalidate on a replacement sky re-captures the backdrop for several frames")
-      .config(enabled = false) {
+    test("invalidate on a replacement sky re-captures the backdrop for several frames") {
         val replacement = Sky()
         withSwappableSky(Sky()) { swap ->
           pump(SETTLE_FRAMES)
@@ -51,8 +49,7 @@ internal class SkyReplacementTest :
         }
       }
 
-    // Disabled: the recorder never clears the layer it published to the replaced sky.
-    test("a replaced sky drops its background layer").config(enabled = false) {
+    test("a replaced sky drops its background layer") {
       val replaced = Sky()
       val replacement = Sky()
       withSwappableSky(replaced) { swap ->
