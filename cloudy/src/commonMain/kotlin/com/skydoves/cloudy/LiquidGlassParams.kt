@@ -39,7 +39,7 @@ internal class LiquidGlassParams(
   val saturation: Float,
   val contrast: Float,
   val tint: Color,
-  val edge: Float,
+  val rimWidth: Float,
   val light: LiquidGlassLight,
   val tuning: SpecularTuning,
   val zoom: Float,
@@ -53,7 +53,7 @@ internal class LiquidGlassParams(
     require(dispersion >= 0f) { "dispersion must be >= 0, but was $dispersion" }
     require(saturation >= 0f) { "saturation must be >= 0, but was $saturation" }
     require(contrast >= 0f) { "contrast must be >= 0, but was $contrast" }
-    require(edge >= 0f) { "edge must be >= 0, but was $edge" }
+    require(rimWidth >= 0f) { "rimWidth must be >= 0, but was $rimWidth" }
   }
 }
 
@@ -81,13 +81,14 @@ internal inline fun LiquidGlassParams.writeUniforms(
   float("saturation", saturation)
   float("contrast", contrast)
   float4("tint", tint.red, tint.green, tint.blue, tint.alpha)
-  float("edge", edge)
+  // Only a switch in the shader; rimWidth and the specular intensity decide what is drawn.
+  float("edge", 1f)
   val lightDir = light.direction.value
   float2("lightDir", lightDir.x, lightDir.y)
   float("specStrength", tuning.intensity)
   float("specPower", tuning.sharpness)
   float("specRimMix", tuning.rimMix)
-  float("specWidthPx", tuning.widthPx)
+  float("specWidthPx", rimWidth)
   float("specLightZ", tuning.lightZ)
   float("specDomeFrac", tuning.domeFrac)
   float("specBodyPower", tuning.bodyPower)

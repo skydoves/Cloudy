@@ -160,6 +160,7 @@ public final class com/skydoves/cloudy/LiquidGlassDefaults {
 	public static final field REFRACTION F
 	public static final field REFRACTION_AMOUNT F
 	public static final field REFRACTION_HEIGHT F
+	public static final field RIM_WIDTH F
 	public static final field SATURATION F
 	public static final field SPECULAR_INTENSITY F
 	public static final field SPECULAR_SHARPNESS F
@@ -191,6 +192,7 @@ public final class com/skydoves/cloudy/LiquidGlassGlow$Companion {
 
 public final class com/skydoves/cloudy/LiquidGlassKt {
 	public static final fun LiquidGlassLight-k-4lQ0M (J)Lcom/skydoves/cloudy/LiquidGlassLight;
+	public static final fun liquidGlass-gA7x3C4 (Landroidx/compose/ui/Modifier;JJFFFFFFJFLcom/skydoves/cloudy/LiquidGlassLight;Lcom/skydoves/cloudy/LiquidGlassGlow;ZFLandroidx/compose/runtime/Composer;III)Landroidx/compose/ui/Modifier;
 }
 
 public final class com/skydoves/cloudy/LiquidGlassLight {

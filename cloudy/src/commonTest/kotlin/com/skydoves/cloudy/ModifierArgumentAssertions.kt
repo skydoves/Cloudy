@@ -54,7 +54,7 @@ internal fun assertLiquidGlassRejectsInvalidArguments() {
   assertRejects("dispersion") { glass(dispersion = -0.1f) }
   assertRejects("saturation") { glass(saturation = -0.1f) }
   assertRejects("contrast") { glass(contrast = -0.1f) }
-  assertRejects("edge") { glass(edge = -0.1f) }
+  assertRejects("rimWidth") { glass(rimWidth = -0.1f) }
   assertRejects("zoom") { glass(zoom = -1f) }
 }
 
@@ -71,7 +71,7 @@ internal fun assertDisabledLiquidGlassAcceptsZerosAndReturnsReceiver() {
         dispersion = 0f,
         saturation = 0f,
         contrast = 0f,
-        edge = 0f,
+        rimWidth = 0f,
         enabled = false,
       )
     },
@@ -87,7 +87,7 @@ private fun glass(
   dispersion: Float = LiquidGlassDefaults.DISPERSION,
   saturation: Float = LiquidGlassDefaults.SATURATION,
   contrast: Float = LiquidGlassDefaults.CONTRAST,
-  edge: Float = LiquidGlassDefaults.EDGE,
+  rimWidth: Float = LiquidGlassDefaults.RIM_WIDTH,
   enabled: Boolean = true,
   zoom: Float = LiquidGlassDefaults.ZOOM,
 ): Modifier = receiver.liquidGlass(
@@ -99,7 +99,7 @@ private fun glass(
   dispersion = dispersion,
   saturation = saturation,
   contrast = contrast,
-  edge = edge,
+  rimWidth = rimWidth,
   enabled = enabled,
   zoom = zoom,
 )
