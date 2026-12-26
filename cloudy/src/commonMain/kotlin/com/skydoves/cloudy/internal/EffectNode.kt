@@ -92,6 +92,9 @@ internal class EffectNode(
   /** Reusable clip-path / highlight-brush caches for [applyPostProcess]; released on detach. */
   val postProcessCache = PostProcessCache()
 
+  /** Kept here because a config change replaces the [effect], but not what is on screen. */
+  val shownContent = ShownContent()
+
   // Async GLES backdrop runner (API 29-32 band, where a mirage filter is a Blit, not a RenderEffect).
   // Lazily used only when an applicable filter reports FilterApplication.Blit; null-cost otherwise.
   private val glesBackdrop = MirageGlesBackdrop()

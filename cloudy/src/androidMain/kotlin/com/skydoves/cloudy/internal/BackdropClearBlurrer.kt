@@ -51,7 +51,7 @@ private const val TAG = "BackdropClearBlur"
  * applies a layer's `RenderEffect` in layer space and then draws the result through the canvas matrix
  * with linear filtering, so a 1/4 scale layer blurs 1/16 of the pixels with a 1/4 radius.
  */
-internal class BackdropClearBlurrer(private val shownContent: ShownContent) {
+internal class BackdropClearBlurrer {
 
   private var blurLayer: GraphicsLayer? = null
   private var maskLayer: GraphicsLayer? = null
@@ -87,7 +87,7 @@ internal class BackdropClearBlurrer(private val shownContent: ShownContent) {
       }
     } else {
       val snapshot = with(sky.snapshots) { obtain(layer, sky.contentVersion, scale) }
-      if (snapshot == null || !shownContent.accept(sky, snapshot)) {
+      if (snapshot == null || !node.shownContent.accept(sky, snapshot)) {
         // Nothing usable captured yet: draw nothing, the blur appears when the first capture lands.
         val error = sky.snapshots.error
         if (error != null) Log.e(TAG, "Failed to capture backdrop layer", error)

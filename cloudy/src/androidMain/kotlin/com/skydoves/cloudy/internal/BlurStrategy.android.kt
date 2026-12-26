@@ -61,9 +61,8 @@ internal class BlurStrategy(private val cpuBlurEnabled: Boolean, private val tin
   private var cachedBlurRadius: Float = -1f
 
   private val legacyForeground = LegacyForegroundBlurrer()
-  private val shownContent = ShownContent()
-  private val legacyBackdrop = LegacyBackdropBlurrer(shownContent)
-  private val backdropClear = BackdropClearBlurrer(shownContent)
+  private val legacyBackdrop = LegacyBackdropBlurrer()
+  private val backdropClear = BackdropClearBlurrer()
 
   private var lastState: CloudyState = CloudyState.Nothing
 

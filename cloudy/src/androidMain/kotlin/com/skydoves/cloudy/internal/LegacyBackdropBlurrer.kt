@@ -60,7 +60,7 @@ private const val CAPTURE_SCALE = 4
  *
  * It draws only the blurred bitmap; clip/tint/highlight are applied by the node's [PostProcess].
  */
-internal class LegacyBackdropBlurrer(private val shownContent: ShownContent) {
+internal class LegacyBackdropBlurrer {
 
   /** Everything a result depends on: a change in any of it makes the result stale. */
   private data class Key(val version: Long, val params: SkySnapshot)
@@ -89,7 +89,7 @@ internal class LegacyBackdropBlurrer(private val shownContent: ShownContent) {
     }
 
     val snapshot = with(sky.snapshots) { obtain(layer, sky.contentVersion, CAPTURE_SCALE) }
-    if (snapshot == null || !shownContent.accept(sky, snapshot)) {
+    if (snapshot == null || !node.shownContent.accept(sky, snapshot)) {
       // No usable capture yet (API < 28 captures asynchronously): draw nothing until it lands.
       val error = sky.snapshots.error
       if (error != null) Log.e(TAG, "Failed to capture layer as bitmap", error)

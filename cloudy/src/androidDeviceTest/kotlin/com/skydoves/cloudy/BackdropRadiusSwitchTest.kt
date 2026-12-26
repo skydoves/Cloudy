@@ -56,6 +56,7 @@ internal class BackdropRadiusSwitchTest {
   private lateinit var window: Window
   private lateinit var sky: Sky
   private var radius by mutableStateOf(0)
+  private var tint by mutableStateOf(Color.Transparent)
   private var backdrop by mutableStateOf(Color.Red)
 
   @Test
@@ -64,8 +65,13 @@ internal class BackdropRadiusSwitchTest {
   @Test
   fun fromRadiusZero_neverShowsOlderContent() = assertNoOlderContent(from = 20, via = 0)
 
+  /** A new tint replaces the node's blur effect, which must not forget what the overlay showed. */
+  @Test
+  fun fromRadiusZero_withANewTint_neverShowsOlderContent() =
+    assertNoOlderContent(from = 20, via = 0) { tint = Color.Blue.copy(alpha = 0.02f) }
+
   /** Captures red at [from], turns the backdrop blue at [via], then returns to [from]. */
-  private fun assertNoOlderContent(from: Int, via: Int) {
+  private fun assertNoOlderContent(from: Int, via: Int, onReturn: () -> Unit = {}) {
     radius = from
     // Not a Compose test rule: its clock holds recompositions back until the test waits for idle.
     ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
@@ -81,7 +87,10 @@ internal class BackdropRadiusSwitchTest {
       }
       assertEquals(BLUE, changed.last())
 
-      val frames = sampleFrames { radius = from }
+      val frames = sampleFrames {
+        radius = from
+        onReturn()
+      }
       assertTrue("sampled no frames", frames.isNotEmpty())
       assertEquals("showed older content", emptyList<Int>(), frames.filter { it != BLUE })
     }
@@ -92,7 +101,10 @@ internal class BackdropRadiusSwitchTest {
     sky = rememberSky()
     Box(Modifier.fillMaxSize().sky(sky), Alignment.Center) {
       Canvas(Modifier.fillMaxSize()) { drawRect(backdrop) }
-      Box(Modifier.size(200.dp).cloudy(sky = sky, radius = radius, cpuBlurEnabled = true))
+      Box(
+        Modifier.size(200.dp)
+          .cloudy(sky = sky, radius = radius, tint = tint, cpuBlurEnabled = true),
+      )
     }
   }
 
