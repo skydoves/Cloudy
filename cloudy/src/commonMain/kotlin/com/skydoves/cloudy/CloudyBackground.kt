@@ -109,6 +109,7 @@ public expect fun Modifier.sky(sky: Sky): Modifier
  *               The radius is passed through to the platform blur (RenderEffect on API 31+,
  *               Skia BlurEffect on Skiko targets), which converts it to a Gaussian sigma
  *               internally (HWUI uses `sigma = 0.57735 * radius + 0.5`).
+ *               The CPU blur on Android 30 and below does not blur more above 100.
  * @param progressive The progressive blur configuration. Use [CloudyProgressive.None]
  *                    for uniform blur, or [CloudyProgressive.TopToBottom]/[CloudyProgressive.BottomToTop]
  *                    for gradient blur effects. Defaults to [CloudyProgressive.None].
