@@ -49,6 +49,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.skydoves.cloudy.LiquidGlassDefaults
 import com.skydoves.cloudy.liquidGlass
@@ -224,13 +225,15 @@ internal fun LiquidGlassDemo() {
             .clip(RoundedCornerShape(12.dp))
             .border(1.dp, DocsTheme.colors.divider, RoundedCornerShape(12.dp))
             .onSizeChanged { size ->
-              if (lensCenter == Offset.Zero) {
-                lensCenter = Offset(size.width / 2f, size.height / 2f)
+              lensCenter = if (lensCenter == Offset.Zero) {
+                Offset(size.width / 2f, size.height / 2f)
+              } else {
+                lensCenter.coerceIn(size)
               }
             }
             .pointerInput(Unit) {
               detectDragGestures { change, dragAmount ->
-                lensCenter += dragAmount
+                lensCenter = (lensCenter + dragAmount).coerceIn(size)
                 change.consume()
               }
             }
@@ -276,6 +279,11 @@ internal fun LiquidGlassDemo() {
         append("var lensCenter by remember { mutableStateOf(Offset.Zero) }\n\n")
         append("Box(\n")
         append("  modifier = Modifier\n")
+        append("    .onSizeChanged { size ->\n")
+        append("      if (lensCenter == Offset.Zero) {\n")
+        append("        lensCenter = Offset(size.width / 2f, size.height / 2f)\n")
+        append("      }\n")
+        append("    }\n")
         append("    .pointerInput(Unit) {\n")
         append("      detectDragGestures { change, dragAmount ->\n")
         append("        lensCenter += dragAmount\n")
@@ -316,3 +324,6 @@ internal fun LiquidGlassDemo() {
     }
   }
 }
+
+private fun Offset.coerceIn(size: IntSize): Offset =
+  Offset(x.coerceIn(0f, size.width.toFloat()), y.coerceIn(0f, size.height.toFloat()))

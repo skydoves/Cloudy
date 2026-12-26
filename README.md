@@ -555,7 +555,7 @@ Modifier.mirage {
 | Android 23–28 | ColorMatrix | `Duotone` only |
 | iOS / macOS / Desktop (JVM) / WASM | Skia RuntimeEffect (SKSL) | Full effect |
 
-A stage that cannot render is skipped, and the content passes through unchanged. To draw something else when no stage renders, pass `fallback = MirageFallback.Content(modifier)` to `Modifier.mirage`.
+A stage that cannot render is skipped, and the content passes through unchanged. To draw something else when no stage renders, pass `fallback = MirageFallback.Content(modifier)` to `Modifier.mirage { … }`. The `Modifier.mirage(sky = …)` overload has no fallback.
 
 > Want to write your own preset instead of using the bundled ones? See [Authoring your own Mirage shader](#authoring-your-own-mirage-shader) in Part II.
 
