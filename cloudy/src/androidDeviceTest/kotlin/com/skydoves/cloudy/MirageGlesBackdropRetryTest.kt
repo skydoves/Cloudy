@@ -53,6 +53,7 @@ internal class MirageGlesBackdropRetryTest {
 
   private var frame by mutableIntStateOf(0)
   private var version by mutableIntStateOf(0)
+  private var uniform by mutableIntStateOf(0)
   private var blits = 0
   private var placeholders = 0
   private var blit: (ImageBitmap) -> ImageBitmap = { it }
@@ -78,7 +79,7 @@ internal class MirageGlesBackdropRetryTest {
                 offset = Offset.Zero,
                 density = 1f,
                 program = program,
-                uniforms = emptyList(),
+                uniforms = listOf(uniform),
               ),
               recordRaw = { placeholders++ },
               recordInput = {},
@@ -123,6 +124,22 @@ internal class MirageGlesBackdropRetryTest {
     version++
     drawFrames(FRAMES)
     assertEquals("the new backdrop gets its own attempt", attempts + 1, blits)
+  }
+
+  @Test
+  fun triesAnAbandonedRequestAgainOnceAnotherOneWorked() {
+    setNode()
+    drawFrames(FRAMES)
+    val attempts = blits
+
+    blit = { filtered }
+    uniform = 1
+    drawFrames(FRAMES)
+    assertEquals("the other request works", attempts + 1, blits)
+
+    uniform = 0
+    drawFrames(FRAMES)
+    assertEquals("the abandoned one gets a new attempt", attempts + 2, blits)
   }
 
   @Test

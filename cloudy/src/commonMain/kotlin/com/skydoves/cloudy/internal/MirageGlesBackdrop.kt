@@ -69,7 +69,7 @@ internal class MirageGlesBackdrop {
   /** Blits that failed since the last one that worked. */
   private var failures = 0
 
-  /** The last request given up on. A later one gets its own attempt. */
+  /** The last request given up on, until another one works. A later one gets its own attempt. */
   private var abandoned: GlesBackdropKey? = null
 
   /**
@@ -127,6 +127,7 @@ internal class MirageGlesBackdrop {
       if (output != null) {
         result = Result(key, output)
         failures = 0
+        abandoned = null
       } else {
         if (failures < MAX_RETRIES) failures++ else abandoned = key
         // A GL timeout is usually a busy moment, so leave it some time. This also spaces out the
