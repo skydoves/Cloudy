@@ -140,7 +140,8 @@ jobs:
       # gallery for triage even if one leg dies (esp. the SwiftShader-sensitive API 30 GLES path below).
       fail-fast: false
       matrix:
-        api-level: [ 30, 34 ]   # 30: GLES mirage + legacy blur band | 34: AGSL + RenderEffect blur band
+        # 28: no shaders, :cloudy-shaders only | 30: GLES mirage + legacy blur band | 34: AGSL + RenderEffect blur band
+        api-level: [ 28, 30, 34 ]
     steps:
       - name: Check out code
         uses: actions/checkout@v6.0.1
@@ -197,6 +198,7 @@ jobs:
           # runs when it fails.
           script: >-
             ./gradlew :cloudy-shaders:connectedAndroidDeviceTest; pack=$?;
+            [ ${{ matrix.api-level }} -lt 30 ] && exit $pack;
             ./gradlew :cloudy:connectedAndroidDeviceTest
             -Pandroid.testInstrumentationRunnerArguments.class=com.skydoves.cloudy.MirageBandScreenshotTest,com.skydoves.cloudy.SkyBackdropScreenshotTest,com.skydoves.cloudy.ForegroundBlurRefreshTest,com.skydoves.cloudy.BackdropRadiusTest,com.skydoves.cloudy.ShaderEffectBoundsTest,com.skydoves.cloudy.GlProgramMatchTest,com.skydoves.cloudy.MirageContentEdgeTest,com.skydoves.cloudy.corpus.ShaderCorpusDeviceTest,com.skydoves.cloudy.EffectScreenshotTest,com.skydoves.cloudy.RenderScriptToolkitTest,com.skydoves.cloudy.LiquidGlassLensesTest,com.skydoves.cloudy.LiquidGlassZoomTest,com.skydoves.cloudy.FirstFrameBackdropTest
             -Pandroid.testInstrumentationRunnerArguments.androidx.benchmark.suppressErrors=EMULATOR,UNLOCKED,LOW-BATTERY,ENG-BUILD

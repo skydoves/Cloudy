@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -29,6 +30,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import com.skydoves.cloudy.ExperimentalMirage
 import com.skydoves.cloudy.Sky
@@ -62,15 +64,41 @@ internal val materialCases: List<MaterialCase> = listOf(
       }
     }
   },
+  MaterialCase("frosted") { sky ->
+    Modifier.mirage(sky = sky) { filter(CloudyShaders.Frosted) { softness(8.dp) } }
+  },
+  MaterialCase("mosaic") { sky ->
+    Modifier.mirage(sky = sky) { filter(CloudyShaders.Mosaic) { cellSize(9.dp) } }
+  },
+  MaterialCase("sky_material") { sky ->
+    Modifier.skyMaterial(
+      sky = sky,
+      material = CloudyShaders.Mosaic,
+      shape = CutCornerShape(12.dp),
+      scrim = Color.Black.copy(alpha = 0.4f),
+    ) {
+      cellSize(12.dp)
+      amount(0.8f)
+    }
+  },
 )
 
-/** The backdrop with a panel over it that [panel] fills. The panel leaves a border of plain backdrop. */
+/**
+ * The backdrop with a panel over it that [panel] fills. The panel leaves a border of plain backdrop.
+ *
+ * Without [recording] the sky never gets a picture of the backdrop.
+ */
 @Composable
-internal fun MaterialScene(panel: (Sky) -> Modifier) {
+internal fun MaterialScene(
+  panelSize: DpSize = DpSize(60.dp, 40.dp),
+  recording: Boolean = true,
+  panel: (Sky) -> Modifier,
+) {
   val sky = rememberSky()
-  Box(Modifier.size((SCENE_WIDTH / 2).dp, (SCENE_HEIGHT / 2).dp).sky(sky)) {
+  val scene = Modifier.size((SCENE_WIDTH / 2).dp, (SCENE_HEIGHT / 2).dp)
+  Box(if (recording) scene.sky(sky) else scene) {
     Canvas(Modifier.fillMaxSize()) { backdrop() }
-    Box(Modifier.offset(10.dp, 10.dp).size(60.dp, 40.dp).then(panel(sky)))
+    Box(Modifier.offset(PANEL_OFFSET, PANEL_OFFSET).size(panelSize).then(panel(sky)))
   }
 }
 
@@ -114,3 +142,33 @@ internal fun mismatch(actual: IntArray, reference: IntArray): String? {
 }
 
 private const val MEAN_TOLERANCE = 1.0
+
+private val PANEL_OFFSET = 10.dp
+
+/** A mosaic whose cells are [HIDING_CELL] px wide, as an app would use it to hide the backdrop. */
+internal val hidingPanel: (Sky) -> Modifier = { sky ->
+  Modifier.skyMaterial(sky, CloudyShaders.Mosaic) { cellSize(10.dp) }
+}
+
+private const val HIDING_CELL = 20
+
+/**
+ * Where a panel of [width] by [height] px shows detail of the backdrop, or `null` when each cell of
+ * [hidingPanel] has one color. The fallback has one color too. [pixels] are those of the whole scene.
+ */
+internal fun detailIn(pixels: IntArray, width: Int, height: Int): String? {
+  val origin = with(SCENE_DENSITY) { PANEL_OFFSET.roundToPx() }
+  for (y in 0 until height) {
+    for (x in 0 until width) {
+      val cellX = x / HIDING_CELL * HIDING_CELL
+      val cellY = y / HIDING_CELL * HIDING_CELL
+      val pixel = pixels[(origin + y) * SCENE_WIDTH + origin + x]
+      val first = pixels[(origin + cellY) * SCENE_WIDTH + origin + cellX]
+      val off = listOf(16, 8, 0).maxOf { abs((pixel shr it and 0xFF) - (first shr it and 0xFF)) }
+      if (off > DETAIL_TOLERANCE) return "the pixel at $x, $y of the panel is $off off its cell"
+    }
+  }
+  return null
+}
+
+private const val DETAIL_TOLERANCE = 6

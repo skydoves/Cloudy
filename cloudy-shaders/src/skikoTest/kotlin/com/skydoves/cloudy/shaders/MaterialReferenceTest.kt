@@ -36,7 +36,7 @@ internal class MaterialReferenceTest {
   @Test
   fun drawsTheReferences() {
     val mistakes = materialCases.mapNotNull { case ->
-      val drawn = render { MaterialScene(case.panel) }
+      val drawn = render { MaterialScene(panel = case.panel) }
       val reference = referencePng(case.name)
       if (reference == null) {
         recordReference(case.name, checkNotNull(drawn.encodeToData()).bytes)

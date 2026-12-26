@@ -27,6 +27,7 @@ import com.skydoves.cloudy.edsl.cos
 import com.skydoves.cloudy.edsl.div
 import com.skydoves.cloudy.edsl.dot
 import com.skydoves.cloudy.edsl.float2
+import com.skydoves.cloudy.edsl.floor
 import com.skydoves.cloudy.edsl.fract
 import com.skydoves.cloudy.edsl.half
 import com.skydoves.cloudy.edsl.half3
@@ -36,6 +37,7 @@ import com.skydoves.cloudy.edsl.max
 import com.skydoves.cloudy.edsl.minus
 import com.skydoves.cloudy.edsl.mirageDensity
 import com.skydoves.cloudy.edsl.mirageResolution
+import com.skydoves.cloudy.edsl.mix
 import com.skydoves.cloudy.edsl.plus
 import com.skydoves.cloudy.edsl.rgb
 import com.skydoves.cloudy.edsl.sin
@@ -45,9 +47,16 @@ import com.skydoves.cloudy.edsl.unaryMinus
 import com.skydoves.cloudy.edsl.unroll
 import com.skydoves.cloudy.edsl.x
 import com.skydoves.cloudy.edsl.y
+import kotlin.math.sqrt
 
 /** How often a material that spreads the backdrop reads it for one pixel. */
 private const val TAPS = 8
+
+/** Rows and columns of the points that make up the color of a mosaic cell. */
+private const val GRID = 3
+
+/** The turn between two points of a spiral that leaves no direction empty, in radians. */
+private const val GOLDEN_ANGLE = 2.3999632f
 
 /**
  * Materials for panels that lie over a photo, a video or any other moving backdrop.
@@ -55,9 +64,7 @@ private const val TAPS = 8
  * Each one is a single filter without time or textures, so it draws the backdrop of a
  * [Sky][com.skydoves.cloudy.Sky] on Android 10 and above, iOS, macOS, desktop and the web. Lengths are in dp.
  * ```kotlin
- * Modifier
- *   .clip(RoundedCornerShape(24.dp))
- *   .mirage(sky = sky) { filter(CloudyShaders.Reeded) { ribWidth(24.dp) } }
+ * Modifier.skyMaterial(sky, CloudyShaders.Reeded, RoundedCornerShape(24.dp)) { ribWidth(24.dp) }
  * ```
  */
 @ExperimentalMirage
@@ -95,5 +102,54 @@ public object CloudyShaders {
       val groove = smoothstep(0.55f, 1f, abs(rib)) * strength
       val shine = (1f - smoothstep(0f, 0.22f, abs(rib + 0.45f))) * strength * 0.45f
       half4(glass.rgb * half(1f - groove) + half3(half(shine)) * glass.a, glass.a)
+    }
+
+  /**
+   * Frosted glass: a blur that keeps the grain of sand-blasted glass. See [FrostedUniforms] for its
+   * parameters.
+   *
+   * For a smooth blur use [Modifier.cloudy][com.skydoves.cloudy.cloudy] with a `sky`. This one also runs on
+   * the GPU of Android 10 and 11, where the smooth blur draws a tint by default.
+   */
+  public val Frosted: ImageFilterShader<FrostedUniforms> =
+    MirageShader.imageFilter("frosted", ::FrostedUniforms) { content, xy ->
+      val first = float2(0.5f, 0.5f)
+      val last = mirageResolution - 0.5f
+      val reach = softness * mirageDensity * amount
+
+      // Points on a spiral cover the disk evenly. Turning it by another angle at each pixel turns the
+      // gaps between the points into grain.
+      val turn by local(speckle(xy) * 6.2831853f)
+      var sum by local(half4(0f))
+      unroll(TAPS) { i ->
+        val radius = sqrt((i + 0.5f) / TAPS)
+        val angle = turn + i * GOLDEN_ANGLE
+        val offset = float2(cos(angle), sin(angle)) * (reach * radius)
+        sum = sum + content.eval(clamp(xy + offset, first, last))
+      }
+      sum * half(1f / TAPS)
+    }
+
+  /**
+   * **This is not a security feature.** A mosaic only makes the backdrop hard to read, and text under it can
+   * be recovered. Do not put anything on the screen that its viewer may not see: show a placeholder instead.
+   *
+   * A mosaic of flat cells, which tells that there is something behind the panel without showing it. See
+   * [MosaicUniforms] for its parameters.
+   */
+  public val Mosaic: ImageFilterShader<MosaicUniforms> =
+    MirageShader.imageFilter("mosaic", ::MosaicUniforms) { content, xy ->
+      val size = max(cellSize * mirageDensity, 2f)
+      val first = float2(0.5f, 0.5f)
+      val last = mirageResolution - 0.5f
+      val corner = floor(xy / size) * size
+
+      // The mean of a grid of points. One point would make the cells flicker while the backdrop scrolls.
+      var sum by local(half4(0f))
+      unroll(GRID * GRID) { i ->
+        val inCell = float2((i % GRID + 0.5f) / GRID, (i / GRID + 0.5f) / GRID)
+        sum = sum + content.eval(clamp(corner + inCell * size, first, last))
+      }
+      mix(content.eval(xy), sum * half(1f / (GRID * GRID)), amount)
     }
 }
