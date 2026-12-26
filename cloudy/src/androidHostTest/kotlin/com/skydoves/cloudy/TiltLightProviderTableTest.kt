@@ -60,6 +60,8 @@ internal class TiltLightProviderTableTest {
     sensorType: Int,
     events: List<FloatArray>,
     rotation: Int = Surface.ROTATION_0,
+    hz: Int = UNTHROTTLED_HZ,
+    nowNs: () -> Long = System::nanoTime,
   ): List<Offset?> {
     var emitted: Offset? = null
     val provider = TiltLightProvider(
@@ -67,8 +69,9 @@ internal class TiltLightProviderTableTest {
       currentRotation = { rotation },
       base = Offset(-1f, -1f),
       tiltGain = 1.2f,
-      hz = UNTHROTTLED_HZ,
+      hz = hz,
       mainHandler = Handler(Looper.getMainLooper()),
+      nowNs = nowNs,
       onLight = { emitted = it },
     )
     provider.start()
@@ -169,6 +172,18 @@ internal class TiltLightProviderTableTest {
       ),
       emissions(Sensor.TYPE_GAME_ROTATION_VECTOR, rotationVectors),
     )
+  }
+
+  @Test
+  fun `events inside the emit interval are dropped`() {
+    val eventTimesMs = listOf(1_000L, 1_050L, 1_099L, 1_100L, 1_150L, 1_200L).iterator()
+    val emitted = emissions(
+      Sensor.TYPE_GRAVITY,
+      gravity,
+      hz = 10,
+      nowNs = { eventTimesMs.next() * 1_000_000 },
+    ).map { it != null }
+    assertEquals(listOf(true, false, false, true, false, true), emitted)
   }
 
   private companion object {
