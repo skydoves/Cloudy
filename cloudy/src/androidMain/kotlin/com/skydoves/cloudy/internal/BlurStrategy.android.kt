@@ -30,6 +30,7 @@ import androidx.compose.ui.graphics.layer.drawLayer
 import com.skydoves.cloudy.CloudyDefaults
 import com.skydoves.cloudy.CloudyState
 import com.skydoves.cloudy.ExperimentalMirage
+import com.skydoves.cloudy.Sky
 import com.skydoves.cloudy.internals.SkySnapshot
 import androidx.compose.ui.graphics.RenderEffect as ComposeRenderEffect
 
@@ -43,6 +44,8 @@ import androidx.compose.ui.graphics.RenderEffect as ComposeRenderEffect
  *    which self-capture and run asynchronously; the spine's layer pool is bypassed.
  *  - [BlurTier.Scrim] (API < 31, no cpuBlurEnabled, backdrop only): a scrim, via
  *    [shouldDrawContentBehind] + [drawScrim].
+ *
+ * A backdrop with radius 0 is drawn as is on every tier, with neither a CPU blur nor a scrim.
  *
  * Radius/progressive are read from the node's [Stage.PlatformFilter] at draw time so a radius change
  * re-keys the cached effect on the cheap update path. [tint] is the scrim color for the Scrim path
@@ -68,6 +71,14 @@ internal class BlurStrategy(private val cpuBlurEnabled: Boolean, private val tin
 
   override fun ContentDrawScope.draw(node: EffectNode, recordSource: DrawScope.() -> Unit) {
     val stage = stageOf(node) ?: return
+    val sky = node.sky
+    if (sky != null && stage.radius <= 0) {
+      // No blur to stand in for, so every tier draws the plain backdrop. Drop the CPU result: it would
+      // flash back as stale content when the radius grows again.
+      legacyBackdrop.dispose()
+      drawBackdropClear(node, sky, stage)
+      return
+    }
     when (BlurTier.resolve(Build.VERSION.SDK_INT >= Build.VERSION_CODES.S, cpuBlurEnabled)) {
       BlurTier.Gpu -> drawGpu(node, stage, recordSource)
       BlurTier.Cpu -> drawCpu(node, stage, recordSource)
@@ -90,15 +101,7 @@ internal class BlurStrategy(private val cpuBlurEnabled: Boolean, private val tin
     // its OWN content (no sky layer, no cycle), so it keeps the direct inline / render-effect path below.
     val sky = node.sky
     if (sky != null) {
-      val layer = sky.backgroundLayer
-      if (layer == null) {
-        lastState = CloudyState.Error(RuntimeException("Background layer not available"))
-        return
-      }
-      with(backdropClear) {
-        draw(node, sky, layer, stage.radius, stage.progressive)
-      }
-      lastState = backdropClear.lastState
+      drawBackdropClear(node, sky, stage)
       return
     }
 
@@ -132,6 +135,20 @@ internal class BlurStrategy(private val cpuBlurEnabled: Boolean, private val tin
     drawLayer(layer)
 
     lastState = CloudyState.Success.Applied
+  }
+
+  private fun ContentDrawScope.drawBackdropClear(
+    node: EffectNode,
+    sky: Sky,
+    stage: Stage.PlatformFilter,
+  ) {
+    val layer = sky.backgroundLayer
+    if (layer == null) {
+      lastState = CloudyState.Error(RuntimeException("Background layer not available"))
+      return
+    }
+    with(backdropClear) { draw(node, sky, layer, stage.radius, stage.progressive) }
+    lastState = backdropClear.lastState
   }
 
   private fun ContentDrawScope.drawCpu(
@@ -169,7 +186,7 @@ internal class BlurStrategy(private val cpuBlurEnabled: Boolean, private val tin
 
   override fun shouldDrawContentBehind(node: EffectNode): Boolean =
     BlurTier.resolve(Build.VERSION.SDK_INT >= Build.VERSION_CODES.S, cpuBlurEnabled) ==
-      BlurTier.Scrim
+      BlurTier.Scrim && (stageOf(node)?.radius ?: 0) > 0
 
   override fun ContentDrawScope.drawScrim(node: EffectNode, recordSource: DrawScope.() -> Unit) {
     // The Scrim tier is backdrop-only. The scrim carries the tint (or the default scrim when transparent).
