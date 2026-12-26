@@ -23,7 +23,7 @@ import com.skydoves.cloudy.GeneratorShader
 import com.skydoves.cloudy.MirageShader
 import com.skydoves.cloudy.ShaderUniforms
 import com.skydoves.cloudy.edsl.MirageDiagnosticCode
-import com.skydoves.cloudy.edsl.MirageDiagnosticException
+import com.skydoves.cloudy.edsl.MirageShaderException
 
 /**
  * Lowers an authored [MirageShader] into a per-dialect [CompiledProgram]. Pure and side-effect-free: it
@@ -33,12 +33,12 @@ import com.skydoves.cloudy.edsl.MirageDiagnosticException
  *
  * The emitted source is assembled from four parts, gated by what the kernel actually references so an
  * unused input never reaches the shader:
- *   1. preamble (lens helpers) - Composite / Generate only; Colorize is point-wise and needs none;
+ *   1. preamble (lens helpers) - ImageFilter / Generate only; ColorFilter is point-wise and needs none;
  *   2. standard uniforms - each of `mirageResolution` / `mirageTime` / `mirageDensity` only if the
  *      kernel text names it;
  *   3. schema uniforms - one declaration per [UniformSchema] entry, in declaration order;
- *   4. content sampler + kernel body - Colorize wraps `kernel(...)` in a content-sampling `main`;
- *      Composite / Generate splice the author's `main` directly.
+ *   4. content sampler + kernel body - ColorFilter wraps `kernel(...)` in a content-sampling `main`;
+ *      ImageFilter / Generate splice the author's `main` directly.
  *
  * A raw shader ([FilterShader.skipLint]) bypasses all four: its source is authored complete, so it is
  * emitted verbatim.
@@ -79,7 +79,7 @@ internal object MirageCompiler {
     val usesTime = referencesIdentifier(code, STD_TIME)
     val usesDensity = referencesIdentifier(code, STD_DENSITY)
 
-    // A raw shader owns its full source (uniform declarations included) and is treated as Composite,
+    // A raw shader owns its full source (uniform declarations included) and is treated as ImageFilter,
     // so it always samples content. Emit it verbatim: no preamble, no generated declarations, no wrap.
     if (isRaw(shader)) {
       return CompiledProgram(
@@ -90,7 +90,7 @@ internal object MirageCompiler {
         usesResolution = usesResolution,
         usesTime = usesTime,
         usesDensity = usesDensity,
-        category = ShaderCategory.Composite,
+        category = ShaderCategory.ImageFilter,
         isRaw = true,
       )
     }
@@ -126,9 +126,9 @@ internal object MirageCompiler {
    *
    * Compile-breakers (any category): derivative functions (AGSL fixes GLSL ES 1.0, which has none),
    * any preprocessor directive, and the raw fragment-coord builtin (the runtime provides coords via
-   * `main`'s argument). Category contradictions: a Colorize kernel must reach content only through
+   * `main`'s argument). Category contradictions: a ColorFilter kernel must reach content only through
    * its `src` argument, and a Generate overlay must not reach content at all - a `content` token in
-   * either means the author actually wanted a Composite.
+   * either means the author actually wanted a ImageFilter.
    *
    * Comments are stripped before the scan so a forbidden token that only appears in a comment (a
    * "no fwidth here" note, a "#" in prose) is not a false positive.
@@ -147,34 +147,33 @@ internal object MirageCompiler {
       if (referencesIdentifier(code, token)) throw forbiddenTokenException(token)
     }
     when (category) {
-      ShaderCategory.Colorize ->
-        if (code.contains(CONTENT_EVAL_CALL)) {
-          throw MirageDiagnosticException(
-            MirageDiagnosticCode.CONTENT_IN_COLORIZE,
-            "Colorize kernel references '$CONTENT_TOKEN': a point-wise kernel must read content only through its `src` argument",
-            "use composite() to sample content",
+      ShaderCategory.ColorFilter ->
+        if (CONTENT_EVAL_CALL.containsMatchIn(code)) {
+          throw MirageShaderException(
+            MirageDiagnosticCode.CONTENT_NOT_AVAILABLE,
+            "a color filter samples '$CONTENT_TOKEN', but it only receives the color of its own pixel",
+            "use imageFilter to sample the content",
           )
         }
 
       ShaderCategory.Generate ->
-        if (code.contains(CONTENT_EVAL_CALL)) {
-          throw MirageDiagnosticException(
-            MirageDiagnosticCode.CONTENT_IN_COLORIZE,
-            "Generate overlay kernel references '$CONTENT_TOKEN': an overlay has no content sampler",
-            "use composite() to sample content",
+        if (CONTENT_EVAL_CALL.containsMatchIn(code)) {
+          throw MirageShaderException(
+            MirageDiagnosticCode.CONTENT_NOT_AVAILABLE,
+            "an overlay samples '$CONTENT_TOKEN', but it has no content",
+            "use imageFilter to sample the content",
           )
         }
 
-      ShaderCategory.Composite -> Unit // free content access is exactly what Composite is for.
+      ShaderCategory.ImageFilter -> Unit // It may sample the content anywhere.
     }
   }
 
-  private fun forbiddenTokenException(token: String): MirageDiagnosticException =
-    MirageDiagnosticException(
-      MirageDiagnosticCode.FORBIDDEN_TOKEN,
-      "mirage kernel uses forbidden token '$token': it does not compile as a runtime shader",
-      "no derivatives (fwidth/dFdx/dFdy), preprocessor (#), or raw frag-coord (sk_FragCoord) are available",
-    )
+  private fun forbiddenTokenException(token: String): MirageShaderException = MirageShaderException(
+    MirageDiagnosticCode.FORBIDDEN_TOKEN,
+    "mirage kernel uses forbidden token '$token': it does not compile as a runtime shader",
+    "no derivatives (fwidth/dFdx/dFdy), preprocessor (#), or raw frag-coord (sk_FragCoord) are available",
+  )
 
   /**
    * True if [code] uses the GLSL identifier [name] as a whole token, not merely as a substring of some
@@ -238,8 +237,8 @@ internal object MirageCompiler {
     usesDensity: Boolean,
     usesContent: Boolean,
   ): String = buildString {
-    // Colorize is point-wise and does not read the lens field, so it gets no preamble.
-    if (category != ShaderCategory.Colorize) {
+    // ColorFilter is point-wise and does not read the lens field, so it gets no preamble.
+    if (category != ShaderCategory.ColorFilter) {
       append(miragePreambleHelpers(dialect))
       append('\n')
     }
@@ -260,10 +259,10 @@ internal object MirageCompiler {
     append('\n')
   }
 
-  // Colorize authors only `kernel(p, src)`; codegen adds the content-sampling main. Composite /
+  // ColorFilter authors only `kernel(p, src)`; codegen adds the content-sampling main. ImageFilter /
   // Generate author the full `main`, spliced as-is.
   private fun bodyOf(kernel: String, category: ShaderCategory): String =
-    if (category == ShaderCategory.Colorize) "$kernel\n$COLORIZE_MAIN_WRAPPER\n" else kernel
+    if (category == ShaderCategory.ColorFilter) "$kernel\n$COLOR_FILTER_MAIN_WRAPPER\n" else kernel
 
   /**
    * Maps a schema entry to its shader declaration. isColor takes precedence (a color is a float4 with
@@ -296,14 +295,14 @@ internal object MirageCompiler {
 
   /**
    * The exact call form a content read takes in every kernel body (hand-written or eDSL-emitted, see
-   * [com.skydoves.cloudy.edsl.sampleContent]) — matched literally rather than a bare
+   * [com.skydoves.cloudy.edsl.ContentScope]) — matched literally rather than a bare
    * [CONTENT_TOKEN] substring so an unrelated uniform name like `contentOpacity` does not trip the
-   * Colorize/Generate content-access lint.
+   * ColorFilter/Generate content-access lint.
    */
-  private const val CONTENT_EVAL_CALL = "content.eval("
+  private val CONTENT_EVAL_CALL = Regex("""\bcontent\s*\.\s*eval\s*\(""")
 
-  /** Colorize wrapper: sample content once at the fragment coord and hand the pixel to the kernel. */
-  private const val COLORIZE_MAIN_WRAPPER =
+  /** ColorFilter wrapper: sample content once at the fragment coord and hand the pixel to the kernel. */
+  private const val COLOR_FILTER_MAIN_WRAPPER =
     "half4 main(float2 xy) { return kernel(xy, content.eval(xy)); }"
 
   /** Preprocessor directives a runtime shader rejects — not identifiers, so a substring match is exact. */

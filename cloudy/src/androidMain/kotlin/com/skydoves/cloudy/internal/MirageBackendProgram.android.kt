@@ -51,15 +51,17 @@ internal actual class MirageBackendProgram(val backend: AndroidBackend)
  * - [Agsl] wraps a [RuntimeShader] (API 33+); the original content-bound `RenderEffect` path.
  * - [Gles] runs a translated GLSL ES program on an offscreen FBO (API 29-32); applied by blitting a
  *   read-back [ImageBitmap] rather than a `RenderEffect`.
- * - [ColorGrade] reproduces a Colorize shader with an affine grade (API 23-28); applied by blitting the
+ * - [ColorGrade] reproduces a ColorFilter shader with an affine grade (API 23-28); applied by blitting the
  *   source through a `ColorMatrixColorFilter` (RenderEffect is API 31+, unavailable in this band).
  */
 internal sealed interface AndroidBackend {
 
   class Agsl
   @RequiresApi(Build.VERSION_CODES.TIRAMISU)
-  constructor(val shader: RuntimeShader) :
-    AndroidBackend
+  constructor(
+    val shader: RuntimeShader,
+    val readsContentSize: Boolean,
+  ) : AndroidBackend
 
   /** API 29-32 GLES program: the AGSL source translated to GLSL ES, run through an offscreen FBO. */
   class Gles(val program: GlProgram) : AndroidBackend
@@ -67,7 +69,7 @@ internal sealed interface AndroidBackend {
   /**
    * API 23-28 affine grade. Holds this draw's 4x5 grade values, rebuilt each draw from the current
    * shadow/highlight/amount so a `filter(Duotone){ shadow(Red) }` override is honored (not just the
-   * schema default). Safe as mutable shared state: a Colorize applies synchronously through the chain
+   * schema default). Safe as mutable shared state: a ColorFilter applies synchronously through the chain
    * (bind -> filterApplication -> layer.colorFilter, no suspension), and Compose draw is single-thread,
    * so no two draws interleave a write with a read.
    */
@@ -86,7 +88,7 @@ internal sealed interface AndroidBackend {
  * - [MirageBackendBand.Agsl] : a [RuntimeShader] from the AGSL source.
  * - [MirageBackendBand.Gles] : a translated GLSL ES [GlProgram]; `null` for shaders this band can't
  *   reproduce (see [MirageGlslEs.whyUnsupported]), which then no-op.
- * - [MirageBackendBand.ColorGrade] : a [android.graphics.ColorMatrix] for a reproducible Colorize;
+ * - [MirageBackendBand.ColorGrade] : a [android.graphics.ColorMatrix] for a reproducible ColorFilter;
  *   `null` for any other shader, which then no-ops.
  *
  * A source that fails to compile on 33+ throws from the `RuntimeShader` constructor (surfaced, not
@@ -94,11 +96,18 @@ internal sealed interface AndroidBackend {
  */
 internal actual fun createBackendProgram(compiled: CompiledProgram): MirageBackendProgram? =
   when (MirageBackendBand.resolve(Build.VERSION.SDK_INT)) {
-    MirageBackendBand.Agsl ->
-      MirageBackendProgram(AndroidBackend.Agsl(RuntimeShader(compiled.source)))
+    MirageBackendBand.Agsl -> {
+      val source = agslWithTransparentOutside(compiled)
+      MirageBackendProgram(
+        AndroidBackend.Agsl(
+          RuntimeShader(source ?: compiled.source),
+          readsContentSize = source != null,
+        ),
+      )
+    }
 
-    // API 23-28: only an affine Colorize (Duotone) is reproducible as a color matrix; any other shader
-    // (lens Composite / Generate) is unsupported and stays a no-op, so the node draws the fallback. The
+    // API 23-28: only an affine ColorFilter (Duotone) is reproducible as a color matrix; any other shader
+    // (lens ImageFilter / Generate) is unsupported and stays a no-op, so the node draws the fallback. The
     // matrix is seeded from schema defaults and rebuilt each draw from the current uniforms (see the sink).
     MirageBackendBand.ColorGrade ->
       if (isColorGradeReproducible(compiled)) {
@@ -113,18 +122,36 @@ internal actual fun createBackendProgram(compiled: CompiledProgram): MirageBacke
     // result via an async capture, so a self-lit node still no-ops on this band (self-lit has no
     // content-version cache key — see the backdrop path in EffectNode).
     MirageBackendBand.Gles -> {
-      val reason = MirageGlslEs.whyUnsupported(compiled)
-      if (reason == null) {
-        val source = glesSourceOf(compiled)
-        source.rejection?.let {
-          warnOnce("Cloudy cannot parse the shader '${compiled.name}' ($it), and may not draw it")
-        }
-        MirageBackendProgram(AndroidBackend.Gles(GlProgram(compiled.name, source.fragment)))
-      } else {
+      fun noEffect(reason: String?): MirageBackendProgram? {
         warnOnce("The shader '${compiled.name}' has no effect on Android 10 to 12L: $reason.")
-        null
+        return null
+      }
+      val reason = MirageGlslEs.whyUnsupported(compiled)
+      if (reason != null) {
+        noEffect(reason)
+      } else {
+        try {
+          MirageBackendProgram(
+            AndroidBackend.Gles(GlProgram(compiled.name, glesSourceOf(compiled))),
+          )
+        } catch (e: UnsupportedAgslException) {
+          noEffect("Cloudy cannot translate it (${e.message})")
+        }
       }
     }
+  }
+
+/**
+ * API 33 and 34 repeat the edge color outside the content, and later versions read transparent. A color
+ * filter reads only the pixel it draws, so it needs no change.
+ */
+private fun agslWithTransparentOutside(compiled: CompiledProgram): String? =
+  if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM &&
+    compiled.category == ShaderCategory.ImageFilter
+  ) {
+    withTransparentOutside(compiled.source)
+  } else {
+    null
   }
 
 private val warnings = Collections.newSetFromMap(ConcurrentHashMap<String, Boolean>())
@@ -135,7 +162,7 @@ private fun warnOnce(message: String) {
 }
 
 internal actual fun MirageBackendProgram.uniformSink(): UniformSink = when (val b = backend) {
-  is AndroidBackend.Agsl -> AndroidUniformSink(b.shader)
+  is AndroidBackend.Agsl -> AndroidUniformSink(b)
 
   // ColorGrade captures this draw's shadow/highlight/amount and rebuilds its matrix, so a per-draw
   // uniforms override is honored (not just the schema default).
@@ -161,6 +188,8 @@ internal actual fun MirageBackendProgram.asContentRenderEffect(): RenderEffect =
     is AndroidBackend.Gles, is AndroidBackend.ColorGrade ->
       error("only the Agsl backend applies via RenderEffect; others use FilterApplication.Blit")
   }
+
+internal actual val contentRenderEffectNeedsClip: Boolean = true
 
 /**
  * How this backend applies to a stage's content:
@@ -215,7 +244,12 @@ internal actual fun MirageBackendProgram.asShaderBrush(): ShaderBrush = when (va
 }
 
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
-private class AndroidUniformSink(private val shader: RuntimeShader) : UniformSink {
+private class AndroidUniformSink(private val leaf: AndroidBackend.Agsl) : UniformSink {
+  private val shader = leaf.shader
+
+  override fun contentSize(width: Float, height: Float) {
+    if (leaf.readsContentSize) shader.setFloatUniform(CONTENT_SIZE, width, height)
+  }
 
   override fun float(name: String, v: Float): Unit = shader.setFloatUniform(name, v)
 

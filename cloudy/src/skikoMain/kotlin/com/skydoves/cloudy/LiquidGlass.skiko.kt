@@ -238,7 +238,7 @@ private fun Modifier.liquidGlassImpl(params: LiquidGlassParams, enabled: Boolean
   // (fail-fast) since a Mirage program is user-authored and a compile error is a caller bug.
   val shaderBuilder = remember {
     try {
-      val effect = RuntimeEffect.makeForShader(LiquidGlassShaderSource.SKSL)
+      val effect = RuntimeEffect.makeForShader(LiquidGlassSource.SOURCE)
       RuntimeShaderBuilder(effect)
     } catch (e: Exception) {
       null

@@ -55,10 +55,10 @@ import androidx.compose.ui.graphics.Color as ComposeColor
  * On-device validation of the GLES pipeline (translator + [GlProgram] + GlEnv roundtrip) on the API
  * 29-32 band. Runs real shaders through the GL program and checks the output:
  *
- * - **Duotone (Colorize)** must match the affine `ColorMatrix` reference (the affine-grade path, proven
+ * - **Duotone (color filter)** must match the affine `ColorMatrix` reference (the affine-grade path, proven
  *   exact on desktop) within a modest tolerance — this catches translation, Y-flip, and sampler bugs, since a
  *   flipped or mis-sampled content would diverge hugely from the per-pixel matrix result.
- * - **Chromatic (Composite, lens preamble)** must actually alter the content (non-passthrough) — the
+ * - **ThinFilm (image filter, lens preamble)** must actually alter the content (non-passthrough) — the
  *   lens kernel compiled and ran through GL.
  */
 @RunWith(AndroidJUnit4::class)
@@ -70,7 +70,7 @@ public class GlProgramMatchTest {
     val content = gradientContent(64, 64)
 
     val compiled = MirageCompiler.compile(MirageShaders.Duotone, Dialect.GlslEs)
-    val program = GlProgram(compiled.name, glesSourceOf(compiled).fragment)
+    val program = GlProgram(compiled.name, glesSourceOf(compiled))
 
     // Bind the shader's schema defaults through the recording sink, exactly as the node's binder does.
     val (sink, writes) = program.uniformSink()
@@ -89,10 +89,10 @@ public class GlProgramMatchTest {
   }
 
   @Test
-  public fun chromaticGlActuallyTransformsContent() {
+  public fun thinFilmGlActuallyTransformsContent() {
     val content = gradientContent(64, 64)
-    val compiled = MirageCompiler.compile(MirageShaders.Chromatic, Dialect.GlslEs)
-    val program = GlProgram(compiled.name, glesSourceOf(compiled).fragment)
+    val compiled = MirageCompiler.compile(MirageShaders.ThinFilm, Dialect.GlslEs)
+    val program = GlProgram(compiled.name, glesSourceOf(compiled))
 
     val (sink, writes) = program.uniformSink()
     bindSchemaDefaults(sink, compiled)
@@ -102,9 +102,9 @@ public class GlProgramMatchTest {
     sink.float("cornerRadius", 0f)
 
     val glOut = runBlocking { program.render(content, writes) }
-    assertNotNull("GL render returned null (Chromatic lens kernel failed to compile/run?)", glOut)
+    assertNotNull("GL render returned null (ThinFilm lens kernel failed to compile/run?)", glOut)
     assertTrue(
-      "Chromatic GL output is identical to content (kernel did nothing)",
+      "ThinFilm GL output is identical to content (kernel did nothing)",
       meanAbsDiff(glOut!!, content) > 1.0,
     )
   }
@@ -126,20 +126,14 @@ public class GlProgramMatchTest {
    */
   @Test
   @SdkSuppress(minSdkVersion = 33) // the reference is a RuntimeShader
-  public fun chromaticGlMatchesAgslReference() {
-    assertLensShaderMatches(MirageShaders.Chromatic)
-  }
-
-  @Test
-  @SdkSuppress(minSdkVersion = 33) // the reference is a RuntimeShader
-  public fun specularGlMatchesAgslReference() {
-    assertLensShaderMatches(MirageShaders.Specular)
+  public fun thinFilmGlMatchesAgslReference() {
+    assertLensShaderMatches(MirageShaders.ThinFilm)
   }
 }
 
-// Measured on a vendor GPU: the lens shaders stay well under 1.0 (Chromatic ~0.017, Specular ~0.20)
+// Measured on a vendor GPU: ThinFilm stays well under 1.0 (~0.017)
 // against the 33+ AGSL reference, so the GLSL-ES translation is pixel-tight. 1.0 leaves headroom over
-// the worst shader while still catching a real regression (a Y-flip or coordinate bug blows the MAD up
+// that while still catching a real regression (a Y-flip or coordinate bug blows the MAD up
 // by orders of magnitude).
 private const val GL_AGSL_MATCH_TOL = 1.0
 
@@ -157,7 +151,7 @@ private fun assertLensShaderMatches(shader: MirageShader<*>) {
   // GLES path: translate AGSL -> GLSL ES, bind schema defaults through the recording sink, override the
   // lens frame, render offscreen through GlEnv's FBO. Same setup the node's binder uses.
   val compiled = MirageCompiler.compile(shader, Dialect.GlslEs)
-  val glProgram = GlProgram(compiled.name, glesSourceOf(compiled).fragment)
+  val glProgram = GlProgram(compiled.name, glesSourceOf(compiled))
   val (glSink, glWrites) = glProgram.uniformSink()
   bindSchemaDefaults(glSink, compiled)
   frameLens(glSink)
@@ -186,7 +180,7 @@ private fun assertLensShaderMatches(shader: MirageShader<*>) {
  * feature: a plain `Canvas(Bitmap)` is a software canvas and throws
  * `"Software rendering doesn't support RuntimeShader"`, so this drives a [RenderNode] through a
  * [HardwareRenderer] into an [ImageReader] surface and reads the frame back exactly like `GlEnv` does
- * (the readback path the duotone/chromatic GLES tests already exercise on a vendor GPU) —
+ * (the readback path the duotone/thin-film GLES tests already exercise on a vendor GPU) —
  * `HardwareBuffer` -> `wrapHardwareBuffer` -> `copy(ARGB_8888)`.
  *
  * Binds [content] as the `content` child sampler (CLAMP, matching the GL texture wrap). The RenderNode

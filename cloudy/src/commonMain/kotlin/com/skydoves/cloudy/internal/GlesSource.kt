@@ -16,24 +16,17 @@
 package com.skydoves.cloudy.internal
 
 /**
- * The GLSL ES fragment shader of a program.
+ * The GLSL ES fragment shader of [compiled], which [MirageGlslEs.whyUnsupported] has nothing against.
  *
- * @property rejection what the parser does not know in the source. [fragment] then comes from the older
- *   translation by text replacement, so that no effect disappears because of a gap in the parser.
+ * @throws UnsupportedAgslException for a source that [translateAgsl] does not know, with the line in the
+ *   shader's own source, or 0 for a mistake in the uniforms declared before it.
  */
-internal class GlesSource(val fragment: String, val rejection: String?)
-
-/** Translates [compiled], which [MirageGlslEs.whyUnsupported] has nothing against. */
-internal fun glesSourceOf(compiled: CompiledProgram): GlesSource {
+internal fun glesSourceOf(compiled: CompiledProgram): String {
   val lines = compiled.linesBeforeKernel
   return try {
-    GlesSource(translateAgsl(compiled.source).fragmentShader(lines), rejection = null)
+    translateAgsl(compiled.source).fragmentShader(lines)
   } catch (e: UnsupportedAgslException) {
-    val place = if (e.line > lines) "in line ${e.line - lines}" else "among its uniforms"
-    GlesSource(
-      MirageGlslEs.translate(countLinesAfter(lines, compiled.source)),
-      rejection = "${e.construct} $place",
-    )
+    throw UnsupportedAgslException(e.construct, maxOf(0, e.line - lines))
   }
 }
 

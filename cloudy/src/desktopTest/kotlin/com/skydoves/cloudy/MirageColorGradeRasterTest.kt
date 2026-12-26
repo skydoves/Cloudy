@@ -44,7 +44,7 @@ import kotlin.math.roundToInt
 private const val RASTER = 64
 
 /**
- * Proves the API 23-28 ColorGrade path reproduces the Duotone Colorize shader *exactly*.
+ * Proves the API 23-28 ColorGrade path reproduces the Duotone color filter shader *exactly*.
  *
  * Below API 33 there is no `RuntimeShader`, so the Android backend reproduces the affine Duotone
  * kernel with a `ColorMatrixColorFilter`. This test derives that same matrix on desktop
@@ -97,10 +97,10 @@ internal class MirageColorGradeRasterTest :
       meanAbsDiff(applyMatrix(matrix, contentPixels()), defaultGrade).shouldBeGreaterThan(1.0)
     }
 
-    test("a non-Colorize shader is not reproducible by ColorGrade") {
-      // A Composite lens shader is not affine, so the ColorGrade band (API 23-28) must decline it.
+    test("a non-color filter shader is not reproducible by ColorGrade") {
+      // A image filter lens shader is not affine, so the ColorGrade band (API 23-28) must decline it.
       isColorGradeReproducible(
-        MirageProgramCache.obtain(MirageShaders.Chromatic, Dialect.Sksl).shouldNotBeNull().compiled,
+        MirageProgramCache.obtain(MirageShaders.ThinFilm, Dialect.Sksl).shouldNotBeNull().compiled,
       ) shouldBe false
       isColorGradeReproducible(duotoneCompiled()) shouldBe true
     }
@@ -117,7 +117,7 @@ internal class MirageColorGradeRasterTest :
 private fun duotoneCompiled() =
   MirageProgramCache.obtain(MirageShaders.Duotone, Dialect.Sksl)!!.compiled
 
-/** Deterministic diagonal-gradient content, opaque — the same shape the chromatic raster test uses. */
+/** Deterministic diagonal-gradient content, opaque — the same shape the thin-film raster test uses. */
 private fun contentShader(): Shader = RuntimeEffect.makeForShader(
   """
   half4 main(float2 xy) {

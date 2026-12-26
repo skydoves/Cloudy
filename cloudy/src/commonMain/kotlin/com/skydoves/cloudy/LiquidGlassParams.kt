@@ -58,7 +58,7 @@ internal class LiquidGlassParams(
 }
 
 /**
- * Writes every uniform [LiquidGlassShaderSource] declares. Call it on each draw: Skia throws on an
+ * Writes every uniform [LiquidGlassSource] declares. Call it on each draw: Skia throws on an
  * unset uniform, and RuntimeShader would draw with a garbage value.
  *
  * Reads the light direction here, in the draw phase, so a high-frequency light source invalidates

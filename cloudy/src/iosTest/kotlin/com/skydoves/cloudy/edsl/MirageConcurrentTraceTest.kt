@@ -17,8 +17,8 @@
 
 package com.skydoves.cloudy.edsl
 
-import com.skydoves.cloudy.CompositeShader
 import com.skydoves.cloudy.ExperimentalMirage
+import com.skydoves.cloudy.ImageFilterShader
 import com.skydoves.cloudy.MirageShader
 import com.skydoves.cloudy.ShaderUniforms
 import kotlinx.coroutines.Dispatchers
@@ -33,17 +33,17 @@ internal class MirageConcurrentTraceTest {
 
   private class NoUniforms : ShaderUniforms()
 
-  private fun shifted(steps: Int, whileTracing: () -> Unit = {}): CompositeShader<NoUniforms> =
-    MirageShader.composite("shifted", ::NoUniforms) { xy ->
+  private fun shifted(steps: Int, whileTracing: () -> Unit = {}): ImageFilterShader<NoUniforms> =
+    MirageShader.imageFilter("shifted", ::NoUniforms) { content, xy ->
       var p by local(xy)
       whileTracing()
       repeat(steps) { p = p + float2(1f, 0f) }
-      sampleContent(p)
+      content.eval(p)
     }
 
   @Test
   fun aShaderBuiltOnAnotherThreadDuringATraceLeavesBothIntact() {
-    lateinit var inner: CompositeShader<NoUniforms>
+    lateinit var inner: ImageFilterShader<NoUniforms>
     val outer = shifted(steps = 2) {
       inner = runBlocking { async(Dispatchers.Default) { shifted(steps = 5) }.await() }
     }
@@ -54,7 +54,7 @@ internal class MirageConcurrentTraceTest {
 
   @Test
   fun aShaderBuiltInsideAnothersBodyFails() {
-    val failure = assertFailsWith<MirageDiagnosticException> { shifted(1) { shifted(1) } }
+    val failure = assertFailsWith<MirageShaderException> { shifted(1) { shifted(1) } }
     assertEquals(MirageDiagnosticCode.NESTED_TRACE, failure.code)
   }
 }

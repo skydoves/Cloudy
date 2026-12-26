@@ -160,11 +160,11 @@ internal class EffectScreenshotTest(private val effect: Effect) {
           tint = Color.Cyan.copy(alpha = 0.2f),
         )
       },
-      lens("specular", MirageShaders.Specular),
-      lens("oil_slick", MirageShaders.OilSlick),
-      lens("soap_bubble", MirageShaders.SoapBubble),
-      lens("metallic_foil", MirageShaders.MetallicFoil),
-      lens("pearl", MirageShaders.Pearl),
+      // The looks of the migration table in the README.
+      thinFilm("oil_slick", 5.5f, floatArrayOf(1f, 1.30f, 1.72f), 0.05f, 0.07f, 0.75f, 0f),
+      thinFilm("soap_bubble", 1.7f, floatArrayOf(1f, 1.11f, 1.26f), 0.22f, 0.50f, 0.22f, 0f),
+      thinFilm("metallic_foil", 3.6f, floatArrayOf(1f, 1.26f, 1.62f), 0.03f, 0.05f, 0.82f, 0.45f),
+      thinFilm("pearl", 2.4f, floatArrayOf(1f, 1.07f, 1.18f), 0.46f, 0.58f, 0.20f, 0.45f),
       // Foil moves with the clock, and generator shaders need AGSL.
       Effect("foil", minSdk = 33) { sky, _ ->
         Modifier.mirage(sky = sky, clock = MirageClock.Fixed(0f)) { overlay(MirageShaders.Foil) }
@@ -186,10 +186,26 @@ internal class EffectScreenshotTest(private val effect: Effect) {
     }
 
     /** Lens shaders need the OpenGL ES path (API 29) or AGSL (API 33). */
-    private fun lens(name: String, shader: CompositeShader<*>) =
-      Effect(name, minSdk = 29) { sky, _ ->
-        Modifier.mirage(sky = sky) { filter(shader) }
+    private fun thinFilm(
+      name: String,
+      gain: Float,
+      kRGB: FloatArray,
+      floor: Float,
+      washout: Float,
+      modulate: Float,
+      rimBoost: Float,
+    ) = Effect(name, minSdk = 29) { sky, _ ->
+      Modifier.mirage(sky = sky) {
+        filter(MirageShaders.ThinFilm) {
+          thinFilmGain(gain)
+          thinFilmKRGB(kRGB[0], kRGB[1], kRGB[2], 0f)
+          thinFilmFloor(floor)
+          thinFilmWashout(washout)
+          thinFilmModulate(modulate)
+          thinFilmRimBoost(rimBoost)
+        }
       }
+    }
 
     @Composable
     private fun cardCenter(): Offset = with(LocalDensity.current) {

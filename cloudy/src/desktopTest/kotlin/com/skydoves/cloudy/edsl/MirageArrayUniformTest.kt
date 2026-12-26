@@ -50,10 +50,10 @@ internal class MirageArrayUniformTest :
   FunSpec({
 
     test("unroll reads each element with a constant subscript") {
-      val kernel = MirageShader.composite("arrayRead", ::ArrayWeightUniforms) { xy ->
+      val kernel = MirageShader.imageFilter("arrayRead", ::ArrayWeightUniforms) { content, xy ->
         var acc by local(half4(0f))
         unroll(4) { i ->
-          acc = acc + sampleContent(xy + float2(i.toFloat() * 2f, 0f)) * half(weights[i])
+          acc = acc + content.eval(xy + float2(i.toFloat() * 2f, 0f)) * half(weights[i])
         }
         acc
       }.agsl
@@ -63,8 +63,8 @@ internal class MirageArrayUniformTest :
 
     test("an out-of-bounds index fails at trace time") {
       shouldThrow<IllegalArgumentException> {
-        MirageShader.composite("arrayOob", ::ArrayWeightUniforms) { xy ->
-          sampleContent(xy) * half(weights[4])
+        MirageShader.imageFilter("arrayOob", ::ArrayWeightUniforms) { content, xy ->
+          content.eval(xy) * half(weights[4])
         }
       }
     }
@@ -80,10 +80,10 @@ internal class MirageArrayUniformTest :
     }
 
     test("the compiled program declares the array and rasterizes like a hand-written kernel") {
-      val shader = MirageShader.composite("arrayRaster", ::ArrayWeightUniforms) { xy ->
+      val shader = MirageShader.imageFilter("arrayRaster", ::ArrayWeightUniforms) { content, xy ->
         var acc by local(half4(0f))
         unroll(4) { i ->
-          acc = acc + sampleContent(xy + float2(i.toFloat() * 2f, 0f)) * half(weights[i])
+          acc = acc + content.eval(xy + float2(i.toFloat() * 2f, 0f)) * half(weights[i])
         }
         acc
       }

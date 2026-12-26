@@ -18,6 +18,7 @@
 package com.skydoves.cloudy.edsl
 
 import com.skydoves.cloudy.ExperimentalMirage
+import com.skydoves.cloudy.UniformFloatArray
 import kotlin.reflect.KProperty
 
 /**
@@ -38,8 +39,40 @@ internal class TraceContext {
    */
   val helpers: MutableList<HelperFunction> = mutableListOf()
   private var nextVarId = 0
+  private val variables = mutableMapOf<String, TracedVariable>()
+
+  /** The function whose body is running. */
+  var function: TracedFunction = TracedFunction(null, ShaderType.Half4)
+    private set
+
+  /** Whether the body put a shader value into a set or a map. */
+  var hasHashedValues: Boolean = false
 
   fun freshName(): String = "_v${nextVarId++}"
+
+  fun newVariable(label: String): TracedVariable =
+    TracedVariable(freshName(), label).also { variables[it.name] = it }
+
+  /** Whether this trace made [variable], rather than the trace of another shader. */
+  fun owns(variable: TracedVariable): Boolean = variables[variable.name] === variable
+
+  fun labelOf(name: String): String = variables[name]?.label ?: "a value"
+
+  /** Where the statements of the innermost open block start in [statements]. */
+  private var blockStart = 0
+
+  /** Reads [variable] here: later writes do not change the returned value. */
+  fun read(variable: TracedVariable, type: ShaderType): Expression {
+    val read = VariableRead(variable, type)
+    statements += ReadMark(read)
+    return read
+  }
+
+  /** The finished shader, once its body returned [result]. */
+  fun finish(result: Expression): ShaderModule {
+    val (body, value) = resolveReads(function, statements, result)
+    return ShaderModule(body, value, helpers.toList())
+  }
 
   /** The declarations already checked, each with its helper name; see [defineHelper]. */
   private val declarations = mutableListOf<Pair<String, Any>>()
@@ -56,21 +89,28 @@ internal class TraceContext {
    * name is traced too and must match the registered helper: a Kotlin function that declares its helper
    * locally re-declares it on every call, which is fine, but a different body would silently be dropped.
    */
-  fun declareHelper(name: String, declaration: Any, traceBody: () -> HelperFunction) {
+  fun declareHelper(
+    name: String,
+    returnType: ShaderType,
+    declaration: Any,
+    traceBody: () -> HelperFunction,
+  ) {
     if (name to declaration in declarations) return
 
     val open = openHelpers.indexOfFirst { it.first == name }
     if (open >= 0) {
       if (openHelpers[open].second != declaration) throw duplicateHelper(name)
       val cycle = openHelpers.drop(open).map { it.first } + name
-      throw MirageDiagnosticException(
+      throw MirageShaderException(
         MirageDiagnosticCode.FUNCTION_CYCLE,
         "shader functions call each other in a cycle: ${cycle.joinToString(" -> ")}",
         "shaders cannot recurse; use loop or unroll instead",
       )
     }
 
+    val caller = function
     openHelpers += name to declaration
+    function = TracedFunction(name, returnType)
     try {
       rollingBackOnFailure {
         val helper = traceBody()
@@ -81,6 +121,7 @@ internal class TraceContext {
       }
     } finally {
       openHelpers.removeAt(openHelpers.lastIndex)
+      function = caller
     }
   }
 
@@ -94,12 +135,18 @@ internal class TraceContext {
     try {
       return block()
     } catch (e: Throwable) {
-      recorded.forEachIndexed { i, list -> list.subList(sizes[i], list.size).clear() }
+      recorded.forEachIndexed { i, list ->
+        if (list.size >
+          sizes[i]
+        ) {
+          list.subList(sizes[i], list.size).clear()
+        }
+      }
       throw e
     }
   }
 
-  private fun duplicateHelper(name: String) = MirageDiagnosticException(
+  private fun duplicateHelper(name: String) = MirageShaderException(
     MirageDiagnosticCode.RESERVED_IDENTIFIER,
     "shader function name '$name' is already used by a different shader function",
     "give each shader function in one shader its own name",
@@ -118,7 +165,13 @@ internal class TraceContext {
    */
   fun <R> traceHelper(block: () -> R): Pair<List<Statement>, R> = rollingBackOnFailure {
     val start = statements.size
-    val result = block()
+    val enclosingStart = blockStart
+    blockStart = start
+    val result = try {
+      block()
+    } finally {
+      blockStart = enclosingStart
+    }
     val recorded = statements.subList(start, statements.size)
     val body = recorded.toList()
     recorded.clear()
@@ -130,17 +183,63 @@ internal class TraceContext {
    * see the class KDoc for why this in-place splice, not a child scope, is what keeps a nested
    * reassignment landing inside the emitted `if`.
    */
-  fun ifBlock(condition: Expression, block: () -> Unit) {
-    statements += IfBlock(condition, traceHelper(block).first)
+  fun ifBlock(condition: Expression, block: () -> Unit): IfBlock =
+    IfBlock(condition, splice("If", block)).also { statements += it }
+
+  /** Gives [ifBlock], the statement recorded last, a block for the other case. */
+  fun elseBlock(ifBlock: IfBlock, block: () -> Unit) {
+    if (statements.size == blockStart || statements.last() !== ifBlock) {
+      throw MirageShaderException(
+        MirageDiagnosticCode.MISPLACED_ELSE,
+        "'Else' does not directly follow its 'If'",
+        "write it right after the block, as in 'If(condition) { ... } Else { ... }'",
+      )
+    }
+    // Without the If when the block fails, because only the two together say what the body means.
+    statements.removeAt(statements.lastIndex)
+    statements += ifBlock.copy(elseBody = splice("Else", block))
   }
 
   /**
    * Records a bounded [LoopStatement]: runs [block] **once** at trace time (the surface [loop] passes it
-   * a `float(_i)` index expression, not a live counter — the body is emitted, not unrolled) and folds the
+   * a `float` index expression, not a live counter — the body is emitted, not unrolled) and folds the
    * statements it appended into the loop body, mirroring [ifBlock]'s in-place splice.
    */
   fun loop(count: Expression, maxIterations: Int, indexName: String, block: () -> Unit) {
-    statements += LoopStatement(count, maxIterations, indexName, traceHelper(block).first)
+    statements += LoopStatement(count, maxIterations, indexName, splice("loop", block))
+  }
+
+  /**
+   * Runs [block], then removes and returns the statements it appended (the [ifBlock]/[loop] splice).
+   * A block without any effect is an error: it usually assigns to a Kotlin variable, which the shader
+   * cannot see and which would take the new value whatever the condition is.
+   */
+  private fun splice(intrinsic: String, block: () -> Unit): List<Statement> = rollingBackOnFailure {
+    val (body, _) = traceHelper(block)
+    if (!hasEffect(body, emptySet())) {
+      throw MirageShaderException(
+        MirageDiagnosticCode.EMPTY_BLOCK,
+        "the block of '$intrinsic' changes nothing in the shader",
+        "assign to a variable declared with 'var x by local(...)', or remove the block",
+      )
+    }
+    body
+  }
+}
+
+/** Whether [statements] end the function or write to a variable other than those of [inside]. */
+private fun hasEffect(statements: List<Statement>, inside: Set<String>): Boolean {
+  val declared = inside.toMutableSet()
+  return statements.any { statement ->
+    when (statement) {
+      is Assign -> false.also { declared += statement.name }
+      is DeclareLocal -> false.also { declared += statement.name }
+      is Reassign -> statement.name !in declared
+      is EarlyReturn -> true
+      is IfBlock -> hasEffect(statement.body, declared) || hasEffect(statement.elseBody, declared)
+      is LoopStatement -> hasEffect(statement.body, declared)
+      is ReadMark -> false
+    }
   }
 }
 
@@ -160,7 +259,7 @@ internal expect var currentTrace: TraceContext?
  */
 internal fun <P, R> trace(uniforms: P, body: P.() -> R): Pair<R, TraceContext> {
   if (currentTrace != null) {
-    throw MirageDiagnosticException(
+    throw MirageShaderException(
       MirageDiagnosticCode.NESTED_TRACE,
       "a mirage shader body started while another was still tracing",
       "do not construct a MirageShader from inside another's body lambda",
@@ -176,10 +275,10 @@ internal fun <P, R> trace(uniforms: P, body: P.() -> R): Pair<R, TraceContext> {
 }
 
 /** The open trace, or a loud failure when an intrinsic that records a statement runs outside a body. */
-internal fun activeTrace(): TraceContext = currentTrace ?: throw MirageDiagnosticException(
+internal fun activeTrace(): TraceContext = currentTrace ?: throw MirageShaderException(
   MirageDiagnosticCode.INTRINSIC_OUTSIDE_BODY,
   "a mirage intrinsic was used outside a shader body",
-  "call it only inside a colorize/composite/generate body lambda",
+  "call it only inside the body lambda of a shader",
 )
 
 /**
@@ -200,96 +299,122 @@ public val mirageTime: Float1 get() = Float1(StandardUniform("mirageTime", Shade
 public val mirageResolution: Float2 get() =
   Float2(StandardUniform("mirageResolution", ShaderType.Float2))
 
-/** `if (<condition>) return <value>;` — Foil's lens-bounds early-out is this shape exactly. */
+/** The screen density: multiply a length in dp by it to get px, the unit of every shader position. */
+@ExperimentalMirage
+public val mirageDensity: Float1 get() =
+  Float1(StandardUniform("mirageDensity", ShaderType.Float1))
+
+/**
+ * Ends the shader with the color [value] where [condition] is true. What [value] writes and samples runs
+ * only there. In a [shaderFunction], it ends that function, which has to return a [Half4] then.
+ */
 @ExperimentalMirage
 public fun guard(condition: Bool, value: () -> Half4) {
-  activeTrace().statements += EarlyReturn(condition.e, value().e)
-}
-
-/** `if (<condition>) { <block> }` — Specular's highlight block; see [TraceContext.ifBlock]. */
-@ExperimentalMirage
-public fun If(condition: Bool, block: () -> Unit) {
-  activeTrace().ifBlock(condition.e, block)
-}
-
-/**
- * `var pixel by local(initial)` — a mutable local the body reassigns with `pixel = ...` (Specular's
- * `pixel`, updated from a `content.eval` fallback and again inside the highlight `If`). The delegate's
- * getter always reads the same source variable — a set never renames it — so a read before a later set
- * and one after both refer to the same emitted local, exactly like a GLSL `pixel.rgb = ...` in place.
- */
-@ExperimentalMirage
-public fun local(initial: Half4): LocalHalf4 {
-  val name = activeTrace().freshName()
-  activeTrace().statements += Assign(name, initial.e)
-  return LocalHalf4(name)
+  val trace = activeTrace()
+  val function = trace.function
+  if (function.returnType != ShaderType.Half4) {
+    throw MirageShaderException(
+      MirageDiagnosticCode.FUNCTION_RETURN_TYPE_MISMATCH,
+      "'guard' returns a Half4, but shader function '${function.name}' returns " +
+        "${function.returnType.name}",
+      "use select or branch for the returned value",
+    )
+  }
+  val (body, color) = trace.traceHelper(value)
+  trace.statements += EarlyReturn(condition.e, body, color.e)
 }
 
 /**
- * The delegate backing `var x by local(...)`; see [local]. The getter returns a plain [Half4] (so a
- * whole-value reassignment `pixel = half4(...)` stays valid — the property type is [Half4], not a
- * subtype); *channel* writes (`pixel.rgb = ...`) go through the [rgb]/[a] write-swizzle setters on
- * [Half4], which resolve the backing var name from the value's own `VarRef` node.
+ * Runs [block] where [condition] is true. The block has to write to a [local] from outside the block, or
+ * end the shader with a [guard]; otherwise it fails with [MirageDiagnosticCode.EMPTY_BLOCK]. An
+ * assignment to an ordinary Kotlin variable is not part of the shader: it takes effect whatever the
+ * condition is. A block that does both cannot be detected.
+ *
+ * `If(condition) { ... } Else { ... }` runs the second block where [condition] is false. Use [branch] or
+ * [select] when the two cases only choose a value.
  */
 @ExperimentalMirage
-public class LocalHalf4 internal constructor(private val name: String) {
-  public operator fun getValue(thisRef: Any?, property: KProperty<*>): Half4 =
-    Half4(VarRef(name, ShaderType.Half4))
+public fun If(condition: Bool, block: () -> Unit): IfStatement {
+  val trace = activeTrace()
+  return IfStatement(trace, trace.ifBlock(condition.e, block))
+}
 
-  public operator fun setValue(thisRef: Any?, property: KProperty<*>, value: Half4) {
-    activeTrace().statements += Reassign(name, value.e)
+/** An [If] that may still get its [Else]. */
+@ExperimentalMirage
+public class IfStatement internal constructor(
+  private val trace: TraceContext,
+  private val statement: IfBlock,
+) {
+  /** Runs [block] where the condition of the [If] is false. It follows the same rules as the first block. */
+  public infix fun Else(block: () -> Unit) {
+    trace.elseBlock(statement, block)
   }
 }
 
 /**
- * `var uv by local(initial)` for a `float2` — the mutable-local form for sequential in-place
- * updates (`uv.y += t`, `x *= 0.7`, ... rewritten as full reassignment). Same
- * shape as [local] over [Half4]; the getter always reads the one source variable, a set never renames.
+ * `var pixel by local(initial)` declares a variable of the shader that the body reassigns with
+ * `pixel = ...`. A read takes the value of that moment, so `val old = pixel` keeps its color when
+ * `pixel` changes later.
+ *
+ * A variable belongs to the block and the function that declare it. A use outside of them fails with
+ * [MirageDiagnosticCode.VALUE_OUT_OF_SCOPE].
  */
 @ExperimentalMirage
-public fun local(initial: Float2): LocalFloat2 {
-  val name = activeTrace().freshName()
-  activeTrace().statements += Assign(name, initial.e)
-  return LocalFloat2(name)
+public fun local(initial: Half4): ShaderLocal<Half4> = declareLocal(initial, Half4)
+
+/** See [local] over [Half4]. */
+@ExperimentalMirage
+public fun local(initial: Float2): ShaderLocal<Float2> = declareLocal(initial, Float2)
+
+/** See [local] over [Half4]. */
+@ExperimentalMirage
+public fun local(initial: Float1): ShaderLocal<Float1> = declareLocal(initial, Float1)
+
+/** See [local] over [Half4]. */
+@ExperimentalMirage
+public fun local(initial: Float3): ShaderLocal<Float3> = declareLocal(initial, Float3)
+
+/** See [local] over [Half4]. */
+@ExperimentalMirage
+public fun local(initial: Float4): ShaderLocal<Float4> = declareLocal(initial, Float4)
+
+/** See [local] over [Half4]. */
+@ExperimentalMirage
+public fun local(initial: Half1): ShaderLocal<Half1> = declareLocal(initial, Half1)
+
+/** See [local] over [Half4]. */
+@ExperimentalMirage
+public fun local(initial: Half3): ShaderLocal<Half3> = declareLocal(initial, Half3)
+
+/** See [local] over [Half4]. */
+@ExperimentalMirage
+public fun local(initial: Bool): ShaderLocal<Bool> = declareLocal(initial, BoolType)
+
+private object BoolType : ShaderValueType<Bool>(ShaderType.Bool, { BoolNode(it) }, { it.e })
+
+private fun <T : ShaderValue> declareLocal(initial: T, type: ShaderValueType<T>): ShaderLocal<T> {
+  val trace = activeTrace()
+  val variable = trace.newVariable("a local")
+  trace.statements += Assign(variable.name, initial.e)
+  return ShaderLocal(variable, type)
 }
 
-/** The delegate backing `var v by local(float2)`; see [local]. */
+/** The delegate behind `var x by local(...)`; see [local]. */
 @ExperimentalMirage
-public class LocalFloat2 internal constructor(private val name: String) {
-  public operator fun getValue(thisRef: Any?, property: KProperty<*>): Float2 =
-    Float2(VarRef(name, ShaderType.Float2))
-
-  public operator fun setValue(thisRef: Any?, property: KProperty<*>, value: Float2) {
-    activeTrace().statements += Reassign(name, value.e)
+public class ShaderLocal<T : ShaderValue> internal constructor(
+  private val variable: TracedVariable,
+  private val type: ShaderValueType<T>,
+) {
+  public operator fun getValue(thisRef: Any?, property: KProperty<*>): T {
+    variable.label = "'${property.name}'"
+    return type.wrap(activeTrace().read(variable, type.shaderType))
   }
-}
 
-/** `var x by local(initial)` for a `float` scalar — see [local] over [Float2]. */
-@ExperimentalMirage
-public fun local(initial: Float1): LocalFloat1 {
-  val name = activeTrace().freshName()
-  activeTrace().statements += Assign(name, initial.e)
-  return LocalFloat1(name)
-}
-
-/** The delegate backing `var x by local(float1)`; see [local]. */
-@ExperimentalMirage
-public class LocalFloat1 internal constructor(private val name: String) {
-  public operator fun getValue(thisRef: Any?, property: KProperty<*>): Float1 =
-    Float1(VarRef(name, ShaderType.Float1))
-
-  public operator fun setValue(thisRef: Any?, property: KProperty<*>, value: Float1) {
-    activeTrace().statements += Reassign(name, value.e)
-  }
-}
-
-private val TRACE_LOCAL = Regex("\\b_v[0-9]+\\b")
-
-/** The helper's content with its locals renumbered from zero, so two traces of one body compare equal. */
-private fun HelperFunction.shape(): String {
-  val locals = mutableMapOf<String, String>()
-  return "$params $returnType $body $returnExpr".replace(TRACE_LOCAL) { match ->
-    locals.getOrPut(match.value) { "_v${locals.size}" }
+  public operator fun setValue(thisRef: Any?, property: KProperty<*>, value: T) {
+    variable.label = "'${property.name}'"
+    val trace = activeTrace()
+    if (!trace.owns(variable)) throw outOfScope(variable.label, trace.function)
+    trace.statements += Reassign(variable.name, value.e)
   }
 }
 
@@ -313,16 +438,38 @@ internal fun defineHelper(
   traceBody: () -> Expression,
 ): Expression {
   val trace = activeTrace()
-  trace.declareHelper(name, declaration) {
-    val (statements, returnExpr) = trace.traceHelper(traceBody)
-    HelperFunction(name, params, returnType, statements, returnExpr)
+  trace.declareHelper(name, returnType, declaration) {
+    val (statements, result) = trace.traceHelper(traceBody)
+    val (body, value) = trace.resolveReads(trace.function, statements, result)
+    HelperFunction(name, params, returnType, body, value)
   }
-  return Call(name, args, returnType)
+  return Call(name, args, returnType, helperOf = trace)
 }
 
-/** `sampleContent(coord)` — the `content.eval(coord)` sample point, Composite-only. */
+/** The parameter [name] of the function that the open trace is recording. */
+internal fun functionArgument(name: String, type: ShaderType): Argument =
+  Argument(name, type, activeTrace().function)
+
+/**
+ * The content that an image filter draws over. Only the body of
+ * [imageFilter][com.skydoves.cloudy.MirageShader.imageFilter] receives one, so a color filter or an
+ * overlay that reads the content does not compile. Pass it on to a helper function that samples.
+ */
 @ExperimentalMirage
-public fun sampleContent(coord: Float2): Half4 = Half4(SampleContent(coord.e))
+public sealed interface ContentScope {
+  /**
+   * The color of the content at [coord], in px from the top left corner.
+   *
+   * Reads transparent more than half a pixel outside the content, and possibly in the parts that a parent
+   * clips away. To repeat the color of the edge instead, limit the coordinates to the centers of the outermost pixels:
+   * `content.eval(clamp(p, float2(0.5f, 0.5f), mirageResolution - 0.5f))`.
+   */
+  public fun eval(coord: Float2): Half4
+}
+
+internal object Content : ContentScope {
+  override fun eval(coord: Float2): Half4 = Half4(SampleContent(coord.e))
+}
 
 /**
  * Static loop unroll: runs [body] [times] times *at trace time* with a Kotlin `Int` index, so each pass
@@ -333,21 +480,54 @@ public fun sampleContent(coord: Float2): Half4 = Half4(SampleContent(coord.e))
 @ExperimentalMirage
 public fun unroll(times: Int, body: (Int) -> Unit) {
   activeTrace() // fail loudly outside a body, before the (possibly empty) loop runs nothing
+  if (times < 0) throw invalidBound("'unroll' runs $times times", "pass 0 or more")
   for (i in 0 until times) body(i)
 }
 
 /**
  * ES2-safe dynamic-bound loop: emits a real GLSL `for` whose header bound is the Kotlin `Int`
  * [maxIterations] (constant, so ES2's loop rules hold), with an inner `if (index >= count) break` for the
- * dynamic [count]. [body] runs **once** at trace time against a `float(_i)` index expression — its
+ * dynamic [count]. [body] runs **once** at trace time against an index expression — its
  * recorded statements become the loop body (not unrolled). Use for a variable sample count with a fixed
  * ceiling (SDF marching, adaptive blur); use [unroll] when the count is a compile-time constant.
+ *
+ * The index is a [Float1] that also reads an element of a [UniformFloatArray], as in `weights[index]`.
+ *
+ * [count] is the value before the loop, even when [body] writes to a [local] that it was read from. The
+ * body has to write to a [local] or have a [guard], as for [If]. [maxIterations] is at least 1 and below
+ * 100,000.
  */
 @ExperimentalMirage
-public fun loop(count: Float1, maxIterations: Int, body: (index: Float1) -> Unit) {
+public fun loop(count: Float1, maxIterations: Int, body: (index: LoopIndex) -> Unit) {
   val trace = activeTrace()
-  val indexName = trace.freshName()
-  trace.loop(count.e, maxIterations, indexName) {
-    body(Float1(VarRef(indexName, ShaderType.Float1)))
+  if (maxIterations !in 1..MAX_LOOP_ITERATIONS) {
+    throw invalidBound(
+      "maxIterations of 'loop' is $maxIterations",
+      "pass a number from 1 to $MAX_LOOP_ITERATIONS",
+    )
+  }
+  val index = trace.newVariable("the index of a loop")
+  trace.loop(count.e, maxIterations, index.name) {
+    body(LoopIndex(trace.read(index, ShaderType.Float1), maxIterations))
   }
 }
+
+/** The index of a [loop], counted from 0. Unlike any other [Float1], it can be the index of an array. */
+@OptIn(InternalMirageValue::class)
+@ExperimentalMirage
+public class LoopIndex internal constructor(
+  override val e: Expression,
+  internal val maxIterations: Int,
+) : Float1 {
+  override fun equals(other: Any?): Boolean = isSameObject(other)
+
+  override fun hashCode(): Int = super.hashCode().also { noteHashed() }
+
+  override fun toString(): String = description()
+}
+
+/** Skia and Android refuse a loop that can run 100,000 times. */
+private const val MAX_LOOP_ITERATIONS = 99_999
+
+private fun invalidBound(problem: String, hint: String) =
+  MirageShaderException(MirageDiagnosticCode.INVALID_LOOP_BOUND, problem, hint)

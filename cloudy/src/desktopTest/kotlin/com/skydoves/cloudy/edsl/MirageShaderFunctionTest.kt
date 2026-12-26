@@ -45,7 +45,7 @@ internal class MirageShaderFunctionTest :
 
     test("a user shaderFunction is emitted as a named GLSL function the kernel calls") {
       val kernel = MirageShader.generate("rings", ::EmptyUniforms) { xy ->
-        val sdCircle by shaderFunction(Float2Type, Float1Type) { p -> length(p) - 0.5f }
+        val sdCircle by shaderFunction(Float2, Float1) { p -> length(p) - 0.5f }
         val d = sdCircle(xy)
         half4(half3(float3(d, d, d)), half(1f))
       }.agsl
@@ -57,17 +57,17 @@ internal class MirageShaderFunctionTest :
     test("nested shaderFunction calls emit dependency-first (callee declared before caller)") {
       // 3-level nesting: a 5-param helper calls a 2-param helper, which calls a 1-param helper.
       val kernel = MirageShader.generate("nested", ::EmptyUniforms) { xy ->
-        val leaf by shaderFunction(Float1Type, Float1Type) { p -> p * 2f }
-        val mid by shaderFunction(Float2Type, Float1Type, Float1Type) { uv, t ->
+        val leaf by shaderFunction(Float1, Float1) { p -> p * 2f }
+        val mid by shaderFunction(Float2, Float1, Float1) { uv, t ->
           leaf(uv.x) + t
         }
         val top by shaderFunction(
-          Float2Type,
-          Float1Type,
-          Float1Type,
-          Float1Type,
-          Float1Type,
-          Float1Type,
+          Float2,
+          Float1,
+          Float1,
+          Float1,
+          Float1,
+          Float1,
         ) { uv, t, l0, l1, l2 ->
           mid(uv, t) + l0 + l1 + l2
         }
@@ -88,9 +88,9 @@ internal class MirageShaderFunctionTest :
     }
 
     test("a shaderFunction named after a builtin fails with RESERVED_IDENTIFIER") {
-      val ex = shouldThrow<MirageDiagnosticException> {
+      val ex = shouldThrow<MirageShaderException> {
         MirageShader.generate("reservedFn", ::EmptyUniforms) { xy ->
-          val mix by shaderFunction(Float2Type, Float1Type) { p -> length(p) }
+          val mix by shaderFunction(Float2, Float1) { p -> length(p) }
           half4(half3(float3(mix(xy), mix(xy), mix(xy))), half(1f))
         }
       }
@@ -98,7 +98,7 @@ internal class MirageShaderFunctionTest :
     }
 
     test("two different helpers sharing a name fail instead of dropping the second") {
-      val ex = shouldThrow<MirageDiagnosticException> {
+      val ex = shouldThrow<MirageShaderException> {
         MirageShader.generate("sameName", ::EmptyUniforms) { xy -> gray(ringA(xy) + ringB(xy)) }
       }
       ex.code shouldBe MirageDiagnosticCode.RESERVED_IDENTIFIER
@@ -106,13 +106,13 @@ internal class MirageShaderFunctionTest :
 
     test("same-named helpers differing only in a nested helper fail") {
       fun outer(scale: Float): (Float1) -> Float1 {
-        val outer by shaderFunction(Float1Type, Float1Type) { p ->
-          val inner by shaderFunction(Float1Type, Float1Type) { q -> q * scale }
+        val outer by shaderFunction(Float1, Float1) { p ->
+          val inner by shaderFunction(Float1, Float1) { q -> q * scale }
           inner(p)
         }
         return outer
       }
-      val ex = shouldThrow<MirageDiagnosticException> {
+      val ex = shouldThrow<MirageShaderException> {
         MirageShader.generate("sameNested", ::EmptyUniforms) { xy ->
           gray(outer(1f)(xy.x) + outer(2f)(xy.x))
         }
@@ -122,8 +122,8 @@ internal class MirageShaderFunctionTest :
 
     test("a helper re-declared with an identical body is emitted once") {
       fun wave(v: Float1): Float1 {
-        val wave by shaderFunction(Float1Type, Float1Type) { p ->
-          val twice by shaderFunction(Float1Type, Float1Type) { q ->
+        val wave by shaderFunction(Float1, Float1) { p ->
+          val twice by shaderFunction(Float1, Float1) { q ->
             var y by local(q)
             y = y * 2f
             y
@@ -145,9 +145,9 @@ internal class MirageShaderFunctionTest :
 
     test("a re-declared helper may call one whose name starts like a generated local") {
       fun wave(v: Float1): Float1 {
-        val wave by shaderFunction(Float1Type, Float1Type) { p ->
+        val wave by shaderFunction(Float1, Float1) { p ->
           @Suppress("ktlint:standard:backing-property-naming")
-          val _v0x by shaderFunction(Float1Type, Float1Type) { q -> q * 2f }
+          val _v0x by shaderFunction(Float1, Float1) { q -> q * 2f }
           val x by local(p)
           _v0x(x)
         }
@@ -164,7 +164,7 @@ internal class MirageShaderFunctionTest :
       var attempts = 0
       val source = compiled(
         MirageShader.generate("retried", ::EmptyUniforms) { xy ->
-          val flaky by shaderFunction(Float1Type, Float1Type) { p ->
+          val flaky by shaderFunction(Float1, Float1) { p ->
             val x by local(p)
             check(attempts++ > 0) { "first attempt" }
             x
@@ -180,7 +180,7 @@ internal class MirageShaderFunctionTest :
     test("a helper whose body threw leaves none of its callees behind") {
       val source = compiled(
         MirageShader.generate("rolledBack", ::EmptyUniforms) { xy ->
-          val broken by shaderFunction(Float2Type, Float1Type) { p ->
+          val broken by shaderFunction(Float2, Float1) { p ->
             val callee = ringA(p)
             check(false) { "after the callee was registered" }
             callee
@@ -223,8 +223,8 @@ internal class MirageShaderFunctionTest :
         compiled(
           MirageShader.generate("recheck", ::EmptyUniforms) { xy ->
             val first = ringA(xy)
-            val ring by shaderFunction(Float2Type, Float1Type) { p -> length(p) - offset }
-            val broken by shaderFunction(Float2Type, Float1Type) { p ->
+            val ring by shaderFunction(Float2, Float1) { p -> length(p) - offset }
+            val broken by shaderFunction(Float2, Float1) { p ->
               ring(p).also { check(false) { "after the declaration was accepted" } }
             }
             runCatching { broken(xy) }
@@ -233,12 +233,12 @@ internal class MirageShaderFunctionTest :
           },
         )
       }
-      (source.exceptionOrNull() as? MirageDiagnosticException)?.code shouldBe
+      (source.exceptionOrNull() as? MirageShaderException)?.code shouldBe
         MirageDiagnosticCode.RESERVED_IDENTIFIER
     }
 
     test("a helper named after a uniform fails with RESERVED_IDENTIFIER") {
-      val ex = shouldThrow<MirageDiagnosticException> {
+      val ex = shouldThrow<MirageShaderException> {
         MirageShader.generate("uniformClash", ::RingUniforms) { xy -> gray(ringA(xy) * ring) }
       }
       ex.code shouldBe MirageDiagnosticCode.RESERVED_IDENTIFIER
@@ -247,7 +247,7 @@ internal class MirageShaderFunctionTest :
     test("a helper named after a builtin, type, keyword or generated name is rejected") {
       fun declare(name: String) {
         // `provideDelegate` is what reads the property name; calling it directly tests many names.
-        shaderFunction(Float2Type, Float1Type) { p -> length(p) }
+        shaderFunction(Float2, Float1) { p -> length(p) }
           .provideDelegate(null, NamedProperty(::RASTER, name))
       }
       val names = listOf(
@@ -256,7 +256,7 @@ internal class MirageShaderFunctionTest :
       )
       names.filter { name ->
         runCatching { declare(name) }.exceptionOrNull().let {
-          (it as? MirageDiagnosticException)?.code != MirageDiagnosticCode.RESERVED_IDENTIFIER
+          (it as? MirageShaderException)?.code != MirageDiagnosticCode.RESERVED_IDENTIFIER
         }
       } shouldBe emptyList()
       declare("_v0x")
@@ -264,29 +264,29 @@ internal class MirageShaderFunctionTest :
     }
 
     test("a directly recursive helper fails with FUNCTION_CYCLE") {
-      val ex = shouldThrow<MirageDiagnosticException> {
+      val ex = shouldThrow<MirageShaderException> {
         MirageShader.generate("direct", ::EmptyUniforms) { xy -> gray(Recursive.direct(xy.x)) }
       }
       ex.code shouldBe MirageDiagnosticCode.FUNCTION_CYCLE
-      ex.rawMessage shouldContain "direct -> direct"
+      ex.message shouldContain "direct -> direct"
     }
 
     test("mutually recursive helpers fail with FUNCTION_CYCLE") {
-      val ex = shouldThrow<MirageDiagnosticException> {
+      val ex = shouldThrow<MirageShaderException> {
         MirageShader.generate("mutual", ::EmptyUniforms) { xy -> gray(Recursive.even(xy.x)) }
       }
       ex.code shouldBe MirageDiagnosticCode.FUNCTION_CYCLE
-      ex.rawMessage shouldContain "even -> odd -> even"
+      ex.message shouldContain "even -> odd -> even"
     }
 
     test(
       "a helper that re-declares itself through a Kotlin function fails instead of overflowing",
     ) {
       fun loopBack(v: Float1): Float1 {
-        val loopBack by shaderFunction(Float1Type, Float1Type) { p -> loopBack(p) }
+        val loopBack by shaderFunction(Float1, Float1) { p -> loopBack(p) }
         return loopBack(v)
       }
-      shouldThrow<MirageDiagnosticException> {
+      shouldThrow<MirageShaderException> {
         MirageShader.generate("kotlinRecursion", ::EmptyUniforms) { xy -> gray(loopBack(xy.x)) }
       }
     }
@@ -294,7 +294,7 @@ internal class MirageShaderFunctionTest :
     test("a helper body hoists repeated subexpressions and renders the same pixels") {
       val source = compiled(
         MirageShader.generate("helperCse", ::EmptyUniforms) { xy ->
-          val shade by shaderFunction(Float2Type, Float1Type) { p ->
+          val shade by shaderFunction(Float2, Float1) { p ->
             val d = length(p * 0.05f)
             fract(d) * 0.5f + fract(d * d) * 0.25f
           }
@@ -321,12 +321,12 @@ private class RingUniforms : ShaderUniforms() {
 }
 
 private fun ringA(v: Float2): Float1 {
-  val ring by shaderFunction(Float2Type, Float1Type) { p -> length(p) - 0.5f }
+  val ring by shaderFunction(Float2, Float1) { p -> length(p) - 0.5f }
   return ring(v)
 }
 
 private fun ringB(v: Float2): Float1 {
-  val ring by shaderFunction(Float2Type, Float1Type) { p -> length(p) - 9f }
+  val ring by shaderFunction(Float2, Float1) { p -> length(p) - 9f }
   return ring(v)
 }
 
@@ -334,9 +334,9 @@ private class NamedProperty(delegate: KProperty<*>, override val name: String) :
   KProperty<Any?> by delegate
 
 private object Recursive {
-  val direct: (Float1) -> Float1 by shaderFunction(Float1Type, Float1Type) { p -> direct(p) }
-  val even: (Float1) -> Float1 by shaderFunction(Float1Type, Float1Type) { p -> odd(p) }
-  val odd: (Float1) -> Float1 by shaderFunction(Float1Type, Float1Type) { p -> even(p) }
+  val direct: (Float1) -> Float1 by shaderFunction(Float1, Float1) { p -> direct(p) }
+  val even: (Float1) -> Float1 by shaderFunction(Float1, Float1) { p -> odd(p) }
+  val odd: (Float1) -> Float1 by shaderFunction(Float1, Float1) { p -> even(p) }
 }
 
 private fun gray(v: Float1): Half4 = half4(half3(float3(v, v, v)), half(1f))

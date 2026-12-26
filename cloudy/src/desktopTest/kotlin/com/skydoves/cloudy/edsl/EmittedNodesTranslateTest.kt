@@ -33,9 +33,14 @@ internal class EmittedNodesTranslateTest :
       val sampled = (
         SAMPLES.map {
           it::class.java
-        } + SampleTexture::class.java
+        } + SampleTexture::class.java +
+          // Only a loop has the counter that it prints, so the sample of a loop has one inside.
+          UniformLoopIndexRef::class.java
         ).map { it.simpleName }
-      nodeTypes().map { it.simpleName }.sorted() shouldBe sampled.distinct().sorted()
+      // A finished trace has none of these: resolveReads replaces them.
+      val beforeResolving = setOf("VariableRead", "ReadMark")
+      (nodeTypes().map { it.simpleName } - beforeResolving).sorted() shouldBe
+        sampled.distinct().sorted()
     }
 
     for (sample in SAMPLES) {
@@ -51,7 +56,7 @@ internal class EmittedNodesTranslateTest :
           else -> error("not a node: $sample")
         }
         val main =
-          emitCompositeOrGenerateMain(module, listOf("gain", "weights"), declaresContent = true)
+          emitMain(module, listOf("gain", "weights"), declaresContent = true)
         val source = UNIFORMS + main
         Glslang.errorOf(translateAgsl(source).fragmentShader()) shouldBe null
       }
@@ -81,10 +86,19 @@ private val SAMPLES: List<Any> = listOf(
   Assign("w", COLOR),
   DeclareLocal("w", ShaderType.Half3),
   Reassign("v", X),
-  EarlyReturn(IS_RIGHT, COLOR),
+  EarlyReturn(IS_RIGHT, listOf(Reassign("v", X)), COLOR),
   IfBlock(IS_RIGHT, listOf(Reassign("v", X)), elseBody = listOf(Reassign("v", ONE))),
   LoopStatement(X, 4, "n", listOf(Reassign("v", VarRef("n", ShaderType.Float1)))),
+  LoopStatement(
+    X,
+    4,
+    "n",
+    listOf(Reassign("v", UniformLoopIndexRef(1, VarRef("n", ShaderType.Float1)))),
+  ),
 ) + listOf("+", "-", "*", "/").map { Binary(it, XY, X, ShaderType.Float2) } +
+  listOf("<", "<=", ">=", "==", "!=").map { Comparison(it, X, ONE) } +
+  listOf("&&", "||").map { Comparison(it, IS_RIGHT, IS_RIGHT) } +
+  Unary("!", IS_RIGHT, ShaderType.Bool) +
   Unary("-", XY, ShaderType.Float2) +
   Call("half3", listOf(ONE), ShaderType.Half3)
 

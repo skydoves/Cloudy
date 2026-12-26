@@ -36,14 +36,12 @@ internal class MirageReservedNamesTest :
         dir = dir.parentFile
       }
       requireNotNull(dir) { "could not locate the repo root (settings.gradle.kts) from user.dir" }
-      val source = File(
-        dir,
-        "cloudy/src/commonMain/kotlin/com/skydoves/cloudy/edsl/ShaderValues.kt",
-      )
-      require(source.exists()) { "ShaderValues.kt not found at ${source.absolutePath}" }
+      val sources = listOf("ShaderValues.kt", "ShaderMath.kt").map {
+        File(dir, "cloudy/src/commonMain/kotlin/com/skydoves/cloudy/edsl/$it")
+      }
 
-      val emitted = Regex("""Call\("([A-Za-z_][A-Za-z0-9_]*)"""")
-        .findAll(source.readText())
+      val emitted = Regex("""[Cc]all\("([A-Za-z_][A-Za-z0-9_]*)"""")
+        .findAll(sources.joinToString("") { it.readText() })
         .map { it.groupValues[1] }
         .toSet()
 

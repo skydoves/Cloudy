@@ -76,6 +76,19 @@ kotlin {
         }
       }
     }
+    // Shaders that may use only the public API: unlike the test compilation, this one does not see the
+    // internal declarations of main.
+    val main = compilations.getByName("main")
+    val publicApi = compilations.create("publicApi") {
+      defaultSourceSet.dependencies {
+        implementation(main.output.classesDirs)
+        implementation(libs.compose.runtime)
+        implementation(libs.compose.ui)
+      }
+    }
+    compilations.getByName("test").defaultSourceSet.dependencies {
+      implementation(publicApi.output.classesDirs)
+    }
   }
 
   // WebAssembly target
@@ -258,6 +271,8 @@ tasks.withType<Test>().configureEach {
 
 tasks.named<Test>("desktopTest") {
   useJUnitPlatform()
+  // ShaderMathSourceTest reads the source text, which can change without changing the classes.
+  inputs.file("src/commonMain/kotlin/com/skydoves/cloudy/edsl/ShaderMath.kt")
 }
 
 // The Compose plugin creates this resource-copy task for the androidDeviceTest variant but never
@@ -272,9 +287,9 @@ tasks.matching { it.name == "copyAndroidDeviceTestComposeResourcesToAndroidAsset
   enabled = false
 }
 
-// Kotest's runner is JVM-only, so the shared commonTest sources compile for the Kotlin/Native
-// targets but no runner discovers them there. Gradle 9 fails a test task that finds zero tests
-// (failOnNoDiscoveredTests defaults to true); allow the empty native test tasks to pass instead.
+// Kotest's runner is JVM-only, so a native target has tests only where they use kotlin.test, which is
+// iosTest. Gradle fails a test task that finds zero tests. Keep that for iOS, so that CI notices when
+// its tests stop running, and allow the empty tasks of the other native targets.
 tasks.withType<org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeTest>().configureEach {
-  failOnNoDiscoveredTests = false
+  failOnNoDiscoveredTests = name.startsWith("ios")
 }

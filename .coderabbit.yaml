@@ -142,17 +142,17 @@ reviews:
         assumes a single platform's behavior.
         (2) SKIA APIs — blur via Skia ImageFilter/RenderEffect and liquid glass via
         RuntimeShaderBuilder(SKSL) must use uniform names that exactly match
-        LiquidGlassShaderSource.SKSL; a renamed/omitted uniform fails at runtime, not compile time.
+        LiquidGlassSource.SOURCE; a renamed/omitted uniform fails at runtime, not compile time.
         (3) BEHAVIORAL PARITY with androidMain — radius→sigma conversion, clamping, and default
         parameter values must match the Android path so output is consistent cross-platform.
         (4) wasmJs has NO unit tests (Kotest doesn't support wasmJs yet); be extra careful with
         wasm-affecting changes since CI won't catch regressions there.
 
     # ===== Liquid Glass shaders: AGSL ↔ SKSL parity =====
-    - path: "cloudy/src/commonMain/kotlin/com/skydoves/cloudy/LiquidGlassShaderSource.kt"
+    - path: "cloudy/src/commonMain/kotlin/com/skydoves/cloudy/LiquidGlassSource.kt"
       instructions: >-
         One shader source serves both AGSL (Android RuntimeShader, API 33+) and SKSL (Skia
-        platforms): SKSL is an alias of AGSL. Check that every edit stays within the subset both
+        platforms). Check that every edit stays within the subset both
         languages accept. Also verify the uniform set still matches the Kotlin binding code in both
         androidMain and skikoMain LiquidGlass implementations — a uniform added here but not bound
         (or named differently) is a runtime shader failure. Flag uniform-name drift as breaking.
