@@ -484,7 +484,7 @@ You can customize the liquid glass effect with various parameters:
 
 ## Mirage
 
-`Modifier.mirage { }` applies an **open shader-effect plan** to any composable: one modifier runs a plan of typed `MirageShader`s — either the bundled looks or shaders you author yourself — against the content it wraps. It ships a family of thin-film / specular presets, and because a shader is just a kernel plus a typed uniform schema, consumers can add new effects without any library change.
+`Modifier.mirage { }` applies an **open shader-effect plan** to any composable: one modifier runs a plan of typed `MirageShader`s — either the bundled looks or shaders you author yourself — against the content it wraps. It ships a few presets, and because a shader is just a kernel plus a typed uniform schema, consumers can add new effects without any library change.
 
 Mirage is behind an experimental opt-in and is excluded from the stable ABI while its surface settles:
 
@@ -501,7 +501,7 @@ Apply a preset by declaring a `filter` in the plan. Lens-shaped shaders read a `
 ```kotlin
 Box(
   modifier = Modifier.mirage {
-    filter(MirageShaders.Specular) {
+    filter(MirageShaders.ThinFilm) {
       // lensCenter is left unset, so the lens stays centered.
       lensSize(Size(520f, 520f))
       cornerRadius(120f)
@@ -518,16 +518,11 @@ The bundled shaders live in `MirageShaders`:
 
 | Preset | Kind | Look |
 |--------|------|------|
-| `Specular` | Composite | Lit-glass specular glint (matches the `liquidGlass` highlight) |
-| `Chromatic` | Composite | Thin-film (Newton's-rings) iridescence — the default look |
-| `OilSlick` | Composite | Saturated, dark-based rainbow with little wash-out |
-| `SoapBubble` | Composite | Pale, pastel iridescence — few wide bands, high wash-out |
-| `MetallicFoil` | Composite | Sharp metallic sheen with a Fresnel rim boost |
-| `Pearl` | Composite | Soft, luminous, low-saturation lustre |
-| `Foil` | Generate | Content-free overlay: glare + flowing rainbow + sparkle |
-| `Duotone` | Colorize | Point-wise shadow→highlight duotone grade |
+| `ThinFilm` | Image filter | Thin-film (Newton's-rings) iridescence that follows the edge of the lens |
+| `Foil` | Overlay | Content-free overlay: glare + flowing rainbow + sparkle |
+| `Duotone` | Color filter | Point-wise shadow→highlight duotone grade |
 
-The five thin-film looks (`Chromatic` and friends) are one kernel expressed at different uniform defaults; `Specular` and the others are distinct programs.
+For a lit-glass highlight, use [`Modifier.liquidGlass`](#liquid-glass).
 
 ### Clock
 
@@ -543,7 +538,7 @@ An `overlay` composites a content-free generator on top of the filtered result u
 
 ```kotlin
 Modifier.mirage {
-  filter(MirageShaders.OilSlick) { lensCenter(center); lensSize(size); cornerRadius(120f) }
+  filter(MirageShaders.ThinFilm) { lensCenter(center); lensSize(size); cornerRadius(120f) }
   overlay(MirageShaders.Foil) { lensCenter(center); lensSize(size); cornerRadius(120f) }
 }
 ```
@@ -617,25 +612,62 @@ The rotations are read as lambdas (deferred reads) so per-frame updates invalida
 
 ### Specular tuning
 
-The `specular` parameter tunes the highlight with two values: `intensity` (brightness) and `sharpness` (focus). Build one with the `LiquidGlassSpecular(intensity = …, sharpness = …)` factory, or use `LiquidGlassDefaults.NoSpecular` to switch the highlight off. For control of every shader term, use `Modifier.mirage { filter(MirageShaders.Specular) }`; the older `Modifier.liquidGlassTuned` is deprecated.
+The `specular` parameter tunes the highlight with two values: `intensity` (brightness) and `sharpness` (focus). Build one with the `LiquidGlassSpecular(intensity = …, sharpness = …)` factory, or use `LiquidGlassDefaults.NoSpecular` to switch the highlight off. The older `Modifier.liquidGlassTuned` is deprecated.
 
 ## Authoring your own Mirage shader
 
 *Extends: [Mirage](#mirage)*
 
-A shader is a kernel plus a `ShaderUniforms` subclass whose property names are the shader uniform identifiers. A `composite` shader authors a full `half4 main(float2 xy)` and samples the content through the compiler-provided `content` shader:
+Write the shader in Kotlin. The body runs once, when the shader is built, and records a shader that every platform runs. The parameters are the properties of a `ShaderUniforms` class, so a change of a value never recompiles the shader:
 
 ```kotlin
 class VignetteUniforms : ShaderUniforms() {
   val strength by uniform(0.6f)
 }
 
-val Vignette = MirageShader.composite(
-  name = "vignette",
-  uniformsFactory = ::VignetteUniforms,
-  agsl = VIGNETTE_SRC,
-  sksl = VIGNETTE_SRC, // AGSL and SKSL are the same text here
-)
+val Vignette = MirageShader.imageFilter("vignette", ::VignetteUniforms) { content, xy ->
+  val src = content.eval(xy)
+  val fromCenter = length(xy / mirageResolution - float2(0.5f, 0.5f))
+  val shade = 1f - strength * smoothstep(0.3f, 0.75f, fromCenter)
+  half4(src.rgb * half(shade), src.a)
+}
+```
+
+Apply it exactly like a preset: `Modifier.mirage { filter(Vignette) { strength(0.8f) } }`.
+
+| Factory | Body | Use |
+| --- | --- | --- |
+| `MirageShader.imageFilter` | `{ content, xy -> … }` | Reads any part of the content with `content.eval(position)` |
+| `MirageShader.colorFilter` | `{ src -> … }` | Changes the color of each pixel by itself |
+| `MirageShader.generate` | `{ xy -> … }` | An overlay, which does not read the content |
+
+`content` exists only in an `imageFilter` body, so a color filter or an overlay that reads the content does not compile. Positions are in pixels. A body can also read `mirageResolution` and `mirageTime`.
+
+Colors are premultiplied by alpha. To make a pixel more transparent, scale all of it: `src * half(0.5f)`. To change only a part, make a new color with `copy`: `src.copy(rgb = src.rgb * tint.rgb)`. It does not multiply `rgb` by a new `a`.
+
+Use `val … by shaderFunction(…)` for a function that the shader calls in more than one place. List the parameter types, and then the result type:
+
+```kotlin
+val ring by shaderFunction(Float2, Float1, Float1) { p, radius -> abs(length(p) - radius) }
+```
+
+The body cannot use a Kotlin `if` on a shader value, because the value is known only when the shader runs. Use one of these:
+
+| To | Write |
+| --- | --- |
+| Choose between two values | `select(xy.x lessThan 10f, a, b)`, or `branch(…) { a } Else { b }` when a value is expensive |
+| Choose between more values | `When { … then { a }; otherwise { b } }` |
+| Run statements only for some pixels | `If(…) { … } Else { … }`, which change variables declared with `var c by local(…)` |
+| Repeat statements | `loop(count, maxIterations) { i -> … }`. The index also reads an array uniform: `weights[i]` |
+
+For the same reason, compare with `equalTo` instead of `==`, and use a uniform itself instead of its `value`. The library throws a `MirageShaderException` for both mistakes, except that `==` goes unnoticed after the body has put shader values in a set or a map.
+
+### Shader source text
+
+Each factory also takes the source as a string, for a shader that you already have. AGSL and SkSL are the same text for most shaders, so one string is enough:
+
+```kotlin
+val Vignette = MirageShader.imageFilter("vignette", ::VignetteUniforms, agsl = VIGNETTE_SRC)
 
 private const val VIGNETTE_SRC = """
 half4 main(float2 xy) {
@@ -648,9 +680,15 @@ half4 main(float2 xy) {
 """
 ```
 
-Apply it exactly like a preset: `Modifier.mirage { filter(Vignette) { strength(0.8f) } }`.
+`content.eval` reads transparent outside the content on every platform. The edge itself fades over half a pixel to each side, so a position just outside it can still have some color. The parts that a parent clips away can read transparent too, so do not rely on their color. To repeat the color of the edge instead, limit the coordinates to the centers of the outermost pixels:
 
-The other factories are `MirageShader.colorize` (a point-wise `half4 kernel(float2 p, half4 src)` that never reaches `content` directly), `MirageShader.generate` (a content-free overlay), and `MirageShader.raw` (an escape hatch that emits your source verbatim). The compiler declares the standard uniforms (`mirageResolution` / `mirageTime` / `mirageDensity`) only when the kernel references them, and rejects kernels that use derivative builtins, preprocessor directives, or the raw fragment-coord builtin (none of which compile as a runtime shader).
+```glsl
+half4 color = content.eval(clamp(p, float2(0.5), mirageResolution - 0.5));
+```
+
+In a Kotlin shader body, write `content.eval(clamp(p, float2(0.5f, 0.5f), mirageResolution - 0.5f))`.
+
+A `colorFilter` source defines `half4 kernel(float2 p, half4 src)` instead of `main`. `MirageShader.raw` uses your source without any change, so you also declare the uniforms in it. The compiler declares the standard uniforms (`mirageResolution`, `mirageTime`, `mirageDensity`) only when the source uses them. It rejects derivative functions, preprocessor directives and `sk_FragCoord`, because no runtime shader has them.
 
 ## Mirage naming migration
 
@@ -659,23 +697,80 @@ The experimental Mirage API now uses shader and uniform terminology. Update impo
 | Previous name | Current name |
 | --- | --- |
 | `MirageOptics` | `MirageShaders` |
-| `RainyWindowOptic` | `RainyWindowShader` |
+| `RainyWindowOptic`, `RainyWindowParams` | Removed, with no replacement |
 | `MirageParams`, preset `*Params` | `ShaderUniforms`, preset `*Uniforms` |
 | `paramsFactory`, modifier `params` argument | `uniformsFactory`, `uniforms` |
 | `UFloat`, `UOffset`, `USize` | `UniformFloat`, `UniformOffset`, `UniformSize` |
 | `UInt1`, `UVec3`, `UVec4` | `UniformInt1`, `UniformVec3`, `UniformVec4` |
 | `UFloatArray`, `UColor`, `UTexture` | `UniformFloatArray`, `UniformColor`, `UniformTexture` |
 | `UBool` | `Bool` |
+| `MirageShader.composite`, `CompositeShader` | `MirageShader.imageFilter`, `ImageFilterShader` |
+| `MirageShader.colorize`, `ColorizeShader` | `MirageShader.colorFilter`, `ColorFilterShader` |
+| `{ xy -> sampleContent(xy) }` in a body | `{ content, xy -> content.eval(xy) }` |
+| `color.rgb = …`, `color.a = …` in a body | `color = color.copy(rgb = …)`, `color.copy(a = …)` |
+| `LocalFloat1`, `LocalFloat2`, `LocalHalf4` | `ShaderLocal` |
+| `Float1Type`, `Half4Type` and the other type tokens | `Float1`, `Half4` and so on |
+| `ShaderFunction1` to `ShaderFunction5` | A Kotlin function type, such as `(Float1) -> Half4` |
+| `boxRoundedSDF` | `sdRoundedBox` |
+| `signSelect(v)` | `select(v.greaterThanEqual(0f), float1(1f), float1(-1f))` |
+| `processColor`, `lensNormalDirection`, `foilHash` | Removed: copy the code that you need into a `shaderFunction` |
+| `iLight` uniform | `lightDir` |
+| `MirageDiagnosticCode.CONTENT_IN_COLORIZE` | `CONTENT_NOT_AVAILABLE` |
+| `MirageShaders.Chromatic`, `ChromaticParams` | `MirageShaders.ThinFilm`, `ThinFilmUniforms` |
+| `chromatic*` uniforms | `thinFilm*` |
+| `MirageShaders.OilSlick`, `SoapBubble`, `MetallicFoil`, `Pearl` | `MirageShaders.ThinFilm` with the values below |
+| `MirageShaders.Specular`, `SpecularParams` | Removed: use `Modifier.liquidGlass` with a `LiquidGlassSpecular` |
 
 If you upgrade from 0.7.x, also apply these renames, which first shipped in `1.0.0-alpha01`:
 
 | 0.7.x name | Current name |
 | --- | --- |
 | `Optic`, `FilterOptic` | `MirageShader`, `FilterShader` |
-| `ColorizeOptic`, `CompositeOptic`, `GenerateOptic` | `ColorizeShader`, `CompositeShader`, `GeneratorShader` |
+| `ColorizeOptic`, `CompositeOptic`, `GenerateOptic` | `ColorFilterShader`, `ImageFilterShader`, `GeneratorShader` |
 | `optic` argument of `filter` and `overlay` | `shader` |
 
-`UniformInt1` retains the scalar suffix and represents a signed integer. `Bool` represents a shader expression; the `Uniform` prefix is reserved for uniform handles. `lensCenter` and `lensSize` retain their names.
+These changes in a shader body are not caught by the compiler:
+
+- **A value keeps the color it was read with.** After `val old = pixel`, a later `pixel = …` no longer changes `old`. A shader that relied on the change draws another picture.
+- **`If` and `loop` need an effect.** A block that neither writes to a `local` from outside it nor has a `guard` throws a `MirageShaderException`. It usually assigned to an ordinary Kotlin variable, which ignored the condition: declare the variable with `var c by local(…)`.
+- **A value stays in its block and function.** A `shaderFunction` that uses `xy` or a `local` of the shader now throws with an explanation. Before, the shader failed to compile on the device. Pass the value as a parameter.
+
+`MirageShaders.ThinFilm` has the look that `Chromatic` had. Set these uniforms for the other looks:
+
+| Look | `thinFilmGain` | `thinFilmKRGB` | `thinFilmFloor` | `thinFilmWashout` | `thinFilmModulate` | `thinFilmRimBoost` |
+| --- | --- | --- | --- | --- | --- | --- |
+| `OilSlick` | 5.5 | 1, 1.30, 1.72 | 0.05 | 0.07 | 0.75 | 0 |
+| `SoapBubble` | 1.7 | 1, 1.11, 1.26 | 0.22 | 0.50 | 0.22 | 0 |
+| `MetallicFoil` | 3.6 | 1, 1.26, 1.62 | 0.03 | 0.05 | 0.82 | 0.45 |
+| `Pearl` | 2.4 | 1, 1.07, 1.18 | 0.46 | 0.58 | 0.20 | 0.45 |
+
+```kotlin
+filter(MirageShaders.ThinFilm) { // OilSlick
+  thinFilmGain(5.5f)
+  thinFilmKRGB(1f, 1.30f, 1.72f, 0f)
+  thinFilmFloor(0.05f)
+  thinFilmWashout(0.07f)
+  thinFilmModulate(0.75f)
+}
+```
+
+If one assignment reads the result of the one before it, such as `color.rgb = …` and then `color.a = color.rgb.r`, use two `copy` calls. A helper that changed its `Half4` argument now has to return the new color.
+
+A helper that reads the content takes it as an argument:
+
+```kotlin
+fun shifted(content: ContentScope, xy: Float2): Half4 = content.eval(xy + float2(4f, 0f))
+```
+
+A mistake that the library detects in a shader throws a `MirageShaderException`, which is still an `IllegalArgumentException`. Its `code` tells what is wrong, and its `hint` how to fix it. A mistake in a Kotlin body throws where you create the shader. A source that uses a forbidden token, or `content` where there is none, throws later, when the shader is compiled for drawing. A syntax error in a source is reported by the platform, with its own exception.
+
+These mistakes in a shader body now throw it too: `==` between two shader values, the `value` of a uniform, a number that is NaN or infinite, a `loop` with fewer than 1 or more than 99,999 iterations, and a `guard` in a shader function that does not return a `Half4`.
+
+In a shader body, `clamp` of a `Half1` now returns a `Half1` instead of a `Float1`. Write `float1(clamp(v, 0f, 1f))` where a `Float1` is needed.
+
+On Android 10 to 14, `content.eval` used to repeat the color of the edge outside the content. It now reads transparent, as on Android 15 and the other platforms. A shader that moves or spreads the content can look different along the edges there. To keep the old picture, limit the coordinates as [shown above](#shader-source-text).
+
+`UniformInt1` retains the scalar suffix and represents a signed integer. Read it in a body with `toFloat1()`. `Bool` represents a shader expression; the `Uniform` prefix is reserved for uniform handles. `lensCenter` and `lensSize` retain their names.
 
 ## Migrating to 1.0
 
@@ -724,7 +819,7 @@ Calls that use the 0.7.x argument names still compile, with a deprecation warnin
 - **`edge` passed by position**, when `glow` is not passed: the value is now read as `rimWidth`, in pixels, and the compiler does not warn. This is the tenth argument, after `tint`. Multiply it by 20, and for 0 also pass `specular = LiquidGlassDefaults.NoSpecular`.
 - **Old and new names in one call**, such as `refraction` with `specular`: this does not compile. Rename all the arguments of the call.
 
-Libraries already compiled against 0.7.x keep working without a rebuild. The uniforms in `LiquidGlassShaderSource` keep their names (`refraction`, `curve`, `specStrength`, `specPower`).
+Libraries already compiled against 0.7.x keep working without a rebuild. `LiquidGlassShaderSource` is deprecated, because it is the source that the library runs and not an API. It keeps its text and its uniform names (`refraction`, `curve`, `specStrength`, `specPower`). To change the glass, copy the source into your own project.
 
 ## Blur effect with network images
 

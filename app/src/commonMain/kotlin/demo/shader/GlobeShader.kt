@@ -38,7 +38,7 @@ class GlobeUniforms : ShaderUniforms() {
   val dust by uniformColor(Color.White)
 }
 
-val SnowGlobe = MirageShader.composite("snowGlobe", ::GlobeUniforms, GLOBE_KERNEL, GLOBE_KERNEL)
+val SnowGlobe = MirageShader.imageFilter("snowGlobe", ::GlobeUniforms, GLOBE_KERNEL, GLOBE_KERNEL)
 
 private const val GLOBE_KERNEL: String = PLATE_KERNEL + """
 float2 turn(float2 p, float a) {

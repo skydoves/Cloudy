@@ -33,29 +33,29 @@ import io.kotest.matchers.doubles.shouldBeLessThan
 internal class MirageShaderSwapRasterTest :
   FunSpec({
 
-    test("OilSlick and Pearl render differently") {
-      val oilSlick = renderScene { FilteredCard(oilSlick = true) }
-      val pearl = renderScene { FilteredCard(oilSlick = false) }
-      cardMeanAbsDiff(oilSlick, pearl).shouldBeGreaterThan(1.0)
+    test("Saturated and Pale render differently") {
+      val saturated = renderScene { FilteredCard(saturated = true) }
+      val pale = renderScene { FilteredCard(saturated = false) }
+      cardMeanAbsDiff(saturated, pale).shouldBeGreaterThan(1.0)
     }
 
-    test("swapping OilSlick for Pearl renders Pearl") {
-      val pearl = renderScene { FilteredCard(oilSlick = false) }
-      var oilSlick by mutableStateOf(true)
-      val swapped = withScene({ FilteredCard(oilSlick) }) {
+    test("swapping Saturated for Pale renders Pale") {
+      val pale = renderScene { FilteredCard(saturated = false) }
+      var saturated by mutableStateOf(true)
+      val swapped = withScene({ FilteredCard(saturated) }) {
         pump(2)
-        oilSlick = false
+        saturated = false
         pump(2)
       }
-      cardMeanAbsDiff(swapped, pearl).shouldBeLessThan(1.0)
+      cardMeanAbsDiff(swapped, pale).shouldBeLessThan(1.0)
     }
   })
 
 @Composable
-private fun FilteredCard(oilSlick: Boolean) = BackdropScene {
+private fun FilteredCard(saturated: Boolean) = BackdropScene {
   Box(
     Modifier.size(CARD_W.dp, CARD_H.dp).mirage(clock = MirageClock.Fixed(0f)) {
-      filter(if (oilSlick) MirageShaders.OilSlick else MirageShaders.Pearl)
+      filter(if (saturated) ThinFilmLooks.Saturated else ThinFilmLooks.Pale)
     },
   ) { Stripes() }
 }

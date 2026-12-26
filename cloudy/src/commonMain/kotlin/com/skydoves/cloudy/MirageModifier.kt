@@ -62,7 +62,7 @@ public sealed interface MirageClock {
 @ExperimentalMirage
 public interface MirageScope {
   /**
-   * Declares a content-transforming stage (a [ColorizeShader] / [CompositeShader] / raw filter). The
+   * Declares a content-transforming stage (a [ColorFilterShader] / [ImageFilterShader] / raw filter). The
    * content pixels feed the shader and its output replaces them. Declared filters apply in the order
    * they are added: `content -> f1 -> f2 -> … -> screen`.
    *
@@ -93,7 +93,7 @@ public interface MirageScope {
  * for a lens shader (a tint would be a different effect, not the one authored); instead the caller decides.
  *
  * A pipeline is considered unrenderable only when **no** stage produces any output on this platform. A
- * pipeline whose Colorize stage is reproduced by the color-grade path (Duotone below API 33) renders, so
+ * pipeline whose ColorFilter stage is reproduced by the color-grade path (Duotone below API 33) renders, so
  * its fallback is ignored.
  */
 @ExperimentalMirage

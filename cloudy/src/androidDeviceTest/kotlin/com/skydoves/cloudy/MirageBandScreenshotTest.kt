@@ -40,7 +40,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.captureToImage
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.dp
 import androidx.test.filters.SdkSuppress
@@ -66,7 +66,7 @@ import androidx.compose.ui.graphics.Color as ComposeColor
  * The oracle for the duotone case is the device's *own* raw-backdrop capture (effect off) run through
  * the pure-Kotlin [duotoneMatrix], not a synthetic bitmap: taking the device's rendered backdrop as
  * the grade input cancels per-device sRGB/sampling so the tolerance covers only the grade itself, and
- * makes the check identical on every band. The chromatic and blur cases self-reference (transformed vs
+ * makes the check identical on every band. The thin-film and blur cases self-reference (transformed vs
  * raw, blurred vs sharp) so neither needs a committed golden.
  */
 @SdkSuppress(minSdkVersion = 26) // captureToImage needs PixelCopy for windows
@@ -85,7 +85,7 @@ internal class MirageBandScreenshotTest {
     data object Off : CardEffect
     data class Duotone(val shadow: ComposeColor, val highlight: ComposeColor, val amount: Float) :
       CardEffect
-    data object Chromatic : CardEffect
+    data object ThinFilm : CardEffect
     data class Blur(val radius: Int) : CardEffect
   }
 
@@ -110,7 +110,7 @@ internal class MirageBandScreenshotTest {
       )
       Canvas(modifier = Modifier.fillMaxSize()) {
         // High-frequency vertical stripes: blur's effect on horizontal contrast is measurable only
-        // against a sharp pattern, and a colorize grade has a wide luminance range to remap.
+        // against a sharp pattern, and a color filter grade has a wide luminance range to remap.
         val stripe = size.width / 24f
         var x = 0f
         var on = true
@@ -149,7 +149,7 @@ internal class MirageBandScreenshotTest {
       }
     }
 
-    CardEffect.Chromatic -> Modifier.mirage(sky = sky) { filter(MirageShaders.Chromatic) }
+    CardEffect.ThinFilm -> Modifier.mirage(sky = sky) { filter(MirageShaders.ThinFilm) }
 
     // cpuBlurEnabled = true so API < 31 runs the real legacy CPU blur (not the scrim fallback); on
     // 31+ RenderEffect is used and this flag is a no-op, so every band captures an actual blur.
@@ -209,31 +209,31 @@ internal class MirageBandScreenshotTest {
   }
 
   /**
-   * Case 2: a chromatic mirage card must be non-passthrough — the pipeline actually samples and
+   * Case 2: a thin-film mirage card must be non-passthrough — the pipeline actually samples and
    * transforms the backdrop. Lens-pixel accuracy is GlProgramMatchTest's job; this only proves the
    * full compose path draws the effect.
    *
-   * The Chromatic lens is a Composite shader, so it renders on both content-filtering bands: AGSL
+   * The ThinFilm lens is a image filter shader, so it renders on both content-filtering bands: AGSL
    * `RenderEffect` on 33+ and a translated GLES program on 29-32 (see createBackendProgram). Only the
    * ColorGrade band (< 29) has no lens path — the shader is unsupported there and the raw backdrop shows
    * through — so the assert is skipped only below API 29, not below 33.
    */
   @Test
-  fun mirageChromaticTransformsBackdrop() {
+  fun mirageThinFilmTransformsBackdrop() {
     // The lens shader is unsupported on the ColorGrade band (< 29): passthrough, nothing to assert.
     if (Build.VERSION.SDK_INT < 29) return
 
     startFixture()
     val raw = captureCard()
-    val actual = captureCardUntilDiffers(raw, CardEffect.Chromatic)
+    val actual = captureCardUntilDiffers(raw, CardEffect.ThinFilm)
 
-    writePng("chromatic", actual = actual, expected = null)
+    writePng("thin-film", actual = actual, expected = null)
 
     val mad = meanAbsDiff(actual, raw)
     assertTrue(
-      "Chromatic band capture is indistinguishable from the raw backdrop (effect did nothing): " +
-        "MAD=$mad (needs > $CHROMATIC_MIN_DELTA)",
-      mad > CHROMATIC_MIN_DELTA,
+      "ThinFilm band capture is indistinguishable from the raw backdrop (effect did nothing): " +
+        "MAD=$mad (needs > $THIN_FILM_MIN_DELTA)",
+      mad > THIN_FILM_MIN_DELTA,
     )
   }
 
@@ -448,8 +448,8 @@ internal class MirageBandScreenshotTest {
     // 0.7-1.4 on API 27 to 30).
     const val DUOTONE_TOL_BELOW_33 = 2.0
 
-    // A real chromatic transform moves pixels well past this; a passthrough leaves MAD ~0.
-    const val CHROMATIC_MIN_DELTA = 1.0
+    // A real thin-film transform moves pixels well past this; a passthrough leaves MAD ~0.
+    const val THIN_FILM_MIN_DELTA = 1.0
 
     // Blurred normalized contrast must fall below sharp * this. A real blur measures ~0.28 of sharp
     // (RenderEffect band); a scrim-only fallback stays ~1.0. 0.75 clears a real blur comfortably while

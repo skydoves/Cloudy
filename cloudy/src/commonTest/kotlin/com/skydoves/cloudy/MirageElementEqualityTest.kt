@@ -26,6 +26,7 @@ import com.skydoves.cloudy.MirageShader
 import com.skydoves.cloudy.MirageShaders
 import com.skydoves.cloudy.ShaderUniforms
 import com.skydoves.cloudy.Sky
+import com.skydoves.cloudy.ThinFilmLooks
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 
@@ -42,7 +43,9 @@ private fun inlineShader(
   tileMode: TileMode = TileMode.Clamp,
 ): FilterShader<InlineUniforms> {
   val kernel = "half4 kernel(float2 p, half4 src) { return src; }"
-  return MirageShader.colorize("inline", { InlineUniforms(gain, weight, tileMode) }, kernel, kernel)
+  return MirageShader.colorFilter("inline", {
+    InlineUniforms(gain, weight, tileMode)
+  }, kernel, kernel)
 }
 
 private fun inlineStages(tileMode: TileMode): List<Stage> = MiragePipelineBuilder()
@@ -71,7 +74,7 @@ internal class MirageElementEqualityTest :
 
     fun element(block: (ShaderUniforms.() -> Unit)?): EffectElement =
       mirageElement(sky = null, MirageClock.Auto, enabled = true) {
-        filter(MirageShaders.OilSlick, block)
+        filter(ThinFilmLooks.Saturated, block)
       }
 
     test("same shader but different block instances are unequal (update runs on recomposition)") {
@@ -106,23 +109,23 @@ internal class MirageElementEqualityTest :
       // node keeps drawing the first look.
       val block: ShaderUniforms.() -> Unit = { }
 
-      (elementOf(MirageShaders.OilSlick, block) == elementOf(MirageShaders.Pearl, block))
+      (elementOf(ThinFilmLooks.Saturated, block) == elementOf(ThinFilmLooks.Pale, block))
         .shouldBe(false)
-      (elementOf(MirageShaders.OilSlick, null) == elementOf(MirageShaders.Pearl, null))
+      (elementOf(ThinFilmLooks.Saturated, null) == elementOf(ThinFilmLooks.Pale, null))
         .shouldBe(false)
     }
 
     test("a look change keeps the pipeline structure, so programs are not rebuilt") {
-      val oil = MiragePipelineBuilder().apply { filter(MirageShaders.OilSlick) }.stages
-      val pearl = MiragePipelineBuilder().apply { filter(MirageShaders.Pearl) }.stages
+      val saturated = MiragePipelineBuilder().apply { filter(ThinFilmLooks.Saturated) }.stages
+      val pale = MiragePipelineBuilder().apply { filter(ThinFilmLooks.Pale) }.stages
 
-      sameStructure(oil, pearl).shouldBe(true)
+      sameStructure(saturated, pale).shouldBe(true)
     }
 
     test("a pipeline whose captured default changes is unequal even when it reuses one shader") {
       var gain = 1f
       val kernel = "half4 kernel(float2 p, half4 src) { return src; }"
-      val shader = MirageShader.colorize(
+      val shader = MirageShader.colorFilter(
         "captured",
         { InlineUniforms(gain, 0f, TileMode.Clamp) },
         kernel,
@@ -135,8 +138,8 @@ internal class MirageElementEqualityTest :
     }
 
     test("shaders are equal by program and default values, not by factory identity") {
-      (MirageShaders.OilSlick == MirageShaders.Pearl).shouldBe(false)
-      MirageShaders.OilSlick.runsSameProgram(MirageShaders.Pearl).shouldBe(true)
+      (ThinFilmLooks.Saturated == ThinFilmLooks.Pale).shouldBe(false)
+      ThinFilmLooks.Saturated.runsSameProgram(ThinFilmLooks.Pale).shouldBe(true)
 
       val first = inlineShader(gain = 1f, weight = 2f)
       val second = inlineShader(gain = 1f, weight = 2f)
@@ -180,7 +183,7 @@ internal class MirageElementEqualityTest :
       // sky) must reconcile distinctly from an otherwise-identical backdrop pipeline, or Compose would keep the
       // wrong source. Backdrop carries a Sky, a content source carries none, so their keys differ.
       val block: ShaderUniforms.() -> Unit = { }
-      val pipeline: MirageScope.() -> Unit = { filter(MirageShaders.OilSlick, block) }
+      val pipeline: MirageScope.() -> Unit = { filter(ThinFilmLooks.Saturated, block) }
       val contentSource = mirageElement(sky = null, MirageClock.Auto, enabled = true, pipeline)
       val backdrop = mirageElement(Sky(), MirageClock.Auto, enabled = true, pipeline)
 
