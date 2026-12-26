@@ -324,7 +324,10 @@ private fun emit(node: Expression, uniformNames: List<String>): String = when (n
       uniformNames,
     )} ? ${emit(node.ifTrue, uniformNames)} : ${emit(node.ifFalse, uniformNames)})"
 
-  is Unary -> "${node.operator}${emit(node.operand, uniformNames)}"
+  // `-` directly before another `-` would read as the `--` decrement operator.
+  is Unary -> emit(node.operand, uniformNames).let { operand ->
+    if (operand.startsWith("-")) "${node.operator}($operand)" else "${node.operator}$operand"
+  }
 
   is Comparison -> "(${emit(
     node.left,
