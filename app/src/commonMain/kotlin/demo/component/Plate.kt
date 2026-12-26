@@ -69,19 +69,24 @@ fun DepthPlateImage(art: WorldArt, tilt: () -> Offset, modifier: Modifier = Modi
  * touches factor² fewer pixels; divide its radius by the same factor.
  */
 @Composable
-fun Downsampled(factor: () -> Int, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+fun Downsampled(
+  factor: () -> Float,
+  modifier: Modifier = Modifier,
+  content: @Composable () -> Unit,
+) {
   Layout(content, modifier.fillMaxSize()) { measurables, constraints ->
     val scale = factor()
     val small = Constraints.fixed(
-      ceil(constraints.maxWidth / scale.toFloat()).toInt(),
-      ceil(constraints.maxHeight / scale.toFloat()).toInt(),
+      ceil(constraints.maxWidth / scale).toInt(),
+      ceil(constraints.maxHeight / scale).toInt(),
     )
     val placeables = measurables.map { it.measure(small) }
     layout(constraints.maxWidth, constraints.maxHeight) {
       for (placeable in placeables) {
         placeable.placeWithLayer(0, 0) {
-          scaleX = scale.toFloat()
-          scaleY = scale.toFloat()
+          // Not `scale`: the small size is rounded, and the content would jump when the factor changes.
+          scaleX = constraints.maxWidth / placeable.width.toFloat()
+          scaleY = constraints.maxHeight / placeable.height.toFloat()
           transformOrigin = TransformOrigin(0f, 0f)
         }
       }
@@ -93,7 +98,7 @@ fun Downsampled(factor: () -> Int, modifier: Modifier = Modifier, content: @Comp
 @Composable
 fun GlowingParticles(particles: Particles, bloomRadius: Int = 18) {
   Box(Modifier.fillMaxSize().graphicsLayer { blendMode = BlendMode.Plus }) {
-    Downsampled({ BLOOM_FACTOR }) {
+    Downsampled({ BLOOM_FACTOR.toFloat() }) {
       Canvas(Modifier.cloudy(radius = bloomRadius / BLOOM_FACTOR)) {
         scale(1f / BLOOM_FACTOR, Offset.Zero) { particles.draw(this, glow = 4f, opacity = 0.55f) }
       }

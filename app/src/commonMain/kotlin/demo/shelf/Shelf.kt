@@ -80,6 +80,7 @@ import demo.component.Plate
 import demo.shader.SnowGlobe
 import demo.stage.FrameLoop
 import demo.stage.Stage
+import demo.stage.aimsCamera
 import demo.stage.paintsShaders
 import demo.theme.LocalLettering
 import demo.theme.Palette
@@ -132,7 +133,7 @@ fun Shelf(
   }
 
   BoxWithConstraints(
-    Modifier.fillMaxSize().pointerInput(Unit) {
+    Modifier.fillMaxSize().aimsCamera(stage).pointerInput(Unit) {
       awaitEachGesture {
         val down = awaitFirstDown(requireUnconsumed = false)
         if (!interactive) return@awaitEachGesture
@@ -250,7 +251,7 @@ private fun Backdrop(artwork: Artwork, position: () -> Float, opening: () -> Flo
   for ((index, world) in World.entries.withIndex()) {
     if (abs(index - position()) >= 1f) continue
     Downsampled(
-      { 7 },
+      { 7f },
       Modifier.graphicsLayer {
         alpha = 1f - abs(index - position()).coerceAtMost(1f)
         scaleX = 1.25f

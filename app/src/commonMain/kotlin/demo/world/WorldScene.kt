@@ -38,6 +38,7 @@ import com.skydoves.cloudy.sky
 import demo.component.GlassChrome
 import demo.component.Recipe
 import demo.stage.Stage
+import demo.stage.aimsCamera
 import demo.stage.pause
 import demo.theme.LocalLettering
 
@@ -50,7 +51,8 @@ fun WorldScene(world: World, artwork: Artwork, stage: Stage, onBack: () -> Unit)
   val art = artwork.worlds.getValue(world)
 
   Box(Modifier.fillMaxSize()) {
-    Box(Modifier.fillMaxSize().sky(sky)) {
+    // Only the scene steers the camera. Under a finger on a slider it would sway with the dial.
+    Box(Modifier.fillMaxSize().sky(sky).aimsCamera(stage)) {
       val publish: (Recipe) -> Unit = { recipe.value = it }
       when (world) {
         World.Castle -> CastleWorld(art, stage, publish)

@@ -21,7 +21,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Canvas
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.unit.IntSize
 import com.skydoves.cloudydemo.resources.Res
 import org.jetbrains.compose.resources.decodeToImageBitmap
 import kotlin.math.max
@@ -34,7 +38,8 @@ class WorldArt(val plate: ImageBitmap, val geometry: ImageBitmap)
 class Artwork(
   val worlds: Map<World, WorldArt>,
   val globeBase: ImageBitmap,
-  val lantern: ImageBitmap,
+  /** The same picture at halving sizes, largest first. */
+  val lantern: List<ImageBitmap>,
   val frost: ImageBitmap,
 )
 
@@ -47,7 +52,7 @@ fun rememberArtwork(): Artwork? {
         WorldArt(load("${world.asset}.webp"), load("${world.asset}_geometry.webp"))
       },
       globeBase = load("globe_base.webp"),
-      lantern = load("lantern.webp"),
+      lantern = load("lantern.webp").halvings(),
       frost = load("frost.webp"),
     )
   }
@@ -59,6 +64,20 @@ fun rememberArtwork(): Artwork? {
 private suspend fun load(name: String): ImageBitmap =
   Res.readBytes("files/art/$name").decodeToImageBitmap()
 
+/** Smaller copies to draw from: shrinking a picture more than twofold in one go makes it flicker. */
+private fun ImageBitmap.halvings(): List<ImageBitmap> =
+  generateSequence(this) { it.halved() }.takeWhile { it.height >= SMALLEST_COPY }.toList()
+
+private fun ImageBitmap.halved(): ImageBitmap {
+  val half = ImageBitmap(width / 2, height / 2)
+  Canvas(half).drawImageRect(
+    image = this,
+    dstSize = IntSize(half.width, half.height),
+    paint = Paint().apply { filterQuality = FilterQuality.Low },
+  )
+  return half
+}
+
 /** Converts a normalized plate position to screen pixels for a cropped, centered 2:3 plate. */
 fun platePoint(point: Offset, size: Size): Offset {
   val scale = plateScale(size)
@@ -69,3 +88,4 @@ fun platePoint(point: Offset, size: Size): Offset {
 fun plateScale(size: Size): Float = max(size.width / 2f, size.height / 3f)
 
 private const val OVERSCAN = 0.93f
+private const val SMALLEST_COPY = 16

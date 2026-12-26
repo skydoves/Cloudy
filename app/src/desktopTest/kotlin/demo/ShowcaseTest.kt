@@ -105,6 +105,43 @@ class ShowcaseTest {
   }
 
   @Test
+  fun openingTheApertureBlursGraduallyWithoutFlashing() = play(World.Lanterns) {
+    tap(Offset(496f, 38f))
+    advance(6f)
+    press(Offset(69f, 1002f))
+    // The clock stands still, so only the dial can change the picture.
+    val sweep = (0..40 step 2).map { percent ->
+      drawWhileHolding(Offset(69f + 402f * percent / 100f, 1002f)).samples(8..48)
+    }
+    release()
+    val light = sweep.map { it.average() }
+    assertTrue(light.max() - light.min() < 0.002, "The brightness changed: $light")
+    val detail = sweep.map { it.toList().zipWithNext { a, b -> abs(a - b) }.average() }
+    assertTrue(detail.zipWithNext().all { (a, b) -> b <= a * 1.01 }, "Not gradual: $detail")
+    assertTrue(detail.last() < detail.first() * 0.97, "The aperture had no effect: $detail")
+  }
+
+  @Test
+  fun touchingTheRecipeCardLeavesTheSceneAlone() {
+    fun run(touch: Boolean): FloatArray {
+      var picture = FloatArray(0)
+      play(World.Lanterns) {
+        tap(Offset(496f, 38f))
+        advance(1.2f)
+        if (touch) press(Offset(60f, 700f)) else drawWhileHolding(null)
+        advance(1f)
+        picture = capture("card_touch_$touch").samples()
+        if (touch) release()
+      }
+      return picture
+    }
+    val untouched = run(touch = false)
+    val touched = run(touch = true)
+    val difference = touched.indices.maxOf { abs(touched[it] - untouched[it]) }
+    assertTrue(difference < 0.004f, "The scene moved by $difference")
+  }
+
+  @Test
   fun aVeryShortWindowStillDraws() {
     val scene = ImageComposeScene(800, 200, Density(1f)) { CloudyDemoApp() }
     try {
@@ -189,6 +226,25 @@ class ShowcaseTest {
       frame().close()
       send(PointerEventType.Release, at)
       frame().close()
+    }
+
+    private var held = Offset.Zero
+
+    fun press(at: Offset) {
+      held = at
+      send(PointerEventType.Press, at)
+    }
+
+    fun release() = send(PointerEventType.Release, held)
+
+    /** Moves the held finger and draws until the new state settles, without advancing the clock. */
+    fun drawWhileHolding(at: Offset?): Image {
+      if (at != null) {
+        held = at
+        send(PointerEventType.Move, at)
+      }
+      repeat(3) { scene.render(nanos).close() }
+      return scene.render(nanos)
     }
 
     fun drag(from: Offset, to: Offset, steps: Int) {

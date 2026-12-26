@@ -35,7 +35,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.ui.graphics.graphicsLayer
 import demo.shelf.Shelf
-import demo.stage.aimsCamera
 import demo.stage.rememberStage
 import demo.theme.LocalLettering
 import demo.theme.Palette
@@ -79,7 +78,7 @@ fun CloudyDemoApp(
         }
       }
 
-      Box(Modifier.fillMaxSize().aimsCamera(stage)) {
+      Box(Modifier.fillMaxSize()) {
         if (reveal.value < 1f) {
           Shelf(
             artwork = artwork,

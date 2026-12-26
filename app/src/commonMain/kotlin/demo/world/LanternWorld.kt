@@ -34,16 +34,18 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import com.skydoves.cloudy.cloudy
 import demo.component.DepthPlateImage
@@ -55,7 +57,7 @@ import demo.stage.Stage
 import demo.stage.chance
 import kotlin.math.abs
 import kotlin.math.exp
-import kotlin.math.roundToInt
+import kotlin.math.floor
 import kotlin.math.sin
 
 /** One sheet of glass in the multiplane camera. Larger [depth] is closer to the lens. */
@@ -144,14 +146,14 @@ private class LanternSky {
     frame++
   }
 
-  fun draw(scope: DrawScope, plane: Plane, sprite: ImageBitmap, tilt: Offset) = with(scope) {
+  fun draw(scope: DrawScope, plane: Plane, sprites: List<ImageBitmap>, tilt: Offset) = with(scope) {
     val size = this@LanternSky.size
     frame
     val waterline = platePoint(Offset(0.5f, 0.652f), size).y
     val slide = Offset(-tilt.x, -tilt.y * 0.5f) * plateScale(size) * 0.11f * plane.depth
     for (lantern in planes.getValue(plane)) {
       val tall = plane.height * plateScale(size) * lantern.scale
-      val wide = tall * sprite.width / sprite.height
+      val sprite = sprites.last { it.height >= tall || it === sprites.first() }
       val center = lantern.position + slide
       val flicker = lantern.glow * (0.90f + 0.10f * sin(clock * 7f + lantern.phase * 9f))
       if (center.y < waterline && plane != Plane.Lens) {
@@ -168,16 +170,19 @@ private class LanternSky {
           (lantern.push.x / size.width * 14f).coerceIn(-22f, 22f),
         center,
       ) {
-        drawImage(
-          sprite,
-          dstOffset = IntOffset(
-            (center.x - wide / 2).roundToInt(),
-            (center.y - tall / 2).roundToInt(),
-          ),
-          dstSize = IntSize(wide.roundToInt().coerceAtLeast(1), tall.roundToInt().coerceAtLeast(1)),
-          alpha = lantern.glow.coerceIn(0f, 1f),
-          filterQuality = FilterQuality.Medium,
-        )
+        // Rounding to whole pixels would make slow lanterns stutter against their halos.
+        withTransform({
+          translate(center.x, center.y)
+          scale(tall / sprite.height, tall / sprite.height, Offset.Zero)
+          translate(-sprite.width / 2f, -sprite.height / 2f)
+        }) {
+          drawImage(
+            sprite,
+            dstSize = IntSize(sprite.width, sprite.height),
+            alpha = lantern.glow.coerceIn(0f, 1f),
+            filterQuality = FilterQuality.Medium,
+          )
+        }
       }
     }
   }
@@ -202,7 +207,12 @@ private class LanternSky {
 }
 
 @Composable
-fun LanternWorld(art: WorldArt, sprite: ImageBitmap, stage: Stage, publish: (Recipe) -> Unit) {
+fun LanternWorld(
+  art: WorldArt,
+  sprites: List<ImageBitmap>,
+  stage: Stage,
+  publish: (Recipe) -> Unit,
+) {
   val lanterns = remember { LanternSky() }
   var focus by remember { mutableFloatStateOf(0.10f) }
   var aperture by remember { mutableFloatStateOf(0.55f) }
@@ -250,32 +260,85 @@ fun LanternWorld(art: WorldArt, sprite: ImageBitmap, stage: Stage, publish: (Rec
         }
       },
   ) {
-    FocusPlane(0f, { focus }, { aperture }) { blur, _ ->
+    FocusPlane(0f, { focus }, { aperture }, opaque = true) { blur ->
       DepthPlateImage(art, { stage.tilt }, blur)
     }
     for (plane in Plane.entries) {
-      FocusPlane(plane.depth, { focus }, { aperture }) { blur, factor ->
-        Canvas(blur) {
-          scale(1f / factor(), Offset.Zero) { lanterns.draw(this, plane, sprite, stage.tilt) }
+      FocusPlane(plane.depth, { focus }, { aperture }) { blur ->
+        Canvas(blur.fillMaxSize()) {
+          val shrink = Offset(size.width / lanterns.size.width, size.height / lanterns.size.height)
+          scale(shrink.x, shrink.y, Offset.Zero) { lanterns.draw(this, plane, sprites, stage.tilt) }
         }
       }
     }
   }
 }
 
-/** One sheet of glass. Defocused sheets render small, since the blur hides the difference. */
+/**
+ * One sheet of glass. Defocused sheets render small, since the blur hides the difference.
+ *
+ * A blurred sheet composes in a layer of its own, but `cloudy` draws a radius of 0 without one. The
+ * additive halos would then light the sheets below and flash as the sheet comes into focus, so a
+ * sheet that is not [opaque] gets the layer back here.
+ */
 @Composable
 private fun FocusPlane(
   depth: Float,
   focus: () -> Float,
   aperture: () -> Float,
-  content: @Composable (blur: Modifier, factor: () -> Int) -> Unit,
+  opaque: Boolean = false,
+  content: @Composable (blur: Modifier) -> Unit,
 ) {
-  val radius by remember(depth) {
-    derivedStateOf { (abs(depth - focus()) * aperture() * MAX_DEFOCUS).roundToInt() }
+  val defocus by remember(depth) {
+    derivedStateOf { defocus(abs(depth - focus()) * aperture() * MAX_DEFOCUS) }
   }
-  val factor = { if (radius >= 12) 3 else 1 }
-  Downsampled(factor) { content(Modifier.cloudy(radius = radius / factor()), factor) }
+  Downsampled({ defocus.factor }) {
+    val share = defocus.share
+    val blurred = defocus.radius > 0 && share == 0f
+    Box(if (opaque || blurred) Modifier else Modifier.offscreen()) {
+      content(
+        (if (opaque || share == 0f) Modifier else Modifier.offscreen(1f - share, BlendMode.Plus))
+          .cloudy(radius = defocus.radius),
+      )
+      if (share > 0f) {
+        // Over an opaque sheet, SrcOver mixes exactly. Elsewhere only weights that add up do.
+        content(
+          Modifier.offscreen(share, if (opaque) BlendMode.SrcOver else BlendMode.Plus)
+            .cloudy(radius = defocus.radius + 1),
+        )
+      }
+    }
+  }
 }
 
+private fun Modifier.offscreen(weight: Float = 1f, blend: BlendMode = BlendMode.SrcOver) =
+  graphicsLayer {
+    alpha = weight
+    blendMode = blend
+    compositingStrategy = CompositingStrategy.Offscreen
+  }
+
+/** Render at 1/[factor] of the size, blurred by [radius] mixed with [share] of the next radius. */
+private data class Defocus(val factor: Float, val radius: Int, val share: Float)
+
+/**
+ * Splits a full-size [radius] so that sigma follows it without steps. Mixing costs a second blur, so
+ * only nearly sharp sheets do it. The others keep a whole radius and scale the sheet instead.
+ */
+private fun defocus(radius: Float): Defocus {
+  if (radius < SCALED_RADIUS) {
+    val whole = floor(radius).toInt()
+    return Defocus(1f, whole, radius - whole)
+  }
+  val sigma = sigma(radius)
+  var small = SCALED_RADIUS
+  while (sigma / sigma(small.toFloat()) > MAX_SHRINK) small++
+  return Defocus(sigma / sigma(small.toFloat()), small, 0f)
+}
+
+/** The blur that `cloudy` makes of a [radius]. */
+private fun sigma(radius: Float) = 0.57735f * radius + 0.5f
+
 private const val MAX_DEFOCUS = 54f
+private const val MAX_SHRINK = 3f
+private const val SCALED_RADIUS = 4
