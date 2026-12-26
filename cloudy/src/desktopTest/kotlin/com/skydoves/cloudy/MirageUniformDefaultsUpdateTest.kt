@@ -54,16 +54,16 @@ internal class MirageUniformDefaultsUpdateTest :
   FunSpec({
 
     test("switching presets under one retained uniforms block redraws with the new preset") {
-      val block: ChromaticUniforms.() -> Unit = { chromaticIntensity(0.9f) }
-      assertSwapMatchesFresh(MirageShaders.OilSlick, MirageShaders.Pearl) { filter(it, block) }
+      val block: ThinFilmLookUniforms.() -> Unit = { thinFilmIntensity(0.9f) }
+      assertSwapMatchesFresh(ThinFilmLooks.Saturated, ThinFilmLooks.Pale) { filter(it, block) }
     }
 
     test("writing a preset that shares a kernel to a state holder redraws with it") {
-      var look by mutableStateOf(MirageShaders.OilSlick)
-      val swapped = renderAcross({ look = MirageShaders.Pearl }, { look }) { filter(it) }
-      val pearl = scene({ MirageShaders.Pearl }) { filter(it) }.use { pixels(it.render(0L)) }
+      var look by mutableStateOf(ThinFilmLooks.Saturated)
+      val swapped = renderAcross({ look = ThinFilmLooks.Pale }, { look }) { filter(it) }
+      val pale = scene({ ThinFilmLooks.Pale }) { filter(it) }.use { pixels(it.render(0L)) }
 
-      swapped.contentEquals(pearl) shouldBe true
+      swapped.contentEquals(pale) shouldBe true
     }
 
     test("switching an overlay to a new default redraws with that default") {

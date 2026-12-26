@@ -19,6 +19,7 @@ package com.skydoves.cloudy.edsl
 
 import com.skydoves.cloudy.ExperimentalMirage
 import com.skydoves.cloudy.MirageShaders
+import com.skydoves.cloudy.ThinFilmLooks
 import com.skydoves.cloudy.internal.Dialect
 import com.skydoves.cloudy.internal.MirageProgramCache
 import io.kotest.core.spec.style.FunSpec
@@ -31,56 +32,43 @@ import org.jetbrains.skia.Shader
 
 private const val RASTER = 64
 
-/**
- * Raster-parity gate for [MirageShaders.Chromatic] — the last of the four bundled kernels ported
- * through the eDSL, and the only one with a `float4`-typed uniform read via `.xyz` swizzle
- * ([Float4], `chromaticKRGB`). One kernel program backs every named look (`OilSlick`, `SoapBubble`,
- * `MetallicFoil`, `Pearl`) purely through uniform defaults; this test binds one look's values (the
- * `Chromatic` defaults) since the source is identical regardless of which look's defaults a draw uses.
- */
-internal class MirageEdslChromaticTest :
+/** Compares [MirageShaders.ThinFilm] to the kernel it was ported from, at the default look. */
+internal class MirageEdslThinFilmTest :
   FunSpec({
 
-    test("MirageShaders.Chromatic compiles and rasterizes through the real skiko RuntimeEffect") {
+    test("MirageShaders.ThinFilm compiles and rasterizes through the real skiko RuntimeEffect") {
       meanAbsDiff(
-        rasterize(buildEdslChromaticShader(), RASTER),
-        rasterize(handRolledChromaticShader(), RASTER),
+        rasterize(buildEdslThinFilmShader(), RASTER),
+        rasterize(handRolledThinFilmShader(), RASTER),
       ) shouldBe 0.0
     }
 
-    test("OilSlick, SoapBubble, MetallicFoil, and Pearl share one compiled kernel program") {
-      val oil = MirageProgramCache.obtain(MirageShaders.OilSlick, Dialect.Sksl).shouldNotBeNull()
-      val soap = MirageProgramCache.obtain(MirageShaders.SoapBubble, Dialect.Sksl).shouldNotBeNull()
-      val foil = MirageProgramCache.obtain(
-        MirageShaders.MetallicFoil,
-        Dialect.Sksl,
-      ).shouldNotBeNull()
-      val pearl = MirageProgramCache.obtain(MirageShaders.Pearl, Dialect.Sksl).shouldNotBeNull()
+    test("shaders that differ only in their defaults share one kernel program") {
+      val sources = listOf(MirageShaders.ThinFilm, ThinFilmLooks.Saturated, ThinFilmLooks.Pale)
+        .map { MirageProgramCache.obtain(it, Dialect.Sksl).shouldNotBeNull().compiled.source }
 
-      oil.compiled.source shouldBe soap.compiled.source
-      oil.compiled.source shouldBe foil.compiled.source
-      oil.compiled.source shouldBe pearl.compiled.source
+      sources.distinct().size shouldBe 1
     }
 
     test("the eDSL-traced thin-film tint actually changes the content, not a no-op") {
-      val chromatic = rasterize(buildEdslChromaticShader(), RASTER)
+      val thinFilm = rasterize(buildEdslThinFilmShader(), RASTER)
       val baseline = rasterize(contentShader(), RASTER)
-      meanAbsDiff(chromatic, baseline).shouldBeGreaterThan(1.0)
+      meanAbsDiff(thinFilm, baseline).shouldBeGreaterThan(1.0)
     }
   })
 
-private fun buildEdslChromaticShader(): Shader {
-  val cached = MirageProgramCache.obtain(MirageShaders.Chromatic, Dialect.Sksl).shouldNotBeNull()
-  return bindChromaticUniforms(
+private fun buildEdslThinFilmShader(): Shader {
+  val cached = MirageProgramCache.obtain(MirageShaders.ThinFilm, Dialect.Sksl).shouldNotBeNull()
+  return bindThinFilmUniforms(
     RuntimeShaderBuilder(RuntimeEffect.makeForShader(cached.compiled.source)),
   )
 }
 
 /**
- * The pre-eDSL kernel text (what `CHROMATIC_KERNEL_SKSL` used to read before this port), kept here
+ * The pre-eDSL kernel text (what `THIN_FILM_KERNEL_SKSL` used to read before this port), kept here
  * only as the golden reference for the raster-parity test above — not reachable from production code.
  */
-private fun handRolledChromaticShader(): Shader {
+private fun handRolledThinFilmShader(): Shader {
   val source = """
     const float SMOOTH_EDGE_PX = 1.5;
     const float CHROMA_OPD_BASE  = 0.10;
@@ -88,7 +76,7 @@ private fun handRolledChromaticShader(): Shader {
     const float CHROMA_RIM_POW   = 3.0;
     const float CHROMA_SE_POW    = 4.0;
 
-    float boxRoundedSDF(float2 p, float2 halfDim, float r) {
+    float sdRoundedBox(float2 p, float2 halfDim, float r) {
         float2 d = abs(p) - halfDim + float2(r);
         float exterior = length(max(d, 0.0));
         float interior = min(max(d.x, d.y), 0.0);
@@ -98,15 +86,15 @@ private fun handRolledChromaticShader(): Shader {
     uniform float2 lensCenter;
     uniform float2 lensSize;
     uniform float cornerRadius;
-    uniform float2 iLight;
-    uniform float chromaticIntensity;
-    uniform float chromaticGain;
-    uniform float4 chromaticKRGB;
-    uniform float chromaticFloor;
-    uniform float chromaticWashout;
-    uniform float chromaticModulate;
-    uniform float chromaticRimBoost;
-    uniform float chromaticPoolFrac;
+    uniform float2 lightDir;
+    uniform float thinFilmIntensity;
+    uniform float thinFilmGain;
+    uniform float4 thinFilmKRGB;
+    uniform float thinFilmFloor;
+    uniform float thinFilmWashout;
+    uniform float thinFilmModulate;
+    uniform float thinFilmRimBoost;
+    uniform float thinFilmPoolFrac;
     uniform shader content;
 
     half4 main(float2 xy) {
@@ -114,7 +102,7 @@ private fun handRolledChromaticShader(): Shader {
         float r = min(cornerRadius, min(halfDim.x, halfDim.y));
 
         float2 p = xy - lensCenter;
-        float sdf = boxRoundedSDF(p, halfDim, r);
+        float sdf = sdRoundedBox(p, halfDim, r);
 
         if (sdf > SMOOTH_EDGE_PX) {
             return content.eval(xy);
@@ -123,7 +111,7 @@ private fun handRolledChromaticShader(): Shader {
         half4 pixel = content.eval(xy);
 
         float minHalf = min(halfDim.x, halfDim.y);
-        float2 cLightVec = normalize(iLight);
+        float2 cLightVec = normalize(lightDir);
         float2 q  = abs(p) / max(halfDim, float2(1.0));
         float2 s2 = float2(p.x >= 0.0 ? 1.0 : -1.0, p.y >= 0.0 ? 1.0 : -1.0);
         float f  = pow(pow(q.x, CHROMA_SE_POW) + pow(q.y, CHROMA_SE_POW), 1.0 / CHROMA_SE_POW);
@@ -141,19 +129,19 @@ private fun handRolledChromaticShader(): Shader {
         float thick    = 1.0 - n_cos;
         float ringTerm = thick / max(1.0 - 0.6 * cosT, 1.0e-2);
         float opdDrive = mix(cosT, ringTerm, CHROMA_THICK_MIX);
-        float opd      = opdDrive * chromaticGain + CHROMA_OPD_BASE;
-        float3 interf  = 0.5 + 0.5 * cos(6.28318530718 * opd * chromaticKRGB.xyz);
-        float3 metalRGB = chromaticFloor + (1.0 - chromaticFloor) * interf;
-        float  sat      = exp(-opd * chromaticWashout);
+        float opd      = opdDrive * thinFilmGain + CHROMA_OPD_BASE;
+        float3 interf  = 0.5 + 0.5 * cos(6.28318530718 * opd * thinFilmKRGB.xyz);
+        float3 metalRGB = thinFilmFloor + (1.0 - thinFilmFloor) * interf;
+        float  sat      = exp(-opd * thinFilmWashout);
         float3 thinFilm = mix(float3(1.0), metalRGB, clamp(sat, 0.0, 1.0));
-        float  rimBoost = chromaticRimBoost * pow(clamp(thick, 0.0, 1.0), CHROMA_RIM_POW);
+        float  rimBoost = thinFilmRimBoost * pow(clamp(thick, 0.0, 1.0), CHROMA_RIM_POW);
         float3 chromaRGB = mix(thinFilm, float3(1.0), clamp(rimBoost, 0.0, 1.0));
 
         float2 cFocal  = cLightVec * (minHalf * 0.55);
-        float  cPoolR  = max(minHalf * chromaticPoolFrac, 1.0);
+        float  cPoolR  = max(minHalf * thinFilmPoolFrac, 1.0);
         float  cPool   = 1.0 - smoothstep(0.0, cPoolR, length(p - cFocal));
         float  poolNorm = clamp(cPool * cPool, 0.0, 1.0);
-        float  chroma  = chromaticIntensity * mix(1.0, poolNorm, clamp(chromaticModulate, 0.0, 1.0));
+        float  chroma  = thinFilmIntensity * mix(1.0, poolNorm, clamp(thinFilmModulate, 0.0, 1.0));
 
         half  cChroma    = half(clamp(chroma, 0.0, 1.0));
         half3 cChromaRGB = half3(chromaRGB) * cChroma;
@@ -167,23 +155,23 @@ private fun handRolledChromaticShader(): Shader {
         return mix(bg, pixel, alpha);
     }
   """.trimIndent()
-  return bindChromaticUniforms(RuntimeShaderBuilder(RuntimeEffect.makeForShader(source)))
+  return bindThinFilmUniforms(RuntimeShaderBuilder(RuntimeEffect.makeForShader(source)))
 }
 
-/** The default Chromatic look both shaders under test are compared at (lens covers the raster). */
-private fun bindChromaticUniforms(builder: RuntimeShaderBuilder): Shader {
+/** The default ThinFilm look both shaders under test are compared at (lens covers the raster). */
+private fun bindThinFilmUniforms(builder: RuntimeShaderBuilder): Shader {
   builder.uniform("lensCenter", RASTER / 2f, RASTER / 2f)
   builder.uniform("lensSize", RASTER.toFloat(), RASTER.toFloat())
   builder.uniform("cornerRadius", 8f)
-  builder.uniform("iLight", -1f, -1f)
-  builder.uniform("chromaticIntensity", 0.6f)
-  builder.uniform("chromaticGain", 3.0f)
-  builder.uniform("chromaticKRGB", 1f, 1.18f, 1.42f, 0f)
-  builder.uniform("chromaticFloor", 0.12f)
-  builder.uniform("chromaticWashout", 0.16f)
-  builder.uniform("chromaticModulate", 1f)
-  builder.uniform("chromaticRimBoost", 0f)
-  builder.uniform("chromaticPoolFrac", 0.7f)
+  builder.uniform("lightDir", -1f, -1f)
+  builder.uniform("thinFilmIntensity", 0.6f)
+  builder.uniform("thinFilmGain", 3.0f)
+  builder.uniform("thinFilmKRGB", 1f, 1.18f, 1.42f, 0f)
+  builder.uniform("thinFilmFloor", 0.12f)
+  builder.uniform("thinFilmWashout", 0.16f)
+  builder.uniform("thinFilmModulate", 1f)
+  builder.uniform("thinFilmRimBoost", 0f)
+  builder.uniform("thinFilmPoolFrac", 0.7f)
   builder.child("content", contentShader())
   return builder.makeShader()
 }

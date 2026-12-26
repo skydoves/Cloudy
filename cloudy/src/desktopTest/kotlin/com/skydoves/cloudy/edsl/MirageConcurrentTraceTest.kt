@@ -17,8 +17,8 @@
 
 package com.skydoves.cloudy.edsl
 
-import com.skydoves.cloudy.CompositeShader
 import com.skydoves.cloudy.ExperimentalMirage
+import com.skydoves.cloudy.ImageFilterShader
 import com.skydoves.cloudy.MirageShader
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
@@ -31,12 +31,12 @@ import java.util.concurrent.TimeUnit
 internal class MirageConcurrentTraceTest :
   FunSpec({
 
-    fun shifted(steps: Int, whileTracing: () -> Unit = {}): CompositeShader<EmptyUniforms> =
-      MirageShader.composite("shifted", ::EmptyUniforms) { xy ->
+    fun shifted(steps: Int, whileTracing: () -> Unit = {}): ImageFilterShader<EmptyUniforms> =
+      MirageShader.imageFilter("shifted", ::EmptyUniforms) { content, xy ->
         var p by local(xy)
         whileTracing()
         repeat(steps) { p = p + float2(1f, 0f) }
-        sampleContent(p)
+        content.eval(p)
       }
 
     fun <T> onAnotherThread(block: () -> T): T {
@@ -49,7 +49,7 @@ internal class MirageConcurrentTraceTest :
     }
 
     test("a shader built on another thread during a trace leaves both sources intact") {
-      lateinit var inner: CompositeShader<EmptyUniforms>
+      lateinit var inner: ImageFilterShader<EmptyUniforms>
       val outer = shifted(steps = 2) { inner = onAnotherThread { shifted(steps = 5) } }
 
       outer.agsl shouldBe shifted(steps = 2).agsl
@@ -68,7 +68,7 @@ internal class MirageConcurrentTraceTest :
     }
 
     test("a shader built inside another's body fails with NESTED_TRACE, and the next one works") {
-      val ex = shouldThrow<MirageDiagnosticException> { shifted(1) { shifted(1) } }
+      val ex = shouldThrow<MirageShaderException> { shifted(1) { shifted(1) } }
       ex.code shouldBe MirageDiagnosticCode.NESTED_TRACE
       shifted(1).agsl shouldBe shifted(1).agsl
     }
@@ -77,7 +77,7 @@ internal class MirageConcurrentTraceTest :
       lateinit var code: MirageDiagnosticCode
       shifted(1) {
         code = onAnotherThread {
-          shouldThrow<MirageDiagnosticException> { local(float1(0f)) }.code
+          shouldThrow<MirageShaderException> { local(float1(0f)) }.code
         }
       }
       code shouldBe MirageDiagnosticCode.INTRINSIC_OUTSIDE_BODY

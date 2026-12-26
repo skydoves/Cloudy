@@ -58,7 +58,7 @@ internal class MirageProgramResolutionTest :
       }
       val filterKernel = "half4 kernel(float2 p, half4 src) { return src * half(amount); }"
       val overlayKernel = "half4 main(float2 xy) { return half4(half(amount)); }"
-      val filter = MirageShader.colorize("counted-filter", factory, filterKernel, filterKernel)
+      val filter = MirageShader.colorFilter("counted-filter", factory, filterKernel, filterKernel)
       val overlay = MirageShader.generate("counted-overlay", factory, overlayKernel, overlayKernel)
 
       ImageComposeScene(32, 32, Density(1f)) {
@@ -90,7 +90,7 @@ internal class MirageProgramResolutionTest :
       val kernel = "half4 kernel(float2 p, half4 src) { return src * half(amount); }"
       val generator = "half4 main(float2 xy) { return half4(half(amount)); }"
       val stages = MiragePipelineBuilder().apply {
-        filter(MirageShader.colorize("once-filter", ::CountedUniforms, kernel, kernel))
+        filter(MirageShader.colorFilter("once-filter", ::CountedUniforms, kernel, kernel))
         overlay(MirageShader.generate("once-overlay", ::CountedUniforms, generator, generator))
       }.stages
 

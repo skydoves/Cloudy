@@ -18,15 +18,14 @@
 package com.skydoves.cloudy
 
 import androidx.compose.ui.graphics.Color
-import com.skydoves.cloudy.edsl.MirageDiagnosticException
-import com.skydoves.cloudy.internal.CHROMATIC_KERNEL_AGSL
+import com.skydoves.cloudy.edsl.MirageShaderException
 import com.skydoves.cloudy.internal.DUOTONE_KERNEL_AGSL
 import com.skydoves.cloudy.internal.DUOTONE_KERNEL_SKSL
 import com.skydoves.cloudy.internal.Dialect
 import com.skydoves.cloudy.internal.FOIL_KERNEL_AGSL
 import com.skydoves.cloudy.internal.MirageCompiler
-import com.skydoves.cloudy.internal.SPECULAR_KERNEL_AGSL
 import com.skydoves.cloudy.internal.ShaderCategory
+import com.skydoves.cloudy.internal.THIN_FILM_KERNEL_AGSL
 import io.kotest.assertions.throwables.shouldNotThrowAny
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
@@ -34,7 +33,7 @@ import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldNotContain
 
-/** Uniforms for the Duotone demo Colorize shader: two colors plus a blend amount. */
+/** Uniforms for the Duotone demo color filter shader: two colors plus a blend amount. */
 private class CompilerDuotoneUniforms : ShaderUniforms() {
   val shadow by uniformColor(Color(0xFF1B1B3A))
   val highlight by uniformColor(Color(0xFFFFC371))
@@ -55,9 +54,9 @@ private class EmptyUniforms : ShaderUniforms()
 internal class MirageCompilerTest :
   FunSpec({
 
-    context("Colorize codegen") {
+    context("color filter codegen") {
       test("wraps the kernel in a content-sampling main") {
-        val shader = MirageShader.colorize(
+        val shader = MirageShader.colorFilter(
           name = "duotone",
           uniformsFactory = ::CompilerDuotoneUniforms,
           agsl = DUOTONE_KERNEL_AGSL,
@@ -72,11 +71,11 @@ internal class MirageCompilerTest :
         )
         program.source.shouldContain("uniform shader content;")
         program.usesContent.shouldBe(true)
-        program.category.shouldBe(ShaderCategory.Colorize)
+        program.category.shouldBe(ShaderCategory.ColorFilter)
       }
 
       test("emits one declaration per schema entry in declaration order") {
-        val shader = MirageShader.colorize(
+        val shader = MirageShader.colorFilter(
           name = "duotone",
           uniformsFactory = ::CompilerDuotoneUniforms,
           agsl = DUOTONE_KERNEL_AGSL,
@@ -94,26 +93,26 @@ internal class MirageCompilerTest :
       }
 
       test("does not prepend the lens preamble (point-wise kernels need no helpers)") {
-        val shader = MirageShader.colorize(
+        val shader = MirageShader.colorFilter(
           name = "duotone",
           uniformsFactory = ::CompilerDuotoneUniforms,
           agsl = DUOTONE_KERNEL_AGSL,
           sksl = DUOTONE_KERNEL_SKSL,
         )
 
-        MirageCompiler.compile(shader, Dialect.Agsl).source.shouldNotContain("float boxRoundedSDF(")
+        MirageCompiler.compile(shader, Dialect.Agsl).source.shouldNotContain("float sdRoundedBox(")
       }
     }
 
-    context("Composite codegen") {
+    context("image filter codegen") {
       test("prepends the lens preamble and splices the author's main without a wrapper") {
         val kernel = """
           half4 main(float2 xy) {
-              float sdf = boxRoundedSDF(xy - lensCenter, lensSize * 0.5, cornerRadius);
+              float sdf = sdRoundedBox(xy - lensCenter, lensSize * 0.5, cornerRadius);
               return content.eval(xy);
           }
         """.trimIndent()
-        val shader = MirageShader.composite(
+        val shader = MirageShader.imageFilter(
           name = "c",
           uniformsFactory = ::EmptyUniforms,
           agsl = kernel,
@@ -122,12 +121,12 @@ internal class MirageCompilerTest :
 
         val program = MirageCompiler.compile(shader, Dialect.Agsl)
 
-        program.source.shouldContain("float boxRoundedSDF(")
+        program.source.shouldContain("float sdRoundedBox(")
         program.source.shouldContain("uniform shader content;")
-        // No Colorize wrapper is appended: the author owns the single main.
+        // No color filter wrapper is appended: the author owns the single main.
         program.source.shouldNotContain("return kernel(xy, content.eval(xy));")
         program.usesContent.shouldBe(true)
-        program.category.shouldBe(ShaderCategory.Composite)
+        program.category.shouldBe(ShaderCategory.ImageFilter)
       }
     }
 
@@ -135,7 +134,7 @@ internal class MirageCompilerTest :
       test("has the preamble but no content sampler, and reports usesContent=false") {
         val kernel = """
           half4 main(float2 xy) {
-              float sdf = boxRoundedSDF(xy - lensCenter, lensSize * 0.5, cornerRadius);
+              float sdf = sdRoundedBox(xy - lensCenter, lensSize * 0.5, cornerRadius);
               return half4(0.0);
           }
         """.trimIndent()
@@ -148,7 +147,7 @@ internal class MirageCompilerTest :
 
         val program = MirageCompiler.compile(shader, Dialect.Agsl)
 
-        program.source.shouldContain("float boxRoundedSDF(")
+        program.source.shouldContain("float sdRoundedBox(")
         program.source.shouldNotContain("uniform shader content;")
         program.usesContent.shouldBe(false)
         program.category.shouldBe(ShaderCategory.Generate)
@@ -220,7 +219,7 @@ internal class MirageCompilerTest :
       // the shader never declared, so a kernel that names no standard uniform must report every uses*
       // flag false and the node must bind none.
       test("a kernel that names no standard uniform reports every uses* flag false") {
-        val shader = MirageShader.colorize(
+        val shader = MirageShader.colorFilter(
           name = "duotone",
           uniformsFactory = ::CompilerDuotoneUniforms,
           agsl = DUOTONE_KERNEL_AGSL,
@@ -255,9 +254,9 @@ internal class MirageCompilerTest :
 
         // The source is exactly what the author wrote — codegen added nothing.
         program.source.shouldBe(fullSource)
-        program.source.shouldNotContain("float boxRoundedSDF(")
-        // raw is always Composite and samples content; usesTime is still text-scanned.
-        program.category.shouldBe(ShaderCategory.Composite)
+        program.source.shouldNotContain("float sdRoundedBox(")
+        // raw is always image filter and samples content; usesTime is still text-scanned.
+        program.category.shouldBe(ShaderCategory.ImageFilter)
         program.usesContent.shouldBe(true)
         program.usesTime.shouldBe(true)
       }
@@ -274,28 +273,31 @@ internal class MirageCompilerTest :
 
     context("lint rejects tokens that cannot compile") {
       test("fwidth is rejected") {
-        val e = shouldThrow<MirageDiagnosticException> {
-          MirageCompiler.lint("half4 main() { return half4(fwidth(x)); }", ShaderCategory.Composite)
+        val e = shouldThrow<MirageShaderException> {
+          MirageCompiler.lint(
+            "half4 main() { return half4(fwidth(x)); }",
+            ShaderCategory.ImageFilter,
+          )
         }
         e.message.shouldContain("fwidth")
       }
 
       test("a #version directive is rejected") {
-        val e = shouldThrow<MirageDiagnosticException> {
+        val e = shouldThrow<MirageShaderException> {
           MirageCompiler.lint(
             "#version 300 es\nhalf4 main() { return half4(0.0); }",
-            ShaderCategory.Composite,
+            ShaderCategory.ImageFilter,
           )
         }
         e.message.shouldContain("#version")
       }
 
       test("dFdx / sk_FragCoord are rejected") {
-        shouldThrow<MirageDiagnosticException> {
-          MirageCompiler.lint("float d = dFdx(x);", ShaderCategory.Composite)
+        shouldThrow<MirageShaderException> {
+          MirageCompiler.lint("float d = dFdx(x);", ShaderCategory.ImageFilter)
         }
-        shouldThrow<MirageDiagnosticException> {
-          MirageCompiler.lint("float2 c = sk_FragCoord.xy;", ShaderCategory.Composite)
+        shouldThrow<MirageShaderException> {
+          MirageCompiler.lint("float2 c = sk_FragCoord.xy;", ShaderCategory.ImageFilter)
         }
       }
 
@@ -305,52 +307,52 @@ internal class MirageCompilerTest :
         shouldNotThrowAny {
           MirageCompiler.lint(
             "half4 main() { return half4(half(dFdxScale)); }",
-            ShaderCategory.Composite,
+            ShaderCategory.ImageFilter,
           )
         }
       }
     }
 
     context("lint enforces the content-access category contract") {
-      test("a Colorize kernel that references content is rejected") {
-        val e = shouldThrow<MirageDiagnosticException> {
+      test("a color filter that references content is rejected") {
+        val e = shouldThrow<MirageShaderException> {
           MirageCompiler.lint(
             "half4 kernel(float2 p, half4 src) { return content.eval(p); }",
-            ShaderCategory.Colorize,
+            ShaderCategory.ColorFilter,
           )
         }
-        e.message.shouldContain("Colorize")
+        e.message.shouldContain("color filter")
         e.message.shouldContain("content")
       }
 
       test("a Generate kernel that references content is rejected") {
-        val e = shouldThrow<MirageDiagnosticException> {
+        val e = shouldThrow<MirageShaderException> {
           MirageCompiler.lint(
             "half4 main(float2 xy) { return content.eval(xy); }",
             ShaderCategory.Generate,
           )
         }
-        e.message.shouldContain("Generate")
+        e.message.shouldContain("overlay")
       }
 
-      test("a Composite kernel may reference content freely") {
+      test("an image filter may reference content freely") {
         shouldNotThrowAny {
           MirageCompiler.lint(
             "half4 main(float2 xy) { return content.eval(xy); }",
-            ShaderCategory.Composite,
+            ShaderCategory.ImageFilter,
           )
         }
       }
 
       // Regression: `code.contains("content")` used to match a uniform name like `contentOpacity`,
-      // wrongly rejecting a Colorize/Generate kernel that never actually samples content.
+      // wrongly rejecting a color filter/overlay kernel that never actually samples content.
       test(
-        "a uniform name that merely contains 'content' does not trip the Colorize/Generate lint",
+        "a uniform name that merely contains 'content' does not trip the color filter/overlay lint",
       ) {
         shouldNotThrowAny {
           MirageCompiler.lint(
             "half4 kernel(float2 p, half4 src) { return src * half(contentOpacity); }",
-            ShaderCategory.Colorize,
+            ShaderCategory.ColorFilter,
           )
           MirageCompiler.lint(
             "half4 main(float2 xy) { return half4(half(contentOpacity)); }",
@@ -361,12 +363,11 @@ internal class MirageCompilerTest :
     }
 
     context("carried kernels compile through the pipeline") {
-      // The specular/chromatic/foil bodies in MirageKernels.kt use no forbidden tokens, so lint must
+      // The thin-film and foil bodies in MirageKernels.kt use no forbidden tokens, so lint must
       // accept them.
-      test("the ported Composite bodies pass lint") {
+      test("the ported image filter body passes lint") {
         shouldNotThrowAny {
-          MirageCompiler.lint(SPECULAR_KERNEL_AGSL, ShaderCategory.Composite)
-          MirageCompiler.lint(CHROMATIC_KERNEL_AGSL, ShaderCategory.Composite)
+          MirageCompiler.lint(THIN_FILM_KERNEL_AGSL, ShaderCategory.ImageFilter)
         }
       }
 
