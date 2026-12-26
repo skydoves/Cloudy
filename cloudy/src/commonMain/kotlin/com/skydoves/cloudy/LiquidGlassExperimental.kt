@@ -37,18 +37,20 @@ public annotation class ExperimentalLiquidGlassMotion
 
 /**
  * Experimental variant of [Modifier.liquidGlass] that exposes the **full** specular-glint tuning,
- * not just the two perceptual knobs of [LiquidGlassGlow].
+ * not just the two perceptual knobs of [LiquidGlassSpecular].
  *
- * The stable public surface intentionally keeps glow tuning to [LiquidGlassGlow] (intensity +
+ * The stable public surface intentionally keeps glow tuning to [LiquidGlassSpecular] (intensity +
  * sharpness). This modifier opens the remaining shader tunables — [glowRimMix] and [glowWidthPx] —
  * for live experimentation (e.g. the demo's slider screen), behind the [ExperimentalLiquidGlassMotion]
  * opt-in so they are not part of the committed API contract.
  *
- * Takes the knobs as plain floats rather than a tuning object: the full `GlowTuning` is `internal`
+ * Takes the knobs as plain floats rather than a tuning object: the full `SpecularTuning` is `internal`
  * so it never leaks into the stable ABI, and the internal binding folds the floats into it, sharing
  * one uniform-writing path per platform with [Modifier.liquidGlass].
  *
  * All other parameters mirror [Modifier.liquidGlass]; see that modifier for their semantics.
+ * [refraction] is its `refractionHeight` and [curve] its `refractionAmount`.
+ * [edge] turns the highlight on above 0; below Android API 33 it is also the stroke width / 20.
  *
  * @param glowIntensity peak highlight brightness (`0..1`, screen-blended).
  * @param glowSharpness lobe sharpness; higher = one tighter glint.
@@ -69,16 +71,16 @@ public expect fun Modifier.liquidGlassTuned(
   lensCenter: Offset,
   lensSize: Size = LiquidGlassDefaults.LENS_SIZE,
   cornerRadius: Float = LiquidGlassDefaults.CORNER_RADIUS,
-  refraction: Float = LiquidGlassDefaults.REFRACTION,
-  curve: Float = LiquidGlassDefaults.CURVE,
+  refraction: Float = LiquidGlassDefaults.REFRACTION_HEIGHT,
+  curve: Float = LiquidGlassDefaults.REFRACTION_AMOUNT,
   dispersion: Float = LiquidGlassDefaults.DISPERSION,
   saturation: Float = LiquidGlassDefaults.SATURATION,
   contrast: Float = LiquidGlassDefaults.CONTRAST,
   tint: Color = LiquidGlassDefaults.TINT,
-  edge: Float = LiquidGlassDefaults.EDGE,
+  edge: Float = 0.2f,
   light: LiquidGlassLight = LiquidGlassDefaults.Light,
-  glowIntensity: Float = LiquidGlassDefaults.GLOW_INTENSITY,
-  glowSharpness: Float = LiquidGlassDefaults.GLOW_SHARPNESS,
+  glowIntensity: Float = LiquidGlassDefaults.SPECULAR_INTENSITY,
+  glowSharpness: Float = LiquidGlassDefaults.SPECULAR_SHARPNESS,
   glowRimMix: Float = 0.6f,
   glowWidthPx: Float = 12.0f,
   enabled: Boolean = true,
@@ -93,16 +95,16 @@ public expect fun Modifier.liquidGlassTuned(
   lensCenter: Offset,
   lensSize: Size = LiquidGlassDefaults.LENS_SIZE,
   cornerRadius: Float = LiquidGlassDefaults.CORNER_RADIUS,
-  refraction: Float = LiquidGlassDefaults.REFRACTION,
-  curve: Float = LiquidGlassDefaults.CURVE,
+  refraction: Float = LiquidGlassDefaults.REFRACTION_HEIGHT,
+  curve: Float = LiquidGlassDefaults.REFRACTION_AMOUNT,
   dispersion: Float = LiquidGlassDefaults.DISPERSION,
   saturation: Float = LiquidGlassDefaults.SATURATION,
   contrast: Float = LiquidGlassDefaults.CONTRAST,
   tint: Color = LiquidGlassDefaults.TINT,
-  edge: Float = LiquidGlassDefaults.EDGE,
+  edge: Float = 0.2f,
   light: LiquidGlassLight = LiquidGlassDefaults.Light,
-  glowIntensity: Float = LiquidGlassDefaults.GLOW_INTENSITY,
-  glowSharpness: Float = LiquidGlassDefaults.GLOW_SHARPNESS,
+  glowIntensity: Float = LiquidGlassDefaults.SPECULAR_INTENSITY,
+  glowSharpness: Float = LiquidGlassDefaults.SPECULAR_SHARPNESS,
   glowRimMix: Float = 0.6f,
   glowWidthPx: Float = 12.0f,
   enabled: Boolean = true,

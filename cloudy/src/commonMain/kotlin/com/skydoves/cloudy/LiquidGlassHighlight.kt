@@ -23,16 +23,16 @@ import androidx.compose.ui.unit.IntSize
  * Shared tuning for the background-blur specular highlight drawn by [Modifier.cloudy] when a
  * [LiquidGlassLight] is supplied. These mirror the focal-pool terms of the AGSL/SKSL Liquid Glass
  * shader (`LiquidGlassShaderSource`) so the Compose-side approximation lines up with the shader look,
- * but are kept here (not in the shader's `GlowTuning`) because the cloudy highlight is a flat radial
+ * but are kept here (not in the shader's `SpecularTuning`) because the cloudy highlight is a flat radial
  * gradient composited over an already-blurred backdrop, not a per-pixel lens evaluation.
  *
  * Internal: `internal/PostProcess.kt` reads these on every platform.
  */
 
-/** Moving-hotspot offset toward the light, as a fraction of the min lens dimension. Mirrors `GlowTuning.focalK`. */
+/** Moving-hotspot offset toward the light, as a fraction of the min lens dimension. Mirrors `SpecularTuning.focalK`. */
 internal const val HIGHLIGHT_FOCAL_K: Float = 0.55f
 
-/** Focal-pool radius as a fraction of the min lens dimension. Mirrors `GlowTuning.poolFrac`. */
+/** Focal-pool radius as a fraction of the min lens dimension. Mirrors `SpecularTuning.poolFrac`. */
 internal const val HIGHLIGHT_POOL_FRAC: Float = 0.70f
 
 /**

@@ -36,7 +36,7 @@ private fun GridPosterItemApi31Preview() {
     Box(modifier = Modifier.width(200.dp)) {
       GridPosterItemLayout(
         name = "Frozen (API 31+)",
-        blurRadius = 10,
+        blurRadius = 4.dp,
       ) { PreviewPoster(it) }
     }
   }
@@ -55,7 +55,7 @@ private fun MenuCardApi31Preview() {
         title = "RenderEffect Blur",
         description = "Hardware-accelerated blur on API 31+",
         onClick = {},
-        blurRadius = 10,
+        blurRadius = 4.dp,
       ) { PreviewPoster(it) }
     }
   }
@@ -72,7 +72,7 @@ private fun GridPosterItemApi30Preview() {
     Box(modifier = Modifier.width(200.dp)) {
       GridPosterItemLayout(
         name = "Moana (API 30)",
-        blurRadius = 10,
+        blurRadius = 4.dp,
       ) { PreviewPoster(it) }
     }
   }
@@ -91,7 +91,7 @@ private fun MenuCardApi30Preview() {
         title = "CPU Blur",
         description = "Software blur fallback on API 30-",
         onClick = {},
-        blurRadius = 10,
+        blurRadius = 4.dp,
       ) { PreviewPoster(it) }
     }
   }
@@ -108,14 +108,14 @@ private fun GridPosterItemNoBlurPreview() {
     Box(modifier = Modifier.width(200.dp)) {
       GridPosterItemLayout(
         name = "No Blur",
-        blurRadius = 0,
+        blurRadius = 0.dp,
       ) { PreviewPoster(it) }
     }
   }
 }
 
 @Preview(
-  name = "MenuCard - High Blur (radius=25)",
+  name = "MenuCard - High Blur (radius=10.dp)",
   showBackground = true,
   apiLevel = 31,
 )
@@ -125,9 +125,9 @@ private fun MenuCardHighBlurPreview() {
     Box(modifier = Modifier.padding(16.dp)) {
       MenuCardLayout(
         title = "High Blur",
-        description = "Strong blur effect (radius=25)",
+        description = "Strong blur effect (radius=10.dp)",
         onClick = {},
-        blurRadius = 25,
+        blurRadius = 10.dp,
       ) { PreviewPoster(it) }
     }
   }

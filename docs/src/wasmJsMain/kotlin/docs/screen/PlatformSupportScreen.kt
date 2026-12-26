@@ -243,7 +243,7 @@ private fun ShaderEffectSupportTable() {
     ShaderEffectRow("Android 33+", "Full effect", "Full effect")
     ShaderEffectRow(
       "Android 23-32",
-      "Fallback (tint + edge, no refraction)",
+      "Fallback (tint + rim, no refraction)",
       "Content passes through unchanged",
     )
     ShaderEffectRow("iOS/macOS/Desktop/WASM", "Full effect", "Full effect")

@@ -53,12 +53,12 @@ internal fun assertLiquidGlassRejectsInvalidArguments() {
   assertRejects("lensSize.width") { glass(lensSize = Size(0f, 10f)) }
   assertRejects("lensSize.height") { glass(lensSize = Size(10f, 0f)) }
   assertRejects("cornerRadius") { glass(cornerRadius = -1f) }
-  assertRejects("refraction") { glass(refraction = -0.1f) }
-  assertRejects("curve") { glass(curve = -0.1f) }
+  assertRejects("refractionHeight") { glass(refractionHeight = -0.1f) }
+  assertRejects("refractionAmount") { glass(refractionAmount = -0.1f) }
   assertRejects("dispersion") { glass(dispersion = -0.1f) }
   assertRejects("saturation") { glass(saturation = -0.1f) }
   assertRejects("contrast") { glass(contrast = -0.1f) }
-  assertRejects("edge") { glass(edge = -0.1f) }
+  assertRejects("rimWidth") { glass(rimWidth = -0.1f) }
   assertRejects("zoom") { glass(zoom = -1f) }
 }
 
@@ -70,12 +70,12 @@ internal fun assertDisabledLiquidGlassAcceptsZerosAndReturnsReceiver() {
     compose {
       glass(
         cornerRadius = 0f,
-        refraction = 0f,
-        curve = 0f,
+        refractionHeight = 0f,
+        refractionAmount = 0f,
         dispersion = 0f,
         saturation = 0f,
         contrast = 0f,
-        edge = 0f,
+        rimWidth = 0f,
         enabled = false,
       )
     },
@@ -86,24 +86,24 @@ internal fun assertDisabledLiquidGlassAcceptsZerosAndReturnsReceiver() {
 private fun glass(
   lensSize: Size = LiquidGlassDefaults.LENS_SIZE,
   cornerRadius: Float = LiquidGlassDefaults.CORNER_RADIUS,
-  refraction: Float = LiquidGlassDefaults.REFRACTION,
-  curve: Float = LiquidGlassDefaults.CURVE,
+  refractionHeight: Float = LiquidGlassDefaults.REFRACTION_HEIGHT,
+  refractionAmount: Float = LiquidGlassDefaults.REFRACTION_AMOUNT,
   dispersion: Float = LiquidGlassDefaults.DISPERSION,
   saturation: Float = LiquidGlassDefaults.SATURATION,
   contrast: Float = LiquidGlassDefaults.CONTRAST,
-  edge: Float = LiquidGlassDefaults.EDGE,
+  rimWidth: Float = LiquidGlassDefaults.RIM_WIDTH,
   enabled: Boolean = true,
   zoom: Float = LiquidGlassDefaults.ZOOM,
 ): Modifier = receiver.liquidGlass(
   lensCenter = Offset.Zero,
   lensSize = lensSize,
   cornerRadius = cornerRadius,
-  refraction = refraction,
-  curve = curve,
+  refractionHeight = refractionHeight,
+  refractionAmount = refractionAmount,
   dispersion = dispersion,
   saturation = saturation,
   contrast = contrast,
-  edge = edge,
+  rimWidth = rimWidth,
   enabled = enabled,
   zoom = zoom,
 )
