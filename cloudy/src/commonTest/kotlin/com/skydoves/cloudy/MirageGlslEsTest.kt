@@ -86,6 +86,7 @@ internal class MirageGlslEsTest :
       glsl shouldContain "return texture(content, uv);"
       MirageGlslEs.glslName("filter") shouldBe "_gles_filter"
       MirageGlslEs.glslName("filterGain") shouldBe "filterGain"
+      MirageGlslEs.glslName("_glesResolution") shouldBe "agsl_glesResolution"
     }
 
     test("layout(color) uniforms become plain vec4 (sink writes sRGB float4 for GLES)") {

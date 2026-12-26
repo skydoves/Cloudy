@@ -30,8 +30,8 @@ package com.skydoves.cloudy.internal
  * - the AGSL entry `half4 main(float2 xy) { ... return C; }` -> GLSL
  *   `void main() { ... _glesFragColor = C; }` with a `fragCoord` local and an `out vec4 _glesFragColor;`.
  * - a name AGSL leaves free but GLSL ES takes (`filter`, `texture`) gets a prefix, see [glslName].
- * - names this adds start with `_gles`, so they stay clear of the shader's own uniforms: the DSL accepts
- *   any uniform name Skia does.
+ * - names this adds start with `_gles`, and a shader's own names that do are renamed too, so the two never
+ *   clash: the DSL accepts any uniform name Skia does.
  *
  * ## The one load-bearing trap: Y-flip
  * `gl_FragCoord`'s origin is bottom-left; every mirage kernel assumes a top-left origin (Compose /
@@ -71,7 +71,14 @@ internal object MirageGlslEs {
     compiled.schema.entries.none { it.isTexture }
 
   /** The name that a uniform declared as [name] in the AGSL source has in the translated program. */
-  fun glslName(name: String): String = if (name in GLSL_ONLY_NAMES) "_gles_$name" else name
+  fun glslName(name: String): String = when {
+    name in GLSL_ONLY_NAMES -> "_gles_$name"
+
+    // Moves it out of the prefix this translation keeps for its own names.
+    name.startsWith("_gles") -> "agsl$name"
+
+    else -> name
+  }
 
   /**
    * Translates [agslSource] (the compiler's assembled AGSL for a non-raw content-filtering shader) to a
