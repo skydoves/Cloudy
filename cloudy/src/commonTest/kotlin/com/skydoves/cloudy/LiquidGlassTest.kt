@@ -13,6 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+@file:Suppress("DEPRECATION")
+
 package com.skydoves.cloudy
 
 import androidx.compose.ui.geometry.Offset
@@ -103,6 +105,12 @@ internal class LiquidGlassTest :
     }
 
     context("LiquidGlassShaderSource.AGSL") {
+      test("the published text stays the same") {
+        LiquidGlassShaderSource.AGSL.length.shouldBe(9398)
+        LiquidGlassShaderSource.AGSL.hashCode().shouldBe(1161503944)
+        LiquidGlassShaderSource.SKSL.shouldBe(LiquidGlassShaderSource.AGSL)
+      }
+
       test("should not be empty") {
         LiquidGlassShaderSource.AGSL.shouldNotBe("")
         LiquidGlassShaderSource.AGSL.isNotBlank().shouldBe(true)

@@ -40,7 +40,7 @@ internal class LiquidGlassParamsTest :
       )
 
       val declared = Regex("""uniform (float\d?) (\w+);""")
-        .findAll(LiquidGlassShaderSource.AGSL)
+        .findAll(LiquidGlassSource.SOURCE)
         .map { it.groupValues[1] to it.groupValues[2] }
         .toList()
       written.sortedBy { it.second }.shouldContainExactly(declared.sortedBy { it.second })

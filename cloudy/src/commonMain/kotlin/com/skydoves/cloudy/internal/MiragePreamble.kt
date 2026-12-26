@@ -18,18 +18,18 @@ package com.skydoves.cloudy.internal
 /*
  * Shared shader preamble text the [MirageCompiler] prepends before a codegen kernel body.
  *
- * The preamble owns the lens geometry/color helpers (`boxRoundedSDF`, `lensNormalDirection`,
- * `toBrightness`, `processColor`) and the shared edge consts a [Composite][ShaderCategory.Composite]
+ * The preamble owns the lens geometry/color helpers (`sdRoundedBox`, `lensNormalDirection`,
+ * `toBrightness`, `processColor`) and the shared edge consts a [ImageFilter][ShaderCategory.ImageFilter]
  * or [Generate][ShaderCategory.Generate] kernel may call. It declares **no** `main` and **no**
  * standard uniforms — the compiler emits the standard-uniform declarations on demand (only the ones
  * a kernel actually references), and the kernel owns the single entry point.
  *
- * [Colorize][ShaderCategory.Colorize] kernels are point-wise (`kernel(float2 p, half4 src)`) and do
+ * [ColorFilter][ShaderCategory.ColorFilter] kernels are point-wise (`kernel(float2 p, half4 src)`) and do
  * not read the lens field, so they receive no preamble at all — including it would only add dead
  * helpers.
  *
  * The helper text is a verbatim carry-over of the `PREAMBLE_HELPERS_*` consts (byte-for-byte, no
- * rewrite): the geometry/color formulas are a bit-exact clone of `LiquidGlassShaderSource.kt`, and
+ * rewrite): the geometry/color formulas are a bit-exact clone of `LiquidGlassSource.kt`, and
  * the compiler pipeline must preserve them unchanged. AGSL and SKSL are byte-identical here (the two
  * languages share this surface), kept as two consts to leave room for a future divergence without a
  * code change.
@@ -41,16 +41,16 @@ package com.skydoves.cloudy.internal
  * them in from this single source rather than re-listing the strings.
  */
 internal val PREAMBLE_HELPER_NAMES: Set<String> =
-  setOf("boxRoundedSDF", "lensNormalDirection", "toBrightness", "processColor")
+  setOf("sdRoundedBox", "lensNormalDirection", "toBrightness", "processColor")
 
-/** AGSL lens helpers + shared consts a Composite / Generate kernel may call. */
+/** AGSL lens helpers + shared consts a ImageFilter / Generate kernel may call. */
 internal const val MIRAGE_PREAMBLE_HELPERS_AGSL: String = """
 const float SMOOTH_EDGE_PX = 1.5;
 const float SEAM_BLEND_PX = 24.0;  // diagonal-seam blend half-width (px); larger = softer interior crease
 
 // Signed distance to a box with rounded corners
 // Negative = inside, Positive = outside, Zero = on boundary
-float boxRoundedSDF(float2 p, float2 halfDim, float r) {
+float sdRoundedBox(float2 p, float2 halfDim, float r) {
     float2 d = abs(p) - halfDim + float2(r);
     float exterior = length(max(d, 0.0));
     float interior = min(max(d.x, d.y), 0.0);
@@ -89,7 +89,7 @@ const float SEAM_BLEND_PX = 24.0;  // diagonal-seam blend half-width (px); large
 
 // Signed distance to a box with rounded corners
 // Negative = inside, Positive = outside, Zero = on boundary
-float boxRoundedSDF(float2 p, float2 halfDim, float r) {
+float sdRoundedBox(float2 p, float2 halfDim, float r) {
     float2 d = abs(p) - halfDim + float2(r);
     float exterior = length(max(d, 0.0));
     float interior = min(max(d.x, d.y), 0.0);
@@ -123,8 +123,7 @@ half3 processColor(half3 src, float vibrancy, float intensity, float4 overlay) {
 
 /**
  * Returns the lens-helper preamble for [dialect]. [Dialect.GlslEs] uses the AGSL helper text as its
- * input — the GLSL ES translation (half->float token rewrite, `#version 300 es` header) is applied by
- * the compiler over the whole assembled source, so the preamble is carried in its AGSL form here.
+ * input: [glesSourceOf] translates the whole assembled source.
  */
 internal fun miragePreambleHelpers(dialect: Dialect): String = when (dialect) {
   Dialect.Sksl -> MIRAGE_PREAMBLE_HELPERS_SKSL

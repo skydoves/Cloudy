@@ -20,7 +20,7 @@ import androidx.compose.ui.graphics.RenderEffect
 import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.unit.Density
 import com.skydoves.cloudy.LiquidGlassParams
-import com.skydoves.cloudy.LiquidGlassShaderSource
+import com.skydoves.cloudy.LiquidGlassSource
 import com.skydoves.cloudy.writeUniforms
 import org.jetbrains.skia.ImageFilter
 import org.jetbrains.skia.RuntimeEffect
@@ -35,7 +35,7 @@ import org.jetbrains.skia.RuntimeShaderBuilder
  */
 private val shaderBuilder: RuntimeShaderBuilder? by lazy {
   try {
-    RuntimeShaderBuilder(RuntimeEffect.makeForShader(LiquidGlassShaderSource.SKSL))
+    RuntimeShaderBuilder(RuntimeEffect.makeForShader(LiquidGlassSource.SOURCE))
   } catch (e: Exception) {
     null
   }

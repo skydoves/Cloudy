@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-@file:OptIn(ExperimentalMirage::class)
+@file:OptIn(ExperimentalMirage::class, InternalMirageValue::class)
 
 package com.skydoves.cloudy
 
@@ -25,10 +25,18 @@ import androidx.compose.ui.graphics.TileMode
 import com.skydoves.cloudy.edsl.Expression
 import com.skydoves.cloudy.edsl.Float1
 import com.skydoves.cloudy.edsl.Float2
+import com.skydoves.cloudy.edsl.Float3
 import com.skydoves.cloudy.edsl.Float4
 import com.skydoves.cloudy.edsl.Half4
+import com.skydoves.cloudy.edsl.InternalMirageValue
+import com.skydoves.cloudy.edsl.MirageDiagnosticCode
+import com.skydoves.cloudy.edsl.MirageShaderException
 import com.skydoves.cloudy.edsl.ShaderType
 import com.skydoves.cloudy.edsl.UniformRef
+import com.skydoves.cloudy.edsl.currentTrace
+import com.skydoves.cloudy.edsl.description
+import com.skydoves.cloudy.edsl.isSameObject
+import com.skydoves.cloudy.edsl.noteHashed
 import com.skydoves.cloudy.internal.UniformEntry
 import kotlin.properties.PropertyDelegateProvider
 import kotlin.properties.ReadOnlyProperty
@@ -168,12 +176,39 @@ public sealed interface UniformHandle {
   public val slot: Int
 }
 
+/** The value of a uniform belongs to a draw. A shader body runs once, long before that. */
+private fun refuseInBody() {
+  if (currentTrace == null) return
+  throw MirageShaderException(
+    MirageDiagnosticCode.UNIFORM_VALUE_IN_BODY,
+    "a shader body reads or sets the value of a uniform, which would stay a constant",
+    "use the uniform itself, such as 'radius' instead of 'radius.value'",
+  )
+}
+
 /** A scalar `float` uniform slot; a [Float1] expression inside a traced body. */
 @ExperimentalMirage
-public class UniformFloat internal constructor(override val slot: Int, public var value: Float) :
+public class UniformFloat internal constructor(override val slot: Int, value: Float) :
   UniformHandle,
   Float1 {
+  /** The value of the next draw. A shader body uses the uniform itself instead. */
+  public var value: Float = value
+    get() {
+      refuseInBody()
+      return field
+    }
+    set(v) {
+      refuseInBody()
+      field = v
+    }
+
   override val e: Expression get() = UniformRef(slot, ShaderType.Float1)
+
+  override fun equals(other: Any?): Boolean = isSameObject(other)
+
+  override fun hashCode(): Int = super.hashCode().also { noteHashed() }
+
+  override fun toString(): String = description()
 
   public operator fun invoke(v: Float) {
     value = v
@@ -182,10 +217,27 @@ public class UniformFloat internal constructor(override val slot: Int, public va
 
 /** A `float2` uniform slot carrying a coordinate or direction; a [Float2] expression in a body. */
 @ExperimentalMirage
-public class UniformOffset internal constructor(override val slot: Int, public var value: Offset) :
+public class UniformOffset internal constructor(override val slot: Int, value: Offset) :
   UniformHandle,
   Float2 {
+  /** The value of the next draw. A shader body uses the uniform itself instead. */
+  public var value: Offset = value
+    get() {
+      refuseInBody()
+      return field
+    }
+    set(v) {
+      refuseInBody()
+      field = v
+    }
+
   override val e: Expression get() = UniformRef(slot, ShaderType.Float2)
+
+  override fun equals(other: Any?): Boolean = isSameObject(other)
+
+  override fun hashCode(): Int = super.hashCode().also { noteHashed() }
+
+  override fun toString(): String = description()
 
   public operator fun invoke(v: Offset) {
     value = v
@@ -198,35 +250,77 @@ public class UniformOffset internal constructor(override val slot: Int, public v
 
 /** A `float2` uniform slot carrying a size; a [Float2] expression in a body. */
 @ExperimentalMirage
-public class UniformSize internal constructor(override val slot: Int, public var value: Size) :
+public class UniformSize internal constructor(override val slot: Int, value: Size) :
   UniformHandle,
   Float2 {
+  /** The value of the next draw. A shader body uses the uniform itself instead. */
+  public var value: Size = value
+    get() {
+      refuseInBody()
+      return field
+    }
+    set(v) {
+      refuseInBody()
+      field = v
+    }
+
   override val e: Expression get() = UniformRef(slot, ShaderType.Float2)
+
+  override fun equals(other: Any?): Boolean = isSameObject(other)
+
+  override fun hashCode(): Int = super.hashCode().also { noteHashed() }
+
+  override fun toString(): String = description()
 
   public operator fun invoke(v: Size) {
     value = v
   }
 }
 
-/** An `int` uniform slot. */
+/** An `int` uniform slot. In a body, read it with [com.skydoves.cloudy.edsl.toFloat1]. */
 @ExperimentalMirage
-public class UniformInt1 internal constructor(override val slot: Int, public var value: Int) :
+public class UniformInt1 internal constructor(override val slot: Int, value: Int) :
   UniformHandle {
+  /** The value of the next draw. A shader body uses the uniform itself instead. */
+  public var value: Int = value
+    get() {
+      refuseInBody()
+      return field
+    }
+    set(v) {
+      refuseInBody()
+      field = v
+    }
+
   public operator fun invoke(v: Int) {
     value = v
   }
 }
 
-/** A `float3` uniform slot. The backing array is always length 3. */
+/** A `float3` uniform slot; a [Float3] expression in a body. The backing array is always length 3. */
 @ExperimentalMirage
 public class UniformVec3 internal constructor(override val slot: Int, value: FloatArray) :
-  UniformHandle {
+  UniformHandle,
+  Float3 {
   /** The current elements. Every write is length-checked and stored as a copy. */
   public var value: FloatArray = value
+    get() {
+      refuseInBody()
+      return field
+    }
     set(v) {
+      refuseInBody()
       require(v.size == 3) { "UniformVec3 value must have size 3, was ${v.size}" }
       field = v.copyOf()
     }
+
+  override val e: Expression get() = UniformRef(slot, ShaderType.Float3)
+
+  override fun equals(other: Any?): Boolean = isSameObject(other)
+
+  override fun hashCode(): Int = super.hashCode().also { noteHashed() }
+
+  override fun toString(): String = description()
 
   public operator fun invoke(v: FloatArray) {
     value = v
@@ -244,12 +338,23 @@ public class UniformVec4 internal constructor(override val slot: Int, value: Flo
   Float4 {
   /** The current elements. Every write is length-checked and stored as a copy. */
   public var value: FloatArray = value
+    get() {
+      refuseInBody()
+      return field
+    }
     set(v) {
+      refuseInBody()
       require(v.size == 4) { "UniformVec4 value must have size 4, was ${v.size}" }
       field = v.copyOf()
     }
 
   override val e: Expression get() = UniformRef(slot, ShaderType.Float4)
+
+  override fun equals(other: Any?): Boolean = isSameObject(other)
+
+  override fun hashCode(): Int = super.hashCode().also { noteHashed() }
+
+  override fun toString(): String = description()
 
   public operator fun invoke(v: FloatArray) {
     value = v
@@ -273,7 +378,12 @@ public class UniformFloatArray internal constructor(override val slot: Int, valu
 
   /** The current elements. Every write is length-checked against [size] and stored as a copy. */
   public var value: FloatArray = value
+    get() {
+      refuseInBody()
+      return field
+    }
     set(v) {
+      refuseInBody()
       require(v.size == size) { "UniformFloatArray value must have size $size, was ${v.size}" }
       field = v.copyOf()
     }
@@ -285,10 +395,27 @@ public class UniformFloatArray internal constructor(override val slot: Int, valu
 
 /** A `layout(color) vec4` uniform slot; a [Half4] color expression in a body. */
 @ExperimentalMirage
-public class UniformColor internal constructor(override val slot: Int, public var value: Color) :
+public class UniformColor internal constructor(override val slot: Int, value: Color) :
   UniformHandle,
   Half4 {
+  /** The value of the next draw. A shader body uses the uniform itself instead. */
+  public var value: Color = value
+    get() {
+      refuseInBody()
+      return field
+    }
+    set(v) {
+      refuseInBody()
+      field = v
+    }
+
   override val e: Expression get() = UniformRef(slot, ShaderType.Half4)
+
+  override fun equals(other: Any?): Boolean = isSameObject(other)
+
+  override fun hashCode(): Int = super.hashCode().also { noteHashed() }
+
+  override fun toString(): String = description()
 
   public operator fun invoke(v: Color) {
     value = v
@@ -299,9 +426,31 @@ public class UniformColor internal constructor(override val slot: Int, public va
 @ExperimentalMirage
 public class UniformTexture internal constructor(
   override val slot: Int,
-  public var value: ImageBitmap?,
-  public var tileMode: TileMode,
+  value: ImageBitmap?,
+  tileMode: TileMode,
 ) : UniformHandle {
+  /** The image of the next draw. A shader body samples the uniform itself with `eval`. */
+  public var value: ImageBitmap? = value
+    get() {
+      refuseInBody()
+      return field
+    }
+    set(v) {
+      refuseInBody()
+      field = v
+    }
+
+  /** How the image continues outside its bounds. */
+  public var tileMode: TileMode = tileMode
+    get() {
+      refuseInBody()
+      return field
+    }
+    set(v) {
+      refuseInBody()
+      field = v
+    }
+
   /** The tile mode of the declaration, which a uniforms block cannot change. */
   internal val declaredTileMode: TileMode = tileMode
 

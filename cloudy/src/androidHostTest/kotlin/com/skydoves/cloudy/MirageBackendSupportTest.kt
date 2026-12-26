@@ -37,7 +37,7 @@ internal class MirageBackendSupportTest {
   }
 
   private fun <P : ShaderUniforms> kernel(uniforms: () -> P, kernel: String) =
-    MirageShader.colorize("test", uniforms, agsl = kernel, sksl = kernel)
+    MirageShader.colorFilter("test", uniforms, agsl = kernel, sksl = kernel)
 
   private fun programOf(shader: MirageShader<*>) =
     createBackendProgram(MirageCompiler.compile(shader, Dialect.Agsl))

@@ -24,14 +24,14 @@ import androidx.compose.ui.graphics.RenderEffect
 import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.unit.Density
 import com.skydoves.cloudy.LiquidGlassParams
-import com.skydoves.cloudy.LiquidGlassShaderSource
+import com.skydoves.cloudy.LiquidGlassSource
 import com.skydoves.cloudy.writeUniforms
 
 /** Shared by every lens: a lens writes all uniforms and makes its effect, which copies them, in one go. */
 @get:RequiresApi(Build.VERSION_CODES.TIRAMISU)
 private val runtimeShader: RuntimeShader? by lazy {
   try {
-    RuntimeShader(LiquidGlassShaderSource.AGSL)
+    RuntimeShader(LiquidGlassSource.SOURCE)
   } catch (e: Exception) {
     Log.w("LiquidGlass", "RuntimeShader compilation failed", e)
     null
