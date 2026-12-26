@@ -163,7 +163,7 @@ fun GettingStartedScreen() {
                 val bitmap = state.bitmap
               }
               is CloudyState.Success.Scrim -> {
-                // Scrim fallback (Android 30- when cpuBlurEnabled = false)
+                // Scrim fallback (Android 30- with BlurFallback.Scrim)
               }
               is CloudyState.Loading -> {
                 // Blur processing in progress

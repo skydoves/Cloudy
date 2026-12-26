@@ -132,7 +132,7 @@ fun ApiCloudyScreen() {
                   // CPU blur done, bitmap available: state.bitmap
                 }
                 CloudyState.Success.Scrim -> {
-                  // Scrim fallback (Android 30- when cpuBlurEnabled = false)
+                  // Scrim fallback (Android 30- with BlurFallback.Scrim)
                 }
                 CloudyState.Loading -> { /* Processing */ }
                 is CloudyState.Error -> { /* Handle error */ }

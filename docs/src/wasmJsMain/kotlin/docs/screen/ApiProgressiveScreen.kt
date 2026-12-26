@@ -223,7 +223,7 @@ fun ApiProgressiveScreen() {
     Text(
       text = """
         • Android 31+: Supported (GPU)
-        • Android 23-30: Supported with cpuBlurEnabled = true. The default scrim ignores progressive
+        • Android 23-30: Supported with fallback = BlurFallback.Blur. The default scrim ignores progressive
         • iOS/macOS/Desktop/WASM: Supported (GPU)
       """.trimIndent(),
       style = DocsTheme.typography.body,
