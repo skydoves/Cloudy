@@ -18,6 +18,7 @@ package com.skydoves.cloudy
 import android.graphics.Bitmap
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
@@ -202,5 +203,16 @@ internal class PlatformBitmapTest {
     val platformBitmap = PlatformBitmap(mockBitmap)
 
     assertSame(mockBitmap, platformBitmap.toAndroidBitmap())
+  }
+
+  @Test
+  fun `Captured states should compare by their bitmap`() {
+    val bitmap = createMockPlatformBitmap()
+
+    assertEquals(CloudyState.Success.Captured(bitmap), CloudyState.Success.Captured(bitmap))
+    assertNotEquals(
+      CloudyState.Success.Captured(bitmap),
+      CloudyState.Success.Captured(createMockPlatformBitmap()),
+    )
   }
 }

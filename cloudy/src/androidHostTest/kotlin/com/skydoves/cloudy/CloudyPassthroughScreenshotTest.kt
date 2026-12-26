@@ -17,10 +17,8 @@ package com.skydoves.cloudy
 
 import android.os.Build
 import org.junit.Assert.assertTrue
-import org.junit.FixMethodOrder
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.junit.runners.MethodSorters
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
@@ -30,9 +28,9 @@ import org.robolectric.annotation.GraphicsMode
  *
  * Where [CloudyScreenshotSmokeTest] is the minimal gate (does the blur render radius-sensitively at
  * all?), this is the regression set: four goldens at radii 0/8/16/24 over the same synthetic hard-
- * edged-square fixture. The gate test here additionally asserts the perturbation is *ordered* --
- * a larger radius perturbs more pixels than a smaller one -- which catches a class of regression
- * (e.g. a clamped/ignored radius) that a single radius0-vs-radius24 check would miss.
+ * edged-square fixture. The gate test renders the same sweep and asserts the perturbation is
+ * *ordered* -- a larger radius perturbs more pixels than a smaller one -- which catches a class of
+ * regression (e.g. a clamped/ignored radius) that a single radius0-vs-radius24 check would miss.
  *
  * Determinism: `@GraphicsMode(NATIVE)` + `robolectric.pixelCopyRenderMode=hardware` (build.gradle),
  * fixed size/colors, no text/image/network/animation, no `Thread.sleep`.
@@ -40,40 +38,39 @@ import org.robolectric.annotation.GraphicsMode
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [Build.VERSION_CODES.UPSIDE_DOWN_CAKE])
-@FixMethodOrder(MethodSorters.NAME_ASCENDING)
 internal class CloudyPassthroughScreenshotTest {
 
   @Test
-  fun a_record_passthrough_radius0() {
+  fun golden_radius0() {
     captureCloudyGolden("passthrough_radius0.png") { BlurSquareFixture(radius = 0) }
   }
 
   @Test
-  fun b_record_passthrough_radius8() {
+  fun golden_radius8() {
     captureCloudyGolden("passthrough_radius8.png") { BlurSquareFixture(radius = 8) }
   }
 
   @Test
-  fun c_record_passthrough_radius16() {
+  fun golden_radius16() {
     captureCloudyGolden("passthrough_radius16.png") { BlurSquareFixture(radius = 16) }
   }
 
   @Test
-  fun d_record_passthrough_radius24() {
+  fun golden_radius24() {
     captureCloudyGolden("passthrough_radius24.png") { BlurSquareFixture(radius = 24) }
   }
 
   /**
-   * GATE: all four goldens are non-blank, and the pixel perturbation relative to the sharp
+   * GATE: all four renders are non-blank, and the pixel perturbation relative to the sharp
    * `radius0` baseline grows with radius (radius24 diff > radius8 diff). This proves the radius
    * actually feeds the RenderEffect rather than being clamped/ignored.
    */
   @Test
-  fun e_gate_radius_perturbation_is_ordered_and_non_blank() {
-    val r0 = readGolden("passthrough_radius0.png")
-    val r8 = readGolden("passthrough_radius8.png")
-    val r16 = readGolden("passthrough_radius16.png")
-    val r24 = readGolden("passthrough_radius24.png")
+  fun blurPerturbation_growsWithRadius() {
+    val r0 = render { BlurSquareFixture(radius = 0) }
+    val r8 = render { BlurSquareFixture(radius = 8) }
+    val r16 = render { BlurSquareFixture(radius = 16) }
+    val r24 = render { BlurSquareFixture(radius = 24) }
 
     for ((name, img) in listOf("r0" to r0, "r8" to r8, "r16" to r16, "r24" to r24)) {
       assertTrue("passthrough $name is blank (all one color)", distinctColors(img) >= 2)

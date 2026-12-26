@@ -1,0 +1,133 @@
+/*
+ * Designed and developed by 2022 skydoves (Jaewoong Eum)
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.skydoves.cloudy
+
+import androidx.compose.runtime.AbstractApplier
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Composition
+import androidx.compose.runtime.Recomposer
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import kotlin.coroutines.EmptyCoroutineContext
+import kotlin.test.assertContains
+import kotlin.test.assertFailsWith
+import kotlin.test.assertNotSame
+import kotlin.test.assertSame
+
+private val receiver: Modifier = Modifier.alpha(0.5f)
+
+internal fun assertCloudyRejectsNegativeRadius() {
+  assertRejects("radius") { receiver.cloudy(radius = -1) }
+  assertRejects("radius") { receiver.cloudy(sky = Sky(), radius = -1) }
+}
+
+internal fun assertCloudyAcceptsZeroRadius() {
+  assertNotSame(receiver, compose { receiver.cloudy(radius = 0) })
+}
+
+internal fun assertDisabledCloudyReturnsReceiver() {
+  assertSame(receiver, compose { receiver.cloudy(radius = 10, enabled = false) })
+  assertSame(receiver, compose { receiver.cloudy(sky = Sky(), radius = 10, enabled = false) })
+}
+
+internal fun assertLiquidGlassRejectsInvalidArguments() {
+  assertRejects("lensSize.width") { glass(lensSize = Size(0f, 10f)) }
+  assertRejects("lensSize.height") { glass(lensSize = Size(10f, 0f)) }
+  assertRejects("cornerRadius") { glass(cornerRadius = -1f) }
+  assertRejects("refraction") { glass(refraction = -0.1f) }
+  assertRejects("curve") { glass(curve = -0.1f) }
+  assertRejects("dispersion") { glass(dispersion = -0.1f) }
+  assertRejects("saturation") { glass(saturation = -0.1f) }
+  assertRejects("contrast") { glass(contrast = -0.1f) }
+  assertRejects("edge") { glass(edge = -0.1f) }
+  assertRejects("zoom") { glass(zoom = -1f) }
+}
+
+/** Arguments are checked before `enabled`, so a disabled call still proves the values are accepted. */
+internal fun assertDisabledLiquidGlassAcceptsZerosAndReturnsReceiver() {
+  assertSame(receiver, compose { glass(enabled = false) })
+  assertSame(
+    receiver,
+    compose {
+      glass(
+        cornerRadius = 0f,
+        refraction = 0f,
+        curve = 0f,
+        dispersion = 0f,
+        saturation = 0f,
+        contrast = 0f,
+        edge = 0f,
+        enabled = false,
+      )
+    },
+  )
+}
+
+@Composable
+private fun glass(
+  lensSize: Size = LiquidGlassDefaults.LENS_SIZE,
+  cornerRadius: Float = LiquidGlassDefaults.CORNER_RADIUS,
+  refraction: Float = LiquidGlassDefaults.REFRACTION,
+  curve: Float = LiquidGlassDefaults.CURVE,
+  dispersion: Float = LiquidGlassDefaults.DISPERSION,
+  saturation: Float = LiquidGlassDefaults.SATURATION,
+  contrast: Float = LiquidGlassDefaults.CONTRAST,
+  edge: Float = LiquidGlassDefaults.EDGE,
+  enabled: Boolean = true,
+  zoom: Float = LiquidGlassDefaults.ZOOM,
+): Modifier = receiver.liquidGlass(
+  lensCenter = Offset.Zero,
+  lensSize = lensSize,
+  cornerRadius = cornerRadius,
+  refraction = refraction,
+  curve = curve,
+  dispersion = dispersion,
+  saturation = saturation,
+  contrast = contrast,
+  edge = edge,
+  enabled = enabled,
+  zoom = zoom,
+)
+
+/** Checks the message too, so another argument's failure cannot pass for this one. */
+private fun assertRejects(argument: String, content: @Composable () -> Modifier) {
+  val failure = assertFailsWith<IllegalArgumentException>(argument) { compose(content) }
+  assertContains(failure.message.orEmpty(), "$argument must be")
+}
+
+/** Runs [content] in a composition without a UI host and returns its value. */
+private fun compose(content: @Composable () -> Modifier): Modifier {
+  val recomposer = Recomposer(EmptyCoroutineContext)
+  val composition = Composition(NoNodesApplier, recomposer)
+  var result: Modifier? = null
+  try {
+    composition.setContent { result = content() }
+  } finally {
+    composition.dispose()
+    recomposer.cancel()
+  }
+  return checkNotNull(result)
+}
+
+private object NoNodesApplier : AbstractApplier<Unit>(Unit) {
+  override fun insertTopDown(index: Int, instance: Unit) = Unit
+  override fun insertBottomUp(index: Int, instance: Unit) = Unit
+  override fun remove(index: Int, count: Int) = Unit
+  override fun move(from: Int, to: Int, count: Int) = Unit
+  override fun onClear() = Unit
+}

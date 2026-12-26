@@ -151,10 +151,9 @@ kotlin {
 
     withDeviceTest {
       // androidx.benchmark's runner (a superset of AndroidJUnitRunner) is required by BenchmarkRule;
-      // BackgroundBlurBenchmark throws at runtime under the plain runner. The @Ignore'd screenshot
-      // specs in this source set still run fine under it. suppressErrors (EMULATOR/UNLOCKED/etc.) is
-      // passed per-run from the CLI via -Pandroid.testInstrumentationRunnerArguments.* so CI/device
-      // runs stay strict by default.
+      // BackgroundBlurBenchmark throws at runtime under the plain runner. suppressErrors
+      // (EMULATOR/UNLOCKED/etc.) is passed per-run from the CLI via
+      // -Pandroid.testInstrumentationRunnerArguments.* so CI/device runs stay strict by default.
       instrumentationRunner = "androidx.benchmark.junit4.AndroidBenchmarkRunner"
     }
   }
@@ -218,10 +217,8 @@ kotlin {
       implementation(libs.roborazzi.junit.rule)
     }
 
-    // Instrumented (on-device/emulator) screenshot specs. Currently @Ignore'd Phase-2 placeholders
-    // (backdrop + liquid glass) that need a real GPU/RenderThread; this set exists so they compile
-    // and are ready to run on the Phase-2 emulator job. Pixel assertions there use
-    // android.graphics.Bitmap (NOT java.awt/javax.imageio, which are absent on Dalvik).
+    // Instrumented (on-device/emulator) specs that need a real GPU/RenderThread. Pixel assertions there
+    // use android.graphics.Bitmap (NOT java.awt/javax.imageio, which are absent on Dalvik).
     getByName("androidDeviceTest").dependencies {
       implementation(libs.androidx.compose.ui)
       implementation(libs.androidx.compose.foundation)
