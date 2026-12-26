@@ -89,8 +89,8 @@ public sealed interface CloudyState {
      * Scrim-only fallback was applied (no blur processing).
      *
      * This state is returned when CPU-based blur is disabled on Android 30 and below:
-     * - With [BlurFallback.Scrim] (default)
-     * - A semi-transparent scrim overlay is shown instead of blur
+     * - With [BlurFallback.ColorOverlay] (default)
+     * - A color is shown over the sharp background instead of a blur
      *
      * This follows the Haze library approach for better performance on older devices.
      */

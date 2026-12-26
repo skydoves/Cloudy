@@ -43,7 +43,7 @@ public actual fun Modifier.sky(sky: Sky): Modifier = this.then(SkyModifierElemen
 
 /**
  * Android implementation of [Modifier.cloudy] for background blur, on the unified [EffectElement]
- * spine. API 31+ runs a GPU RenderEffect; API < 31 with [BlurFallback.Blur] runs the CPU legacy blur;
+ * spine. API 31+ runs a GPU RenderEffect; API < 31 with [BlurFallback.CpuBlur] runs the CPU legacy blur;
  * otherwise a scrim — all routed through BlurStrategy's
  * [BlurTier][com.skydoves.cloudy.internal.BlurTier].
  */
@@ -66,7 +66,7 @@ public actual fun Modifier.cloudy(
   }
 
   LaunchedEffect(fallback) {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S && fallback == BlurFallback.Blur) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S && fallback == BlurFallback.CpuBlur) {
       Log.w(
         TAG,
         "cloudy(sky) on API ${Build.VERSION.SDK_INT} uses CPU-based blur. " +

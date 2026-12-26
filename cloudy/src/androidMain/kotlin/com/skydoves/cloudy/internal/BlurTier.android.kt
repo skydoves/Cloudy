@@ -23,8 +23,8 @@ import com.skydoves.cloudy.BlurFallback
  * the RenderEffect (Gpu) path.
  *
  *  - [Gpu]:   GPU RenderEffect (API 31+).
- *  - [Cpu]:   CPU legacy blur (API < 31 with [BlurFallback.Blur]).
- *  - [Scrim]: scrim fallback (API < 31 with [BlurFallback.Scrim]).
+ *  - [Cpu]:   CPU legacy blur (API < 31 with [BlurFallback.CpuBlur]).
+ *  - [Scrim]: scrim fallback (API < 31 with [BlurFallback.ColorOverlay]).
  */
 internal enum class BlurTier {
   Gpu,
@@ -35,8 +35,11 @@ internal enum class BlurTier {
   companion object {
     fun resolve(isApi31Plus: Boolean, fallback: BlurFallback): BlurTier = when {
       isApi31Plus -> Gpu
-      fallback == BlurFallback.Blur -> Cpu
-      else -> Scrim
+
+      else -> when (fallback.kind) {
+        is BlurFallback.Kind.ColorOverlay -> Scrim
+        BlurFallback.Kind.CpuBlur -> Cpu
+      }
     }
   }
 }

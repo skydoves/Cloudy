@@ -56,11 +56,11 @@ public object CloudyDefaults {
   public const val EDGES_FADE_DISTANCE: Float = 0.2f
 
   /** The default of the former `cpuBlurEnabled` argument. */
-  @Deprecated("Pass a BlurFallback to Modifier.cloudy. BlurFallback.Scrim is the default.")
+  @Deprecated("Pass a BlurFallback to Modifier.cloudy. BlurFallback.ColorOverlay() is the default.")
   public const val CPP_BLUR_ENABLED: Boolean = false
 
   /**
-   * Default color of [BlurFallback.Scrim].
+   * Color of a [BlurFallback.ColorOverlay] without a color of its own on a modifier without a tint.
    *
    * This semi-transparent overlay provides a visual effect similar to blur
    * without the performance overhead of CPU-based blur processing.
