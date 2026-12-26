@@ -41,8 +41,8 @@ import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.dp
-import com.skydoves.cloudy.LiquidGlassGlow
 import com.skydoves.cloudy.LiquidGlassLight
+import com.skydoves.cloudy.LiquidGlassSpecular
 import com.skydoves.cloudy.liquidGlass
 import com.skydoves.cloudy.mirage
 import demo.component.Dial
@@ -189,7 +189,7 @@ fun ReefWorld(art: WorldArt, stage: Stage, publish: (Recipe) -> Unit) {
           Modifier
             .liquidGlass(
               lensCenter = bubble.center,
-              refraction = 0.5f, dispersion = 0.3f)
+              refractionHeight = 0.5f, dispersion = 0.3f)
             .mirage {
               filter(BubbleFilm)
             }
@@ -281,7 +281,7 @@ private fun GlassBubbles(lagoon: Lagoon, refraction: () -> Float, content: @Comp
 }
 
 private val BubbleLight = LiquidGlassLight(Offset(-0.7f, -1f))
-private val BubbleGlow = LiquidGlassGlow(intensity = 0.85f, sharpness = 7f)
+private val BubbleSpecular = LiquidGlassSpecular(intensity = 0.85f, sharpness = 7f)
 
 @Composable
 private fun Modifier.bubble(bubble: Bubble, refraction: Float): Modifier {
@@ -290,12 +290,12 @@ private fun Modifier.bubble(bubble: Bubble, refraction: Float): Modifier {
     lensCenter = bubble.center,
     lensSize = Size(radius * 2f, radius * 2f),
     cornerRadius = radius,
-    refraction = 0.10f + refraction * 0.75f,
-    curve = 0.55f,
+    refractionHeight = 0.10f + refraction * 0.75f,
+    refractionAmount = 0.55f,
     dispersion = 0.30f,
-    edge = 0.10f,
+    rimWidth = 12f,
     light = BubbleLight,
-    glow = BubbleGlow,
+    specular = BubbleSpecular,
   )
 }
 

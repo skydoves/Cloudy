@@ -20,6 +20,7 @@ import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -54,6 +55,51 @@ internal class LiquidGlassModifierTest {
     assertNotEquals(FALLBACK_OVERLAY_ON_GREEN, renderDesaturatingLens().getPixel(CENTER, CENTER))
   }
 
+  @Test
+  @Config(sdk = [Build.VERSION_CODES.S])
+  fun `below API 33 the rim is a stroke as wide as rimWidth`() {
+    for (rimWidth in listOf(4, 12)) {
+      assertEquals(
+        rimWidth,
+        strokeWidth {
+          liquidGlass(
+            lensCenter = Offset(50f, 50f),
+            lensSize = Size(60f, 60f),
+            cornerRadius = 0f,
+            rimWidth = rimWidth.toFloat(),
+            zoom = 1f,
+          )
+        },
+      )
+    }
+  }
+
+  @Suppress("DEPRECATION")
+  @Test
+  @Config(sdk = [Build.VERSION_CODES.S])
+  fun `below API 33 the deprecated edge keeps its stroke width`() {
+    for ((edge, width) in listOf(0f to 0, 0.2f to 4, 0.6f to 12)) {
+      assertEquals(
+        width,
+        strokeWidth {
+          liquidGlass(
+            lensCenter = Offset(50f, 50f),
+            lensSize = Size(60f, 60f),
+            cornerRadius = 0f,
+            edge = edge,
+            zoom = 1f,
+          )
+        },
+      )
+    }
+  }
+
+  private fun strokeWidth(glass: @Composable Modifier.() -> Modifier): Int {
+    val image = render { Box(Modifier.size(100.dp).glass().background(Color.Black)) }
+    val rows = BOX_TOP until CENTER
+    return rows.count { y -> image.getPixel(CENTER, y) != Color.Black.toArgb() }
+  }
+
   private fun renderDesaturatingLens(): Bitmap = render {
     Box(
       Modifier
@@ -62,7 +108,7 @@ internal class LiquidGlassModifierTest {
           lensCenter = Offset(50f, 50f),
           lensSize = Size(40f, 40f),
           saturation = 0f,
-          edge = 0f,
+          rimWidth = 0f,
         )
         .background(Color.Green),
     )
@@ -70,6 +116,7 @@ internal class LiquidGlassModifierTest {
 
   private companion object {
     const val CENTER = 100
+    const val BOX_TOP = 50
     const val OUTSIDE_LENS = 60
 
     /** 30% gray over green; the shader would turn green into gray instead. */

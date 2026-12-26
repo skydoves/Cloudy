@@ -69,5 +69,22 @@ jobs:
       - name: Make Gradle executable
         run: chmod +x ./gradlew
 
+      # Robolectric downloads its Android jars from Maven Central while the tests run, and a refused download
+      # fails every test class. Only main saves the copy: it is large, and pull requests can read it.
+      - name: Restore Robolectric jars
+        id: robolectric
+        uses: actions/cache/restore@v6.1.0
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ hashFiles('gradle/libs.versions.toml') }}
+          restore-keys: robolectric-
+
       - name: Build with Gradle
         run: ./gradlew build
+
+      - name: Save Robolectric jars
+        if: github.ref == 'refs/heads/main' && steps.robolectric.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6.1.0
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: ${{ steps.robolectric.outputs.cache-primary-key }}
