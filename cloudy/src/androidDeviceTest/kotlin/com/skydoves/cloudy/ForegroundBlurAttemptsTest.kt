@@ -46,9 +46,9 @@ import org.junit.Rule
 import org.junit.Test
 import java.util.concurrent.atomic.AtomicInteger
 
-/** A failed CPU blur is reported once and tried again only when its input changes. */
+/** When the CPU blur runs: once per input it can keep up with, and once for an input that fails. */
 @SdkSuppress(maxSdkVersion = Build.VERSION_CODES.R)
-internal class ForegroundBlurFailureTest {
+internal class ForegroundBlurAttemptsTest {
 
   @get:Rule
   val rule = createComposeRule()
@@ -104,6 +104,22 @@ internal class ForegroundBlurFailureTest {
     settle()
     assertTrue("${attempts.get() - before} attempts", attempts.get() - before in 1..2)
     assertTrue("$states", states.last() is CloudyState.Error)
+  }
+
+  /** A debounce that every change restarts would freeze the blur until the content stops changing. */
+  @Test
+  fun continuouslyChangingContent_keepsBeingBlurred() {
+    fails = false
+    setContent()
+    settle()
+    val before = attempts.get()
+    repeat(120) { i ->
+      color = if (i % 2 == 0) Color.Blue else Color.Green
+      rule.waitForIdle()
+      Thread.sleep(16)
+    }
+    val during = attempts.get() - before
+    assertTrue("$during captures in 120 changes", during >= 30)
   }
 
   private fun setContent() {

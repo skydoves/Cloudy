@@ -287,8 +287,10 @@ internal class LegacyForegroundBlurrer(private val blur: BitmapBlur = NativeBlur
     emptyCaptureRetries = 0
     val node = node ?: return
     if (lastSeenRadius <= 0 || !node.isAttached) return
-    // An invalidation made while drawing is lost, so request the capture after this draw pass.
-    node.coroutineScope.launch(Dispatchers.Main) { scheduleCapture(node) }
+    // An invalidation made while drawing is lost, so request the capture after this draw pass. It skips
+    // the debounce, which would freeze the blur for as long as the content keeps changing: the content
+    // draws after the node, so a blur that lands before the next change starts no capture of its own.
+    node.coroutineScope.launch(Dispatchers.Main) { requestCapture(node) }
   }
 
   private inline fun <T> withContentCapture(block: () -> T): T {
