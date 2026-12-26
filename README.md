@@ -1,6 +1,8 @@
 <p align="center">
-  <img src="screenshots/cloudy_logo.png" width="280" height="305" alt="cloudy_logo" />
-  <img src="screenshots/cloudy_logo_dark.png" width="280" height="305" alt="cloudy_logo_dark" />
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="screenshots/logo_dark.svg" />
+    <img src="screenshots/logo_light.svg" width="360" alt="Cloudy logo" />
+  </picture>
 </p>
 <h1 align="center">Cloudy</h1></br>
 
