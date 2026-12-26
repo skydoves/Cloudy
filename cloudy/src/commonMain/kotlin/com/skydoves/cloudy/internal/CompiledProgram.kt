@@ -59,12 +59,7 @@ internal class UniformEntry(
  * registration. Registration order equals declaration order equals uniform binding order, so the
  * list index is the deterministic bind slot.
  */
-internal class UniformSchema(val entries: List<UniformEntry>) {
-
-  // Texture children take a distinct binding path (setInputShader / child shader) from value
-  // uniforms, so the binding side asks once instead of scanning entries per draw.
-  fun hasTexture(): Boolean = entries.any { it.isTexture }
-}
+internal class UniformSchema(val entries: List<UniformEntry>)
 
 /**
  * A front-end kernel compiled into a full, ready-to-run shader program for one [Dialect].

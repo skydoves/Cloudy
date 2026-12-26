@@ -22,7 +22,6 @@ import androidx.compose.ui.graphics.Color
 
 // Primary — a softer magic blue (calmer than the old Disney+ 0063E5).
 internal val disneyBluePrimary: Color = Color(0xFF5B9BFF)
-internal val disneyBlueDark: Color = Color(0xFF1B3A6B)
 
 // Secondary — warm "pixie dust" gold, no longer a harsh neon yellow.
 internal val disneyGold: Color = Color(0xFFF4C66E)

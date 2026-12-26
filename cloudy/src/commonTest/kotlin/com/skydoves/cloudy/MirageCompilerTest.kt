@@ -361,8 +361,8 @@ internal class MirageCompilerTest :
     }
 
     context("carried kernels compile through the pipeline") {
-      // The specular/chromatic/foil bodies in MirageKernels.kt must pass lint (they use no forbidden
-      // tokens) so they can be wired as shaders.
+      // The specular/chromatic/foil bodies in MirageKernels.kt use no forbidden tokens, so lint must
+      // accept them.
       test("the ported Composite bodies pass lint") {
         shouldNotThrowAny {
           MirageCompiler.lint(SPECULAR_KERNEL_AGSL, ShaderCategory.Composite)

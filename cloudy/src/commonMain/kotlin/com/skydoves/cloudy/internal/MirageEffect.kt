@@ -22,7 +22,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import com.skydoves.cloudy.ExperimentalMirage
 
 /**
- * The mirage effect: resolve each applicable filter's program via [MirageProgramCache], chain the
+ * The mirage effect: take each applicable filter's resolved [Stage.Program.program], chain the
  * filters through [MirageFilterChain] as content-bound render effects, then composite the overlays via
  * a [ShaderBrush][androidx.compose.ui.graphics.ShaderBrush] under each overlay's blend mode.
  *
@@ -31,9 +31,9 @@ import com.skydoves.cloudy.ExperimentalMirage
  * `recordSource` and the effect itself is source-agnostic.
  *
  * ## API < 33 / unsupported platform
- * A stage whose program cannot be built ([MirageProgramCache.obtain] returns `null`, e.g. Android below
- * API 33) is skipped individually: the content still flows through the remaining stages. On API < 33
- * every stage returns `null`, so [MirageFilterChain] draws the raw `recordSource` (pass-through).
+ * A stage whose program cannot be built ([Stage.Program.program] is `null`, e.g. Android below API 33)
+ * is skipped individually: the content still flows through the remaining stages. On API < 33 every
+ * stage returns `null`, so [MirageFilterChain] draws the raw `recordSource` (pass-through).
  */
 @OptIn(ExperimentalMirage::class)
 internal object MirageEffect : Effect {
@@ -41,7 +41,6 @@ internal object MirageEffect : Effect {
   override fun ContentDrawScope.draw(node: EffectNode, recordSource: DrawScope.() -> Unit) {
     val width = size.width
     val height = size.height
-    val dialect = currentDialect()
     val density = node.density()
     val time = node.resolveTime()
 
@@ -51,15 +50,15 @@ internal object MirageEffect : Effect {
     // Filters: record the running content (stage 0 = recordSource) into a per-stage layer, bind that
     // stage's program, apply it as the layer's content-bound render effect, then draw the layer —
     // feeding the next stage. A stage whose program is unavailable (API < 33) is skipped. The layer
-    // chaining lives in [MirageFilterChain]; here we resolve programs and supply the stage-0 source.
+    // chaining lives in [MirageFilterChain]; here we collect programs and supply the stage-0 source.
     val applicable = filters.mapNotNull { stage ->
-      val cached = MirageProgramCache.obtain(stage.shader, dialect) ?: return@mapNotNull null
+      val cached = stage.program ?: return@mapNotNull null
       // A self-lit content node draws its filters in place synchronously. A Blit stage (the async GLES
       // path) is backdrop-only — it has no self-lit capture path (no contentVersion key), so skip it here
       // rather than pass it to the chain's Blit branch, which errors. GLES self-lit is thus unsupported;
       // the pipeline's MirageFallback (if any) shows via pipelineRenders. On the backdrop path a Blit filter is
       // routed to the async GLES runner before this draw is reached, so it never arrives here.
-      if (!rendersInPlace(cached)) return@mapNotNull null
+      if (!stage.rendersInPlace) return@mapNotNull null
       stage to cached
     }
 
@@ -77,7 +76,7 @@ internal object MirageEffect : Effect {
     // Overlays: the (already filtered) content was drawn above; here just composite each generator over
     // it via a ShaderBrush under the stage's blend mode.
     for (stage in overlays) {
-      val cached = MirageProgramCache.obtain(stage.shader, dialect) ?: continue
+      val cached = stage.program ?: continue
       bindUniforms(cached, stage.uniforms, stage.uniformsBlock, width, height, density, time)
       drawRect(brush = cached.backend.asShaderBrush(), blendMode = stage.blendMode)
     }

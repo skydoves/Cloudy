@@ -18,17 +18,14 @@ package demo.screen
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import demo.component.CollapsingAppBarScaffold
 import demo.component.GridPosterItem
-import demo.component.MaxWidthContainer
 import demo.model.MockUtil
 import demo.theme.Dimens
 
@@ -39,7 +36,6 @@ import demo.theme.Dimens
  *
  * @param onBackClick Callback when the back button is pressed.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun GridListScreen(onBackClick: () -> Unit) {
   val posters = remember { MockUtil.getMockPosters() }
@@ -47,18 +43,16 @@ fun GridListScreen(onBackClick: () -> Unit) {
   CollapsingAppBarScaffold(
     title = "Grid List",
     onBackClick = onBackClick,
-  ) { paddingValues, _ ->
-    MaxWidthContainer(modifier = Modifier.padding(paddingValues)) {
-      LazyVerticalGrid(
-        columns = GridCells.Fixed(2),
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(Dimens.itemSpacing),
-        horizontalArrangement = Arrangement.spacedBy(Dimens.itemSpacing),
-        verticalArrangement = Arrangement.spacedBy(Dimens.itemSpacing),
-      ) {
-        items(posters) { poster ->
-          GridPosterItem(poster = poster, blurRadius = 15)
-        }
+  ) {
+    LazyVerticalGrid(
+      columns = GridCells.Fixed(2),
+      modifier = Modifier.fillMaxSize(),
+      contentPadding = PaddingValues(Dimens.itemSpacing),
+      horizontalArrangement = Arrangement.spacedBy(Dimens.itemSpacing),
+      verticalArrangement = Arrangement.spacedBy(Dimens.itemSpacing),
+    ) {
+      items(posters) { poster ->
+        GridPosterItem(poster = poster, blurRadius = 15)
       }
     }
   }

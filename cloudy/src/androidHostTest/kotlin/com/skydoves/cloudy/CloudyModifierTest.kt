@@ -16,190 +16,82 @@
 package com.skydoves.cloudy
 
 import android.os.Build
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import com.skydoves.cloudy.internal.BlurTier
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
-/**
- * Tests for API version branching logic in the cloudy modifier.
- *
- * These tests verify that:
- * - API 31+ should use RenderEffect path (returns Success.Applied)
- * - API 30 and below should use Native C++ path (returns Success.Captured)
- *
- * Note: These tests verify the branching logic condition, not the actual
- * Compose modifier behavior. Full Compose tests require instrumented tests
- * or proper manifest configuration.
- */
+/** Argument handling and the per-API blur path of the Android `Modifier.cloudy`. */
 @RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [Build.VERSION_CODES.UPSIDE_DOWN_CAKE])
 internal class CloudyModifierTest {
 
-  /**
-   * Verifies API version check condition for API 31+ (RenderEffect path).
-   */
+  @Test
+  fun `negative radius is rejected`() = assertCloudyRejectsNegativeRadius()
+
+  @Test
+  fun `zero radius is accepted`() = assertCloudyAcceptsZeroRadius()
+
+  @Test
+  fun `disabled returns the receiver`() = assertDisabledCloudyReturnsReceiver()
+
+  @Test
+  fun `blur tier prefers the GPU and uses the scrim only without CPU blur`() {
+    assertEquals(BlurTier.Gpu, BlurTier.resolve(isApi31Plus = true, cpuBlurEnabled = true))
+    assertEquals(BlurTier.Gpu, BlurTier.resolve(isApi31Plus = true, cpuBlurEnabled = false))
+    assertEquals(BlurTier.Cpu, BlurTier.resolve(isApi31Plus = false, cpuBlurEnabled = true))
+    assertEquals(BlurTier.Scrim, BlurTier.resolve(isApi31Plus = false, cpuBlurEnabled = false))
+  }
+
   @Test
   @Config(sdk = [Build.VERSION_CODES.S])
-  fun `API 31 should satisfy RenderEffect condition`() {
-    // This is the same condition used in Cloudy.android.kt
-    val shouldUseRenderEffect = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-
-    assertTrue(
-      "API 31 should satisfy RenderEffect condition (SDK_INT >= S)",
-      shouldUseRenderEffect,
-    )
-    assertEquals(Build.VERSION_CODES.S, Build.VERSION.SDK_INT)
-  }
-
-  /**
-   * Verifies API version check condition for API 32 (RenderEffect path).
-   */
-  @Test
-  @Config(sdk = [Build.VERSION_CODES.S_V2])
-  fun `API 32 should satisfy RenderEffect condition`() {
-    val shouldUseRenderEffect = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-
-    assertTrue(
-      "API 32 should satisfy RenderEffect condition",
-      shouldUseRenderEffect,
-    )
-  }
-
-  /**
-   * Verifies API version check condition for API 33 (RenderEffect path).
-   */
-  @Test
-  @Config(sdk = [Build.VERSION_CODES.TIRAMISU])
-  fun `API 33 should satisfy RenderEffect condition`() {
-    val shouldUseRenderEffect = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-
-    assertTrue(
-      "API 33 should satisfy RenderEffect condition",
-      shouldUseRenderEffect,
-    )
-  }
-
-  /**
-   * Verifies API version check condition for API 30 (Native C++ path).
-   */
-  @Test
-  @Config(sdk = [Build.VERSION_CODES.R])
-  fun `API 30 should NOT satisfy RenderEffect condition`() {
-    val shouldUseRenderEffect = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-
-    assertFalse(
-      "API 30 should NOT satisfy RenderEffect condition (SDK_INT < S)",
-      shouldUseRenderEffect,
-    )
-    assertEquals(Build.VERSION_CODES.R, Build.VERSION.SDK_INT)
-  }
-
-  /**
-   * Verifies API version check condition for API 29 (Native C++ path).
-   */
-  @Test
-  @Config(sdk = [Build.VERSION_CODES.Q])
-  fun `API 29 should NOT satisfy RenderEffect condition`() {
-    val shouldUseRenderEffect = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-
-    assertFalse(
-      "API 29 should NOT satisfy RenderEffect condition",
-      shouldUseRenderEffect,
-    )
-  }
-
-  /**
-   * Verifies Success.Applied is returned for GPU blur path.
-   * On API 31+, RenderEffect is used and Success.Applied should be returned.
-   */
-  @Test
-  @Config(sdk = [Build.VERSION_CODES.S])
-  fun `Success Applied should be returned for RenderEffect path`() {
-    // Simulate the state that would be returned from RenderEffect path
-    val state: CloudyState = CloudyState.Success.Applied
-
-    assertTrue(
-      "Success.Applied should be a Success state",
-      state is CloudyState.Success,
-    )
-    assertTrue(
-      "Success.Applied should be exactly Applied type",
-      state is CloudyState.Success.Applied,
-    )
-  }
-
-  /**
-   * Verifies Success.Captured is returned for Native C++ path.
-   * On API 30 and below, Native blur is used and Success.Captured should be returned.
-   */
-  @Test
-  @Config(sdk = [Build.VERSION_CODES.R])
-  fun `Success Captured should be returned for Native path`() {
-    // Simulate the state that would be returned from Native path
-    val mockBitmap = createMockPlatformBitmap()
-    val state: CloudyState = CloudyState.Success.Captured(mockBitmap)
-
-    assertTrue(
-      "Success.Captured should be a Success state",
-      state is CloudyState.Success,
-    )
-    assertTrue(
-      "Success.Captured should be exactly Captured type",
-      state is CloudyState.Success.Captured,
-    )
-    assertEquals(
-      "Success.Captured should contain the bitmap",
-      mockBitmap,
-      (state as CloudyState.Success.Captured).bitmap,
-    )
-  }
-
-  /**
-   * Verifies Success.Applied and Success.Captured are both instances of Success.
-   */
-  @Test
-  fun `both Applied and Captured should be instances of Success`() {
-    val appliedState: CloudyState = CloudyState.Success.Applied
-    val capturedState: CloudyState = CloudyState.Success.Captured(createMockPlatformBitmap())
-
-    // Both should match 'is CloudyState.Success'
-    assertTrue(appliedState is CloudyState.Success)
-    assertTrue(capturedState is CloudyState.Success)
-
-    // But they should be distinguishable
-    assertTrue(appliedState is CloudyState.Success.Applied)
-    assertFalse(appliedState is CloudyState.Success.Captured)
-    assertTrue(capturedState is CloudyState.Success.Captured)
-    assertFalse(capturedState is CloudyState.Success.Applied)
-  }
-
-  /**
-   * Verifies exhaustive when expression for CloudyState.
-   */
-  @Test
-  fun `CloudyState should support exhaustive when expression`() {
-    val states = listOf(
-      CloudyState.Nothing,
-      CloudyState.Loading,
-      CloudyState.Success.Applied,
-      CloudyState.Success.Captured(createMockPlatformBitmap()),
-      CloudyState.Success.Scrim,
-      CloudyState.Error(RuntimeException("test")),
-    )
-
-    states.forEach { state ->
-      val description = when (state) {
-        CloudyState.Nothing -> "nothing"
-        CloudyState.Loading -> "loading"
-        is CloudyState.Success.Applied -> "applied"
-        is CloudyState.Success.Captured -> "captured"
-        is CloudyState.Success.Scrim -> "scrim"
-        is CloudyState.Error -> "error"
-      }
-      assertTrue(description.isNotEmpty())
+  fun `foreground blur on API 31 reports Applied`() {
+    val states = mutableListOf<CloudyState>()
+    render {
+      Box(
+        Modifier
+          .size(80.dp)
+          .cloudy(radius = 10, onStateChanged = states::add)
+          .background(Color.White),
+      )
     }
+    assertEquals(listOf<CloudyState>(CloudyState.Success.Applied), states)
+  }
+
+  @Test
+  @Config(sdk = [Build.VERSION_CODES.S])
+  fun `backdrop blur on API 31 reports Applied`() {
+    assertEquals(CloudyState.Success.Applied, renderBackdrop().last())
+  }
+
+  @Test
+  @Config(sdk = [Build.VERSION_CODES.R])
+  fun `backdrop blur on API 30 without CPU blur reports Scrim`() {
+    assertEquals(CloudyState.Success.Scrim, renderBackdrop().last())
+  }
+
+  private fun renderBackdrop(): List<CloudyState> {
+    val sky = Sky()
+    val states = mutableListOf<CloudyState>()
+    render {
+      Box(Modifier.size(100.dp).sky(sky).background(Color.White)) {
+        Box(
+          Modifier
+            .size(50.dp)
+            .cloudy(sky = sky, radius = 10, cpuBlurEnabled = false, onStateChanged = states::add),
+        )
+      }
+    }
+    return states
   }
 }

@@ -48,6 +48,11 @@ android {
         arguments += listOf("-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON")
       }
     }
+
+    // This module calls no SDK newer than minSdk, so our compileSdk must not force consumers up.
+    aarMetadata {
+      minCompileSdk = 33
+    }
   }
 
   externalNativeBuild {

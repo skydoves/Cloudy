@@ -29,16 +29,14 @@
 namespace renderscript {
 
 /**
- * Description of the data to be processed for one Toolkit method call, e.g. one blur or one
- * blend operation.
+ * Description of the data to be processed for one Toolkit method call, e.g. one blur.
  *
- * The data to be processed is a 2D array of cells. Each cell is a vector of 1 to 4 unsigned bytes.
- * The most typical configuration is a 2D array of uchar4 used to represent RGBA images.
+ * The data to be processed is a 2D array of cells, each one an RGBA pixel.
  *
  * This is a base class. There will be a subclass for each Toolkit op.
  *
  * Typical usage of a derived class would look like:
- *    BlurTask task(in, out, sizeX, sizeY, vectorSize, etc);
+ *    BlurTask task(in, out, sizeX, sizeY, etc);
  *    processor->doTask(&task);
  *
  * The TaskProcessor should call setTiling() and setUsesSimd() once, before calling processTile().
@@ -46,6 +44,7 @@ namespace renderscript {
  */
 class Task {
    protected:
+    static constexpr size_t kBytesPerCell = 4;
     /**
      * Number of cells in the X direction.
      */
@@ -55,30 +54,11 @@ class Task {
      */
     const size_t mSizeY;
     /**
-     * Number of elements in a vector (cell). From 1-4.
-     */
-    const size_t mVectorSize;
-    /**
-     * Whether the task prefers the processData call to represent the work to be done as
-     * one line rather than a rectangle. This would be the case for work that don't involve
-     * vertical neighbors, e.g. blend or histogram. A task would prefer this to minimize the
-     * number of SIMD calls to make, i.e. have one call that covers all the rows.
-     *
-     * This setting will be used only when a tile covers the entire width of the data to be
-     * processed.
-     */
-    const bool mPrefersDataAsOneRow;
-    /**
      * Whether the processor we're working on supports SIMD operations.
      */
     bool mUsesSimd = false;
 
    private:
-    /**
-     * If not null, we'll process a subset of the whole 2D array. This specifies the restriction.
-     */
-    const struct Restriction* mRestriction;
-
     /**
      * We'll divide the work into rectangular tiles. See setTiling().
      */
@@ -92,11 +72,11 @@ class Task {
      */
     size_t mCellsPerTileY = 0;
     /**
-     * Number of tiles per row of the restricted area we're working on.
+     * Number of tiles per row of the area we're working on.
      */
     size_t mTilesPerRow = 0;
     /**
-     * Number of tiles per column of the restricted area we're working on.
+     * Number of tiles per column of the area we're working on.
      */
     size_t mTilesPerColumn = 0;
 
@@ -104,17 +84,9 @@ class Task {
     /**
      * Construct a task.
      *
-     * sizeX and sizeY should be greater than 0. vectorSize should be between 1 and 4.
-     * The restriction should outlive this instance. The Toolkit validates the
-     * arguments so we won't do that again here.
+     * sizeX and sizeY should be greater than 0.
      */
-    Task(size_t sizeX, size_t sizeY, size_t vectorSize, bool prefersDataAsOneRow,
-         const Restriction* restriction)
-        : mSizeX{sizeX},
-          mSizeY{sizeY},
-          mVectorSize{vectorSize},
-          mPrefersDataAsOneRow{prefersDataAsOneRow},
-          mRestriction{restriction} {}
+    Task(size_t sizeX, size_t sizeY) : mSizeX{sizeX}, mSizeY{sizeY} {}
     virtual ~Task() {}
 
     void setUsesSimd(bool uses) { mUsesSimd = uses; }
@@ -145,8 +117,7 @@ class Task {
    private:
     /**
      * Call to the derived class to process the data bounded by the rectangle specified
-     * by (startX, startY) and (endX, endY). The end values are EXCLUDED. This rectangle
-     * will be contained with the restriction, if one is provided.
+     * by (startX, startY) and (endX, endY). The end values are EXCLUDED.
      */
     virtual void processData(int threadIndex, size_t startX, size_t startY, size_t endX,
                              size_t endY) = 0;
@@ -197,7 +168,7 @@ class TaskProcessor {
      */
     std::condition_variable mWorkIsFinished;
     /**
-     * A user task, e.g. a blend or a blur, is split into a number of tiles. When a thread starts
+     * A user task, e.g. a blur, is split into a number of tiles. When a thread starts
      * working on a new tile, it uses this count to identify which tile to work on. The tile
      * number is sufficient to determine the boundaries of the data to process.
      *

@@ -30,9 +30,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -43,14 +40,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.skydoves.cloudy.cloudy
 import com.skydoves.cloudy.rememberSky
 import com.skydoves.cloudy.sky
 import demo.component.CollapsingAppBarScaffold
-import demo.component.MaxWidthContainer
+import demo.component.ColorRow
 import demo.theme.Dimens
 
 /**
@@ -70,7 +65,6 @@ import demo.theme.Dimens
  *
  * @param onBackClick Callback when the back button is pressed.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun Issue112BottomNavScreen(onBackClick: () -> Unit) {
   // sky on the OUTER container — the exact placement that triggers #112.
@@ -90,45 +84,43 @@ fun Issue112BottomNavScreen(onBackClick: () -> Unit) {
   CollapsingAppBarScaffold(
     title = "Issue #112 — BottomNav",
     onBackClick = onBackClick,
-  ) { paddingValues, _ ->
-    MaxWidthContainer(modifier = Modifier.padding(paddingValues)) {
-      Box(modifier = Modifier.fillMaxSize().sky(sky)) {
-        // Background content captured by sky: a long, scrolling list.
-        LazyColumn(
-          state = listState,
-          modifier = Modifier.fillMaxSize(),
-          verticalArrangement = Arrangement.spacedBy(Dimens.contentPadding),
-          contentPadding = PaddingValues(
-            start = Dimens.contentPadding,
-            end = Dimens.contentPadding,
-            top = Dimens.contentPadding,
-            // Leave room so the last rows can scroll out from under the blurred bottom bar.
-            bottom = BOTTOM_BAR_HEIGHT.dp + Dimens.contentPadding,
-          ),
-        ) {
-          items(ITEM_COUNT) { index ->
-            ColorRow(index)
-          }
+  ) {
+    Box(modifier = Modifier.fillMaxSize().sky(sky)) {
+      // Background content captured by sky: a long, scrolling list.
+      LazyColumn(
+        state = listState,
+        modifier = Modifier.fillMaxSize(),
+        verticalArrangement = Arrangement.spacedBy(Dimens.contentPadding),
+        contentPadding = PaddingValues(
+          start = Dimens.contentPadding,
+          end = Dimens.contentPadding,
+          top = Dimens.contentPadding,
+          // Leave room so the last rows can scroll out from under the blurred bottom bar.
+          bottom = BOTTOM_BAR_HEIGHT.dp + Dimens.contentPadding,
+        ),
+      ) {
+        items(ITEM_COUNT) { index ->
+          ColorRow(index, height = 72.dp)
         }
+      }
 
-        // Bottom navigation bar: a fixed, blurred backdrop over the scrolling content.
-        Row(
-          modifier = Modifier
-            .align(Alignment.BottomCenter)
-            .fillMaxWidth()
-            .height(BOTTOM_BAR_HEIGHT.dp)
-            .cloudy(sky = sky, radius = 24)
-            .background(Color.White.copy(alpha = 0.15f))
-            .padding(horizontal = 12.dp),
-          horizontalArrangement = Arrangement.SpaceEvenly,
-          verticalAlignment = Alignment.CenterVertically,
-        ) {
-          repeat(TAB_COUNT) { tabIndex ->
-            TabDot(
-              selected = tabIndex == selectedTab,
-              onClick = { selectedTab = tabIndex },
-            )
-          }
+      // Bottom navigation bar: a fixed, blurred backdrop over the scrolling content.
+      Row(
+        modifier = Modifier
+          .align(Alignment.BottomCenter)
+          .fillMaxWidth()
+          .height(BOTTOM_BAR_HEIGHT.dp)
+          .cloudy(sky = sky, radius = 24)
+          .background(Color.White.copy(alpha = 0.15f))
+          .padding(horizontal = 12.dp),
+        horizontalArrangement = Arrangement.SpaceEvenly,
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        repeat(TAB_COUNT) { tabIndex ->
+          TabDot(
+            selected = tabIndex == selectedTab,
+            onClick = { selectedTab = tabIndex },
+          )
         }
       }
     }
@@ -138,36 +130,6 @@ fun Issue112BottomNavScreen(onBackClick: () -> Unit) {
 private const val ITEM_COUNT = 60
 private const val TAB_COUNT = 4
 private const val BOTTOM_BAR_HEIGHT = 72
-
-@Composable
-private fun ColorRow(index: Int) {
-  // Alternating colored rows give the blur something high-contrast to sample as it scrolls.
-  val colors = remember {
-    listOf(
-      Color(0xFF1565C0),
-      Color(0xFFC62828),
-      Color(0xFF2E7D32),
-      Color(0xFF6A1B9A),
-      Color(0xFFEF6C00),
-    )
-  }
-  Box(
-    modifier = Modifier
-      .fillMaxWidth()
-      .height(72.dp)
-      .clip(RoundedCornerShape(12.dp))
-      .background(colors[index % colors.size]),
-    contentAlignment = Alignment.CenterStart,
-  ) {
-    Text(
-      text = "Item #$index",
-      modifier = Modifier.padding(start = 16.dp),
-      color = Color.White,
-      fontSize = 16.sp,
-      fontWeight = FontWeight.SemiBold,
-    )
-  }
-}
 
 @Composable
 private fun TabDot(selected: Boolean, onClick: () -> Unit) {

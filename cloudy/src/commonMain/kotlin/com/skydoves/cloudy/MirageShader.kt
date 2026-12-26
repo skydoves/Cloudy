@@ -26,6 +26,7 @@ import com.skydoves.cloudy.edsl.emitColorizeKernel
 import com.skydoves.cloudy.edsl.emitCompositeOrGenerateMain
 import com.skydoves.cloudy.edsl.trace
 import com.skydoves.cloudy.internal.ShaderCategory
+import com.skydoves.cloudy.internal.sameDefaults
 
 /**
  * A named mirage shader: a shader effect paired with the [ShaderUniforms] subclass that declares its
@@ -36,36 +37,40 @@ import com.skydoves.cloudy.internal.ShaderCategory
  * constructing subtypes directly; the constructors are `internal` so new fields can be added without
  * breaking callers.
  *
- * ## Reuse and cache identity
- * [equals] / [hashCode] are keyed on `(name, kernel sources, category)` — the [uniformsFactory] is
- * **excluded** because it is a lambda (never structurally comparable) and it only *mints* a fresh
- * uniforms instance; two shaders with identical name, sources, and category compile to the same GPU
- * program and so must compare equal for source-hash cache keys and dedup. This also lets a shader be
- * hoisted into a top-level `val` and reused across recompositions without reallocating the effect.
+ * ## Equality
+ * Two shaders are equal when they run the same program (same name, kernel sources, and category) and
+ * declare the same uniform defaults. The defaults are part of the look: the thin-film presets share
+ * one kernel and differ only there, so a `MutableState` or a `remember` key that holds a shader has to
+ * see them as different. [uniformsFactory] is a lambda and is not compared itself. The defaults it
+ * declares are compared by value, so a shader rebuilt on each recomposition stays equal.
  *
- * The equality contract is declared abstract here and implemented per concrete subtype: each subtype
- * supplies its own kernel sources (and, for the [FilterShader] family, its [ShaderCategory]), so the
- * comparable tuple only becomes concrete at the leaf. This is intentionally **not** a `data class`:
- * it holds a function-typed field ([uniformsFactory]) for which a generated structural `equals` would be
- * meaningless, and an `internal` constructor keeps the generated-component / `copy` ABI from freezing
- * the field set.
+ * GPU programs are shared by generated source, not by shader equality, so shaders that differ only in
+ * their defaults still use one program. [runsSameProgram] is the comparison without the defaults.
  *
  * @param P The [ShaderUniforms] subclass declaring this shader's uniforms.
  * @property name Stable identifier used in cache keys and diagnostics.
  * @property uniformsFactory Mints a fresh uniforms instance per node (one per draw target, reused across
- *   draws). Excluded from [equals] / [hashCode] — see above.
+ *   draws). Not compared by identity in [equals]; see above.
  */
 @ExperimentalMirage
 public sealed class MirageShader<P : ShaderUniforms> protected constructor(
   public val name: String,
   internal val uniformsFactory: () -> P,
 ) {
-  /**
-   * Declared abstract, not final: the comparable tuple (name + sources + category) is only complete
-   * at the leaf subtype, so each supplies its own implementation over the fields it actually holds.
-   */
-  abstract override fun equals(other: Any?): Boolean
+  /** Read only by [equals], which needs the declared defaults and never writes the handles. */
+  private val declaredUniforms: P by lazy(uniformsFactory)
 
+  /** Whether [other] lowers to the same program, whatever uniform defaults it declares. */
+  internal abstract fun runsSameProgram(other: MirageShader<*>): Boolean
+
+  final override fun equals(other: Any?): Boolean = this === other ||
+    (
+      other is MirageShader<*> &&
+        runsSameProgram(other) &&
+        sameDefaults(declaredUniforms, other.declaredUniforms)
+      )
+
+  /** Covers the program only, which is enough for equal shaders to share a hash. */
   abstract override fun hashCode(): Int
 
   /**
@@ -268,14 +273,7 @@ public sealed class FilterShader<P : ShaderUniforms> protected constructor(
   internal val skipLint: Boolean = false,
 ) : MirageShader<P>(name, uniformsFactory) {
 
-  /**
-   * The comparable tuple is complete for every filter subtype at this level (all hold name + sources
-   * + category + skipLint), so the equality contract is implemented once here rather than per leaf.
-   * uniformsFactory is excluded on purpose: it is a lambda and only feeds uniforms into the program
-   * identified by the sources - two shaders with equal name/sources/category/skipLint compile to the
-   * same GPU program.
-   */
-  final override fun equals(other: Any?): Boolean = this === other ||
+  final override fun runsSameProgram(other: MirageShader<*>): Boolean = this === other ||
     (
       other is FilterShader<*> &&
         name == other.name &&
@@ -343,11 +341,7 @@ public class GeneratorShader<P : ShaderUniforms> internal constructor(
   internal val sksl: String,
 ) : MirageShader<P>(name, uniformsFactory) {
 
-  /**
-   * Category is fixed (Generate) for every instance, so it is not part of the comparable tuple - the
-   * (name, agsl, sksl) triple already distinguishes generators. uniformsFactory excluded as elsewhere.
-   */
-  override fun equals(other: Any?): Boolean = this === other ||
+  override fun runsSameProgram(other: MirageShader<*>): Boolean = this === other ||
     (
       other is GeneratorShader<*> &&
         name == other.name &&

@@ -176,7 +176,7 @@ fun ApiProgressiveScreen() {
     // Edges
     ProgressiveTypeSection(
       title = "CloudyProgressive.Edges",
-      description = "Blur intensity at edges, clear in center. Creates a vignette-like effect.",
+      description = "Blur at all four edges, clear in the center. Creates a vignette-like effect.",
       code = """
         // Default: 20% fade distance from each edge
         CloudyProgressive.Edges()

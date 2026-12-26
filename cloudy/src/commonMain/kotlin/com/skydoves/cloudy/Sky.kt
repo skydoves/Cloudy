@@ -104,7 +104,7 @@ public class Sky internal constructor() {
    */
   internal var isCapturing: Boolean = false
 
-  /** The node recording this sky. Only Android sets it, to decide whether an overlay may skip the capture. */
+  /** The node recording this sky. It tells an overlay where it sits relative to the capture. */
   internal var recorder: TraversableNode? = null
 
   /** Canvas of the capture in progress, or of the last one. */
@@ -149,7 +149,7 @@ public class Sky internal constructor() {
    */
   internal val frameDriver: SkyFrameDriver = SkyFrameDriver()
 
-  /** Rasterized captures of [backgroundLayer], shared by all overlays. Unused on Skiko. */
+  /** Rasterized captures of [backgroundLayer], shared by all overlays. Skiko only uses them for overlays below another layer. */
   internal val snapshots: SkySnapshotCache = SkySnapshotCache(
     invalidateOverlays = frameDriver::invalidateOverlays,
     requestRefresh = { frameDriver.requestRefresh() },

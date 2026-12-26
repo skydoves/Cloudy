@@ -18,14 +18,4 @@ package demo.model
 import androidx.compose.runtime.Immutable
 
 @Immutable
-internal data class Poster(
-  val name: String,
-  val release: String,
-  val playtime: String,
-  val description: String,
-  val image: String?,
-  val gif: String?,
-  val id: String = generateUUID(),
-)
-
-internal expect fun generateUUID(): String
+internal data class Poster(val name: String, val image: String)

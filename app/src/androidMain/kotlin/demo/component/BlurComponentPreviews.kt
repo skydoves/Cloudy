@@ -15,19 +15,15 @@
  */
 package demo.component
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import cloudydemo.app.generated.resources.Res
-import cloudydemo.app.generated.resources.poster
+import demo.preview.PreviewPoster
 import demo.theme.PosterTheme
-import org.jetbrains.compose.resources.painterResource
 
 @Preview(
   name = "GridPosterItem - API 31+ (RenderEffect)",
@@ -41,14 +37,7 @@ private fun GridPosterItemApi31Preview() {
       GridPosterItemLayout(
         name = "Frozen (API 31+)",
         blurRadius = 10,
-      ) { modifier ->
-        Image(
-          painter = painterResource(Res.drawable.poster),
-          contentDescription = null,
-          modifier = modifier,
-          contentScale = ContentScale.Crop,
-        )
-      }
+      ) { PreviewPoster(it) }
     }
   }
 }
@@ -67,14 +56,7 @@ private fun MenuCardApi31Preview() {
         description = "Hardware-accelerated blur on API 31+",
         onClick = {},
         blurRadius = 10,
-      ) { modifier ->
-        Image(
-          painter = painterResource(Res.drawable.poster),
-          contentDescription = null,
-          modifier = modifier,
-          contentScale = ContentScale.Crop,
-        )
-      }
+      ) { PreviewPoster(it) }
     }
   }
 }
@@ -91,14 +73,7 @@ private fun GridPosterItemApi30Preview() {
       GridPosterItemLayout(
         name = "Moana (API 30)",
         blurRadius = 10,
-      ) { modifier ->
-        Image(
-          painter = painterResource(Res.drawable.poster),
-          contentDescription = null,
-          modifier = modifier,
-          contentScale = ContentScale.Crop,
-        )
-      }
+      ) { PreviewPoster(it) }
     }
   }
 }
@@ -117,14 +92,7 @@ private fun MenuCardApi30Preview() {
         description = "Software blur fallback on API 30-",
         onClick = {},
         blurRadius = 10,
-      ) { modifier ->
-        Image(
-          painter = painterResource(Res.drawable.poster),
-          contentDescription = null,
-          modifier = modifier,
-          contentScale = ContentScale.Crop,
-        )
-      }
+      ) { PreviewPoster(it) }
     }
   }
 }
@@ -141,14 +109,7 @@ private fun GridPosterItemNoBlurPreview() {
       GridPosterItemLayout(
         name = "No Blur",
         blurRadius = 0,
-      ) { modifier ->
-        Image(
-          painter = painterResource(Res.drawable.poster),
-          contentDescription = null,
-          modifier = modifier,
-          contentScale = ContentScale.Crop,
-        )
-      }
+      ) { PreviewPoster(it) }
     }
   }
 }
@@ -167,14 +128,7 @@ private fun MenuCardHighBlurPreview() {
         description = "Strong blur effect (radius=25)",
         onClick = {},
         blurRadius = 25,
-      ) { modifier ->
-        Image(
-          painter = painterResource(Res.drawable.poster),
-          contentDescription = null,
-          modifier = modifier,
-          contentScale = ContentScale.Crop,
-        )
-      }
+      ) { PreviewPoster(it) }
     }
   }
 }
@@ -193,14 +147,7 @@ private fun MenuCardDarkApi31Preview() {
         title = "Dark Theme",
         description = "Menu card in dark mode",
         onClick = {},
-      ) { modifier ->
-        Image(
-          painter = painterResource(Res.drawable.poster),
-          contentDescription = null,
-          modifier = modifier,
-          contentScale = ContentScale.Crop,
-        )
-      }
+      ) { PreviewPoster(it) }
     }
   }
 }
@@ -219,14 +166,7 @@ private fun MenuCardDarkApi30Preview() {
         title = "Dark Theme",
         description = "Menu card in dark mode (API 30)",
         onClick = {},
-      ) { modifier ->
-        Image(
-          painter = painterResource(Res.drawable.poster),
-          contentDescription = null,
-          modifier = modifier,
-          contentScale = ContentScale.Crop,
-        )
-      }
+      ) { PreviewPoster(it) }
     }
   }
 }

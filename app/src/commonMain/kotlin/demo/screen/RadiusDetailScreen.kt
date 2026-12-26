@@ -19,19 +19,16 @@ import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.animateIntAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -44,13 +41,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.skydoves.cloudy.cloudy
 import com.skydoves.landscapist.coil3.CoilImage
-import demo.component.CollapsingAppBarScaffold
-import demo.component.MaxWidthContainer
+import demo.component.DemoDescription
+import demo.component.ScrollingDemoScreen
 import demo.model.MockUtil
 import demo.model.Poster
 import demo.theme.Dimens
@@ -63,51 +59,38 @@ import demo.theme.Dimens
  * @param radius The blur radius to demonstrate.
  * @param onBackClick Callback when the back button is pressed.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RadiusDetailScreen(radius: Int, onBackClick: () -> Unit) {
   val poster = remember { MockUtil.getMockPoster() }
 
-  CollapsingAppBarScaffold(
+  ScrollingDemoScreen(
     title = "Radius: $radius",
     onBackClick = onBackClick,
-  ) { paddingValues, _ ->
-    MaxWidthContainer(modifier = Modifier.padding(paddingValues)) {
-      Column(
-        modifier = Modifier
-          .fillMaxSize()
-          .verticalScroll(rememberScrollState())
-          .padding(Dimens.contentPadding),
-        horizontalAlignment = Alignment.CenterHorizontally,
-      ) {
-        RadiusDetailCard(
-          title = "Static Blur",
-          radius = radius,
-          poster = poster,
-          animated = false,
-        )
+    verticalArrangement = Arrangement.Top,
+  ) {
+    RadiusDetailCard(
+      title = "Static Blur",
+      radius = radius,
+      poster = poster,
+      animated = false,
+    )
 
-        Spacer(modifier = Modifier.height(24.dp))
+    Spacer(modifier = Modifier.height(24.dp))
 
-        RadiusDetailCard(
-          title = "Animated Blur (0 -> $radius)",
-          radius = radius,
-          poster = poster,
-          animated = true,
-        )
+    RadiusDetailCard(
+      title = "Animated Blur (0 -> $radius)",
+      radius = radius,
+      poster = poster,
+      animated = true,
+    )
 
-        Spacer(modifier = Modifier.height(24.dp))
+    Spacer(modifier = Modifier.height(24.dp))
 
-        Text(
-          text =
-          "The blur effect animates smoothly from 0 to the target radius over 1.5 seconds, " +
-            "demonstrating Cloudy's animated blur capability.",
-          fontSize = 14.sp,
-          color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
-          textAlign = TextAlign.Center,
-        )
-      }
-    }
+    DemoDescription(
+      text =
+      "The blur effect animates smoothly from 0 to the target radius over 1.5 seconds, " +
+        "demonstrating Cloudy's animated blur capability.",
+    )
   }
 }
 

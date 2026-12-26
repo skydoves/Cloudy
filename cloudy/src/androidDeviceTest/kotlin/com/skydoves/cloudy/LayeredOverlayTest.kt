@@ -130,6 +130,28 @@ internal class LayeredOverlayTest {
     assertTrue("$first then ${redAt(0.45f)}", abs(redAt(0.45f) - first) <= 2)
   }
 
+  /** A dp corner makes the shape read the density while the overlay's layer records. */
+  @Test
+  fun layerInBetween_supportsShapesInDp() {
+    rule.setContent {
+      sky = rememberSky()
+      Box(Modifier.testTag("root").size(240.dp).sky(sky), Alignment.Center) {
+        Backdrop()
+        Box(
+          Modifier.graphicsLayer { alpha = 0.999f }.size(120.dp, 80.dp)
+            .cloudy(
+              sky = sky,
+              radius = 20,
+              shape = RoundedCornerShape(32.dp),
+              cpuBlurEnabled = true,
+            ),
+        )
+      }
+    }
+    rule.waitForIdle()
+    assertBlurFollowsContent()
+  }
+
   private fun assertBlurFollowsContent() {
     val edge = redAt(0.5f)
     assertTrue("the edge is blurred: $edge", abs(edge - 128) < 40)

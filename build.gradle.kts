@@ -1,4 +1,6 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import org.jetbrains.kotlin.gradle.targets.wasm.yarn.WasmYarnPlugin
+import org.jetbrains.kotlin.gradle.targets.wasm.yarn.WasmYarnRootExtension
 
 plugins {
   alias(libs.plugins.android.application) apply false
@@ -10,6 +12,11 @@ plugins {
   alias(libs.plugins.nexus.plugin)
   alias(libs.plugins.spotless)
   alias(libs.plugins.dokka)
+}
+
+// Transitive npm dependencies pin ws versions with known denial-of-service advisories.
+plugins.withType<WasmYarnPlugin> {
+  the<WasmYarnRootExtension>().resolution("ws", "8.23.0")
 }
 
 subprojects {

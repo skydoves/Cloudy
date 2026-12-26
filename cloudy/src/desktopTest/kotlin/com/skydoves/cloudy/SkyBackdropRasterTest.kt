@@ -13,49 +13,42 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-@file:OptIn(ExperimentalMirage::class, androidx.compose.ui.ExperimentalComposeUiApi::class)
+@file:OptIn(ExperimentalMirage::class)
 
 package com.skydoves.cloudy
 
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.ImageComposeScene
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.use
 import io.kotest.core.spec.style.FunSpec
+import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.doubles.shouldBeGreaterThan
 import io.kotest.matchers.doubles.shouldBeLessThan
+import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
-import org.jetbrains.skia.Bitmap
-import org.jetbrains.skia.ColorAlphaType
-import org.jetbrains.skia.ColorType
-import org.jetbrains.skia.Image
-import org.jetbrains.skia.ImageInfo
-import kotlin.math.abs
+import kotlin.math.roundToInt
 
 /**
  * End-to-end skiko proof of the backdrop render path — the first test to actually drive
  * `Modifier.sky` + backdrop sampling (`Modifier.cloudy(sky = …)` / `Modifier.mirage(sky = …)`) through
  * a real Compose scene, not raw SKSL rasterization like [MirageChromaticRasterTest].
  *
- * It renders a fixed-size hierarchy into an [ImageComposeScene] (raster N32 surface, so no GPU) and
+ * It renders a fixed-size hierarchy into an `ImageComposeScene` (raster N32 surface, so no GPU) and
  * reads back the composed pixels. The sky recorder records the striped backdrop into
  * [Sky.backgroundLayer] during its draw and the descendant overlay samples it in the same draw pass,
- * so a single [ImageComposeScene.render] captures and samples — but `onGloballyPositioned` (which sets
+ * so a single `ImageComposeScene.render` captures and samples — but `onGloballyPositioned` (which sets
  * [Sky.sourceBounds]) lands in the layout pass, and the overlay needs those bounds to offset into the
  * backdrop, so this pumps two frames before reading to keep the two-pass capture robust.
  *
@@ -94,6 +87,17 @@ internal class SkyBackdropRasterTest :
       }
     }
 
+    test("a layer between the sky and the overlay supports shapes in dp") {
+      // A dp corner makes the shape read the density while the overlay's layer records.
+      val shape = RoundedCornerShape(32.dp)
+      val inline = renderScene { CloudyCard(radius = 20, shape = shape) }
+      val layered = renderScene(frames = 6) { LayeredCard(layers = 1, shape = shape) }
+      val rectangle = renderScene(frames = 6) { LayeredCard(layers = 1) }
+      cardMeanAbsDiff(layered, inline).shouldBeLessThan(6.0)
+      // The corners show the sharp backdrop, so the shape did clip.
+      cardMeanAbsDiff(layered, rectangle).shouldBeGreaterThan(1.0)
+    }
+
     test("an overlay inside a layer does not sample its own tint") {
       val early =
         renderScene(frames = 6) { LayeredCard(layers = 1, tint = Color.Red.copy(alpha = 0.3f)) }
@@ -125,63 +129,127 @@ internal class SkyBackdropRasterTest :
       // the disabled render and the raw backdrop.
       cardMeanAbsDiff(graded, disabled).shouldBeGreaterThan(1.0)
     }
+
+    test("a tint blends source-over on top of the blurred backdrop") {
+      val tint = Color.Red.copy(alpha = 0.4f)
+      val untinted = renderScene { CloudyCard(radius = 20) }
+      val tinted = renderScene { CloudyCard(radius = 20, tint = tint) }
+
+      val expected = untinted.copyOf()
+      for (y in 0 until CARD_H) {
+        for (x in 0 until CARD_W) {
+          val i = cardByteIndex(x, y)
+          listOf(tint.red, tint.green, tint.blue).forEachIndexed { c, channel ->
+            val under = untinted[i + c].toInt() and 0xFF
+            expected[i + c] =
+              (channel * 255f * tint.alpha + under * (1f - tint.alpha)).roundToInt().toByte()
+          }
+        }
+      }
+      cardMeanAbsDiff(tinted, expected).shouldBeLessThan(1.0)
+      cardMeanAbsDiff(tinted, untinted).shouldBeGreaterThan(10.0)
+    }
+
+    test("a rounded shape clips the blur and its tint at the corners only") {
+      val tint = Color.Red.copy(alpha = 0.4f)
+      val raw = renderScene { StripedBackdrop() }
+      val square = renderScene { CloudyCard(radius = 20, tint = tint) }
+      val rounded =
+        renderScene { CloudyCard(radius = 20, tint = tint, shape = RoundedCornerShape(40.dp)) }
+
+      // A 40 dp corner leaves the outer 8 px square of the card outside the shape.
+      val corner = 0 until 8
+      cardMeanAbsDiff(rounded, raw, columns = corner, rows = corner).shouldBe(0.0)
+      cardMeanAbsDiff(square, raw, columns = corner, rows = corner).shouldBeGreaterThan(10.0)
+      cardMeanAbsDiff(rounded, square, columns = 42 until CARD_W - 42).shouldBe(0.0)
+    }
+
+    test("removing and restoring the sky recorder drops and restores the blur") {
+      val raw = renderScene { StripedBackdrop() }
+      var recording by mutableStateOf(true)
+      val states = mutableListOf<CloudyState>()
+      val sky = Sky()
+      withScene(
+        {
+          BackdropScene(sky, recording) {
+            Box(
+              Modifier.size(CARD_W.dp, CARD_H.dp).cloudy(it, radius = 20) { state ->
+                states += state
+              },
+            )
+          }
+        },
+      ) {
+        val blurred = pump(2)
+        cardMeanAbsDiff(blurred, raw).shouldBeGreaterThan(20.0)
+
+        recording = false
+        cardMeanAbsDiff(pump(2), raw).shouldBe(0.0)
+        sky.backgroundLayer.shouldBeNull()
+
+        recording = true
+        cardMeanAbsDiff(pump(2), blurred).shouldBe(0.0)
+      }
+      states.shouldContainExactly(CloudyState.Success.Applied)
+    }
+
+    test("the state goes from Nothing to Applied once and does not repeat") {
+      var recording by mutableStateOf(false)
+      val states = mutableListOf<CloudyState>()
+      val sky = Sky()
+      withScene(
+        {
+          BackdropScene(sky, recording) {
+            Box(
+              Modifier.size(CARD_W.dp, CARD_H.dp).cloudy(it, radius = 20) { state ->
+                states += state
+              },
+            )
+          }
+        },
+      ) {
+        pump(2)
+        states.shouldContainExactly(CloudyState.Nothing)
+        recording = true
+        pump(2)
+        sky.invalidate()
+        pump(10)
+      }
+      states.shouldContainExactly(CloudyState.Nothing, CloudyState.Success.Applied)
+    }
   })
 
-private const val SURFACE = 240
-private const val CARD_W = 120
-private const val CARD_H = 80
-
-/** Sky container with a high-contrast striped backdrop; [overlay] is the sampling card (if any). */
 @Composable
-private fun BackdropScene(overlay: @Composable (Sky) -> Unit) {
-  val sky = rememberSky()
+private fun CloudyCard(
+  radius: Int,
+  tint: Color = Color.Transparent,
+  shape: Shape = RectangleShape,
+) = BackdropScene { sky ->
   Box(
-    modifier = Modifier.size(SURFACE.dp).sky(sky),
-    contentAlignment = Alignment.Center,
-  ) {
-    // High-frequency horizontal stripes so blur is measurably distinguishable from no-blur.
-    Box(modifier = Modifier.fillMaxSize().background(Color(0xFF222244)))
-    Canvas(modifier = Modifier.fillMaxSize()) {
-      val stripe = size.height / 24f
-      var y = 0f
-      var on = true
-      while (y < size.height) {
-        if (on) {
-          drawRect(color = Color.White, topLeft = Offset(0f, y), size = Size(size.width, stripe))
-        }
-        y += stripe
-        on = !on
-      }
-    }
-    overlay(sky)
-  }
-}
-
-/** Just the backdrop, no sampling node — the passthrough reference. */
-@Composable
-private fun StripedBackdrop() = BackdropScene { }
-
-@Composable
-private fun CloudyCard(radius: Int, tint: Color = Color.Transparent) = BackdropScene { sky ->
-  Box(
-    modifier = Modifier.size(CARD_W.dp, CARD_H.dp).cloudy(sky = sky, radius = radius, tint = tint),
+    modifier = Modifier
+      .size(CARD_W.dp, CARD_H.dp)
+      .cloudy(sky = sky, radius = radius, tint = tint, shape = shape),
   )
 }
 
 /** The blurred card below [layers] layers. [refresh] keeps re-capturing the sky. */
 @Composable
-private fun LayeredCard(layers: Int, tint: Color = Color.Transparent, refresh: Boolean = false) =
-  BackdropScene { sky ->
-    if (refresh) LaunchedEffect(sky) { sky.invalidate(durationMillis = 10_000) }
-    Box(if (layers > 1) Modifier.graphicsLayer { alpha = 0.999f } else Modifier) {
-      Box(
-        modifier = Modifier
-          .clip(RectangleShape)
-          .size(CARD_W.dp, CARD_H.dp)
-          .cloudy(sky = sky, radius = 20, tint = tint),
-      )
-    }
+private fun LayeredCard(
+  layers: Int,
+  tint: Color = Color.Transparent,
+  shape: Shape = RectangleShape,
+  refresh: Boolean = false,
+) = BackdropScene { sky ->
+  if (refresh) LaunchedEffect(sky) { sky.invalidate(durationMillis = 10_000) }
+  Box(if (layers > 1) Modifier.graphicsLayer { alpha = 0.999f } else Modifier) {
+    Box(
+      modifier = Modifier
+        .clip(RectangleShape)
+        .size(CARD_W.dp, CARD_H.dp)
+        .cloudy(sky = sky, radius = 20, tint = tint, shape = shape),
+    )
   }
+}
 
 @Composable
 private fun MirageCard(enabled: Boolean) = BackdropScene { sky ->
@@ -190,50 +258,4 @@ private fun MirageCard(enabled: Boolean) = BackdropScene { sky ->
       .size(CARD_W.dp, CARD_H.dp)
       .mirage(sky = sky, enabled = enabled) { filter(MirageShaders.Duotone) },
   )
-}
-
-/**
- * Renders [content] into a [SURFACE]-square raster scene and returns its RGBA_8888 bytes. Pumps [frames]
- * so the layout pass has set [Sky.sourceBounds] before the overlay samples the backdrop.
- */
-private fun renderScene(frames: Int = 2, content: @Composable () -> Unit): ByteArray =
-  ImageComposeScene(width = SURFACE, height = SURFACE, density = Density(1f), content = content)
-    .use { scene ->
-      // Pump at least two frames so the layout pass has set Sky.sourceBounds before the overlay samples the
-      // backdrop; the earlier Images are discarded, so close them too (all are Skia native handles).
-      for (i in 1 until frames) scene.render(i * 16_000_000L).close()
-      scene.render(frames * 16_000_000L).use { imageBytes(it) }
-    }
-
-/** Reads an [Image] into a PREMUL RGBA_8888 byte buffer. */
-private fun imageBytes(image: Image): ByteArray {
-  val info = ImageInfo(SURFACE, SURFACE, ColorType.RGBA_8888, ColorAlphaType.PREMUL)
-  return Bitmap().use { bitmap ->
-    bitmap.allocPixels(info)
-    require(image.readPixels(bitmap)) { "Image.readPixels returned false" }
-    bitmap.readPixels() ?: error("Bitmap.readPixels returned null")
-  }
-}
-
-/**
- * Mean absolute per-byte difference over the centered [CARD_W]x[CARD_H] card region only — the region
- * the sampling node covers. Comparing the whole surface would dilute the card-local effect with the
- * unchanged surrounding backdrop.
- */
-private fun cardMeanAbsDiff(a: ByteArray, b: ByteArray): Double {
-  require(a.size == b.size) { "buffers differ in size: ${a.size} vs ${b.size}" }
-  val left = (SURFACE - CARD_W) / 2
-  val top = (SURFACE - CARD_H) / 2
-  var sum = 0L
-  var count = 0L
-  for (y in top until top + CARD_H) {
-    for (x in left until left + CARD_W) {
-      val i = (y * SURFACE + x) * 4
-      for (c in 0 until 4) {
-        sum += abs((a[i + c].toInt() and 0xFF) - (b[i + c].toInt() and 0xFF))
-        count++
-      }
-    }
-  }
-  return sum.toDouble() / count
 }
