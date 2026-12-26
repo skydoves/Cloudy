@@ -70,6 +70,8 @@ internal class GlesSourceTest :
       .config(enabled = Glslang.isUsable) {
         val source = glesSourceOf(
           composite(
+            "layout(color)",
+            "uniform float4 own;",
             "half4 main(",
             "    float2 xy)",
             "{",
@@ -80,8 +82,8 @@ internal class GlesSourceTest :
             "}",
           ),
         )
-        source.rejection!! shouldContain "in line 4"
-        Glslang.errorOf(source.fragment)!! shouldContain "0:7:"
+        source.rejection!! shouldContain "in line 6"
+        Glslang.errorOf(source.fragment)!! shouldContain "0:9:"
       }
 
     test("a uniform that the parser refuses has no line") {

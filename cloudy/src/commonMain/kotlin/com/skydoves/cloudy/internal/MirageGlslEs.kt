@@ -99,7 +99,7 @@ internal object MirageGlslEs {
     //    `uniform shader content;` -> handled by CONTENT_HELPER; strip the AGSL line.
     s = s.replace("uniform shader content;", "")
     //    `layout(color) uniform float4 NAME;` -> `uniform vec4 NAME;`
-    s = LAYOUT_COLOR_RE.replace(s) { "uniform vec4 ${it.groupValues[1]};" }
+    s = LAYOUT_COLOR_RE.replace(s) { "uniform vec4 ${it.groupValues[1]};" + lineBreaksOf(it.value) }
     //    The standard resolution uniform is provided by CONTENT_HELPER's `_glesResolution`; the kernel
     //    names it `mirageResolution`, so alias rather than double-declare.
     s = s.replace("uniform float2 mirageResolution;", "")
@@ -191,9 +191,8 @@ internal object MirageGlslEs {
     val body = src.substring(bodyStart)
 
     val newEntry = buildString {
-      // As many line breaks as the source has, so that the lines of the body keep their numbers.
       append("void main() {")
-      repeat(match.value.count { it == '\n' }) { append('\n') }
+      append(lineBreaksOf(match.value))
       // Y-flip: gl_FragCoord is bottom-left; kernels assume top-left.
       append(" vec2 $argName = vec2(gl_FragCoord.x, _glesResolution.y - gl_FragCoord.y);")
       append(rewriteReturns(body))
@@ -240,4 +239,7 @@ internal object MirageGlslEs {
       i = semi + 1
     }
   }
+
+  /** What a replacement for [text] has to add, so that the lines after it keep their numbers. */
+  private fun lineBreaksOf(text: String): String = text.filter { it == '\n' }
 }
