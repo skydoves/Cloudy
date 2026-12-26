@@ -24,11 +24,12 @@ import com.skydoves.cloudy.internal.Dialect
 import com.skydoves.cloudy.internal.MirageProgramCache
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.doubles.shouldBeGreaterThan
-import io.kotest.matchers.doubles.shouldBeLessThanOrEqual
+import io.kotest.matchers.ints.shouldBeLessThanOrEqual
 import io.kotest.matchers.nulls.shouldNotBeNull
 import org.jetbrains.skia.RuntimeEffect
 import org.jetbrains.skia.RuntimeShaderBuilder
 import org.jetbrains.skia.Shader
+import kotlin.math.abs
 
 private const val RASTER = 64
 
@@ -47,7 +48,10 @@ internal class MirageEdslHelpersAndTextureTest :
     val traced = rasterize(paneShader(source), RASTER)
 
     test("nested helpers, mutable locals and texture taps rasterize like the hand-written kernel") {
-      meanAbsDiff(traced, rasterize(paneShader(PANE_SKSL), RASTER)).shouldBeLessThanOrEqual(0.5)
+      val byHand = rasterize(paneShader(PANE_SKSL), RASTER)
+      // The largest single difference, because a mean hides a fault that touches few pixels.
+      traced.indices.maxOf { abs((traced[it].toInt() and 0xFF) - (byHand[it].toInt() and 0xFF)) }
+        .shouldBeLessThanOrEqual(2)
     }
 
     test("the helpers and the texture both reach the pixels") {
