@@ -62,7 +62,7 @@ internal fun LiquidGlassDemo() {
   var refraction by remember { mutableFloatStateOf(0.25f) }
   var curve by remember { mutableFloatStateOf(0.25f) }
   var dispersion by remember { mutableFloatStateOf(0f) }
-  var edge by remember { mutableFloatStateOf(0.2f) }
+  var edgeEnabled by remember { mutableStateOf(true) }
   var saturation by remember { mutableFloatStateOf(1f) }
   var enabled by remember { mutableStateOf(true) }
 
@@ -166,21 +166,19 @@ internal fun LiquidGlassDemo() {
 
           Spacer(modifier = Modifier.height(8.dp))
 
-          // Edge Slider
-          Text(
-            text = "Edge: ${edge.format()}",
-            style = DocsTheme.typography.bodySmall,
-            color = DocsTheme.colors.onSurface,
-          )
-          Slider(
-            value = edge,
-            onValueChange = { edge = it },
-            valueRange = 0f..1f,
-            colors = SliderDefaults.colors(
-              thumbColor = DocsTheme.colors.primary,
-              activeTrackColor = DocsTheme.colors.primary,
-            ),
-          )
+          // The shader only checks whether edge is above 0, so a slider would look broken here.
+          Row(verticalAlignment = Alignment.CenterVertically) {
+            Checkbox(
+              checked = edgeEnabled,
+              onCheckedChange = { edgeEnabled = it },
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+              text = "Edge highlight",
+              style = DocsTheme.typography.bodySmall,
+              color = DocsTheme.colors.onSurface,
+            )
+          }
 
           Spacer(modifier = Modifier.height(8.dp))
 
@@ -241,7 +239,7 @@ internal fun LiquidGlassDemo() {
               refraction = refraction,
               curve = curve,
               dispersion = dispersion,
-              edge = edge,
+              edge = if (edgeEnabled) LiquidGlassDefaults.EDGE else 0f,
               saturation = saturation,
               enabled = enabled,
             ),
@@ -297,8 +295,8 @@ internal fun LiquidGlassDemo() {
         if (dispersion != LiquidGlassDefaults.DISPERSION) {
           append("      dispersion = ${dispersion.format()}f,\n")
         }
-        if (edge != LiquidGlassDefaults.EDGE) {
-          append("      edge = ${edge.format()}f,\n")
+        if (!edgeEnabled) {
+          append("      edge = 0f,\n")
         }
         if (saturation != LiquidGlassDefaults.SATURATION) {
           append("      saturation = ${saturation.format()}f,\n")
