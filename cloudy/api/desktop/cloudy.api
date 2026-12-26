@@ -192,6 +192,7 @@ public final class com/skydoves/cloudy/LiquidGlassGlow$Companion {
 
 public final class com/skydoves/cloudy/LiquidGlassKt {
 	public static final fun LiquidGlassLight-k-4lQ0M (J)Lcom/skydoves/cloudy/LiquidGlassLight;
+	public static final fun liquidGlass-gA7x3C4 (Landroidx/compose/ui/Modifier;JJFFFFFFJFLcom/skydoves/cloudy/LiquidGlassLight;Lcom/skydoves/cloudy/LiquidGlassGlow;ZFLandroidx/compose/runtime/Composer;III)Landroidx/compose/ui/Modifier;
 }
 
 public final class com/skydoves/cloudy/LiquidGlassLight {
