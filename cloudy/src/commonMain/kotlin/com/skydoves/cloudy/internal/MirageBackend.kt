@@ -141,6 +141,9 @@ internal expect fun MirageBackendProgram.prepareGlesBlit(
  */
 internal expect fun MirageBackendProgram.asContentRenderEffect(): RenderEffect
 
+/** Whether [asContentRenderEffect] paints past an unclipped layer, over everything around the node. */
+internal expect val contentRenderEffectNeedsClip: Boolean
+
 /**
  * Builds a [ShaderBrush] over this program with its current uniforms, for the **overlay** application
  * path (a [Generate][ShaderCategory.Generate] shader drawn over the content). The node fills the draw
