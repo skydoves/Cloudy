@@ -19,7 +19,6 @@ import android.graphics.Bitmap
 import android.graphics.Rect
 import android.os.Handler
 import android.os.Looper
-import android.os.SystemClock
 import android.view.Choreographer
 import android.view.PixelCopy
 import android.view.Window
@@ -43,6 +42,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.Collections
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 /**
  * Radius 0 and the CPU blur sample captures of different scales. Below API 28 a capture lands frames
@@ -79,19 +80,17 @@ internal class BackdropRadiusSwitchTest {
         window = activity.window
         activity.setContentView(ComposeView(activity).apply { setContent { Backdrop() } })
       }
-      assertEquals(RED, sampleFrames {}.last())
-      sampleFrames { radius = via }
-      val changed = sampleFrames {
+      sampleFrames(until = RED) {}
+      sampleFrames(until = RED) { radius = via }
+      sampleFrames(until = BLUE) {
         backdrop = Color.Blue
         sky.invalidate()
       }
-      assertEquals(BLUE, changed.last())
 
-      val frames = sampleFrames {
+      val frames = sampleFrames(until = BLUE) {
         radius = from
         onReturn()
       }
-      assertTrue("sampled no frames", frames.isNotEmpty())
       assertEquals("showed older content", emptyList<Int>(), frames.filter { it != BLUE })
     }
   }
@@ -108,32 +107,40 @@ internal class BackdropRadiusSwitchTest {
     }
   }
 
-  /** Applies [change] and returns the window's center color on each of the next frames. */
-  private fun sampleFrames(change: () -> Unit): List<Int> {
+  /**
+   * Applies [change] and returns the window's center color on each of the next frames, at least
+   * [MIN_FRAMES] of them and until the color is [until]. Counts frames, not time, for slow emulators.
+   */
+  private fun sampleFrames(until: Int, change: () -> Unit): List<Int> {
     val colors = Collections.synchronizedList(mutableListOf<Int>())
+    val done = CountDownLatch(1)
     val handler = Handler(Looper.getMainLooper())
     handler.post {
       val x = window.decorView.width / 2
       val y = window.decorView.height / 2
-      val end = SystemClock.uptimeMillis() + SAMPLE_MILLIS
       change()
       Choreographer.getInstance().postFrameCallback(object : Choreographer.FrameCallback {
         override fun doFrame(frameTimeNanos: Long) {
+          if (done.count == 0L) return
           val pixel = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)
           PixelCopy.request(window, Rect(x, y, x + 1, y + 1), pixel, { result ->
             if (result == PixelCopy.SUCCESS) colors += pixel.getPixel(0, 0)
+            if (colors.size >= MIN_FRAMES && colors.last() == until) done.countDown()
           }, handler)
-          if (SystemClock.uptimeMillis() < end) Choreographer.getInstance().postFrameCallback(this)
+          Choreographer.getInstance().postFrameCallback(this)
         }
       })
     }
-    SystemClock.sleep(SAMPLE_MILLIS + SETTLE_MILLIS)
-    return colors.toList()
+    val reached = done.await(TIMEOUT_SECONDS, TimeUnit.SECONDS)
+    done.countDown()
+    val sampled = synchronized(colors) { colors.toList() }
+    assertTrue("sampled ${sampled.size} frames, last ${sampled.lastOrNull()}", reached)
+    return sampled
   }
 
   private companion object {
-    const val SAMPLE_MILLIS = 600L
-    const val SETTLE_MILLIS = 400L
+    const val MIN_FRAMES = 30
+    const val TIMEOUT_SECONDS = 30L
     const val RED = android.graphics.Color.RED
     const val BLUE = android.graphics.Color.BLUE
   }
