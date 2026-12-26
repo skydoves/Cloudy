@@ -33,27 +33,27 @@ internal class LiquidGlassParams(
   val lensCenter: Offset,
   val lensSize: Size,
   val cornerRadius: Float,
-  val refraction: Float,
-  val curve: Float,
+  val refractionHeight: Float,
+  val refractionAmount: Float,
   val dispersion: Float,
   val saturation: Float,
   val contrast: Float,
   val tint: Color,
-  val edge: Float,
+  val rimWidth: Float,
   val light: LiquidGlassLight,
-  val tuning: GlowTuning,
+  val tuning: SpecularTuning,
   val zoom: Float,
 ) {
   init {
     require(lensSize.width > 0f) { "lensSize.width must be > 0, but was ${lensSize.width}" }
     require(lensSize.height > 0f) { "lensSize.height must be > 0, but was ${lensSize.height}" }
     require(cornerRadius >= 0f) { "cornerRadius must be >= 0, but was $cornerRadius" }
-    require(refraction >= 0f) { "refraction must be >= 0, but was $refraction" }
-    require(curve >= 0f) { "curve must be >= 0, but was $curve" }
+    require(refractionHeight >= 0f) { "refractionHeight must be >= 0, but was $refractionHeight" }
+    require(refractionAmount >= 0f) { "refractionAmount must be >= 0, but was $refractionAmount" }
     require(dispersion >= 0f) { "dispersion must be >= 0, but was $dispersion" }
     require(saturation >= 0f) { "saturation must be >= 0, but was $saturation" }
     require(contrast >= 0f) { "contrast must be >= 0, but was $contrast" }
-    require(edge >= 0f) { "edge must be >= 0, but was $edge" }
+    require(rimWidth >= 0f) { "rimWidth must be >= 0, but was $rimWidth" }
   }
 }
 
@@ -75,19 +75,20 @@ internal inline fun LiquidGlassParams.writeUniforms(
   float2("lensSize", lensSize.width, lensSize.height)
   float("cornerRadius", cornerRadius)
   float("zoom", zoom)
-  float("refraction", refraction)
-  float("curve", curve)
+  float("refraction", refractionHeight)
+  float("curve", refractionAmount)
   float("dispersion", dispersion)
   float("saturation", saturation)
   float("contrast", contrast)
   float4("tint", tint.red, tint.green, tint.blue, tint.alpha)
-  float("edge", edge)
+  // Only a switch in the shader; rimWidth and the specular intensity decide what is drawn.
+  float("edge", 1f)
   val lightDir = light.direction.value
   float2("lightDir", lightDir.x, lightDir.y)
   float("specStrength", tuning.intensity)
   float("specPower", tuning.sharpness)
   float("specRimMix", tuning.rimMix)
-  float("specWidthPx", tuning.widthPx)
+  float("specWidthPx", rimWidth)
   float("specLightZ", tuning.lightZ)
   float("specDomeFrac", tuning.domeFrac)
   float("specBodyPower", tuning.bodyPower)

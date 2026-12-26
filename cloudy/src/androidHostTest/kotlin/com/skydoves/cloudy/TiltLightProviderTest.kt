@@ -66,12 +66,12 @@ internal class TiltLightProviderTest {
 
   private fun newProvider(
     registrar: SensorRegistrar,
-    rotation: DisplayRotationSource = FakeDisplayRotationSource(),
+    rotation: () -> Int = { Surface.ROTATION_0 },
     hz: Int = 30,
     out: (Offset) -> Unit,
   ): TiltLightProvider = TiltLightProvider(
     registrar = registrar,
-    rotationSource = rotation,
+    currentRotation = rotation,
     base = base,
     tiltGain = 1.2f,
     hz = hz,
@@ -163,9 +163,9 @@ internal class TiltLightProviderTest {
   @Test
   fun `a rotation while the device is still converges to the new direction`() {
     val registrar = FakeSensorRegistrar()
-    val rotation = FakeDisplayRotationSource(Surface.ROTATION_90)
+    var rotation = Surface.ROTATION_90
     var out: Offset = base
-    val provider = newProvider(registrar, rotation, hz = 1_000_000_000) { out = it }
+    val provider = newProvider(registrar, { rotation }, hz = 1_000_000_000) { out = it }
 
     // Held with the right edge up, which is the top of content drawn at ROTATION_90.
     fun settle() = repeat(200) {
@@ -182,37 +182,9 @@ internal class TiltLightProviderTest {
     settle()
     assertSettled(TiltPose.Upright)
 
-    rotation.rotateTo(Surface.ROTATION_270)
+    rotation = Surface.ROTATION_270 // nothing reports the change
     settle()
     assertSettled(TiltPose.UpsideDown)
     assertEquals(1, registrar.registerCount)
-  }
-
-  @Test
-  fun `rotation is observed exactly while the sensor is registered`() {
-    val rotation = FakeDisplayRotationSource()
-    val provider = newProvider(FakeSensorRegistrar(), rotation) {}
-
-    provider.start()
-    provider.start()
-    assertEquals(1, rotation.startCount)
-    assertTrue(rotation.observed)
-
-    provider.stop()
-    assertFalse(rotation.observed)
-
-    provider.start()
-    provider.shutdown()
-    provider.shutdown()
-    assertFalse(rotation.observed)
-    assertEquals(2, rotation.startCount)
-    assertEquals(2, rotation.stopCount)
-  }
-
-  @Test
-  fun `no sensor means rotation is not observed`() {
-    val rotation = FakeDisplayRotationSource()
-    newProvider(FakeSensorRegistrar(hasSensor = false), rotation) {}.start()
-    assertEquals(0, rotation.startCount)
   }
 }

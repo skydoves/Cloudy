@@ -78,15 +78,15 @@ fun ApiLiquidGlassScreen() {
           lensCenter: Offset,
           lensSize: Size = LiquidGlassDefaults.LENS_SIZE,
           cornerRadius: Float = LiquidGlassDefaults.CORNER_RADIUS,
-          refraction: Float = LiquidGlassDefaults.REFRACTION,
-          curve: Float = LiquidGlassDefaults.CURVE,
+          refractionHeight: Float = LiquidGlassDefaults.REFRACTION_HEIGHT,
+          refractionAmount: Float = LiquidGlassDefaults.REFRACTION_AMOUNT,
           dispersion: Float = LiquidGlassDefaults.DISPERSION,
           saturation: Float = LiquidGlassDefaults.SATURATION,
           contrast: Float = LiquidGlassDefaults.CONTRAST,
           tint: Color = LiquidGlassDefaults.TINT,
-          edge: Float = LiquidGlassDefaults.EDGE,
+          rimWidth: Float = LiquidGlassDefaults.RIM_WIDTH,
           light: LiquidGlassLight = LiquidGlassDefaults.Light,
-          glow: LiquidGlassGlow = LiquidGlassDefaults.Glow,
+          specular: LiquidGlassSpecular = LiquidGlassDefaults.Specular,
           enabled: Boolean = true,
           zoom: Float = LiquidGlassDefaults.ZOOM,
         ): Modifier
@@ -156,16 +156,16 @@ fun ApiLiquidGlassScreen() {
                 change.consume()
               }
             }
-            .cloudy(radius = 15) // Optional: combine with Cloudy blur
+            .cloudy(radius = 6.dp) // Optional: combine with Cloudy blur
             .liquidGlass(
               lensCenter = lensCenter,
               lensSize = Size(350f, 350f),
               cornerRadius = 50f,
-              refraction = 0.25f,
-              curve = 0.25f,
+              refractionHeight = 0.25f,
+              refractionAmount = 0.25f,
               dispersion = 0.0f,
               saturation = 1.0f,
-              edge = 0.2f,
+              rimWidth = 4f,
             )
         ) {
           Image(painter = imagePainter, contentDescription = null)
@@ -211,7 +211,7 @@ fun ApiLiquidGlassScreen() {
     Text(
       text = "The light parameter drives the rim highlight. The default is a fixed light; pass a " +
         "motion-driven LiquidGlassLight to make the highlight sweep as the surface tilts, and " +
-        "use glow to tune its brightness and focus. See the Motion Light screen for " +
+        "use specular to tune its brightness and focus. See the Motion Light screen for " +
         "rememberGyroLightSource and rememberTransformLightSource.",
       style = DocsTheme.typography.body,
       color = DocsTheme.colors.onSurfaceVariant,
@@ -269,22 +269,30 @@ private fun LiquidGlassParameterTable() {
       "Float",
       "Corner radius of the rounded rectangle lens shape.",
     )
-    LiquidGlassParamRow("refraction", "Float", "How much the background distorts through the lens.")
-    LiquidGlassParamRow("curve", "Float", "How strongly the lens curves at center vs edges.")
+    LiquidGlassParamRow(
+      "refractionHeight",
+      "Float",
+      "Width of the refracting band along the lens edge, as a fraction of half the shorter side.",
+    )
+    LiquidGlassParamRow(
+      "refractionAmount",
+      "Float",
+      "Displacement at the lens edge, as a fraction of half the shorter side.",
+    )
     LiquidGlassParamRow("dispersion", "Float", "Chromatic aberration (RGB channel separation).")
     LiquidGlassParamRow("saturation", "Float", "Color saturation. 1.0 = normal.")
     LiquidGlassParamRow("contrast", "Float", "Contrast adjustment. 1.0 = normal.")
     LiquidGlassParamRow("tint", "Color", "Optional color tint overlay.")
-    LiquidGlassParamRow("edge", "Float", "Edge lighting/rim width.")
+    LiquidGlassParamRow("rimWidth", "Float", "Width of the lit rim in pixels. 0 = no rim.")
     LiquidGlassParamRow(
       "light",
       "LiquidGlassLight",
       "Specular light source. See the Motion Light screen.",
     )
     LiquidGlassParamRow(
-      "glow",
-      "LiquidGlassGlow",
-      "Glint tuning: intensity (brightness) and sharpness (focus).",
+      "specular",
+      "LiquidGlassSpecular",
+      "Specular highlight: intensity (brightness) and sharpness (focus).",
     )
     LiquidGlassParamRow(
       "zoom",
@@ -361,13 +369,13 @@ private fun DefaultValuesTable() {
 
     DefaultValueRow("LENS_SIZE", "Size(350f, 350f)")
     DefaultValueRow("CORNER_RADIUS", "50f")
-    DefaultValueRow("REFRACTION", "0.25f")
-    DefaultValueRow("CURVE", "0.25f")
+    DefaultValueRow("REFRACTION_HEIGHT", "0.25f")
+    DefaultValueRow("REFRACTION_AMOUNT", "0.25f")
     DefaultValueRow("DISPERSION", "0.0f")
     DefaultValueRow("SATURATION", "1.0f")
     DefaultValueRow("CONTRAST", "1.0f")
     DefaultValueRow("TINT", "Color.Transparent")
-    DefaultValueRow("EDGE", "0.2f")
+    DefaultValueRow("RIM_WIDTH", "4f")
   }
 }
 
@@ -440,7 +448,7 @@ private fun LiquidGlassPlatformTable() {
     LiquidGlassPlatformRow(
       "Android 23–32",
       "Fallback",
-      "Zoom + tint + edge + shape (no lens refraction)",
+      "Zoom + tint + rim + shape (no lens refraction)",
     )
     LiquidGlassPlatformRow("iOS", "Skia RuntimeEffect (SKSL)", "Full effect")
     LiquidGlassPlatformRow("macOS", "Skia RuntimeEffect (SKSL)", "Full effect")
