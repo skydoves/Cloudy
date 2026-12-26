@@ -31,6 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.sp
 import com.skydoves.cloudy.cloudy
 import com.skydoves.landscapist.coil3.CoilImage
@@ -45,7 +46,7 @@ import demo.theme.Dimens
  * @param blurRadius The blur radius to apply to the poster image.
  */
 @Composable
-internal fun GridPosterItem(poster: Poster, blurRadius: Int) {
+internal fun GridPosterItem(poster: Poster, blurRadius: Dp) {
   GridPosterItemLayout(
     name = poster.name,
     blurRadius = blurRadius,
@@ -67,7 +68,7 @@ internal fun GridPosterItem(poster: Poster, blurRadius: Int) {
 @Composable
 internal fun GridPosterItemLayout(
   name: String,
-  blurRadius: Int,
+  blurRadius: Dp,
   imageContent: @Composable (Modifier) -> Unit,
 ) {
   Card(

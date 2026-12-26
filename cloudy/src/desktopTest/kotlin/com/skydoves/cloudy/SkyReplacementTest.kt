@@ -115,7 +115,7 @@ private fun withSwappableSky(initial: Sky, block: ScenePump.(swap: (Sky) -> Unit
   withScene(
     content = {
       BackdropScene(sky = current) { sky ->
-        Box(Modifier.size(CARD_W.dp, CARD_H.dp).cloudy(sky, radius = 20))
+        Box(Modifier.size(CARD_W.dp, CARD_H.dp).cloudy(sky, radius = 20.dp))
       }
     },
   ) { block { current = it } }

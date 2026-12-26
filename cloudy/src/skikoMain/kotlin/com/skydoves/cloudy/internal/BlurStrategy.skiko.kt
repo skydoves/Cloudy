@@ -46,7 +46,7 @@ internal class BlurStrategy : Effect {
 
   override fun ContentDrawScope.draw(node: EffectNode, recordSource: DrawScope.() -> Unit) {
     val stage = node.stages.firstOrNull { it is Stage.PlatformFilter } as? Stage.PlatformFilter
-    val radius = stage?.radius ?: 0
+    val radius = stage?.let(node::radiusPx) ?: 0
     if (radius <= 0) {
       recordSource()
       lastState = CloudyState.Success.Applied
@@ -96,4 +96,8 @@ internal class BlurStrategy : Effect {
     cachedBlurEffect = null
     cachedBlurRadius = -1f
   }
+}
+
+internal object BlurStrategyFactory : EffectFactory {
+  override fun create(): Effect = BlurStrategy()
 }

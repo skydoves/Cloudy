@@ -147,7 +147,7 @@ internal fun BlurPreviewCard(radius: Int, imageContent: @Composable (Modifier) -
           MaterialTheme.colorScheme.surface,
           RoundedCornerShape(Dimens.itemSpacing),
         )
-        .cloudy(radius = radius),
+        .cloudy(radius = radius.dp),
     )
 
     Spacer(modifier = Modifier.height(Dimens.contentPadding))
@@ -165,7 +165,7 @@ internal fun BlurPreviewCard(radius: Int, imageContent: @Composable (Modifier) -
       text = if (radius == 0) {
         "No blur effect"
       } else {
-        blurSigmaLabel(radius)
+        blurSigmaLabel(radius.dp)
       },
       fontSize = 14.sp,
       color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),

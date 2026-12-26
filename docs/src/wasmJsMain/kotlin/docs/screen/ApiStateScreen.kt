@@ -74,12 +74,12 @@ fun ApiStateScreen() {
           data object Loading : CloudyState
 
           sealed interface Success : CloudyState {
-            data object Applied : Success      // GPU blur
-            data class Captured(bitmap) : Success  // CPU blur
-            data object Scrim : Success        // Fallback scrim
+            data object Applied : Success // GPU blur
+            data class Captured(val bitmap: PlatformBitmap) : Success // CPU blur
+            data object Scrim : Success // Backdrop blur fallback
           }
 
-          data class Error(throwable) : CloudyState
+          data class Error(val throwable: Throwable) : CloudyState
         }
       """,
     )
@@ -123,9 +123,10 @@ fun ApiStateScreen() {
 
     StateCard(
       name = "CloudyState.Success.Scrim",
-      description = "Scrim-only fallback was applied instead of blur. " +
-        "A semi-transparent overlay is shown.",
-      when_ = "Android 30- when cpuBlurEnabled = false (default).",
+      description = "The backdrop was drawn sharp under a color instead of blurred. " +
+        "See BlurFallback.ColorOverlay for which color that is.",
+      when_ = "Modifier.cloudy(sky = ...) on Android 30- with the default " +
+        "BlurFallback.ColorOverlay(). Self blur never reports it.",
     )
 
     Spacer(modifier = Modifier.height(16.dp))
@@ -154,7 +155,7 @@ fun ApiStateScreen() {
 
         Box(
           modifier = Modifier.cloudy(
-            radius = 15,
+            radius = 6.dp,
             onStateChanged = { blurState = it }
           )
         ) {
@@ -180,7 +181,7 @@ fun ApiStateScreen() {
             // Can use bitmap for other purposes
           }
           CloudyState.Success.Scrim -> {
-            // Scrim fallback applied (Android 30- when cpuBlurEnabled = false)
+            // Only Modifier.cloudy(sky = ...) reports this (Android 30-)
           }
           is CloudyState.Error -> {
             // Handle error
@@ -212,8 +213,11 @@ fun ApiStateScreen() {
     CodeBlock(
       code = """
         object CloudyDefaults {
-          // Default blur radius for background blur
-          const val BACKGROUND_RADIUS: Int = 20
+          // Default radius of the blur of a composable's own content
+          val ContentBlurRadius: Dp = 4.dp
+
+          // Default radius of the background blur
+          val BackgroundBlurRadius: Dp = 8.dp
 
           // Default end position for progressive blur fade
           const val PROGRESSIVE_FADE_END: Float = 0.5f
@@ -221,10 +225,7 @@ fun ApiStateScreen() {
           // Default fade distance for Edges progressive
           const val EDGES_FADE_DISTANCE: Float = 0.2f
 
-          // Default: CPU blur disabled on Android 30-
-          const val CPP_BLUR_ENABLED: Boolean = false
-
-          // Default scrim color when CPU blur disabled
+          // Default scrim color of BlurFallback.ColorOverlay()
           val DefaultScrimColor: Color = Color.Black.copy(alpha = 0.3f)
         }
       """,

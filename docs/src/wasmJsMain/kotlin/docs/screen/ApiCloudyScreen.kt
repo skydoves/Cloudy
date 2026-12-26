@@ -72,9 +72,8 @@ fun ApiCloudyScreen() {
 
     CodeBlock(
       code = """
-        @Composable
         fun Modifier.cloudy(
-          radius: Int = 10,
+          radius: Dp = CloudyDefaults.ContentBlurRadius,
           enabled: Boolean = true,
           onStateChanged: (CloudyState) -> Unit = {},
         ): Modifier
@@ -122,7 +121,7 @@ fun ApiCloudyScreen() {
       code = """
         Box(
           modifier = Modifier.cloudy(
-            radius = 15,
+            radius = 6.dp,
             onStateChanged = { state ->
               when (state) {
                 is CloudyState.Success.Applied -> {
@@ -132,7 +131,7 @@ fun ApiCloudyScreen() {
                   // CPU blur done, bitmap available: state.bitmap
                 }
                 CloudyState.Success.Scrim -> {
-                  // Scrim fallback (Android 30- when cpuBlurEnabled = false)
+                  // Only Modifier.cloudy(sky = ...) reports this (Android 30-)
                 }
                 CloudyState.Loading -> { /* Processing */ }
                 is CloudyState.Error -> { /* Handle error */ }
@@ -159,8 +158,9 @@ fun ApiCloudyScreen() {
 
     Text(
       text = """
-        • The radius is converted to sigma internally using sigma = radius / 2.0
-        • On Android API 30 and below, values above 25 use iterative passes
+        • GPU blur converts the radius to a Gaussian sigma of 0.57735 * radius + 0.5, in pixels
+        • On Android API 30 and below, the CPU blurs a capture scaled down to as little as 1/4 size
+        • Self blur never falls back to a color overlay. Only Modifier.cloudy(sky = ...) does
         • GPU-accelerated blur does not provide a bitmap (performance optimization)
         • CPU-based blur (Android 30-) provides the blurred bitmap via CloudyState.Success.Captured
       """.trimIndent(),
@@ -213,7 +213,7 @@ private fun ParameterTable() {
       )
     }
 
-    ParameterRow("radius", "Int = 10", "Blur radius in pixels. Must be non-negative.")
+    ParameterRow("radius", "Dp = 4.dp", "Blur radius. Must be non-negative.")
     ParameterRow("enabled", "Boolean = true", "If false, disables the blur effect.")
     ParameterRow("onStateChanged", "(CloudyState) -> Unit", "Callback when blur state changes.")
   }

@@ -15,30 +15,28 @@
  */
 package com.skydoves.cloudy
 
-import androidx.annotation.IntRange
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import com.skydoves.cloudy.internal.BlurStrategy
+import androidx.compose.ui.unit.Dp
+import com.skydoves.cloudy.internal.BlurStrategyFactory
 import com.skydoves.cloudy.internal.EffectElement
 import com.skydoves.cloudy.internal.blurEffect
+import com.skydoves.cloudy.internal.requireBlurRadius
 
 /**
  * Skiko implementation of the foreground [Modifier.cloudy], shared across iOS, macOS, JVM Desktop, and
  * WASM. Runs the content-source blur through the unified [EffectElement] spine: Skia's `BlurEffect` is
  * always available, so this is always the Gpu path.
  */
-@Composable
 public actual fun Modifier.cloudy(
-  @IntRange(from = 0) radius: Int,
+  radius: Dp,
   enabled: Boolean,
   onStateChanged: (CloudyState) -> Unit,
 ): Modifier {
-  require(radius >= 0) { "Blur radius must be non-negative, but was $radius" }
+  requireBlurRadius(radius)
 
   if (!enabled) {
     return this
   }
 
-  return blurEffect(remember { BlurStrategy() }, radius, onStateChanged)
+  return blurEffect(BlurStrategyFactory, radius, onStateChanged)
 }

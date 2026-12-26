@@ -81,7 +81,7 @@ fun LiquidGlassDemoScreen(onBackClick: () -> Unit) {
   val poster = remember { MockUtil.getMockPoster() }
 
   // Cloudy blur parameter (independent from liquid glass)
-  var blurRadius by remember { mutableIntStateOf(8) }
+  var blurRadius by remember { mutableIntStateOf(3) }
 
   // Liquid Glass effect parameters
   var cornerRadius by remember { mutableFloatStateOf(20f) }
@@ -159,7 +159,7 @@ fun LiquidGlassDemoScreen(onBackClick: () -> Unit) {
             )
           }
           // Cloudy blur - independent modifier with full Cloudy API
-          .cloudy(radius = if (testPattern) 0 else blurRadius)
+          .cloudy(radius = if (testPattern) 0.dp else blurRadius.dp)
           // Liquid Glass lens effect - separate from blur
           .liquidGlass(
             lensCenter = lensCenter,

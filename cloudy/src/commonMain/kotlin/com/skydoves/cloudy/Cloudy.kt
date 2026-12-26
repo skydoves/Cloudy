@@ -17,6 +17,14 @@ package com.skydoves.cloudy
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
+
+/**
+ * One instance on every platform, so that calls without a callback build equal modifiers and a
+ * recomposition does not redraw the blur.
+ */
+internal val IgnoreState: (CloudyState) -> Unit = {}
 
 /**
  * Applies a cross-platform blur effect to the current modifier.
@@ -45,7 +53,7 @@ import androidx.compose.ui.Modifier
  * ```kotlin
  * Box(
  *   modifier = Modifier.cloudy(
- *     radius = 15,
+ *     radius = 6.dp,
  *     onStateChanged = { state ->
  *       when (state) {
  *         is CloudyState.Success.Applied -> {
@@ -63,12 +71,12 @@ import androidx.compose.ui.Modifier
  * )
  * ```
  *
- * @param radius The blur radius in pixels for both the x and y axes. Must be non-negative.
- *               The radius is passed through to the platform blur (RenderEffect on API 31+,
+ * @param radius The blur radius for both the x and y axes. Must be non-negative.
+ *               It is converted to pixels and passed to the platform blur (RenderEffect on API 31+,
  *               Skia BlurEffect on Skiko targets), which converts it to a Gaussian sigma
  *               internally (HWUI uses `sigma = 0.57735 * radius + 0.5`). This matches
- *               `Modifier.blur(radius.dp)` and the legacy CPU path.
- *               On Android API 30 and below, values above 25 use iterative passes.
+ *               `Modifier.blur(radius)` and the legacy CPU path.
+ *               On Android API 30 and below, values above 25 pixels use iterative passes.
  * @param enabled If false, disables the blur effect and returns the original modifier.
  * @param onStateChanged Callback invoked when the blur state changes.
  *        Check the state type to determine if a bitmap is available.
@@ -77,9 +85,28 @@ import androidx.compose.ui.Modifier
  * @see CloudyState.Success.Applied
  * @see CloudyState.Success.Captured
  */
-@Composable
 public expect fun Modifier.cloudy(
-  radius: Int = 10,
+  radius: Dp = CloudyDefaults.ContentBlurRadius,
+  enabled: Boolean = true,
+  onStateChanged: (CloudyState) -> Unit = IgnoreState,
+): Modifier
+
+/** [cloudy] with a radius in pixels, which blurs less the denser the screen is. */
+@Deprecated(
+  "Pass the radius in Dp. The replacement keeps the pixel radius; " +
+    "for the same blur on every screen pass a Dp value, such as 6.dp.",
+  ReplaceWith(
+    "cloudy(with(LocalDensity.current) { radius.toDp() }, enabled, onStateChanged)",
+    "androidx.compose.ui.platform.LocalDensity",
+  ),
+)
+@Composable
+public fun Modifier.cloudy(
+  radius: Int,
   enabled: Boolean = true,
   onStateChanged: (CloudyState) -> Unit = {},
-): Modifier
+): Modifier = cloudy(
+  radius = with(LocalDensity.current) { radius.toDp() },
+  enabled = enabled,
+  onStateChanged = onStateChanged,
+)

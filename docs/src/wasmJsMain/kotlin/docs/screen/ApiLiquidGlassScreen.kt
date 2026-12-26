@@ -155,7 +155,7 @@ fun ApiLiquidGlassScreen() {
                 change.consume()
               }
             }
-            .cloudy(radius = 15) // Optional: combine with Cloudy blur
+            .cloudy(radius = 6.dp) // Optional: combine with Cloudy blur
             .liquidGlass(
               lensCenter = lensCenter,
               lensSize = DpSize(130.dp, 130.dp),
@@ -189,6 +189,8 @@ fun ApiLiquidGlassScreen() {
         • Chromatic dispersion creates a prism-like RGB channel separation effect
         • For blur effects, use Modifier.cloudy() separately - the two modifiers are independent
         • On Android API < 33, refraction and dispersion have no effect (fallback mode)
+        • rimWidth = 0f draws no rim. To remove the whole highlight, pass specular = LiquidGlassDefaults.NoSpecular
+        • specular changes the brightness and focus of the highlight. The Android API < 33 fallback ignores it
         • Set cornerRadius to half of lensSize for a circular lens shape
         • The lensCenter should be updated based on touch/pointer input for interactive effects
       """.trimIndent(),
@@ -282,7 +284,12 @@ private fun LiquidGlassParameterTable() {
     LiquidGlassParamRow("saturation", "Float", "Color saturation. 1.0 = normal.")
     LiquidGlassParamRow("contrast", "Float", "Contrast adjustment. 1.0 = normal.")
     LiquidGlassParamRow("tint", "Color", "Optional color tint overlay.")
-    LiquidGlassParamRow("rimWidth", "Dp", "Width of the lit rim. 0.dp = no rim.")
+    LiquidGlassParamRow(
+      "rimWidth",
+      "Dp",
+      "Width of the lit rim. 0.dp = no rim. On Android 23–32 it is the width of a " +
+        "translucent white stroke.",
+    )
     LiquidGlassParamRow(
       "light",
       "LiquidGlassLight",
@@ -375,6 +382,9 @@ private fun DefaultValuesTable() {
     DefaultValueRow("CONTRAST", "1.0f")
     DefaultValueRow("TINT", "Color.Transparent")
     DefaultValueRow("RimWidth", "1.5.dp")
+    DefaultValueRow("SPECULAR_INTENSITY", "0.7f")
+    DefaultValueRow("SPECULAR_SHARPNESS", "10.0f")
+    DefaultValueRow("ZOOM", "0f (auto)")
   }
 }
 

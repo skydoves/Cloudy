@@ -33,7 +33,7 @@ private fun GridPosterItemPreview() {
     Box(modifier = Modifier.width(200.dp)) {
       GridPosterItemLayout(
         name = "Frozen",
-        blurRadius = 10,
+        blurRadius = 4.dp,
       ) { PreviewPoster(it) }
     }
   }
@@ -46,7 +46,7 @@ private fun GridPosterItemNoBlurPreview() {
     Box(modifier = Modifier.width(200.dp)) {
       GridPosterItemLayout(
         name = "Moana",
-        blurRadius = 0,
+        blurRadius = 0.dp,
       ) { PreviewPoster(it) }
     }
   }
@@ -59,7 +59,7 @@ private fun GridPosterItemHighBlurPreview() {
     Box(modifier = Modifier.width(200.dp)) {
       GridPosterItemLayout(
         name = "High Blur",
-        blurRadius = 25,
+        blurRadius = 10.dp,
       ) { PreviewPoster(it) }
     }
   }
@@ -74,7 +74,7 @@ private fun MenuCardPreview() {
         title = "Blur Demo",
         description = "Explore various blur effects",
         onClick = {},
-        blurRadius = 10,
+        blurRadius = 4.dp,
       ) { PreviewPoster(it) }
     }
   }
@@ -89,7 +89,7 @@ private fun MenuCardHighBlurPreview() {
         title = "High Blur",
         description = "Strong blur effect applied",
         onClick = {},
-        blurRadius = 25,
+        blurRadius = 10.dp,
       ) { PreviewPoster(it) }
     }
   }

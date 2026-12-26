@@ -31,6 +31,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldContainExactly
@@ -66,8 +67,8 @@ internal class SkyBackdropRasterTest :
       "radius-20 backdrop blur differs from radius-0, and radius-0 is the raw backdrop passthrough",
     ) {
       val raw = renderScene { StripedBackdrop() }
-      val radius0 = renderScene { CloudyCard(radius = 0) }
-      val radius20 = renderScene { CloudyCard(radius = 20) }
+      val radius0 = renderScene { CloudyCard(radius = 0.dp) }
+      val radius20 = renderScene { CloudyCard(radius = 20.dp) }
 
       // radius-0 draws the backdrop region unblurred: the card region must match the raw backdrop.
       cardMeanAbsDiff(radius0, raw).shouldBe(0.0)
@@ -78,7 +79,7 @@ internal class SkyBackdropRasterTest :
 
     test("a layer between the sky and the overlay does not change the blur") {
       val raw = renderScene { StripedBackdrop() }
-      val inline = renderScene { CloudyCard(radius = 20) }
+      val inline = renderScene { CloudyCard(radius = 20.dp) }
       for (layers in 1..2) {
         val layered = renderScene(frames = 6) { LayeredCard(layers) }
         cardMeanAbsDiff(layered, raw).shouldBeGreaterThan(20.0)
@@ -90,7 +91,7 @@ internal class SkyBackdropRasterTest :
     test("a layer between the sky and the overlay supports shapes in dp") {
       // A dp corner makes the shape read the density while the overlay's layer records.
       val shape = RoundedCornerShape(32.dp)
-      val inline = renderScene { CloudyCard(radius = 20, shape = shape) }
+      val inline = renderScene { CloudyCard(radius = 20.dp, shape = shape) }
       val layered = renderScene(frames = 6) { LayeredCard(layers = 1, shape = shape) }
       val rectangle = renderScene(frames = 6) { LayeredCard(layers = 1) }
       cardMeanAbsDiff(layered, inline).shouldBeLessThan(6.0)
@@ -111,8 +112,8 @@ internal class SkyBackdropRasterTest :
       // The Android instrumented path can't screenshot a tinted backdrop (captureToImage of the
       // compositing tint over the sky layer SIGSEGVs the RenderThread — see SkyBackdropScreenshotTest),
       // so the tint pixel contract is asserted here on skiko where the capture is safe.
-      val untinted = renderScene { CloudyCard(radius = 0) }
-      val tinted = renderScene { CloudyCard(radius = 0, tint = Color.White.copy(alpha = 0.4f)) }
+      val untinted = renderScene { CloudyCard(radius = 0.dp) }
+      val tinted = renderScene { CloudyCard(radius = 0.dp, tint = Color.White.copy(alpha = 0.4f)) }
       cardMeanAbsDiff(tinted, untinted).shouldBeGreaterThan(1.0)
     }
 
@@ -132,8 +133,8 @@ internal class SkyBackdropRasterTest :
 
     test("a tint blends source-over on top of the blurred backdrop") {
       val tint = Color.Red.copy(alpha = 0.4f)
-      val untinted = renderScene { CloudyCard(radius = 20) }
-      val tinted = renderScene { CloudyCard(radius = 20, tint = tint) }
+      val untinted = renderScene { CloudyCard(radius = 20.dp) }
+      val tinted = renderScene { CloudyCard(radius = 20.dp, tint = tint) }
 
       val expected = untinted.copyOf()
       for (y in 0 until CARD_H) {
@@ -153,9 +154,9 @@ internal class SkyBackdropRasterTest :
     test("a rounded shape clips the blur and its tint at the corners only") {
       val tint = Color.Red.copy(alpha = 0.4f)
       val raw = renderScene { StripedBackdrop() }
-      val square = renderScene { CloudyCard(radius = 20, tint = tint) }
+      val square = renderScene { CloudyCard(radius = 20.dp, tint = tint) }
       val rounded =
-        renderScene { CloudyCard(radius = 20, tint = tint, shape = RoundedCornerShape(40.dp)) }
+        renderScene { CloudyCard(radius = 20.dp, tint = tint, shape = RoundedCornerShape(40.dp)) }
 
       // A 40 dp corner leaves the outer 8 px square of the card outside the shape.
       val corner = 0 until 8
@@ -173,7 +174,7 @@ internal class SkyBackdropRasterTest :
         {
           BackdropScene(sky, recording) {
             Box(
-              Modifier.size(CARD_W.dp, CARD_H.dp).cloudy(it, radius = 20) { state ->
+              Modifier.size(CARD_W.dp, CARD_H.dp).cloudy(it, radius = 20.dp) { state ->
                 states += state
               },
             )
@@ -201,7 +202,7 @@ internal class SkyBackdropRasterTest :
         {
           BackdropScene(sky, recording) {
             Box(
-              Modifier.size(CARD_W.dp, CARD_H.dp).cloudy(it, radius = 20) { state ->
+              Modifier.size(CARD_W.dp, CARD_H.dp).cloudy(it, radius = 20.dp) { state ->
                 states += state
               },
             )
@@ -221,7 +222,7 @@ internal class SkyBackdropRasterTest :
 
 @Composable
 private fun CloudyCard(
-  radius: Int,
+  radius: Dp,
   tint: Color = Color.Transparent,
   shape: Shape = RectangleShape,
 ) = BackdropScene { sky ->
@@ -246,7 +247,7 @@ private fun LayeredCard(
       modifier = Modifier
         .clip(RectangleShape)
         .size(CARD_W.dp, CARD_H.dp)
-        .cloudy(sky = sky, radius = 20, tint = tint, shape = shape),
+        .cloudy(sky = sky, radius = 20.dp, tint = tint, shape = shape),
     )
   }
 }

@@ -74,7 +74,7 @@ internal class CloudyProgressiveRasterTest :
 private fun render(progressive: CloudyProgressive): ByteArray = renderScene {
   BackdropScene { sky ->
     Box(
-      Modifier.size(CARD_W.dp, CARD_H.dp).cloudy(sky, radius = 20, progressive = progressive),
+      Modifier.size(CARD_W.dp, CARD_H.dp).cloudy(sky, radius = 20.dp, progressive = progressive),
     )
   }
 }

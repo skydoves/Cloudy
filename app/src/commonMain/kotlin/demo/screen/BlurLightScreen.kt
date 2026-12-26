@@ -80,7 +80,7 @@ fun BlurLightScreen(onBackClick: () -> Unit) {
   var rotationX by remember { mutableFloatStateOf(0f) }
   var rotationY by remember { mutableFloatStateOf(0f) }
   var gain by remember { mutableFloatStateOf(1.2f) }
-  var radius by remember { mutableIntStateOf(25) }
+  var radius by remember { mutableIntStateOf(10) }
 
   // Deferred reads keep the holder identity stable: per-frame rotation updates re-emit through
   // snapshotFlow inside the factory without recomposing here.
@@ -135,7 +135,7 @@ fun BlurLightScreen(onBackClick: () -> Unit) {
           }
           .cloudy(
             sky = sky,
-            radius = radius,
+            radius = radius.dp,
             light = light,
           ),
       )

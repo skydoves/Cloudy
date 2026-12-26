@@ -78,10 +78,10 @@ fun GettingStartedScreen() {
         Box(
           modifier = Modifier
             .size(200.dp)
-            .cloudy(radius = 15)
+            .cloudy(radius = 6.dp)
         ) {
           Image(
-            painter = painterResource("image.png"),
+            painter = painterResource(Res.drawable.image),
             contentDescription = null,
           )
         }
@@ -114,7 +114,8 @@ fun GettingStartedScreen() {
         Box(modifier = Modifier.sky(sky)) {
           // Background content
           Image(
-            painter = painterResource("background.png"),
+            painter = painterResource(Res.drawable.background),
+            contentDescription = null,
             modifier = Modifier.fillMaxSize(),
           )
 
@@ -122,7 +123,7 @@ fun GettingStartedScreen() {
           Card(
             modifier = Modifier
               .align(Alignment.Center)
-              .cloudy(sky = sky, radius = 25)
+              .cloudy(sky = sky, radius = 10.dp)
           ) {
             Text("Blurred Background Card")
           }
@@ -152,7 +153,7 @@ fun GettingStartedScreen() {
     CodeBlock(
       code = """
         Modifier.cloudy(
-          radius = 15,
+          radius = 6.dp,
           onStateChanged = { state ->
             when (state) {
               is CloudyState.Success.Applied -> {
@@ -163,7 +164,7 @@ fun GettingStartedScreen() {
                 val bitmap = state.bitmap
               }
               is CloudyState.Success.Scrim -> {
-                // Scrim fallback (Android 30- when cpuBlurEnabled = false)
+                // Only Modifier.cloudy(sky = ...) reports this (Android 30-)
               }
               is CloudyState.Loading -> {
                 // Blur processing in progress
@@ -193,7 +194,7 @@ fun GettingStartedScreen() {
 
     Text(
       text = "Add a realistic glass lens with refraction and chromatic dispersion. " +
-        "It is independent of Modifier.cloudy() — combine both for a blurred backdrop " +
+        "It is independent of Modifier.cloudy() — combine both for blurred content " +
         "seen through a glass lens:",
       style = DocsTheme.typography.body,
       color = DocsTheme.colors.onSurfaceVariant,
@@ -207,10 +208,10 @@ fun GettingStartedScreen() {
 
         Box(
           modifier = Modifier
-            .cloudy(radius = 15) // Optional: combine with Cloudy blur
+            .cloudy(radius = 6.dp) // Optional: combine with Cloudy blur
             .liquidGlass(lensCenter = lensCenter)
         ) {
-          Image(painter = painterResource("photo.png"), contentDescription = null)
+          Image(painter = painterResource(Res.drawable.photo), contentDescription = null)
         }
       """,
     )
@@ -253,13 +254,10 @@ fun GettingStartedScreen() {
         fun Poster() {
           Box(
             modifier = Modifier.mirage {
-              filter(MirageShaders.Chromatic) {
-                lensCenter(Offset(260f, 260f))
-                lensSize(Size(520f, 520f))
-              }
+              filter(MirageShaders.Chromatic) // The lens covers the whole node by default
             },
           ) {
-            Image(painter = painterResource("photo.png"), contentDescription = null)
+            Image(painter = painterResource(Res.drawable.photo), contentDescription = null)
           }
         }
       """,

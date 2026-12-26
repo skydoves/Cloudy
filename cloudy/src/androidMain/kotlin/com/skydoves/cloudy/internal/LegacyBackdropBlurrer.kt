@@ -48,6 +48,9 @@ private const val TAG = "LegacyBackdropBlur"
 /** The native blur always worked at 1/4 resolution, so the sky is captured at that size directly. */
 private const val CAPTURE_SCALE = 4
 
+/** The largest radius one native pass accepts. */
+private const val MAX_NATIVE_RADIUS = 25
+
 /**
  * The API < 31 CPU blurrer for the backdrop (non-null sky) path. Blurs the overlay's region of the
  * sky's shared 1/4 scale capture ([SkySnapshotCache]) and lets the GPU scale the result up, so neither
@@ -176,7 +179,7 @@ internal class LegacyBackdropBlurrer {
         dstBitmap = output,
         cropX = region.srcOffset.x,
         cropY = region.srcOffset.y,
-        radius = (params.radius.coerceIn(1, 25) / CAPTURE_SCALE).coerceAtLeast(1),
+        radius = (params.radius / CAPTURE_SCALE).coerceIn(1, MAX_NATIVE_RADIUS),
       )
     }
     // The capture itself is shared with other overlays; only this call's software copy is ours to free.

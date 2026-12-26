@@ -103,9 +103,14 @@ internal class BackgroundBlurBenchmark(private val case: Case) {
     @JvmStatic
     @Parameterized.Parameters(name = "{0}")
     fun cases(): List<Case> = listOf(
+      // Capture radii of 6, 15 and 25 are radii of 25, 60 and 100 on screen.
       Case("phone_270x200_r6", 270, 600, 0, 200, 270, 200, 6),
+      Case("phone_270x200_r15", 270, 600, 0, 200, 270, 200, 15),
+      Case("phone_270x200_r25", 270, 600, 0, 200, 270, 200, 25),
       Case("tablet_500x375_r6", 640, 400, 70, 12, 500, 375, 6),
       Case("bigcard_270x480_r6", 270, 480, 0, 0, 270, 480, 6),
+      Case("bigcard_270x480_r15", 270, 480, 0, 0, 270, 480, 15),
+      Case("bigcard_270x480_r25", 270, 480, 0, 0, 270, 480, 25),
     )
   }
 }

@@ -170,13 +170,13 @@ internal fun RadiusDetailCardLayout(
           .size(300.dp)
           .clip(imageShape)
           .background(MaterialTheme.colorScheme.surface, imageShape)
-          .cloudy(radius = currentRadius),
+          .cloudy(radius = currentRadius.dp),
       )
 
       Spacer(modifier = Modifier.height(8.dp))
 
       Text(
-        text = "Current radius: $currentRadius",
+        text = "Current radius: $currentRadius.dp",
         fontSize = 14.sp,
         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
       )

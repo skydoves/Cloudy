@@ -16,46 +16,34 @@
 package com.skydoves.cloudy
 
 import android.os.Build
-import androidx.annotation.IntRange
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalInspectionMode
-import androidx.compose.ui.unit.dp
-import com.skydoves.cloudy.internal.BlurStrategy
+import androidx.compose.ui.unit.Dp
+import com.skydoves.cloudy.internal.BlurStrategyFactory
 import com.skydoves.cloudy.internal.EffectElement
 import com.skydoves.cloudy.internal.blurEffect
 import com.skydoves.cloudy.internal.contentProbe
+import com.skydoves.cloudy.internal.requireBlurRadius
 
 /**
  * Android implementation of the foreground [Modifier.cloudy] on the unified [EffectElement] spine.
  * API 31+ runs a GPU RenderEffect; API < 31 always runs the CPU legacy blur (the foreground has no
  * scrim fallback), both routed through BlurStrategy's [BlurTier][com.skydoves.cloudy.internal.BlurTier].
- * The inspection-preview fallback (Compose's `Modifier.blur`) is unchanged.
+ * A preview draws the content unblurred there, because it has no native library.
  */
-@Composable
 public actual fun Modifier.cloudy(
-  @IntRange(from = 0) radius: Int,
+  radius: Dp,
   enabled: Boolean,
   onStateChanged: (CloudyState) -> Unit,
 ): Modifier {
-  require(radius >= 0) { "Blur radius must be non-negative, but was $radius" }
+  requireBlurRadius(radius)
 
   if (!enabled) {
     return this
   }
 
-  if (LocalInspectionMode.current) {
-    return this.blur(radius = radius.dp)
-  }
-
-  // Foreground always has a CPU path below API 31, so cpuBlurEnabled is fixed true (no scrim tier). The
-  // effect carries no config that varies, so it is stable across radius changes (radius rides stages).
-  val effect = remember { BlurStrategy(cpuBlurEnabled = true, tint = Color.Transparent) }
-  val blurred = blurEffect(effect, radius, onStateChanged)
+  // Foreground always has a CPU path below API 31, so the fallback is always a blur (no scrim tier).
+  val blurred = blurEffect(BlurStrategyFactory(BlurFallback.CpuBlur), radius, onStateChanged)
   if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) return blurred
   // The CPU blur draws a cached bitmap, so it has to be told when the content below it changes.
-  return blurred.then(remember(effect) { contentProbe(effect::onContentDrawn) })
+  return blurred.then(contentProbe())
 }

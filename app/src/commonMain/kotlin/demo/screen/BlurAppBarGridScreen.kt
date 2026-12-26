@@ -87,7 +87,7 @@ fun BlurAppBarGridScreen(onBackClick: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(Dimens.itemSpacing),
       ) {
         items(posters + posters) { poster ->
-          GridPosterItem(poster = poster, blurRadius = 0)
+          GridPosterItem(poster = poster, blurRadius = 0.dp)
         }
       }
     }
@@ -99,7 +99,7 @@ fun BlurAppBarGridScreen(onBackClick: () -> Unit) {
         .height(56.dp)
         .cloudy(
           sky = sky,
-          radius = 20,
+          radius = 8.dp,
           tint = MaterialTheme.colorScheme.surface.copy(alpha = 0.3f),
         )
         .background(Color.Transparent),

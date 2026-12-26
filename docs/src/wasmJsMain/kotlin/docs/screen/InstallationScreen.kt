@@ -177,13 +177,13 @@ fun InstallationScreen() {
 
     Text(
       text = """
-        • Android: minSdk 23, compileSdk 36
-        • iOS: iOS 13+
-        • macOS: macOS 10.15+
+        • Kotlin: 2.4.0+
+        • Compose Multiplatform: 1.11.1+
+        • Android: minSdk 23, compileSdk 35+, Android Gradle Plugin 8.6.0+
+        • iOS: iOS 15+ (arm64)
+        • macOS: macOS 12+ (Apple silicon)
         • Desktop: JVM 11+
-        • Web: Modern browser with WASM support
-        • Compose Multiplatform: 1.9.3+
-        • Kotlin: 2.2.21+
+        • Web: Modern browser with WebAssembly GC support
       """.trimIndent(),
       style = DocsTheme.typography.body,
       color = DocsTheme.colors.onSurfaceVariant,

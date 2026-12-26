@@ -15,17 +15,16 @@
  */
 package com.skydoves.cloudy
 
-import androidx.annotation.IntRange
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
-import com.skydoves.cloudy.internal.BlurStrategy
+import androidx.compose.ui.unit.Dp
+import com.skydoves.cloudy.internal.BlurStrategyFactory
 import com.skydoves.cloudy.internal.EffectElement
 import com.skydoves.cloudy.internal.PostProcess
 import com.skydoves.cloudy.internal.SkyModifierElement
 import com.skydoves.cloudy.internal.blurEffect
+import com.skydoves.cloudy.internal.requireBlurRadius
 
 /**
  * Skiko implementation of [Modifier.sky].
@@ -33,36 +32,33 @@ import com.skydoves.cloudy.internal.blurEffect
  * Captures content to a layer and stores it in [Sky.backgroundLayer].
  * This implementation is shared across iOS, macOS, JVM Desktop, and WASM platforms.
  */
-@Composable
 public actual fun Modifier.sky(sky: Sky): Modifier = this.then(SkyModifierElement(sky = sky))
 
 /**
  * Skiko implementation of [Modifier.cloudy] for background blur, on the unified [EffectElement]
- * spine. Skia's `BlurEffect` is always available, so this is always the Gpu path; [cpuBlurEnabled]
+ * spine. Skia's `BlurEffect` is always available, so this is always the Gpu path; [fallback]
  * is ignored (kept for API parity with Android). This implementation is shared across iOS, macOS, JVM
  * Desktop, and WASM platforms.
  */
-@Composable
 public actual fun Modifier.cloudy(
   sky: Sky,
-  @IntRange(from = 0) radius: Int,
+  radius: Dp,
   progressive: CloudyProgressive,
   tint: Color,
   light: LiquidGlassLight?,
   enabled: Boolean,
-  @Suppress("UNUSED_PARAMETER") cpuBlurEnabled: Boolean,
+  @Suppress("UNUSED_PARAMETER") fallback: BlurFallback,
   shape: Shape,
   onStateChanged: (CloudyState) -> Unit,
 ): Modifier {
-  require(radius >= 0) { "Blur radius must be non-negative, but was $radius" }
+  requireBlurRadius(radius)
 
   if (!enabled) {
     return this
   }
 
-  val effect = remember { BlurStrategy() }
   return blurEffect(
-    effect = effect,
+    effectFactory = BlurStrategyFactory,
     radius = radius,
     onStateChanged = onStateChanged,
     sky = sky,

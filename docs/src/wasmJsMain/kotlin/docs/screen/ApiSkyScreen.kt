@@ -107,7 +107,6 @@ fun ApiSkyScreen() {
 
     CodeBlock(
       code = """
-        @Composable
         fun Modifier.sky(sky: Sky): Modifier
       """,
     )
@@ -133,15 +132,14 @@ fun ApiSkyScreen() {
 
     CodeBlock(
       code = """
-        @Composable
         fun Modifier.cloudy(
           sky: Sky,
-          radius: Int = CloudyDefaults.BACKGROUND_RADIUS,
+          radius: Dp = CloudyDefaults.BackgroundBlurRadius,
           progressive: CloudyProgressive = CloudyProgressive.None,
           tint: Color = Color.Transparent,
           light: LiquidGlassLight? = null,
           enabled: Boolean = true,
-          cpuBlurEnabled: Boolean = CloudyDefaults.CPP_BLUR_ENABLED,
+          fallback: BlurFallback = BlurFallback.ColorOverlay(),
           shape: Shape = RectangleShape,
           onStateChanged: (CloudyState) -> Unit = {},
         ): Modifier
@@ -180,6 +178,7 @@ fun ApiSkyScreen() {
           // Background content
           AsyncImage(
             model = "background.jpg",
+            contentDescription = null,
             modifier = Modifier.fillMaxSize()
           )
 
@@ -187,12 +186,12 @@ fun ApiSkyScreen() {
           Card(
             modifier = Modifier
               .align(Alignment.Center)
-              .cloudy(sky = sky, radius = 20)
+              .cloudy(sky = sky, radius = 8.dp)
           ) {
             Text("Glass Card")
           }
 
-          // Progressive blur (fades from blurred to clear)
+          // Progressive blur (blurred at the bottom, clear toward the top)
           Box(
             modifier = Modifier
               .align(Alignment.BottomCenter)
@@ -200,7 +199,7 @@ fun ApiSkyScreen() {
               .height(100.dp)
               .cloudy(
                 sky = sky,
-                radius = 25,
+                radius = 10.dp,
                 progressive = CloudyProgressive.BottomToTop(),
                 tint = Color.White.copy(alpha = 0.1f),
               )
@@ -236,10 +235,11 @@ fun ApiSkyScreen() {
         Box(modifier = Modifier.sky(sky)) {
           AsyncImage(
             model = imageUrl,
+            contentDescription = null,
             onSuccess = { sky.invalidate() } // Invalidate blur cache when image loads
           )
 
-          Card(modifier = Modifier.cloudy(sky = sky, radius = 20)) {
+          Card(modifier = Modifier.cloudy(sky = sky, radius = 8.dp)) {
             Text("Glass Card")
           }
         }
@@ -325,16 +325,20 @@ private fun BackgroundBlurParameterTable() {
     }
 
     ParamRow("sky", "required", "Sky state holder from rememberSky()")
-    ParamRow("radius", "20", "Blur radius in pixels")
-    ParamRow("progressive", "None", "Progressive blur configuration")
-    ParamRow("tint", "Transparent", "Tint color over blurred background")
+    ParamRow("radius", "8.dp", "Blur radius. CPU blur on Android 30- caps it at 100 pixels")
+    ParamRow("progressive", "None", "Progressive blur configuration. Ignored by a color overlay")
+    ParamRow(
+      "tint",
+      "Transparent",
+      "Color over the blurred background, and of the default fallback",
+    )
     ParamRow(
       "light",
       "null",
-      "Optional motion-driven specular highlight (API 33+); see Motion Light",
+      "Optional specular highlight over the blur; see Motion Light. Gyro motion needs API 33+",
     )
-    ParamRow("enabled", "true", "Enable/disable the blur effect")
-    ParamRow("cpuBlurEnabled", "false", "Enable CPU blur on Android 30-")
+    ParamRow("enabled", "true", "If false, draws no backdrop, only the composable's own content")
+    ParamRow("fallback", "ColorOverlay()", "ColorOverlay(color) or CpuBlur on Android 30-")
     ParamRow("shape", "RectangleShape", "Shape the blurred backdrop is clipped to")
     ParamRow("onStateChanged", "{}", "State change callback")
   }

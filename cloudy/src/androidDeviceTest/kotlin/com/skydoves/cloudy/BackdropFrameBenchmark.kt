@@ -95,9 +95,9 @@ internal class BackdropFrameBenchmark {
           Modifier.offset(x = 16.dp, y = (24 + i * 150).dp).size(320.dp, 130.dp)
             .cloudy(
               sky = sky,
-              radius = radius,
+              radius = radius.pxToDp(),
               progressive = progressive,
-              cpuBlurEnabled = true,
+              fallback = BlurFallback.CpuBlur,
               onStateChanged = onState,
             ),
         )

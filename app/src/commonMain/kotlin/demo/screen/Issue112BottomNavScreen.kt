@@ -110,7 +110,7 @@ fun Issue112BottomNavScreen(onBackClick: () -> Unit) {
           .align(Alignment.BottomCenter)
           .fillMaxWidth()
           .height(BOTTOM_BAR_HEIGHT.dp)
-          .cloudy(sky = sky, radius = 24)
+          .cloudy(sky = sky, radius = 10.dp)
           .background(Color.White.copy(alpha = 0.15f))
           .padding(horizontal = 12.dp),
         horizontalArrangement = Arrangement.SpaceEvenly,
