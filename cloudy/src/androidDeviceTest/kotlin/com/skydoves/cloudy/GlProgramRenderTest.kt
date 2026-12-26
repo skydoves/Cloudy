@@ -40,6 +40,10 @@ internal class GlProgramRenderTest {
 
   private class NoUniforms : ShaderUniforms()
 
+  private class ArrayUniforms(size: Int) : ShaderUniforms() {
+    val weights by uniform(FloatArray(size))
+  }
+
   private class VectorUniforms : ShaderUniforms() {
     val three by uniform3(FloatArray(3))
     val four by uniform4(FloatArray(4))
@@ -61,6 +65,23 @@ internal class GlProgramRenderTest {
 
   private fun passthrough() =
     programOf(::NoUniforms, "half4 kernel(float2 p, half4 src) { return src; }")
+
+  @Test
+  fun bindsShortFloatArrays() {
+    for (size in 1..5) {
+      val last = size - 1
+      val program = programOf(
+        { ArrayUniforms(size) },
+        "half4 kernel(float2 p, half4 src) { return half4(weights[0], weights[$last], 0.0, 1.0); }",
+      )
+      val values = FloatArray(size).also {
+        it[0] = 1f
+        it[last] = 1f
+      }
+      val out = program.renderBlocking { floatArray("weights", values) }
+      assertPixel("float[$size]", Color.rgb(255, 255, 0), out)
+    }
+  }
 
   @Test
   fun bindsVectors() {

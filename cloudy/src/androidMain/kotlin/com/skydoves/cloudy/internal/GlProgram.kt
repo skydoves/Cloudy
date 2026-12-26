@@ -43,6 +43,9 @@ internal class GlProgram(private val fragmentSource: String) {
   private var contentTex = 0
   private var initialized = false
 
+  /** GL type of each active uniform. Only the GL thread touches it. */
+  private val uniformTypes = HashMap<String, Int>()
+
   /**
    * A [UniformSink] backed by a fresh per-draw list of GL uniform writes. GL writes must run on the GL
    * thread inside glUseProgram, but the shared binder runs on the (main) capture thread, so the sink
@@ -55,7 +58,7 @@ internal class GlProgram(private val fragmentSource: String) {
    */
   fun uniformSink(): Pair<UniformSink, List<(Int) -> Unit>> {
     val writes = ArrayList<(Int) -> Unit>()
-    return GlRecordingSink(writes) to writes
+    return GlRecordingSink(writes, uniformTypes::get) to writes
   }
 
   /**
@@ -86,9 +89,22 @@ internal class GlProgram(private val fragmentSource: String) {
   private fun ensureInitialized() {
     if (initialized) return
     program = link(VERTEX_SOURCE, fragmentSource)
+    readUniformTypes()
     quadVbo = createQuad()
     contentTex = createTexture()
     initialized = true
+  }
+
+  private fun readUniformTypes() {
+    val count = IntArray(1)
+    GLES30.glGetProgramiv(program, GLES30.GL_ACTIVE_UNIFORMS, count, 0)
+    val size = IntArray(1)
+    val type = IntArray(1)
+    for (i in 0 until count[0]) {
+      val name = GLES30.glGetActiveUniform(program, i, size, 0, type, 0)
+      // GL reports an array under the name of its first element.
+      uniformTypes[name.removeSuffix("[0]")] = type[0]
+    }
   }
 
   private fun uploadContent(content: Bitmap) {
@@ -195,7 +211,11 @@ internal class GlProgram(private val fragmentSource: String) {
  * color layout), matching how skiko converts colors by hand. A texture child other than `content` is
  * unsupported on GLES (no built-in shader declares one), so it is dropped.
  */
-private class GlRecordingSink(private val out: MutableList<(Int) -> Unit>) : UniformSink {
+private class GlRecordingSink(
+  private val out: MutableList<(Int) -> Unit>,
+  /** Looks up the declared GL type of a uniform. Only valid during the replay. */
+  private val typeOf: (String) -> Int?,
+) : UniformSink {
 
   override fun float(name: String, v: Float) {
     out += { p -> GLES30.glUniform1f(GLES30.glGetUniformLocation(p, name), v) }
@@ -218,10 +238,11 @@ private class GlRecordingSink(private val out: MutableList<(Int) -> Unit>) : Uni
     val copy = v.copyOf()
     out += { p ->
       val loc = GLES30.glGetUniformLocation(p, name)
-      when (copy.size) {
-        2 -> GLES30.glUniform2fv(loc, 1, copy, 0)
-        3 -> GLES30.glUniform3fv(loc, 1, copy, 0)
-        4 -> GLES30.glUniform4fv(loc, 1, copy, 0)
+      // The length cannot tell a vector from a float array, and GL ignores a write of the wrong type.
+      when (typeOf(name)) {
+        GLES30.GL_FLOAT_VEC2 -> GLES30.glUniform2fv(loc, 1, copy, 0)
+        GLES30.GL_FLOAT_VEC3 -> GLES30.glUniform3fv(loc, 1, copy, 0)
+        GLES30.GL_FLOAT_VEC4 -> GLES30.glUniform4fv(loc, 1, copy, 0)
         else -> GLES30.glUniform1fv(loc, copy.size, copy, 0)
       }
     }
