@@ -87,41 +87,43 @@ internal fun sampledContent(x: Float, y: Float): Rgb {
 }
 
 /**
- * Draws every case with [render] and returns one line per surprise: a wrong picture, or a case marked
- * with one of [expectedDefects] that no longer shows its defect. [render] returns the ARGB of a pixel, or
- * `null` when the shader cannot run.
+ * Draws every case with [render] and returns one line per surprise: a case that did not run or drew a wrong
+ * picture, or one marked with an [expectedDefects] that drew the right picture after all. [render] returns
+ * the ARGB of a pixel, or `null` when the shader cannot run.
  */
 internal fun checkCorpus(
   cases: List<ShaderCase>,
   expectedDefects: Set<KnownDefect>,
   render: (ShaderCase) -> ((x: Int, y: Int) -> Int)?,
 ): List<String> = cases.mapNotNull { case ->
-  val failure = failureOf(case, render)
-  val expected = case.known.filter { it in expectedDefects }
-  when {
-    expected.isEmpty() -> failure?.let { "${case.name}: $it" }
-    failure == null -> "${case.name}: no longer shows $expected, remove the mark"
-    else -> null
+  val problem = try {
+    val pixel = render(case)
+    val marks = case.known.filter { it in expectedDefects }
+    if (pixel == null) {
+      "did not run"
+    } else {
+      val mistake = mistakeIn(case, pixel)
+      when {
+        marks.isEmpty() -> mistake
+        mistake == null -> "no longer shows $marks, remove the mark"
+        else -> null
+      }
+    }
+  } catch (e: Exception) {
+    "failed: ${e.message}"
   }
+  problem?.let { "${case.name}: $it" }
 }
 
-private fun failureOf(
-  case: ShaderCase,
-  render: (ShaderCase) -> ((x: Int, y: Int) -> Int)?,
-): String? {
-  val pixel = try {
-    render(case) ?: return "did not run"
-  } catch (e: Exception) {
-    return "failed: ${e.message}"
-  }
+/** The first pixel that is not the expected color, or not opaque. */
+private fun mistakeIn(case: ShaderCase, pixel: (x: Int, y: Int) -> Int): String? {
   for (y in 0 until CORPUS_SIZE) {
     for (x in 0 until CORPUS_SIZE) {
-      val argb = pixel(x, y)
-      val actual = listOf(argb shr 16 and 0xFF, argb shr 8 and 0xFF, argb and 0xFF)
-      val expected = with(case.expected(x, y)) { listOf(r, g, b) }
+      val actual = pixel(x, y).let { argb -> listOf(24, 16, 8, 0).map { argb shr it and 0xFF } }
+      val expected = with(case.expected(x, y)) { listOf(1f, r, g, b) }
         .map { (it.coerceIn(0f, 1f) * 255).roundToInt() }
       if (actual.zip(expected).any { (a, b) -> abs(a - b) > TOLERANCE }) {
-        return "drew $actual instead of $expected at ($x, $y)"
+        return "drew ARGB $actual instead of $expected at ($x, $y)"
       }
     }
   }
