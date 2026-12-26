@@ -128,7 +128,7 @@ internal class MirageSkyFallbackTest {
         Box(Modifier.size(100.dp).mirage(sky = sky, fallback = solid) { overlay(FILL) })
       }
     }
-    assertCard(Color.Blue)
+    awaitEffect(Color.Green)
   }
 
   @Test
