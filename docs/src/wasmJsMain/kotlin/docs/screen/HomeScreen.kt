@@ -54,7 +54,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import cloudydemo.docs.generated.resources.Res
-import cloudydemo.docs.generated.resources.cloudy_transparent
+import cloudydemo.docs.generated.resources.logo_dark
+import cloudydemo.docs.generated.resources.logo_light
 import docs.navigation.DocsRoute
 import docs.theme.DocsTheme
 import org.jetbrains.compose.resources.painterResource
@@ -90,20 +91,14 @@ private fun HeroSection(onNavigate: (DocsRoute) -> Unit) {
   ) {
     // Logo
     Image(
-      painter = painterResource(Res.drawable.cloudy_transparent),
+      painter = painterResource(
+        if (DocsTheme.isDarkTheme) Res.drawable.logo_dark else Res.drawable.logo_light,
+      ),
       contentDescription = "Cloudy",
-      modifier = Modifier.size(80.dp),
+      modifier = Modifier.size(width = 307.dp, height = 80.dp),
     )
 
     Spacer(modifier = Modifier.height(24.dp))
-
-    Text(
-      text = "Cloudy",
-      style = DocsTheme.typography.h1,
-      color = DocsTheme.colors.onBackground,
-    )
-
-    Spacer(modifier = Modifier.height(8.dp))
 
     Text(
       text = "Cross-platform surface effects for Compose Multiplatform — blur, liquid " +
