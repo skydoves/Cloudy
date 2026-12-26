@@ -123,10 +123,10 @@ fun ApiStateScreen() {
 
     StateCard(
       name = "CloudyState.Success.Scrim",
-      description = "The backdrop was drawn sharp under a scrim instead of blurred. " +
-        "The scrim is the tint, or CloudyDefaults.DefaultScrimColor when tint is transparent.",
-      when_ = "Modifier.cloudy(sky = ...) on Android 30- when cpuBlurEnabled = false (default). " +
-        "Self blur never reports it.",
+      description = "The backdrop was drawn sharp under a color instead of blurred. " +
+        "See BlurFallback.ColorOverlay for which color that is.",
+      when_ = "Modifier.cloudy(sky = ...) on Android 30- with the default " +
+        "BlurFallback.ColorOverlay(). Self blur never reports it.",
     )
 
     Spacer(modifier = Modifier.height(16.dp))
@@ -225,10 +225,7 @@ fun ApiStateScreen() {
           // Default fade distance for Edges progressive
           const val EDGES_FADE_DISTANCE: Float = 0.2f
 
-          // Default: CPU blur disabled on Android 30-
-          const val CPP_BLUR_ENABLED: Boolean = false
-
-          // Default scrim color when CPU blur disabled
+          // Default scrim color of BlurFallback.ColorOverlay()
           val DefaultScrimColor: Color = Color.Black.copy(alpha = 0.3f)
         }
       """,

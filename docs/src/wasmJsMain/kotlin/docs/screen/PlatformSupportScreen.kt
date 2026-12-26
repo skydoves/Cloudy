@@ -106,9 +106,9 @@ fun PlatformSupportScreen() {
 
     Callout(
       text = "Android API 30 and below: Background blur (Modifier.cloudy(sky:)) draws the " +
-        "backdrop sharp under a scrim by default. To blur it on the CPU instead, set " +
-        "cpuBlurEnabled = true. Self blur (Modifier.cloudy(radius:)) always uses the CPU. " +
-        "Note that CPU blur may impact performance on lower-end devices.",
+        "backdrop sharp under a color by default. To blur it on the CPU instead, pass " +
+        "fallback = BlurFallback.CpuBlur. Self blur (Modifier.cloudy(radius:)) always uses " +
+        "the CPU. Note that CPU blur may impact performance on lower-end devices.",
       type = CalloutType.WARNING,
     )
 
@@ -212,7 +212,7 @@ private fun ProgressiveBlurTable() {
     ProgressiveRow(
       "Android 23-30",
       "With CPU blur",
-      "Requires cpuBlurEnabled = true; the scrim ignores it",
+      "Requires fallback = BlurFallback.CpuBlur",
     )
     ProgressiveRow("iOS/macOS/Desktop/WASM", "Full", "GPU blur")
   }

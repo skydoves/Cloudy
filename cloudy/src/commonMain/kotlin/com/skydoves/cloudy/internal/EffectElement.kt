@@ -34,7 +34,7 @@ import com.skydoves.cloudy.Sky
  * The [effect] instance is not compared directly (a fresh `MirageEffect`/`BlurStrategy` each
  * recomposition would make every element unequal). Instead an [effectKey] value captures whatever
  * effect-construction state matters — `Unit` for the stateless [MirageEffect] object, or the blur's
- * `(cpuBlurEnabled, scrimTint)` — so a real config change makes the element unequal *and* recreates
+ * `(fallback, scrimTint)` — so a real config change makes the element unequal *and* recreates
  * the node's effect via [EffectNode.update]'s structural path.
  *
  * ## uniforms-block identity

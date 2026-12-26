@@ -55,22 +55,12 @@ public object CloudyDefaults {
    */
   public const val EDGES_FADE_DISTANCE: Float = 0.2f
 
-  /**
-   * Default setting for CPU-based blur on Android 30 and below.
-   *
-   * When `false` (default), CPU blur is disabled and a scrim overlay is shown instead.
-   * This follows the Haze library approach for better performance on older devices.
-   *
-   * When `true`, CPU-based blur is enabled, which may impact performance
-   * on older devices with large blur radii or frequent updates.
-   *
-   * This setting only affects Android API 30 and below. GPU-accelerated blur
-   * on API 31+ is always enabled regardless of this setting.
-   */
+  /** The default of the former `cpuBlurEnabled` argument. */
+  @Deprecated("Pass a BlurFallback to Modifier.cloudy. BlurFallback.ColorOverlay() is the default.")
   public const val CPP_BLUR_ENABLED: Boolean = false
 
   /**
-   * Default scrim color used when CPU blur is disabled.
+   * Color of a [BlurFallback.ColorOverlay] without a color of its own on a modifier without a tint.
    *
    * This semi-transparent overlay provides a visual effect similar to blur
    * without the performance overhead of CPU-based blur processing.
