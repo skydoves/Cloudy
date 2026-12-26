@@ -23,6 +23,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.GraphicsContext
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.layout.LayoutCoordinates
@@ -298,6 +299,7 @@ internal class EffectNode(
       val backgroundLayer = sky.backgroundLayer
       if (backgroundLayer == null) {
         // No captured backdrop yet: draw this node's own content and relay any state.
+        drawCover()
         drawContent()
         relayState()
         return
@@ -308,6 +310,7 @@ internal class EffectNode(
         positionInRoot.y - skyBounds.top,
       )
 
+      var captured = true
       val layered = overlayLayer != null
       if (layered || backdropNeedsAcyclicSnapshot()) {
         // Android: sample the sky's shared rasterized capture rather than a live
@@ -320,6 +323,7 @@ internal class EffectNode(
           val scale = if (blur != null) captureScaleFor(radiusPx(blur)) else 1
           with(sky.snapshots) { obtain(backgroundLayer, sky.contentVersion, scale) }
         }
+        captured = snapshot != null
         recordSource = { snapshot?.let { drawSnapshotRegion(it, backdropOffset) } }
       } else {
         // Skiko: the capture reaches no overlay that draws here, so sample the live sky layer directly,
@@ -337,7 +341,15 @@ internal class EffectNode(
       // cannot express a suspend blit. Returns true if it handled this frame. Android-only (GLES is
       // never resolved on skiko: prepareGlesBlit returns null there), backdrop-only, and mirage-only
       // (blur is never a Blit); every other band falls through to the generic path below.
-      if (drawBackdropGles(sky, backgroundLayer, backdropOffset, width, height, recordSource)) {
+      val covers = effect.cover.isSpecified
+      val placeholder: DrawScope.() -> Unit = if (covers) ({ drawCover() }) else recordSource
+      if (drawBackdropGles(sky, backgroundLayer, backdropOffset, width, height, placeholder)) {
+        drawContent()
+        relayState()
+        return
+      }
+      if (covers && (!captured || !pipelineRenders(stages))) {
+        drawCover()
         drawContent()
         relayState()
         return
@@ -380,8 +392,8 @@ internal class EffectNode(
    *
    * The blit INPUT is captured off-screen from a live `drawLayer` and released within the runner, never
    * reachable from the on-screen tree, so it does not cycle under PixelCopy — and staying live keeps the
-   * version-keyed blit from caching a not-yet-ready snapshot. The on-screen placeholder is the acyclic
-   * snapshot ([recordRaw]).
+   * version-keyed blit from caching a not-yet-ready snapshot. The on-screen placeholder ([recordRaw]) is
+   * the acyclic snapshot or the [Effect.cover].
    */
   private fun ContentDrawScope.drawBackdropGles(
     sky: com.skydoves.cloudy.Sky,
@@ -448,6 +460,10 @@ internal class EffectNode(
       )
     }
     return true
+  }
+
+  private fun DrawScope.drawCover() {
+    if (effect.cover.isSpecified) drawRect(effect.cover)
   }
 
   /** Draws the region of the sky at [offset] from [snapshot]. */

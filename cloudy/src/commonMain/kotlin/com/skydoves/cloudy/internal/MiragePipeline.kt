@@ -169,15 +169,16 @@ internal fun mirageElement(
 ): EffectElement =
   mirageElement(sky, clock, enabled, MiragePipelineBuilder().apply(pipeline).stages)
 
-/** The [EffectElement] over already-built [stages]. */
+/** The [EffectElement] over already-built [stages]. See [Effect.cover] for [cover]. */
 @OptIn(ExperimentalMirage::class)
 internal fun mirageElement(
   sky: com.skydoves.cloudy.Sky?,
   clock: com.skydoves.cloudy.MirageClock,
   enabled: Boolean,
   stages: List<Stage>,
+  cover: androidx.compose.ui.graphics.Color = androidx.compose.ui.graphics.Color.Unspecified,
 ): EffectElement = EffectElement(
-  effectFactory = MirageEffect,
+  effectFactory = MirageEffect(cover),
   sky = sky,
   clock = clock,
   enabled = enabled,

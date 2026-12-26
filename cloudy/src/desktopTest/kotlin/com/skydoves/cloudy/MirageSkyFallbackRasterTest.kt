@@ -1,0 +1,80 @@
+/*
+ * Designed and developed by 2022 skydoves (Jaewoong Eum)
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+@file:OptIn(ExperimentalMirage::class)
+
+package com.skydoves.cloudy
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import io.kotest.core.spec.style.FunSpec
+import io.kotest.matchers.doubles.shouldBeGreaterThan
+import io.kotest.matchers.doubles.shouldBeLessThan
+
+/** What `mirage(sky)` shows without a capture. MirageSkyFallbackTest covers the Android versions. */
+internal class MirageSkyFallbackRasterTest :
+  FunSpec({
+
+    val filled = renderScene { BackdropScene { Card(Modifier.background(Color.Green)) } }
+
+    test("a solid fallback fills the node when nothing records the sky") {
+      val card = renderScene { MirageCard(MirageFallback.Solid(Color.Green), recording = false) }
+      cardMeanAbsDiff(card, filled).shouldBeLessThan(1.0)
+    }
+
+    test("a solid fallback does not show over a captured sky") {
+      val card = renderScene { MirageCard(MirageFallback.Solid(Color.Green)) }
+      val none = renderScene { MirageCard(MirageFallback.None) }
+      cardMeanAbsDiff(card, none).shouldBeLessThan(1.0)
+      cardMeanAbsDiff(card, filled).shouldBeGreaterThan(1.0)
+    }
+
+    test("a content fallback does not cover a missing capture") {
+      val content = MirageFallback.Content(Modifier.background(Color.Green))
+      val card = renderScene { MirageCard(content, recording = false) }
+      cardMeanAbsDiff(card, renderScene { StripedBackdrop() }).shouldBeLessThan(1.0)
+    }
+
+    test("a disabled effect shows no fallback") {
+      val card = renderScene {
+        MirageCard(MirageFallback.Solid(Color.Green), recording = false, enabled = false)
+      }
+      cardMeanAbsDiff(card, renderScene { StripedBackdrop() }).shouldBeLessThan(1.0)
+    }
+  })
+
+@Composable
+private fun Card(modifier: Modifier) = Box(Modifier.size(CARD_W.dp, CARD_H.dp).then(modifier))
+
+@Composable
+private fun MirageCard(
+  fallback: MirageFallback,
+  recording: Boolean = true,
+  enabled: Boolean = true,
+) = BackdropScene(recording = recording) { sky ->
+  Card(
+    Modifier.mirage(sky = sky, enabled = enabled, fallback = fallback) {
+      filter(MirageShaders.Duotone) {
+        shadow(Color.Blue)
+        highlight(Color.Red)
+      }
+    },
+  )
+}
