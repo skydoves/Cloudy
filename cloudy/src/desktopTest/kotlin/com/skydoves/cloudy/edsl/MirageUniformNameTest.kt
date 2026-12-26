@@ -23,6 +23,7 @@ import com.skydoves.cloudy.ShaderUniforms
 import com.skydoves.cloudy.UniformFloat
 import com.skydoves.cloudy.internal.Dialect
 import com.skydoves.cloudy.internal.MirageCompiler
+import com.skydoves.cloudy.internal.MirageGlslEs
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import org.jetbrains.skia.RuntimeEffect
@@ -90,6 +91,17 @@ internal class MirageUniformNameTest :
             "uniform float $name;\nhalf4 main(float2 xy) { return half4(1.0); }",
           ).close()
         }.isSuccess
+      } shouldBe emptyList()
+    }
+
+    // Only a name with no meaning in AGSL can be renamed for GLSL ES without changing the shader.
+    test("every name the GLSL ES translation renames is free in the runtime effect language") {
+      MirageGlslEs.GLSL_ONLY_NAMES.filter { name ->
+        runCatching {
+          RuntimeEffect.makeForShader(
+            "uniform float $name;\nhalf4 main(float2 xy) { return half4($name); }",
+          ).close()
+        }.isFailure
       } shouldBe emptyList()
     }
 
