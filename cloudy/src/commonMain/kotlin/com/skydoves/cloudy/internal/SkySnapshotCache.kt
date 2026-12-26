@@ -202,14 +202,14 @@ internal class SkySnapshotCache(
         }
         if (suspended) {
           slot.job = null
-          releaseOutdated(version)
+          releaseOutdated(version, keepAsked = true)
           invalidateOverlays()
         }
       }
     }
     slot.job = job
     suspended = true
-    if (slot.job?.isActive != true) releaseOutdated(version)
+    if (slot.job?.isActive != true) releaseOutdated(version, keepAsked = false)
     return slot.snapshot
   }
 
@@ -276,12 +276,15 @@ internal class SkySnapshotCache(
   /**
    * Frees captures of older content at scales no overlay asks for anymore. Besides the memory, a
    * suspending capture would show that old content when an overlay comes back to the scale.
+   *
+   * [keepAsked] keeps a capture whose scale was asked for [version] too: a suspending one is still to
+   * be replaced, while a synchronous one that is outdated by now has failed.
    */
-  private fun releaseOutdated(version: Long) {
+  private fun releaseOutdated(version: Long, keepAsked: Boolean) {
     for (slot in slots.values) {
       val outdated = slot.snapshot?.let { it.version < version } ?: false
-      val unused = slot.askedVersion < version
-      if (outdated && unused && slot.job?.isActive != true) slot.snapshot = null
+      val kept = keepAsked && slot.askedVersion >= version
+      if (outdated && !kept && slot.job?.isActive != true) slot.snapshot = null
     }
   }
 
