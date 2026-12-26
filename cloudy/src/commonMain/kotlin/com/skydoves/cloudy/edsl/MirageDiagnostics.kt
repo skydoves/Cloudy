@@ -28,7 +28,7 @@ import com.skydoves.cloudy.ExperimentalMirage
 @ExperimentalMirage
 public enum class MirageDiagnosticCode {
   INTRINSIC_OUTSIDE_BODY, // statement-recording intrinsic ran with no open trace
-  NESTED_TRACE, // a shader body started while another was tracing
+  NESTED_TRACE, // a shader body started inside another one
   RESERVED_IDENTIFIER, // a user helper name is taken by a builtin, a uniform or another helper
   FUNCTION_CYCLE, // shaderFunction call cycle
   FUNCTION_RETURN_TYPE_MISMATCH, // declared vs traced return type (not yet raised)

@@ -20,7 +20,6 @@ import androidx.compose.ui.window.ComposeViewport
 import demo.BrowserHistoryEffect
 import demo.CloudyDemoApp
 import demo.Route
-import demo.installImageLoader
 import kotlinx.browser.document
 
 /**
@@ -28,11 +27,9 @@ import kotlinx.browser.document
  */
 @OptIn(ExperimentalComposeUiApi::class)
 fun main() {
-  installImageLoader()
-
   val body = document.body ?: return
   ComposeViewport(body) {
-    val backStack = remember { mutableStateListOf<Route>(Route.MenuHome) }
+    val backStack = remember { mutableStateListOf<Route>(Route.Shelf) }
     BrowserHistoryEffect(backStack)
     CloudyDemoApp(backStack)
   }
