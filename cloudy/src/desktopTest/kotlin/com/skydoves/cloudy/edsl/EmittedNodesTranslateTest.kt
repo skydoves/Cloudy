@@ -85,6 +85,9 @@ private val SAMPLES: List<Any> = listOf(
   IfBlock(IS_RIGHT, listOf(Reassign("v", X)), elseBody = listOf(Reassign("v", ONE))),
   LoopStatement(X, 4, "n", listOf(Reassign("v", VarRef("n", ShaderType.Float1)))),
 ) + listOf("+", "-", "*", "/").map { Binary(it, XY, X, ShaderType.Float2) } +
+  listOf("<", "<=", ">=", "==", "!=").map { Comparison(it, X, ONE) } +
+  listOf("&&", "||").map { Comparison(it, IS_RIGHT, IS_RIGHT) } +
+  Unary("!", IS_RIGHT, ShaderType.Bool) +
   Unary("-", XY, ShaderType.Float2) +
   Call("half3", listOf(ONE), ShaderType.Half3)
 

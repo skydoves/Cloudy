@@ -20,6 +20,7 @@ package com.skydoves.cloudy.edsl
 import com.skydoves.cloudy.ExperimentalMirage
 import com.skydoves.cloudy.corpus.Glslang
 import com.skydoves.cloudy.internal.MirageGlslEs
+import com.skydoves.cloudy.internal.translateAgsl
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.ints.shouldBeGreaterThan
@@ -47,6 +48,7 @@ internal class ShaderMathTest :
 
       test("the GLSL ES translation of group $index compiles").config(enabled = Glslang.isUsable) {
         Glslang.errorOf(MirageGlslEs.translate(shaderCalling(group))) shouldBe null
+        Glslang.errorOf(translateAgsl(shaderCalling(group)).fragmentShader()) shouldBe null
       }
     }
   })
