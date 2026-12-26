@@ -17,7 +17,6 @@ package com.skydoves.cloudy
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.geometry.Offset
@@ -26,6 +25,9 @@ import kotlin.math.sqrt
 /**
  * Creates a motion-driven [LiquidGlassLight] whose direction tracks the device tilt, so the
  * Liquid Glass rim specular sweeps as the phone is tilted (à la iOS 26 "lights move in space").
+ *
+ * The light sits at the world's up: tilting the device moves the highlight toward whichever part of
+ * the screen currently points up, and a flat device rests at [base].
  *
  * Pass the result to [Modifier.liquidGlass]'s `light` parameter. The returned holder has a
  * stable identity; only its value changes (throttled, smoothed), so it invalidates the draw
@@ -45,12 +47,11 @@ import kotlin.math.sqrt
  *
  * ## iOS
  * The consuming app's `Info.plist` **must** declare `NSMotionUsageDescription`, or recent iOS
- * terminates the app on the first device-motion read. v1 uses a portrait-oriented projection;
- * landscape on iOS is not yet remapped.
+ * terminates the app on the first device-motion read.
  *
  * @param enabled When false, the light is frozen at [base] and no sensors are registered.
  * @param hz Target emit rate (Hz). The value is throttled to this rate regardless of the raw
- *   sensor rate.
+ *   sensor rate. Values below 1 are treated as 1.
  * @param base The resting light direction used when flat / disabled / unsupported. Defaults to
  *   [LiquidGlassDefaults.LIGHT_DIR].
  * @param tiltGain How strongly tilt displaces the light from [base]. Higher = more sweep.
@@ -85,25 +86,76 @@ internal expect fun rememberTiltSource(
 
 // Pure math — platform-independent so it is unit-testable (commonTest) and reused by actuals.
 
+/** Fraction of the way each sensor sample moves the smoothed value toward itself. */
+internal const val TILT_SMOOTHING: Float = 0.2f
+
+/** Smallest change worth emitting: ~0.17° on a unit vector, below the sensor noise floor. */
+private const val TILT_EMIT_EPSILON = 0.003f
+
+/**
+ * Smooths a stream of projected light directions and decides which of them to emit, at most [hz]
+ * times per second.
+ *
+ * Not thread-safe: confine an instance to the thread its sensor callbacks run on.
+ */
+internal class TiltLightSmoother(private val base: Offset, hz: Int) {
+  private val minEmitNs = 1_000_000_000L / hz.coerceAtLeast(1)
+  private var smooth = base
+  private var lastSent = base
+  private var lastEmitNs = 0L
+
+  /** Feeds one [raw] direction sampled at [nowNs]; returns the unit direction to emit, or null. */
+  fun next(raw: Offset, nowNs: Long): Offset? {
+    smooth = emaStep(smooth, raw, TILT_SMOOTHING)
+    if (nowNs - lastEmitNs < minEmitNs) return null
+    val light = normalizeOr(smooth, base)
+    if ((light - lastSent).getDistance() < TILT_EMIT_EPSILON) return null
+    smooth = light // snap onto the emitted unit vector so a still phone truly stops emitting
+    lastEmitNs = nowNs
+    lastSent = light
+    return light
+  }
+}
+
+/**
+ * Displaces the normalized [base] by ([dx], [dy]) scaled by [gain], in screen space (y-down).
+ * [base] is normalized first so the sweep magnitude is consistent regardless of base length.
+ */
+internal fun displaceLight(dx: Float, dy: Float, base: Offset, gain: Float): Offset {
+  val b = normalizeOr(base, Offset(-1f, -1f))
+  return Offset(b.x + gain * dx, b.y + gain * dy)
+}
+
+/**
+ * Re-expresses an in-plane device-axis vector (x right, y up in the natural orientation) in the axes
+ * of the screen content, which is drawn [quarterTurns] clockwise quarter turns from the device.
+ */
+internal fun deviceToScreen(x: Float, y: Float, quarterTurns: Int): Offset = when (quarterTurns) {
+  1 -> Offset(-y, x)
+  2 -> Offset(-x, -y)
+  3 -> Offset(y, -x)
+  else -> Offset(x, y)
+}
+
 /** One step of a 1-pole exponential moving average toward [raw]. [alpha] in (0,1]. */
 internal fun emaStep(prev: Offset, raw: Offset, alpha: Float): Offset = prev + (raw - prev) * alpha
 
 /**
- * Projects a device gravity vector onto a screen-space light direction.
+ * Projects an Android gravity reading onto a screen-space light direction (y-down).
+ *
+ * At rest the sensor reports the reaction to gravity, so the reading already points at the world's
+ * up, where the light sits: x carries over and y only flips from y-up to y-down.
  *
  * A flat device (gx≈0, gy≈0) yields [base]; tilting displaces the light by `tiltGain` scaled
  * by the in-plane gravity components (normalized by ~g). [base] is normalized first so the
  * sweep magnitude is consistent regardless of base length.
  *
- * @param gx in-plane gravity x (screen axes, after any display remap), m/s²
- * @param gy in-plane gravity y, m/s²
+ * @param gx in-plane reading x (screen axes, after any display remap), m/s²
+ * @param gy in-plane reading y, m/s²
  */
 internal fun gravityToLight(gx: Float, gy: Float, base: Offset, tiltGain: Float): Offset {
-  val b = normalizeOr(base, Offset(-1f, -1f))
   // ~9.81 m/s²; divide so a full 90° tilt maps to ~tiltGain of displacement.
-  val nx = (-gx) / 9.81f
-  val ny = (-gy) / 9.81f
-  return Offset(b.x + tiltGain * nx, b.y + tiltGain * ny)
+  return displaceLight(dx = gx / 9.81f, dy = -gy / 9.81f, base = base, gain = tiltGain)
 }
 
 /** Returns the unit vector of [o], or [fallback] if [o] is ~zero. */
@@ -113,27 +165,15 @@ internal fun normalizeOr(o: Offset, fallback: Offset): Offset {
 }
 
 /**
- * Projects a gravity vector in **G units** (~[-1, 1], as CoreMotion reports) onto a portrait
- * screen-space light direction (y-down).
+ * Projects a gravity vector in **G units** (~[-1, 1], as CoreMotion reports) onto a screen-space
+ * light direction (y-down). [gx] and [gy] are in screen axes, after any orientation remap.
  *
  * Unlike [gravityToLight] (m/s², divides by ~9.81), the input here is already in G and used
  * directly; reusing [gravityToLight] would make the sweep ~10x too weak. Used by the iOS provider.
  *
- * Device axes: +x = right edge, +y = top edge (y-up); `dy = -gy` flips to screen y-down. A flat
- * device (gx≈gy≈0) returns the normalized [base] exactly.
+ * CoreMotion reports gravity itself, which points away from the light at the world's up, so both
+ * axes are negated; y then flips again from y-up to y-down. A flat device (gx≈gy≈0) returns the
+ * normalized [base] exactly.
  */
-internal fun projectGravityPortrait(gx: Float, gy: Float, base: Offset, tiltGain: Float): Offset {
-  val b = normalizeOr(base, Offset(-1f, -1f))
-  return Offset(b.x + tiltGain * gx, b.y + tiltGain * -gy)
-}
-
-/**
- * Spec/oracle helper: the AND of every gate that must hold for the sensor to run. Not wired into
- * production (each actual applies these gates inline); it exists to pin the truth table for tests.
- */
-internal fun shouldRunSensor(
-  enabled: Boolean,
-  reduceMotion: Boolean,
-  hasSensor: Boolean,
-  shaderPathActive: Boolean,
-): Boolean = enabled && !reduceMotion && hasSensor && shaderPathActive
+internal fun projectGravity(gx: Float, gy: Float, base: Offset, tiltGain: Float): Offset =
+  displaceLight(dx = -gx, dy = gy, base = base, gain = tiltGain)

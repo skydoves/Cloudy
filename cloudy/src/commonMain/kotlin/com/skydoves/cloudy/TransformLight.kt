@@ -118,11 +118,12 @@ internal fun transformToLight(
   base: Offset,
   gain: Float,
 ): Offset {
-  val b = normalizeOr(base, Offset(-1f, -1f))
   val rx = rotationXDeg * DEG_TO_RAD // pitch about screen-X
   val ry = rotationYDeg * DEG_TO_RAD // yaw about screen-Y
-  return Offset(
-    b.x + gain * sin(ry), // +rotationY -> hotspot slides +x (right)
-    b.y - gain * sin(rx), // +rotationX -> hotspot slides -y (up; screen y-down)
+  return displaceLight(
+    dx = sin(ry), // +rotationY -> hotspot slides +x (right)
+    dy = -sin(rx), // +rotationX -> hotspot slides -y (up; screen y-down)
+    base = base,
+    gain = gain,
   )
 }
