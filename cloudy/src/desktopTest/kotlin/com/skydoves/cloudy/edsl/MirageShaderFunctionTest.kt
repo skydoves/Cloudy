@@ -27,6 +27,7 @@ import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
+import io.kotest.matchers.string.shouldNotContain
 import org.jetbrains.skia.RuntimeEffect
 import org.jetbrains.skia.RuntimeShaderBuilder
 import org.jetbrains.skia.Shader
@@ -140,6 +141,40 @@ internal class MirageShaderFunctionTest :
         },
       )
       Regex("float wave\\(").findAll(source).count() shouldBe 1
+      RuntimeEffect.makeForShader(source).close()
+    }
+
+    test("a re-declared helper may call one whose name starts like a generated local") {
+      fun wave(v: Float1): Float1 {
+        val wave by shaderFunction(Float1Type, Float1Type) { p ->
+          @Suppress("ktlint:standard:backing-property-naming")
+          val _v0x by shaderFunction(Float1Type, Float1Type) { q -> q * 2f }
+          val x by local(p)
+          _v0x(x)
+        }
+        return wave(v)
+      }
+      val source = compiled(
+        MirageShader.generate("prefixed", ::EmptyUniforms) { xy -> gray(wave(xy.x) + wave(xy.y)) },
+      )
+      Regex("float wave\\(").findAll(source).count() shouldBe 1
+      RuntimeEffect.makeForShader(source).close()
+    }
+
+    test("a helper whose body threw can be traced again") {
+      var attempts = 0
+      val source = compiled(
+        MirageShader.generate("retried", ::EmptyUniforms) { xy ->
+          val flaky by shaderFunction(Float1Type, Float1Type) { p ->
+            val x by local(p)
+            check(attempts++ > 0) { "first attempt" }
+            x
+          }
+          gray(runCatching { flaky(xy.x) }.getOrElse { flaky(xy.x) })
+        },
+      )
+      attempts shouldBe 2
+      source.substringAfter("half4 main") shouldNotContain "_v0"
       RuntimeEffect.makeForShader(source).close()
     }
 

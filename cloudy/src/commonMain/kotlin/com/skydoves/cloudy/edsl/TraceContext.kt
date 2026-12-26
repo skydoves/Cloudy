@@ -74,8 +74,11 @@ internal class TraceContext {
     }
 
     openHelpers += name to declaration
-    val helper = traceBody()
-    openHelpers.removeAt(openHelpers.lastIndex)
+    val helper = try {
+      traceBody()
+    } finally {
+      openHelpers.removeAt(openHelpers.lastIndex)
+    }
 
     val registered = helpers.find { it.name == name }
     if (registered != null && registered.shape() != helper.shape()) throw duplicateHelper(name)
@@ -102,10 +105,12 @@ internal class TraceContext {
    */
   fun <R> traceHelper(block: () -> R): Pair<List<Statement>, R> {
     val start = statements.size
-    val result = block()
-    val body = statements.subList(start, statements.size).toList()
-    statements.subList(start, statements.size).clear()
-    return body to result
+    try {
+      val result = block()
+      return statements.subList(start, statements.size).toList() to result
+    } finally {
+      statements.subList(start, statements.size).clear()
+    }
   }
 
   /**
@@ -276,7 +281,7 @@ public class LocalFloat1 internal constructor(private val name: String) {
   }
 }
 
-private val TRACE_LOCAL = Regex("_v[0-9]+")
+private val TRACE_LOCAL = Regex("\\b_v[0-9]+\\b")
 
 /** The helper's content with its locals renumbered from zero, so two traces of one body compare equal. */
 private fun HelperFunction.shape(): String {
