@@ -62,7 +62,7 @@ If you're using Version Catalog, you can configure the dependency by adding it t
 ```toml
 [versions]
 #...
-cloudy = "1.0.0-alpha01"
+cloudy = "1.0.0-alpha02"
 
 [libraries]
 #...
@@ -74,7 +74,7 @@ Add the dependency below to your **module**'s `build.gradle.kts` file:
 
 ```gradle
 dependencies {
-    implementation("com.github.skydoves:cloudy:1.0.0-alpha01")
+    implementation("com.github.skydoves:cloudy:1.0.0-alpha02")
     
     // if you're using Version Catalog
     implementation(libs.compose.cloudy)
