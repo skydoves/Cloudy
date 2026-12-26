@@ -299,6 +299,8 @@ private fun Modifier.liquidGlassApi33(params: LiquidGlassParams): Modifier {
       renderEffect = RenderEffect
         .createRuntimeShaderEffect(shader, "content")
         .asComposeRenderEffect()
+      // A runtime shader effect paints past an unclipped layer, over everything around the node.
+      clip = true
     }
   }
 }

@@ -127,6 +127,8 @@ internal actual fun MirageBackendProgram.asContentRenderEffect(): RenderEffect =
   )
   .asComposeRenderEffect()
 
+internal actual val contentRenderEffectNeedsClip: Boolean = false
+
 /**
  * Skia bakes uniforms into the Shader at makeShader() time, so this rebuilds from the builder's
  * current uniforms each call - the node calls it after writing the per-draw values. [asComposeShader]
