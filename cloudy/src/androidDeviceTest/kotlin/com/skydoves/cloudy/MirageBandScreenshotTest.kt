@@ -54,8 +54,9 @@ import androidx.compose.ui.graphics.Color as ComposeColor
 
 /**
  * On-device screenshot spec for the full mirage/blur backdrop pipeline, run band-agnostically: the
- * *running device's* SDK selects the backend (GLES mirage + legacy blur on API 29-32, AGSL mirage +
- * RenderEffect blur on 33+), so the same three cases validate whichever path the device takes.
+ * *running device's* SDK selects the backend (color matrix mirage below API 29, GLES mirage on 29-32,
+ * AGSL mirage on 33+; legacy blur below 31, RenderEffect blur on 31+), so the same cases validate
+ * whichever path the device takes.
  *
  * Each case captures the card region and, where an expected image exists, writes both to
  * [additionalTestOutputDir] as `band_api<SDK_INT>_<case>_(actual|expected).png` — AGP's
@@ -158,17 +159,31 @@ internal class MirageBandScreenshotTest {
    * Case 1: a duotone mirage card graded against the pure-Kotlin [duotoneMatrix] oracle (the matrix
    * applied to the device's own raw backdrop capture).
    *
-   * The assertion is band-aware. On the AGSL band (33+) the GPU grade is sRGB-managed like the oracle,
-   * so it must match within [DUOTONE_TOL] — a Y-flip, wrong sampler, or dead grade blows far past it. On
-   * the GLES/ColorGrade bands (23-32) the offscreen-FBO grade runs in a different color space than the
-   * captured sRGB pixels the oracle uses, so the two diverge by a fixed color-space offset (and the
-   * emulator's SwiftShader FBO widens it further); pixel accuracy of the GLES kernel itself is covered
-   * exactly by GlProgramMatchTest, so here the weaker bands assert only that the grade meaningfully
-   * applied (the capture moved well away from the raw backdrop) and report the oracle MAD.
+   * The assertion is band-aware. The AGSL (33+) and ColorGrade (< 29) bands grade the sRGB pixels the
+   * oracle uses, so they must match it within [DUOTONE_TOL] and [COLOR_GRADE_TOL]: a Y-flip, wrong
+   * sampler, wrong matrix, or dead grade blows far past that.
+   *
+   * The GLES band (29-32) cannot be held to the oracle yet. Compose captures a hardware bitmap there,
+   * which `GLUtils.texImage2D` uploads as an empty texture, so the grade lands on a blank input. Until
+   * that is fixed the band asserts only that the capture moved away from the raw backdrop.
    */
   @Test
   fun mirageDuotoneMatchesOracle() {
     val (shadow, highlight, amount) = duotoneDefaults()
+    assertDuotoneMatchesOracle("duotone", shadow, highlight, amount)
+  }
+
+  /** The caller's colors must reach the grade: every value here differs from the schema default. */
+  @Test
+  fun mirageDuotoneMatchesOracleForCustomColors() =
+    assertDuotoneMatchesOracle("duotone_custom", ComposeColor.Red, ComposeColor.Green, 0.8f)
+
+  private fun assertDuotoneMatchesOracle(
+    case: String,
+    shadow: ComposeColor,
+    highlight: ComposeColor,
+    amount: Float,
+  ) {
     startFixture()
 
     // Raw backdrop as this device renders it (effect off) — the grade oracle's input.
@@ -179,21 +194,27 @@ internal class MirageBandScreenshotTest {
     // on 29-32; AGSL is synchronous and converges on the first frame).
     val actual = captureCardUntilDiffers(raw, CardEffect.Duotone(shadow, highlight, amount))
 
-    writePng("duotone", actual = actual, expected = expected)
+    writePng(case, actual = actual, expected = expected)
 
     val oracleMad = meanAbsDiff(actual, expected)
-    if (Build.VERSION.SDK_INT >= 33) {
+    val gradeDelta = meanAbsDiff(actual, raw)
+    // Always report the MAD (asserts print only on failure) so a passing band still surfaces it.
+    Log.i(
+      "MirageBandDuotone",
+      "api${Build.VERSION.SDK_INT} $case oracle MAD=$oracleMad moved=$gradeDelta",
+    )
+    if (Build.VERSION.SDK_INT in 29..32) {
+      // Known to miss the oracle (see mirageDuotoneMatchesOracle); assert only that something landed.
       assertTrue(
-        "AGSL duotone capture diverged from the duotoneMatrix oracle: MAD=$oracleMad (TOL=$DUOTONE_TOL)",
-        oracleMad < DUOTONE_TOL,
-      )
-    } else {
-      // The FBO grade is not sRGB-comparable to the oracle; assert the grade landed and report the MAD.
-      val gradeDelta = meanAbsDiff(actual, raw)
-      assertTrue(
-        "GLES/ColorGrade duotone did not visibly grade the backdrop: moved $gradeDelta from raw " +
+        "GLES duotone did not visibly grade the backdrop: moved $gradeDelta from raw " +
           "(needs > $DUOTONE_MIN_GRADE_DELTA); oracle MAD=$oracleMad",
         gradeDelta > DUOTONE_MIN_GRADE_DELTA,
+      )
+    } else {
+      val tolerance = if (Build.VERSION.SDK_INT >= 33) DUOTONE_TOL else COLOR_GRADE_TOL
+      assertTrue(
+        "Duotone capture diverged from the duotoneMatrix oracle: MAD=$oracleMad (TOL=$tolerance)",
+        oracleMad < tolerance,
       )
     }
   }
@@ -434,9 +455,12 @@ internal class MirageBandScreenshotTest {
     // a real capture, while a real grade regression (Y-flip, wrong matrix) blows far past it.
     const val DUOTONE_TOL = 8.0
 
-    // GLES/ColorGrade band: the FBO grade is not sRGB-comparable to the oracle, so instead assert the
-    // grade visibly moved the backdrop. A real grade shifts it tens of levels (measured ~35 on the
-    // emulator's SwiftShader); a passthrough or a failed blit leaves it ~0.
+    // ColorGrade band oracle bound: the platform applies the same matrix to the same pixels, so only
+    // rounding and the card's antialiased corners differ (measured 0.7-1.4 on API 27 and 28).
+    const val COLOR_GRADE_TOL = 2.0
+
+    // GLES band: the grade misses the oracle for now, so only assert that it visibly moved the backdrop.
+    // A passthrough or a failed blit leaves it ~0; the emulator measures ~35.
     const val DUOTONE_MIN_GRADE_DELTA = 10.0
 
     // A real chromatic transform moves pixels well past this; a passthrough leaves MAD ~0.
