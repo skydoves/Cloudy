@@ -340,7 +340,12 @@ private fun BackgroundBlurParameterTable() {
       "Optional specular highlight over the blur; see Motion Light. Gyro motion needs API 33+",
     )
     ParamRow("enabled", "true", "If false, draws no backdrop, only the composable's own content")
-    ParamRow("fallback", "ColorOverlay()", "ColorOverlay(color) or CpuBlur on Android 30-")
+    ParamRow(
+      "fallback",
+      "ColorOverlay()",
+      "CpuBlur or a color overlay on Android 30-. ColorOverlay(color) replaces the tint; " +
+        "ColorOverlay() draws the tint, or DefaultScrimColor without one",
+    )
     ParamRow("shape", "RectangleShape", "Shape the blurred backdrop is clipped to")
     ParamRow("onStateChanged", "{}", "State change callback")
   }
