@@ -23,6 +23,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
 
 /**
  * Stable holder for the Liquid Glass specular light direction (screen-space, y-down).
@@ -125,7 +129,7 @@ public class LiquidGlassSpecular internal constructor(
  *   the default [rimMix].
  */
 @Immutable
-internal class SpecularTuning(
+internal data class SpecularTuning(
   val intensity: Float = LiquidGlassDefaults.SPECULAR_INTENSITY,
   val sharpness: Float = LiquidGlassDefaults.SPECULAR_SHARPNESS,
   // Biased toward the body so the moving focal pool, not the thin rim, carries the visible motion.
@@ -151,11 +155,11 @@ public object LiquidGlassDefaults {
   /** Selects a subtle 1.03x zoom on Android API 23-32 and 1x on shader platforms. */
   public const val ZOOM: Float = 0f
 
-  /** Default lens size in pixels. */
-  public val LENS_SIZE: Size = Size(350f, 350f)
+  /** Default lens size. */
+  public val LensSize: DpSize = DpSize(130.dp, 130.dp)
 
   /** Default corner radius for the lens shape. */
-  public const val CORNER_RADIUS: Float = 50f
+  public val CornerRadius: Dp = 20.dp
 
   /** Default refraction height, as a fraction of half the shorter side of the lens. */
   public const val REFRACTION_HEIGHT: Float = 0.25f
@@ -175,8 +179,8 @@ public object LiquidGlassDefaults {
   /** Default tint color (transparent = no tint). */
   public val TINT: Color = Color.Transparent
 
-  /** Default rim width in pixels. */
-  public const val RIM_WIDTH: Float = 4f
+  /** Default rim width. */
+  public val RimWidth: Dp = 1.5.dp
 
   /**
    * Default specular light direction (screen-space, y-down). Unnormalized; the shader applies
@@ -212,10 +216,29 @@ public object LiquidGlassDefaults {
   /** Minimum Android API level for fallback support. */
   public const val MIN_ANDROID_API_FALLBACK: Int = 23
 
-  /** Replaced by [RIM_WIDTH], which is a width in pixels. `0.2` corresponds to 4 pixels. */
+  /** The default lens size when it was measured in pixels. */
   @Deprecated(
-    "Replaced by RIM_WIDTH, a width in pixels. Multiply an edge value by 20 to convert it.",
+    "Use LensSize, which is in Dp.",
+    ReplaceWith("LiquidGlassDefaults.LensSize", "com.skydoves.cloudy.LiquidGlassDefaults"),
   )
+  public val LENS_SIZE: Size = Size(350f, 350f)
+
+  /** The default corner radius when it was measured in pixels. */
+  @Deprecated(
+    "Use CornerRadius, which is in Dp.",
+    ReplaceWith("LiquidGlassDefaults.CornerRadius", "com.skydoves.cloudy.LiquidGlassDefaults"),
+  )
+  public const val CORNER_RADIUS: Float = 50f
+
+  /** The default rim width when it was measured in pixels. */
+  @Deprecated(
+    "Use RimWidth, which is in Dp.",
+    ReplaceWith("LiquidGlassDefaults.RimWidth", "com.skydoves.cloudy.LiquidGlassDefaults"),
+  )
+  public const val RIM_WIDTH: Float = 4f
+
+  /** Replaced by [RimWidth], which is a width. `0.2` was 4 pixels. */
+  @Deprecated("Replaced by RimWidth, a width in Dp. An edge value times 20 is its width in pixels.")
   public const val EDGE: Float = 0.2f
 
   /** Renamed to [REFRACTION_HEIGHT]. */
@@ -311,11 +334,11 @@ public object LiquidGlassDefaults {
  *         lensCenter = change.position
  *       }
  *     }
- *     .cloudy(radius = 15) // Use Cloudy for blur
+ *     .cloudy(radius = 6.dp) // Use Cloudy for blur
  *     .liquidGlass(
  *       lensCenter = lensCenter,
- *       lensSize = Size(350f, 350f),
- *       cornerRadius = 50f,
+ *       lensSize = DpSize(130.dp, 130.dp),
+ *       cornerRadius = 20.dp,
  *       refractionHeight = 0.25f,
  *       refractionAmount = 0.25f,
  *     )
@@ -324,15 +347,15 @@ public object LiquidGlassDefaults {
  * }
  * ```
  *
- * @param lensCenter The current position of the glass lens center in pixels.
- *   This should be updated based on touch/pointer input for interactive effects.
+ * @param lensCenter The current position of the glass lens center, in pixels of the content like the
+ *   pointer positions that usually drive it.
  *
- * @param lensSize The size of the lens in pixels (width, height).
- *   Default: [LiquidGlassDefaults.LENS_SIZE] (350x350).
+ * @param lensSize The size of the lens (width, height).
+ *   Default: [LiquidGlassDefaults.LensSize] (130.dp x 130.dp).
  *
  * @param cornerRadius The corner radius of the rounded rectangle lens shape.
  *   Use higher values for more rounded corners, or set to half of lensSize for circular.
- *   Default: [LiquidGlassDefaults.CORNER_RADIUS] (50).
+ *   Default: [LiquidGlassDefaults.CornerRadius] (20.dp).
  *
  * @param refractionHeight Width of the band along the lens edge where content is refracted, measured
  *   inward from the edge as a fraction of half the shorter side of the lens. At 1 the band reaches
@@ -362,12 +385,12 @@ public object LiquidGlassDefaults {
  *   Use Color.Transparent for no tint.
  *   Default: [LiquidGlassDefaults.TINT] (Transparent).
  *
- * @param rimWidth Width of the lit rim along the lens edge, in pixels. With the shader, the rim
+ * @param rimWidth Width of the lit rim along the lens edge. With the shader, the rim
  *   highlight fades to nothing over this distance, measured inward from the edge, and [specular]
  *   sets its brightness. On Android API < 33 it is the width of a translucent white stroke centered
  *   on the edge. 0 draws no rim; to remove the whole highlight, pass
  *   [LiquidGlassDefaults.NoSpecular] as [specular].
- *   Default: [LiquidGlassDefaults.RIM_WIDTH] (4).
+ *   Default: [LiquidGlassDefaults.RimWidth] (1.5.dp).
  *
  * @param light The specular light source driving the rim highlight. Defaults to a fixed
  *   light ([LiquidGlassDefaults.Light]) that reproduces the previous behavior. Pass a
@@ -398,23 +421,106 @@ public object LiquidGlassDefaults {
  * @see LiquidGlassShaderSource
  * @see cloudy
  */
-@Composable
-public expect fun Modifier.liquidGlass(
+public fun Modifier.liquidGlass(
   lensCenter: Offset,
-  lensSize: Size = LiquidGlassDefaults.LENS_SIZE,
-  cornerRadius: Float = LiquidGlassDefaults.CORNER_RADIUS,
+  lensSize: DpSize = LiquidGlassDefaults.LensSize,
+  cornerRadius: Dp = LiquidGlassDefaults.CornerRadius,
   refractionHeight: Float = LiquidGlassDefaults.REFRACTION_HEIGHT,
   refractionAmount: Float = LiquidGlassDefaults.REFRACTION_AMOUNT,
   dispersion: Float = LiquidGlassDefaults.DISPERSION,
   saturation: Float = LiquidGlassDefaults.SATURATION,
   contrast: Float = LiquidGlassDefaults.CONTRAST,
   tint: Color = LiquidGlassDefaults.TINT,
-  rimWidth: Float = LiquidGlassDefaults.RIM_WIDTH,
+  rimWidth: Dp = LiquidGlassDefaults.RimWidth,
   light: LiquidGlassLight = LiquidGlassDefaults.Light,
   specular: LiquidGlassSpecular = LiquidGlassDefaults.Specular,
   enabled: Boolean = true,
   zoom: Float = LiquidGlassDefaults.ZOOM,
-): Modifier
+): Modifier {
+  requireFinite("lensSize.width", lensSize.width)
+  requireFinite("lensSize.height", lensSize.height)
+  requireFinite("cornerRadius", cornerRadius)
+  requireFinite("rimWidth", rimWidth)
+  return liquidGlassImpl(
+    LiquidGlassParams(
+      lensCenter = lensCenter,
+      lensSize = lensSize,
+      cornerRadius = cornerRadius,
+      refractionHeight = refractionHeight,
+      refractionAmount = refractionAmount,
+      dispersion = dispersion,
+      saturation = saturation,
+      contrast = contrast,
+      tint = tint,
+      rimWidth = rimWidth,
+      light = light,
+      tuning = specular.toTuning(),
+      zoom = resolveLiquidGlassZoom(zoom),
+    ),
+    enabled = enabled,
+  )
+}
+
+private fun requireFinite(name: String, length: Dp) {
+  require(length.value.isFinite()) { "$name must be finite, but was $length" }
+}
+
+/** Whether this device draws the glass without a shader. */
+internal expect val liquidGlassUsesFallback: Boolean
+
+internal expect fun Modifier.liquidGlassImpl(params: LiquidGlassParams, enabled: Boolean): Modifier
+
+/** [liquidGlass] with lengths in pixels, which make the lens smaller the denser the screen is. */
+@Deprecated(
+  "Pass lensSize, cornerRadius and rimWidth in Dp. The replacement keeps the pixel lengths; " +
+    "for the same lens on every screen pass Dp values. " +
+    "A tenth argument written for the 0.7.x edge has to be multiplied by 20 first.",
+  ReplaceWith(
+    "liquidGlass(lensCenter, with(LocalDensity.current) { lensSize.toDpSize() }, " +
+      "with(LocalDensity.current) { cornerRadius.toDp() }, refractionHeight, refractionAmount, " +
+      "dispersion, saturation, contrast, tint, with(LocalDensity.current) { rimWidth.toDp() }, " +
+      "light, specular, enabled, zoom)",
+    "androidx.compose.ui.platform.LocalDensity",
+  ),
+)
+@Composable
+public fun Modifier.liquidGlass(
+  lensCenter: Offset,
+  // Required: with a default here too, a call without a size would match both overloads.
+  lensSize: Size,
+  cornerRadius: Float = 50f,
+  refractionHeight: Float = LiquidGlassDefaults.REFRACTION_HEIGHT,
+  refractionAmount: Float = LiquidGlassDefaults.REFRACTION_AMOUNT,
+  dispersion: Float = LiquidGlassDefaults.DISPERSION,
+  saturation: Float = LiquidGlassDefaults.SATURATION,
+  contrast: Float = LiquidGlassDefaults.CONTRAST,
+  tint: Color = LiquidGlassDefaults.TINT,
+  rimWidth: Float = 4f,
+  light: LiquidGlassLight = LiquidGlassDefaults.Light,
+  specular: LiquidGlassSpecular = LiquidGlassDefaults.Specular,
+  enabled: Boolean = true,
+  zoom: Float = LiquidGlassDefaults.ZOOM,
+): Modifier = with(LocalDensity.current) {
+  // Not through the Dp version, which rejects the infinite lengths this one always accepted.
+  liquidGlassImpl(
+    LiquidGlassParams(
+      lensCenter = lensCenter,
+      lensSize = lensSize.toDpSize(),
+      cornerRadius = cornerRadius.toDp(),
+      refractionHeight = refractionHeight,
+      refractionAmount = refractionAmount,
+      dispersion = dispersion,
+      saturation = saturation,
+      contrast = contrast,
+      tint = tint,
+      rimWidth = rimWidth.toDp(),
+      light = light,
+      tuning = specular.toTuning(),
+      zoom = resolveLiquidGlassZoom(zoom),
+    ),
+    enabled = enabled,
+  )
+}
 
 /** Keeps the entry point that takes a [LiquidGlassGlow] available to already compiled callers. */
 @Suppress("DEPRECATION")
@@ -470,8 +576,10 @@ public expect fun Modifier.liquidGlass(
 @Suppress("DEPRECATION")
 @Deprecated(
   "The arguments were renamed: refraction to refractionHeight, curve to refractionAmount, " +
-    "glow to specular. Replace edge with rimWidth = edge * 20f; for edge = 0f, also pass " +
-    "specular = LiquidGlassDefaults.NoSpecular.",
+    "glow to specular. Replace edge with rimWidth, whose width in pixels is edge * 20; for " +
+    "edge = 0f, also pass specular = LiquidGlassDefaults.NoSpecular. lensSize, cornerRadius and " +
+    "rimWidth are in Dp: convert pixels with LocalDensity. Without a lensSize the new names use " +
+    "130.dp instead of 350 pixels.",
 )
 @Composable
 public fun <M : Modifier> M.liquidGlass(
@@ -512,7 +620,10 @@ private const val RIM_WIDTH_PER_EDGE = 20f
 internal fun edgeToRimWidth(edge: Float): Float = edge * RIM_WIDTH_PER_EDGE
 
 /** Resolves the public auto sentinel before it reaches a canvas transform or shader uniform. */
-internal fun resolveLiquidGlassZoom(zoom: Float, fallback: Boolean): Float {
+internal fun resolveLiquidGlassZoom(
+  zoom: Float,
+  fallback: Boolean = liquidGlassUsesFallback,
+): Float {
   require(zoom.isFinite() && zoom >= 0f) { "zoom must be finite and >= 0, but was $zoom" }
   return if (zoom == LiquidGlassDefaults.ZOOM) {
     if (fallback) 1.03f else 1f

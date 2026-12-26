@@ -37,6 +37,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -142,15 +143,15 @@ internal class LiquidGlassZoomTest {
           Box(
             Modifier.fillMaxSize().liquidGlass(
               lensCenter = current.center * sidePx,
-              lensSize = Size(sidePx * 0.64f, sidePx * 0.64f),
-              cornerRadius = sidePx * 0.04f,
+              lensSize = DpSize(240.dp, 240.dp) * 0.64f,
+              cornerRadius = 240.dp * 0.04f,
               refractionHeight = 0f,
               refractionAmount = 0f,
               dispersion = 0f,
               saturation = 1f,
               contrast = 1f,
               tint = Color.Transparent,
-              rimWidth = 0f,
+              rimWidth = 0.dp,
               specular = LiquidGlassDefaults.NoSpecular,
               enabled = current.enabled,
               zoom = current.zoom,

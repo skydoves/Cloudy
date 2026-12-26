@@ -49,7 +49,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
@@ -85,10 +84,10 @@ fun LiquidGlassDemoScreen(onBackClick: () -> Unit) {
   var blurRadius by remember { mutableIntStateOf(8) }
 
   // Liquid Glass effect parameters
-  var cornerRadius by remember { mutableFloatStateOf(50f) }
+  var cornerRadius by remember { mutableFloatStateOf(20f) }
   var refraction by remember { mutableFloatStateOf(0.25f) }
   var curve by remember { mutableFloatStateOf(0.25f) }
-  var rimWidth by remember { mutableFloatStateOf(4f) }
+  var rimWidth by remember { mutableFloatStateOf(1.5f) }
   var saturation by remember { mutableFloatStateOf(1.0f) }
   var dispersion by remember { mutableFloatStateOf(0.0f) }
 
@@ -164,11 +163,11 @@ fun LiquidGlassDemoScreen(onBackClick: () -> Unit) {
           // Liquid Glass lens effect - separate from blur
           .liquidGlass(
             lensCenter = lensCenter,
-            lensSize = Size(350f, 350f),
-            cornerRadius = cornerRadius,
+            lensSize = LiquidGlassDefaults.LensSize,
+            cornerRadius = cornerRadius.dp,
             refractionHeight = refraction,
             refractionAmount = curve,
-            rimWidth = rimWidth,
+            rimWidth = rimWidth.dp,
             saturation = saturation,
             dispersion = dispersion,
             zoom = zoom,
@@ -231,10 +230,10 @@ fun LiquidGlassDemoScreen(onBackClick: () -> Unit) {
 
       Spacer(modifier = Modifier.height(8.dp))
       ParameterSlider(
-        label = "Shape",
+        label = "Corner radius (dp)",
         value = cornerRadius,
         onValueChange = { cornerRadius = it },
-        valueRange = 0f..175f,
+        valueRange = 0f..65f,
       )
 
       ParameterSlider(
@@ -252,10 +251,10 @@ fun LiquidGlassDemoScreen(onBackClick: () -> Unit) {
       )
 
       ParameterSlider(
-        label = "Rim width (px)",
+        label = "Rim width (dp)",
         value = rimWidth,
         onValueChange = { rimWidth = it },
-        valueRange = 0f..48f,
+        valueRange = 0f..16f,
       )
 
       ParameterSlider(

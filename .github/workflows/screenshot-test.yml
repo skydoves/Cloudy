@@ -224,7 +224,7 @@ jobs:
           # run to the render specs (skips the microbenchmark, which would be meaningless on an emulator).
           script: >-
             ./gradlew :cloudy:connectedAndroidDeviceTest
-            -Pandroid.testInstrumentationRunnerArguments.class=com.skydoves.cloudy.MirageBandScreenshotTest,com.skydoves.cloudy.SkyBackdropScreenshotTest,com.skydoves.cloudy.ForegroundBlurRefreshTest
+            -Pandroid.testInstrumentationRunnerArguments.class=com.skydoves.cloudy.MirageBandScreenshotTest,com.skydoves.cloudy.SkyBackdropScreenshotTest,com.skydoves.cloudy.ForegroundBlurRefreshTest,com.skydoves.cloudy.LiquidGlassLensesTest,com.skydoves.cloudy.LiquidGlassZoomTest
             -Pandroid.testInstrumentationRunnerArguments.androidx.benchmark.suppressErrors=EMULATOR,UNLOCKED,LOW-BATTERY,ENG-BUILD
 
       # AGP's additionalTestOutputDir mechanism pulls the on-device PNGs

@@ -73,18 +73,17 @@ fun ApiLiquidGlassScreen() {
 
     CodeBlock(
       code = """
-        @Composable
         fun Modifier.liquidGlass(
           lensCenter: Offset,
-          lensSize: Size = LiquidGlassDefaults.LENS_SIZE,
-          cornerRadius: Float = LiquidGlassDefaults.CORNER_RADIUS,
+          lensSize: DpSize = LiquidGlassDefaults.LensSize,
+          cornerRadius: Dp = LiquidGlassDefaults.CornerRadius,
           refractionHeight: Float = LiquidGlassDefaults.REFRACTION_HEIGHT,
           refractionAmount: Float = LiquidGlassDefaults.REFRACTION_AMOUNT,
           dispersion: Float = LiquidGlassDefaults.DISPERSION,
           saturation: Float = LiquidGlassDefaults.SATURATION,
           contrast: Float = LiquidGlassDefaults.CONTRAST,
           tint: Color = LiquidGlassDefaults.TINT,
-          rimWidth: Float = LiquidGlassDefaults.RIM_WIDTH,
+          rimWidth: Dp = LiquidGlassDefaults.RimWidth,
           light: LiquidGlassLight = LiquidGlassDefaults.Light,
           specular: LiquidGlassSpecular = LiquidGlassDefaults.Specular,
           enabled: Boolean = true,
@@ -159,13 +158,13 @@ fun ApiLiquidGlassScreen() {
             .cloudy(radius = 15) // Optional: combine with Cloudy blur
             .liquidGlass(
               lensCenter = lensCenter,
-              lensSize = Size(350f, 350f),
-              cornerRadius = 50f,
+              lensSize = DpSize(130.dp, 130.dp),
+              cornerRadius = 20.dp,
               refractionHeight = 0.25f,
               refractionAmount = 0.25f,
               dispersion = 0.0f,
               saturation = 1.0f,
-              rimWidth = 4f,
+              rimWidth = 1.5.dp,
             )
         ) {
           Image(painter = imagePainter, contentDescription = null)
@@ -263,10 +262,10 @@ private fun LiquidGlassParameterTable() {
     }
 
     LiquidGlassParamRow("lensCenter", "Offset", "Position of the glass lens center in pixels.")
-    LiquidGlassParamRow("lensSize", "Size", "Size of the lens in pixels (width, height).")
+    LiquidGlassParamRow("lensSize", "DpSize", "Size of the lens (width, height).")
     LiquidGlassParamRow(
       "cornerRadius",
-      "Float",
+      "Dp",
       "Corner radius of the rounded rectangle lens shape.",
     )
     LiquidGlassParamRow(
@@ -283,7 +282,7 @@ private fun LiquidGlassParameterTable() {
     LiquidGlassParamRow("saturation", "Float", "Color saturation. 1.0 = normal.")
     LiquidGlassParamRow("contrast", "Float", "Contrast adjustment. 1.0 = normal.")
     LiquidGlassParamRow("tint", "Color", "Optional color tint overlay.")
-    LiquidGlassParamRow("rimWidth", "Float", "Width of the lit rim in pixels. 0 = no rim.")
+    LiquidGlassParamRow("rimWidth", "Dp", "Width of the lit rim. 0.dp = no rim.")
     LiquidGlassParamRow(
       "light",
       "LiquidGlassLight",
@@ -367,15 +366,15 @@ private fun DefaultValuesTable() {
       )
     }
 
-    DefaultValueRow("LENS_SIZE", "Size(350f, 350f)")
-    DefaultValueRow("CORNER_RADIUS", "50f")
+    DefaultValueRow("LensSize", "DpSize(130.dp, 130.dp)")
+    DefaultValueRow("CornerRadius", "20.dp")
     DefaultValueRow("REFRACTION_HEIGHT", "0.25f")
     DefaultValueRow("REFRACTION_AMOUNT", "0.25f")
     DefaultValueRow("DISPERSION", "0.0f")
     DefaultValueRow("SATURATION", "1.0f")
     DefaultValueRow("CONTRAST", "1.0f")
     DefaultValueRow("TINT", "Color.Transparent")
-    DefaultValueRow("RIM_WIDTH", "4f")
+    DefaultValueRow("RimWidth", "1.5.dp")
   }
 }
 

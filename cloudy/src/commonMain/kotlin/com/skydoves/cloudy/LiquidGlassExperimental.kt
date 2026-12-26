@@ -65,6 +65,7 @@ public annotation class ExperimentalLiquidGlassMotion
     "Modifier.mirage { filter(MirageShaders.Specular) } for the full specular glint instead.",
   level = DeprecationLevel.WARNING,
 )
+@Suppress("DEPRECATION")
 @ExperimentalLiquidGlassMotion
 @Composable
 public expect fun Modifier.liquidGlassTuned(
@@ -89,6 +90,7 @@ public expect fun Modifier.liquidGlassTuned(
 
 /** Preserves the entry point used by previously compiled callers. */
 @Deprecated(message = "Binary compatibility", level = DeprecationLevel.HIDDEN)
+@Suppress("DEPRECATION")
 @ExperimentalLiquidGlassMotion
 @Composable
 public expect fun Modifier.liquidGlassTuned(

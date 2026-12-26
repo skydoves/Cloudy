@@ -16,8 +16,9 @@
 package com.skydoves.cloudy
 
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
@@ -35,13 +36,11 @@ internal class LiquidGlassTest :
 
     context("LiquidGlassDefaults") {
       test("should have valid default lens size") {
-        LiquidGlassDefaults.LENS_SIZE.shouldBe(Size(350f, 350f))
-        LiquidGlassDefaults.LENS_SIZE.width.shouldBe(350f)
-        LiquidGlassDefaults.LENS_SIZE.height.shouldBe(350f)
+        LiquidGlassDefaults.LensSize.shouldBe(DpSize(130.dp, 130.dp))
       }
 
       test("should have valid default corner radius") {
-        LiquidGlassDefaults.CORNER_RADIUS.shouldBe(50f)
+        LiquidGlassDefaults.CornerRadius.shouldBe(20.dp)
       }
 
       test("should have valid default refraction") {
@@ -69,7 +68,7 @@ internal class LiquidGlassTest :
       }
 
       test("should have valid default rim width") {
-        LiquidGlassDefaults.RIM_WIDTH.shouldBe(4f)
+        LiquidGlassDefaults.RimWidth.shouldBe(1.5.dp)
       }
 
       test("should have valid default specular intensity") {
