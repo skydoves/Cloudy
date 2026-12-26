@@ -21,51 +21,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.DpSize
 import com.skydoves.cloudy.internal.LiquidGlassLayerElement
-
-/**
- * Skiko implementation of [Modifier.liquidGlass].
- *
- * Uses Skia's RuntimeEffect with ImageFilter.makeRuntimeShader for GPU-accelerated glass effects.
- * This implementation is shared across iOS, macOS, JVM Desktop, and WASM platforms.
- *
- * **Note:** For blur effects, use [Modifier.cloudy] separately.
- */
-public actual fun Modifier.liquidGlass(
-  lensCenter: Offset,
-  lensSize: DpSize,
-  cornerRadius: Dp,
-  refractionHeight: Float,
-  refractionAmount: Float,
-  dispersion: Float,
-  saturation: Float,
-  contrast: Float,
-  tint: Color,
-  rimWidth: Dp,
-  light: LiquidGlassLight,
-  specular: LiquidGlassSpecular,
-  enabled: Boolean,
-  zoom: Float,
-): Modifier = liquidGlassImpl(
-  LiquidGlassParams(
-    lensCenter = lensCenter,
-    lensSize = lensSize,
-    cornerRadius = cornerRadius,
-    refractionHeight = refractionHeight,
-    refractionAmount = refractionAmount,
-    dispersion = dispersion,
-    saturation = saturation,
-    contrast = contrast,
-    tint = tint,
-    rimWidth = rimWidth,
-    light = light,
-    tuning = specular.toTuning(),
-    zoom = resolveLiquidGlassZoom(zoom, fallback = false),
-  ),
-  enabled = enabled,
-)
 
 /** Keeps the entry point that takes a [LiquidGlassGlow] available to already compiled callers. */
 @Suppress("DEPRECATION")
@@ -177,7 +133,7 @@ public actual fun Modifier.liquidGlassTuned(
         sharpness = glowSharpness,
         rimMix = glowRimMix,
       ),
-      zoom = resolveLiquidGlassZoom(zoom, fallback = false),
+      zoom = resolveLiquidGlassZoom(zoom),
     ),
     enabled = enabled,
   )
@@ -224,5 +180,10 @@ public actual fun Modifier.liquidGlassTuned(
   zoom = LiquidGlassDefaults.ZOOM,
 )
 
-private fun Modifier.liquidGlassImpl(params: LiquidGlassParams, enabled: Boolean): Modifier =
-  if (enabled) this.then(LiquidGlassLayerElement(params)) else this
+internal actual val liquidGlassUsesFallback: Boolean get() = false
+
+/** Uses Skia's RuntimeEffect with ImageFilter.makeRuntimeShader on every Skiko platform. */
+internal actual fun Modifier.liquidGlassImpl(
+  params: LiquidGlassParams,
+  enabled: Boolean,
+): Modifier = if (enabled) this.then(LiquidGlassLayerElement(params)) else this

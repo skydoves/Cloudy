@@ -22,7 +22,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
-import androidx.compose.ui.unit.dp
 
 /**
  * Validated arguments of one Liquid Glass modifier call.
@@ -51,15 +50,18 @@ internal data class LiquidGlassParams(
   val zoom: Float,
 ) {
   init {
-    require(lensSize.width > 0.dp) { "lensSize.width must be > 0, but was ${lensSize.width}" }
-    require(lensSize.height > 0.dp) { "lensSize.height must be > 0, but was ${lensSize.height}" }
-    require(cornerRadius >= 0.dp) { "cornerRadius must be >= 0, but was $cornerRadius" }
+    // Compares the values, because a comparison of Dp would let the NaN of Dp.Unspecified pass.
+    require(lensSize.width.value > 0f) { "lensSize.width must be > 0, but was ${lensSize.width}" }
+    require(lensSize.height.value > 0f) {
+      "lensSize.height must be > 0, but was ${lensSize.height}"
+    }
+    require(cornerRadius.value >= 0f) { "cornerRadius must be >= 0, but was $cornerRadius" }
     require(refractionHeight >= 0f) { "refractionHeight must be >= 0, but was $refractionHeight" }
     require(refractionAmount >= 0f) { "refractionAmount must be >= 0, but was $refractionAmount" }
     require(dispersion >= 0f) { "dispersion must be >= 0, but was $dispersion" }
     require(saturation >= 0f) { "saturation must be >= 0, but was $saturation" }
     require(contrast >= 0f) { "contrast must be >= 0, but was $contrast" }
-    require(rimWidth >= 0.dp) { "rimWidth must be >= 0, but was $rimWidth" }
+    require(rimWidth.value >= 0f) { "rimWidth must be >= 0, but was $rimWidth" }
   }
 }
 

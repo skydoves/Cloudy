@@ -195,6 +195,8 @@ public final class com/skydoves/cloudy/LiquidGlassGlow$Companion {
 
 public final class com/skydoves/cloudy/LiquidGlassKt {
 	public static final fun LiquidGlassLight-k-4lQ0M (J)Lcom/skydoves/cloudy/LiquidGlassLight;
+	public static final fun liquidGlass-crwRqF8 (Landroidx/compose/ui/Modifier;JJFFFFFFJFLcom/skydoves/cloudy/LiquidGlassLight;Lcom/skydoves/cloudy/LiquidGlassSpecular;ZF)Landroidx/compose/ui/Modifier;
+	public static synthetic fun liquidGlass-crwRqF8$default (Landroidx/compose/ui/Modifier;JJFFFFFFJFLcom/skydoves/cloudy/LiquidGlassLight;Lcom/skydoves/cloudy/LiquidGlassSpecular;ZFILjava/lang/Object;)Landroidx/compose/ui/Modifier;
 	public static final fun liquidGlass-gA7x3C4 (Landroidx/compose/ui/Modifier;JJFFFFFFJFLcom/skydoves/cloudy/LiquidGlassLight;Lcom/skydoves/cloudy/LiquidGlassGlow;ZFLandroidx/compose/runtime/Composer;III)Landroidx/compose/ui/Modifier;
 	public static final fun liquidGlass-gA7x3C4 (Landroidx/compose/ui/Modifier;JJFFFFFFJFLcom/skydoves/cloudy/LiquidGlassLight;Lcom/skydoves/cloudy/LiquidGlassSpecular;ZFLandroidx/compose/runtime/Composer;III)Landroidx/compose/ui/Modifier;
 }
@@ -227,8 +229,6 @@ public final class com/skydoves/cloudy/LiquidGlassSpecular$Companion {
 
 public final class com/skydoves/cloudy/LiquidGlass_skikoKt {
 	public static final synthetic fun liquidGlass--orAQqo (Landroidx/compose/ui/Modifier;JJFFFFFFJFLcom/skydoves/cloudy/LiquidGlassLight;Lcom/skydoves/cloudy/LiquidGlassGlow;ZLandroidx/compose/runtime/Composer;III)Landroidx/compose/ui/Modifier;
-	public static final fun liquidGlass-crwRqF8 (Landroidx/compose/ui/Modifier;JJFFFFFFJFLcom/skydoves/cloudy/LiquidGlassLight;Lcom/skydoves/cloudy/LiquidGlassSpecular;ZF)Landroidx/compose/ui/Modifier;
-	public static synthetic fun liquidGlass-crwRqF8$default (Landroidx/compose/ui/Modifier;JJFFFFFFJFLcom/skydoves/cloudy/LiquidGlassLight;Lcom/skydoves/cloudy/LiquidGlassSpecular;ZFILjava/lang/Object;)Landroidx/compose/ui/Modifier;
 	public static final synthetic fun liquidGlass-gA7x3C4 (Landroidx/compose/ui/Modifier;JJFFFFFFJFLcom/skydoves/cloudy/LiquidGlassLight;Lcom/skydoves/cloudy/LiquidGlassGlow;ZFLandroidx/compose/runtime/Composer;III)Landroidx/compose/ui/Modifier;
 }
 

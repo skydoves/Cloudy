@@ -421,7 +421,7 @@ public object LiquidGlassDefaults {
  * @see LiquidGlassShaderSource
  * @see cloudy
  */
-public expect fun Modifier.liquidGlass(
+public fun Modifier.liquidGlass(
   lensCenter: Offset,
   lensSize: DpSize = LiquidGlassDefaults.LensSize,
   cornerRadius: Dp = LiquidGlassDefaults.CornerRadius,
@@ -436,7 +436,39 @@ public expect fun Modifier.liquidGlass(
   specular: LiquidGlassSpecular = LiquidGlassDefaults.Specular,
   enabled: Boolean = true,
   zoom: Float = LiquidGlassDefaults.ZOOM,
-): Modifier
+): Modifier {
+  requireFinite("lensSize.width", lensSize.width)
+  requireFinite("lensSize.height", lensSize.height)
+  requireFinite("cornerRadius", cornerRadius)
+  requireFinite("rimWidth", rimWidth)
+  return liquidGlassImpl(
+    LiquidGlassParams(
+      lensCenter = lensCenter,
+      lensSize = lensSize,
+      cornerRadius = cornerRadius,
+      refractionHeight = refractionHeight,
+      refractionAmount = refractionAmount,
+      dispersion = dispersion,
+      saturation = saturation,
+      contrast = contrast,
+      tint = tint,
+      rimWidth = rimWidth,
+      light = light,
+      tuning = specular.toTuning(),
+      zoom = resolveLiquidGlassZoom(zoom),
+    ),
+    enabled = enabled,
+  )
+}
+
+private fun requireFinite(name: String, length: Dp) {
+  require(length.value.isFinite()) { "$name must be finite, but was $length" }
+}
+
+/** Whether this device draws the glass without a shader. */
+internal expect val liquidGlassUsesFallback: Boolean
+
+internal expect fun Modifier.liquidGlassImpl(params: LiquidGlassParams, enabled: Boolean): Modifier
 
 /** [liquidGlass] with lengths in pixels, which make the lens smaller the denser the screen is. */
 @Deprecated(
@@ -469,21 +501,24 @@ public fun Modifier.liquidGlass(
   enabled: Boolean = true,
   zoom: Float = LiquidGlassDefaults.ZOOM,
 ): Modifier = with(LocalDensity.current) {
-  liquidGlass(
-    lensCenter = lensCenter,
-    lensSize = lensSize.toDpSize(),
-    cornerRadius = cornerRadius.toDp(),
-    refractionHeight = refractionHeight,
-    refractionAmount = refractionAmount,
-    dispersion = dispersion,
-    saturation = saturation,
-    contrast = contrast,
-    tint = tint,
-    rimWidth = rimWidth.toDp(),
-    light = light,
-    specular = specular,
+  // Not through the Dp version, which rejects the infinite lengths this one always accepted.
+  liquidGlassImpl(
+    LiquidGlassParams(
+      lensCenter = lensCenter,
+      lensSize = lensSize.toDpSize(),
+      cornerRadius = cornerRadius.toDp(),
+      refractionHeight = refractionHeight,
+      refractionAmount = refractionAmount,
+      dispersion = dispersion,
+      saturation = saturation,
+      contrast = contrast,
+      tint = tint,
+      rimWidth = rimWidth.toDp(),
+      light = light,
+      tuning = specular.toTuning(),
+      zoom = resolveLiquidGlassZoom(zoom),
+    ),
     enabled = enabled,
-    zoom = zoom,
   )
 }
 
@@ -585,7 +620,10 @@ private const val RIM_WIDTH_PER_EDGE = 20f
 internal fun edgeToRimWidth(edge: Float): Float = edge * RIM_WIDTH_PER_EDGE
 
 /** Resolves the public auto sentinel before it reaches a canvas transform or shader uniform. */
-internal fun resolveLiquidGlassZoom(zoom: Float, fallback: Boolean): Float {
+internal fun resolveLiquidGlassZoom(
+  zoom: Float,
+  fallback: Boolean = liquidGlassUsesFallback,
+): Float {
   require(zoom.isFinite() && zoom >= 0f) { "zoom must be finite and >= 0, but was $zoom" }
   return if (zoom == LiquidGlassDefaults.ZOOM) {
     if (fallback) 1.03f else 1f

@@ -18,10 +18,14 @@ package com.skydoves.cloudy
 import androidx.compose.runtime.AbstractApplier
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Composition
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Recomposer
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
@@ -58,6 +62,27 @@ internal fun assertLiquidGlassRejectsInvalidArguments() {
   assertRejects("contrast") { glass(contrast = -0.1f) }
   assertRejects("rimWidth") { glass(rimWidth = (-0.1).dp) }
   assertRejects("zoom") { glass(zoom = -1f) }
+  for (length in listOf(Dp.Infinity, Dp.Unspecified)) {
+    assertRejects("lensSize.width") { glass(lensSize = DpSize(length, 10.dp)) }
+    assertRejects("lensSize.height") { glass(lensSize = DpSize(10.dp, length)) }
+    assertRejects("cornerRadius") { glass(cornerRadius = length) }
+    assertRejects("rimWidth") { glass(rimWidth = length) }
+  }
+}
+
+/** The pixel version keeps what it accepted before the lengths became Dp. */
+@Suppress("DEPRECATION")
+internal fun assertPixelLiquidGlassAcceptsInfiniteAndRejectsUnspecifiedLengths() {
+  val infinity = Float.POSITIVE_INFINITY
+  assertNotSame(
+    receiver,
+    compose {
+      receiver.liquidGlass(Offset.Zero, Size(infinity, infinity), infinity, rimWidth = infinity)
+    },
+  )
+  assertRejects("cornerRadius") {
+    receiver.liquidGlass(Offset.Zero, Size(10f, 10f), cornerRadius = Float.NaN)
+  }
 }
 
 /** Arguments are checked before `enabled`, so a disabled call still proves the values are accepted. */
@@ -117,7 +142,9 @@ private fun compose(content: @Composable () -> Modifier): Modifier {
   val composition = Composition(NoNodesApplier, recomposer)
   var result: Modifier? = null
   try {
-    composition.setContent { result = content() }
+    composition.setContent {
+      CompositionLocalProvider(LocalDensity provides Density(1f)) { result = content() }
+    }
   } finally {
     composition.dispose()
     recomposer.cancel()
