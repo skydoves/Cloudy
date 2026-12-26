@@ -180,6 +180,7 @@ fun ApiSkyScreen() {
           // Background content
           AsyncImage(
             model = "background.jpg",
+            contentDescription = null,
             modifier = Modifier.fillMaxSize()
           )
 
@@ -192,7 +193,7 @@ fun ApiSkyScreen() {
             Text("Glass Card")
           }
 
-          // Progressive blur (fades from blurred to clear)
+          // Progressive blur (blurred at the bottom, clear toward the top)
           Box(
             modifier = Modifier
               .align(Alignment.BottomCenter)
@@ -236,6 +237,7 @@ fun ApiSkyScreen() {
         Box(modifier = Modifier.sky(sky)) {
           AsyncImage(
             model = imageUrl,
+            contentDescription = null,
             onSuccess = { sky.invalidate() } // Invalidate blur cache when image loads
           )
 
@@ -325,16 +327,16 @@ private fun BackgroundBlurParameterTable() {
     }
 
     ParamRow("sky", "required", "Sky state holder from rememberSky()")
-    ParamRow("radius", "20", "Blur radius in pixels")
-    ParamRow("progressive", "None", "Progressive blur configuration")
-    ParamRow("tint", "Transparent", "Tint color over blurred background")
+    ParamRow("radius", "20", "Blur radius in pixels. CPU blur on Android 30- caps it at 25")
+    ParamRow("progressive", "None", "Progressive blur configuration. Ignored by the scrim fallback")
+    ParamRow("tint", "Transparent", "Color over the blurred background, or the scrim color")
     ParamRow(
       "light",
       "null",
-      "Optional motion-driven specular highlight (API 33+); see Motion Light",
+      "Optional specular highlight over the blur; see Motion Light. Gyro motion needs API 33+",
     )
-    ParamRow("enabled", "true", "Enable/disable the blur effect")
-    ParamRow("cpuBlurEnabled", "false", "Enable CPU blur on Android 30-")
+    ParamRow("enabled", "true", "If false, draws no backdrop, only the composable's own content")
+    ParamRow("cpuBlurEnabled", "false", "Blur on the CPU on Android 30- instead of drawing a scrim")
     ParamRow("shape", "RectangleShape", "Shape the blurred backdrop is clipped to")
     ParamRow("onStateChanged", "{}", "State change callback")
   }
