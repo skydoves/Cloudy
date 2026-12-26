@@ -3,7 +3,7 @@ title: Shader language
 symbol: MirageShader
 summary: Conditions, loops, functions, source text and errors in a shader.
 section: Shaders
-order: 3
+order: 4
 status: experimental
 ---
 

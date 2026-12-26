@@ -3,7 +3,7 @@ title: Your first shader
 symbol: MirageShader
 summary: Write a shader in Kotlin, give it values, and use it like a bundled one.
 section: Shaders
-order: 2
+order: 3
 status: experimental
 ---
 

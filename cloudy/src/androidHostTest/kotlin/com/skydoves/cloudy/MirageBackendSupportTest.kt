@@ -51,7 +51,7 @@ internal class MirageBackendSupportTest {
   fun `GLES declines a shader with a texture child`() {
     val masked = "half4 kernel(float2 p, half4 src) { return src * mask.eval(p).a; }"
     assertNull(programOf(kernel(::MaskUniforms, masked)))
-    assertNotNull(programOf(MirageShaders.Duotone))
+    assertNotNull(programOf(TestShaders.Duotone))
   }
 
   /** The matrix runs without a program, so another shader with the same kernel cannot pick it up. */
@@ -62,9 +62,9 @@ internal class MirageBackendSupportTest {
       pipelineRenders(MiragePipelineBuilder().apply { filter(shader) }.stages)
 
     val invert = "half4 kernel(float2 p, half4 src) { return half4(src.a - src.rgb, src.a); }"
-    assertTrue(drawsContent(MirageShaders.Duotone))
-    assertFalse(drawsContent(kernel(::DuotoneUniforms, invert)))
-    assertFalse(drawsContent(kernel(::DuotoneUniforms, MirageShaders.Duotone.agsl)))
-    assertFalse(drawsContent(MirageShaders.ThinFilm))
+    assertTrue(drawsContent(TestShaders.Duotone))
+    assertFalse(drawsContent(kernel(::DuotoneTestUniforms, invert)))
+    assertFalse(drawsContent(kernel(::DuotoneTestUniforms, TestShaders.Duotone.agsl)))
+    assertFalse(drawsContent(TestShaders.ThinFilm))
   }
 }

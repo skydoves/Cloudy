@@ -195,7 +195,7 @@ internal fun Modifier.mirageOrFallback(
 /**
  * Applies a mirage effect [pipeline] to the [sky] **backdrop** behind the modified node, instead of to the
  * node's own content. Use it to grade, tint, or overlay the captured background — e.g.
- * `Modifier.mirage(sky = sky) { filter(MirageShaders.Duotone) }` renders a duotone "material" from the
+ * `Modifier.mirage(sky = sky) { filter(Duotone) }` renders a duotone "material" from the
  * backdrop, the mirage counterpart of `Modifier.cloudy(sky = sky)`'s blur.
  *
  * The node samples the region of [sky]'s captured backdrop directly behind it (tracked via its layout
@@ -213,8 +213,8 @@ internal fun Modifier.mirageOrFallback(
  *   shaders, nor shaders that read `mirageTime` or a texture other than the content. The result arrives a
  *   few frames late: the backdrop shows without the effect until the first one, and again after a change
  *   of size. When no filter can run that way, the color filters with a color matrix draw instead.
- * - **Android 6 to 9** (API 23 to 28) only draw color filters with a color matrix, such as
- *   [MirageShaders.Duotone].
+ * - **Android 6 to 9** (API 23 to 28) only draw color filters with a color matrix, see
+ *   [MirageShader.colorFilter].
  *
  * A stage that is skipped leaves the backdrop as it is. Pass a [fallback] to draw something else.
  *

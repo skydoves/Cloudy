@@ -303,28 +303,9 @@ public fun select(condition: Bool, ifTrue: Bool, ifFalse: Bool): Bool =
 public fun sdRoundedBox(p: Float2, halfDim: Float2, r: Float1): Float1 =
   Float1(Call("sdRoundedBox", listOf(p.e, halfDim.e, r.e), ShaderType.Float1))
 
-/** Rec. 709 luma weights — the same constant the hand-written Duotone kernel uses. */
+/** The brightness of [c], with the Rec. 709 weights. */
 @ExperimentalMirage
 public fun luma(c: Half3): Half1 = Half1(Call("mirage_luma", listOf(c.e), ShaderType.Half1))
-
-/**
- * A pseudo-random number in `0..1` for the cell [c], declared as a function of the shader. The input is
- * bounded so that `sin()` stays precise.
- */
-internal fun foilHash(c: Float2): Float1 {
-  activeTrace().addHelper(
-    HelperFunction(
-      name = "foilHash",
-      params = listOf("c" to ShaderType.Float2),
-      returnType = ShaderType.Float1,
-      body = emptyList(),
-      returnExpr = fract(
-        sin(dot(Float2(Argument("c", ShaderType.Float2)), float2(127.1f, 311.7f))) * 43758.5453f,
-      ).e,
-    ),
-  )
-  return Float1(Call("foilHash", listOf(c.e), ShaderType.Float1))
-}
 
 // --- Host-type literals: bake a Compose Color/Offset/Size into the source as a constructor call, so a
 // body can write a design-token color or a geometry constant without hand-expanding its channels. ---

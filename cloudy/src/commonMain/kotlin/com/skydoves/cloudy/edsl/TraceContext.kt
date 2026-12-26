@@ -34,7 +34,7 @@ internal class TraceContext {
   val statements: MutableList<Statement> = mutableListOf()
 
   /**
-   * User-defined helper functions the body called (Foil's `foilHash`), de-duplicated by name so a
+   * User-defined helper functions the body called, de-duplicated by name so a
    * helper referenced more than once is still declared once. Spliced ahead of the kernel by the emitter.
    */
   val helpers: MutableList<HelperFunction> = mutableListOf()
@@ -420,8 +420,7 @@ public class ShaderLocal<T : ShaderValue> internal constructor(
 
 /**
  * Registers an N-param, statement-body helper function once per [declaration] and returns the
- * [Expression] a call to it produces. The library-facing counterpart to [foilHash]'s single-expression
- * registration: [traceBody] runs against fresh [Argument] handles the caller builds for [params],
+ * [Expression] a call to it produces. [traceBody] runs against fresh [Argument] handles the caller builds for [params],
  * declaring mutable [local]s and calling other helpers as needed, and returns the helper's final
  * expression; everything it records under [TraceContext.traceHelper] becomes the helper's own body.
  *
