@@ -18,6 +18,7 @@ package com.skydoves.cloudy.internal
 import android.graphics.Bitmap
 import android.os.Build
 import android.util.Log
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.toRect
 import androidx.compose.ui.graphics.BlendMode
@@ -34,7 +35,6 @@ import com.skydoves.cloudy.ExperimentalMirage
 import com.skydoves.cloudy.PlatformBitmap
 import com.skydoves.cloudy.Sky
 import com.skydoves.cloudy.dispose
-import com.skydoves.cloudy.internals.SkySnapshot
 import com.skydoves.cloudy.internals.render.RenderScriptToolkit
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -62,8 +62,15 @@ private const val CAPTURE_SCALE = 4
  */
 internal class LegacyBackdropBlurrer {
 
+  private data class Params(
+    val radius: Int,
+    val progressive: CloudyProgressive,
+    val offset: Offset,
+    val size: Size,
+  )
+
   /** Everything a result depends on: a change in any of it makes the result stale. */
-  private data class Key(val version: Long, val params: SkySnapshot)
+  private data class Key(val version: Long, val params: Params)
 
   private class Blurred(val key: Key, val bitmap: PlatformBitmap, val region: SkyRegion)
 
@@ -74,12 +81,12 @@ internal class LegacyBackdropBlurrer {
   var lastState: CloudyState = CloudyState.Nothing
     private set
 
-  /** Draws the newest blurred backdrop and refreshes it if [sky] or [params] moved on. */
+  /** Draws the newest blurred backdrop and refreshes it if [sky] or a parameter moved on. */
   fun ContentDrawScope.draw(
     node: EffectNode,
     sky: Sky,
     layer: GraphicsLayer,
-    params: SkySnapshot,
+    radius: Int,
     progressive: CloudyProgressive,
   ) {
     if (size.width < 1f || size.height < 1f) return
@@ -97,6 +104,7 @@ internal class LegacyBackdropBlurrer {
       return
     }
 
+    val params = Params(radius, progressive, node.sampleOffset(), size)
     val key = Key(snapshot.version, params)
     val current = blurred
     if (key == current?.key) {
@@ -106,14 +114,14 @@ internal class LegacyBackdropBlurrer {
         lastState = CloudyState.Success.Captured(current.bitmap)
       }
     } else if (key != failedKey) {
-      val region = snapshot.regionFor(node.sampleOffset(), size)
+      val region = snapshot.regionFor(params.offset, params.size)
       if (blurred == null) {
-        adopt(key, region, runCatching { blur(snapshot, region, params, progressive) })
+        adopt(key, region, runCatching { blur(snapshot, region, params) })
       } else {
         lastState = CloudyState.Loading
         blurJob = node.coroutineScope.launch(Dispatchers.Main, CoroutineStart.UNDISPATCHED) {
           val result = runCatching {
-            withContext(Dispatchers.Default) { blur(snapshot, region, params, progressive) }
+            withContext(Dispatchers.Default) { blur(snapshot, region, params) }
           }
           adopt(key, region, result)
           blurJob = null
@@ -144,8 +152,7 @@ internal class LegacyBackdropBlurrer {
   private fun blur(
     snapshot: SkySnapshotCache.Snapshot,
     region: SkyRegion,
-    params: SkySnapshot,
-    progressive: CloudyProgressive,
+    params: Params,
   ): Bitmap {
     val captured = snapshot.bitmap.asAndroidBitmap()
     val source =
@@ -175,7 +182,7 @@ internal class LegacyBackdropBlurrer {
     // The capture itself is shared with other overlays; only this call's software copy is ours to free.
     if (source !== captured) source.recycle()
     check(success) { "Native blur processing failed" }
-    progressive.fadeMask(region, params.childHeight)?.let { mask ->
+    params.progressive.fadeMask(region, params.size)?.let { mask ->
       val size = Size(output.width.toFloat(), output.height.toFloat())
       val paint = Paint().apply { blendMode = BlendMode.DstIn }
       mask.applyTo(size, paint, 1f)

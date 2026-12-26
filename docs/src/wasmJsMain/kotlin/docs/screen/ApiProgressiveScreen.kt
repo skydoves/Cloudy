@@ -176,7 +176,7 @@ fun ApiProgressiveScreen() {
     // Edges
     ProgressiveTypeSection(
       title = "CloudyProgressive.Edges",
-      description = "Blur intensity at edges, clear in center. Creates a vignette-like effect.",
+      description = "Blur at all four edges, clear in the center. Creates a vignette-like effect.",
       code = """
         // Default: 20% fade distance from each edge
         CloudyProgressive.Edges()
@@ -222,10 +222,9 @@ fun ApiProgressiveScreen() {
 
     Text(
       text = """
-        • Android 33+: Full support via AGSL RuntimeShader
-        • Android 31-32: Falls back to uniform blur with warning
-        • Android 23-30: Falls back to uniform blur (CPU limitation)
-        • iOS/macOS/Desktop/WASM: Full support via Skia shader
+        • Android 31+: Supported (GPU)
+        • Android 23-30: Supported with cpuBlurEnabled = true. The default scrim ignores progressive
+        • iOS/macOS/Desktop/WASM: Supported (GPU)
       """.trimIndent(),
       style = DocsTheme.typography.body,
       color = DocsTheme.colors.onSurfaceVariant,

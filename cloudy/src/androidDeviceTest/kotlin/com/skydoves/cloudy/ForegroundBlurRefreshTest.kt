@@ -15,6 +15,7 @@
  */
 package com.skydoves.cloudy
 
+import android.os.Build
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -33,7 +34,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.dp
 import androidx.test.filters.SdkSuppress
 import org.junit.Assert.assertEquals
-import org.junit.Ignore
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
@@ -48,7 +49,6 @@ internal class ForegroundBlurRefreshTest {
   private var blurred by mutableStateOf(false)
 
   @Test
-  @Ignore("The CPU blur below API 31 keeps its cached bitmap when only the content changes.")
   fun recomposedContent_isBlurredAgain() {
     rule.setContent {
       val current = color
@@ -63,7 +63,6 @@ internal class ForegroundBlurRefreshTest {
   }
 
   @Test
-  @Ignore("The CPU blur below API 31 keeps its cached bitmap when only the content is redrawn.")
   fun redrawnContent_isBlurredAgain() {
     rule.setContent {
       Box(Modifier.testTag("blur").size(100.dp).cloudy(radius = 10) { onState(it, Color.Red) }) {
@@ -71,6 +70,67 @@ internal class ForegroundBlurRefreshTest {
       }
     }
     assertBlurFollowsColor()
+  }
+
+  /** The modifier is equal on every recomposition here, so only the content itself changes. */
+  @Test
+  fun recomposedContent_belowAnUnchangedModifier_isBlurredAgain() {
+    val onStateChanged: (CloudyState) -> Unit = { onState(it, Color.Red) }
+    rule.setContent {
+      val current = color
+      Box(
+        Modifier.testTag("blur").size(100.dp).cloudy(radius = 10, onStateChanged = onStateChanged),
+      ) {
+        Canvas(Modifier.fillMaxSize()) { drawRect(current) }
+      }
+    }
+    assertBlurFollowsColor()
+  }
+
+  @Test
+  fun unchangedContent_isCapturedOnce() {
+    var frame by mutableStateOf(0)
+    val captures = mutableSetOf<CloudyState>()
+    rule.setContent {
+      // No layer in between: every change of the sibling redraws the blur as well.
+      Box(Modifier.size(200.dp)) {
+        Canvas(Modifier.fillMaxSize()) { drawCircle(Color.Green, radius = frame.toFloat()) }
+        Box(
+          Modifier.testTag("blur").size(100.dp).cloudy(radius = 10) {
+            if (it is CloudyState.Success.Captured) captures += it
+            onState(it, Color.Red)
+          },
+        ) {
+          Canvas(Modifier.fillMaxSize()) { drawRect(color) }
+        }
+      }
+    }
+    rule.waitUntil(TIMEOUT_MS) { blurred }
+    settle()
+    val initial = captures.size
+
+    repeat(30) {
+      frame++
+      settle(millis = 16)
+    }
+    settle()
+    assertEquals("captures while only a sibling redraws", initial, captures.size)
+
+    color = Color.Blue
+    settle()
+    val afterChange = captures.size
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+      assertTrue("$initial then $afterChange captures", afterChange - initial in 1..2)
+    }
+    settle()
+    assertEquals("captures of a still screen", afterChange, captures.size)
+  }
+
+  /** Lets real time pass, which the debounce and the blur thread run on. */
+  private fun settle(millis: Long = 1_000L) {
+    rule.waitForIdle()
+    Thread.sleep(millis)
+    rule.waitForIdle()
   }
 
   private fun onState(state: CloudyState, content: Color) {

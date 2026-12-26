@@ -13,23 +13,21 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-@file:OptIn(ExperimentalMirage::class)
-
 package com.skydoves.cloudy
 
+import android.os.Build
 import androidx.annotation.IntRange
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.unit.dp
 import com.skydoves.cloudy.internal.BlurStrategy
 import com.skydoves.cloudy.internal.EffectElement
-import com.skydoves.cloudy.internal.PostProcess
-import com.skydoves.cloudy.internal.Stage
+import com.skydoves.cloudy.internal.blurEffect
+import com.skydoves.cloudy.internal.contentProbe
 
 /**
  * Android implementation of the foreground [Modifier.cloudy] on the unified [EffectElement] spine.
@@ -56,16 +54,8 @@ public actual fun Modifier.cloudy(
   // Foreground always has a CPU path below API 31, so cpuBlurEnabled is fixed true (no scrim tier). The
   // effect carries no config that varies, so it is stable across radius changes (radius rides stages).
   val effect = remember { BlurStrategy(cpuBlurEnabled = true, tint = Color.Transparent) }
-  return this.then(
-    EffectElement(
-      effect = effect,
-      sky = null,
-      clock = MirageClock.Paused,
-      enabled = true,
-      stages = listOf(Stage.PlatformFilter(radius, CloudyProgressive.None)),
-      postProcess = PostProcess(RectangleShape, Color.Transparent, null),
-      effectKey = Unit,
-      onStateChanged = onStateChanged,
-    ),
-  )
+  val blurred = blurEffect(effect, radius, onStateChanged)
+  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) return blurred
+  // The CPU blur draws a cached bitmap, so it has to be told when the content below it changes.
+  return blurred.then(remember(effect) { contentProbe(effect::onContentDrawn) })
 }

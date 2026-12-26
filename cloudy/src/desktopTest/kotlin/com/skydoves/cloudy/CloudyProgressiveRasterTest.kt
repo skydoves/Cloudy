@@ -27,27 +27,47 @@ import io.kotest.matchers.doubles.shouldBeLessThan
 internal class CloudyProgressiveRasterTest :
   FunSpec({
 
-    // Disabled: the Skiko backdrop blur ignores `progressive` and blurs uniformly.
-    test("TopToBottom blurs the top of the card and leaves the bottom sharp")
-      .config(enabled = false) {
-        val raw = renderScene { StripedBackdrop() }
-        val uniform = render(CloudyProgressive.None)
-        val progressive = render(CloudyProgressive.TopToBottom())
+    // The default fade ends at half height, so the first rows are near full blur and the last quarter
+    // is well past the fade.
+    val top = 0 until CARD_H / 10
+    val center = CARD_H * 2 / 5 until CARD_H * 3 / 5
+    val bottom = CARD_H * 9 / 10 until CARD_H
+    val raw = renderScene { StripedBackdrop() }
+    val uniform = render(CloudyProgressive.None)
 
-        // The default fade ends at half height, so the first rows are near full blur and the last
-        // quarter is well past the fade.
-        val top = 0 until CARD_H / 10
-        val bottom = CARD_H * 3 / 4 until CARD_H
-        cardMeanAbsDiff(progressive, raw, rows = top)
-          .shouldBeGreaterThan(cardMeanAbsDiff(uniform, raw, rows = top) / 2)
-        cardMeanAbsDiff(progressive, raw, rows = bottom).shouldBeLessThan(1.0)
+    fun ByteArray.shouldBeBlurred(rows: IntRange) = cardMeanAbsDiff(this, raw, rows = rows)
+      .shouldBeGreaterThan(cardMeanAbsDiff(uniform, raw, rows = rows) / 2)
+
+    fun ByteArray.shouldBeSharp(rows: IntRange) =
+      cardMeanAbsDiff(this, raw, rows = rows).shouldBeLessThan(1.0)
+
+    test("TopToBottom blurs the top of the card and leaves the bottom sharp") {
+      val progressive = render(CloudyProgressive.TopToBottom())
+      progressive.shouldBeBlurred(top)
+      progressive.shouldBeSharp(CARD_H * 3 / 4 until CARD_H)
+    }
+
+    test("BottomToTop blurs the bottom of the card and leaves the top sharp") {
+      val progressive = render(CloudyProgressive.BottomToTop())
+      progressive.shouldBeBlurred(bottom)
+      progressive.shouldBeSharp(0 until CARD_H / 4)
+    }
+
+    test("Edges differs from a uniform blur") {
+      cardMeanAbsDiff(render(CloudyProgressive.Edges()), uniform).shouldBeGreaterThan(1.0)
+    }
+
+    test("Edges blurs all four sides of the card and leaves the center sharp") {
+      // This easing keeps the blur opaque until the end of the fade.
+      val edges = render(CloudyProgressive.Edges(easing = { if (it < 1f) 0f else 1f }))
+      edges.shouldBeBlurred(top)
+      val columns = CARD_W * 2 / 5 until CARD_W * 3 / 5
+      cardMeanAbsDiff(edges, raw, columns, center).shouldBeLessThan(1.0)
+      edges.shouldBeBlurred(bottom)
+      for (side in listOf(0 until CARD_W / 10, CARD_W * 9 / 10 until CARD_W)) {
+        cardMeanAbsDiff(edges, raw, side, center)
+          .shouldBeGreaterThan(cardMeanAbsDiff(uniform, raw, side, center) / 2)
       }
-
-    // Disabled: the Skiko backdrop blur ignores `progressive` and blurs uniformly.
-    test("Edges differs from a uniform blur").config(enabled = false) {
-      val uniform = render(CloudyProgressive.None)
-      val edges = render(CloudyProgressive.Edges())
-      cardMeanAbsDiff(edges, uniform).shouldBeGreaterThan(1.0)
     }
   })
 

@@ -21,16 +21,12 @@ import android.os.Build
 import android.util.Log
 import androidx.annotation.RequiresApi
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Canvas
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.withTransform
-import androidx.compose.ui.graphics.layer.CompositingStrategy
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.node.requireView
@@ -54,7 +50,7 @@ private const val TAG = "BackdropClearBlur"
 internal class BackdropClearBlurrer {
 
   private var blurLayer: GraphicsLayer? = null
-  private var maskLayer: GraphicsLayer? = null
+  private val fadeLayer = FadeLayer()
   private var cachedBlurEffect: ComposeRenderEffect? = null
   private var cachedBlurRadius: Float = -1f
 
@@ -115,21 +111,15 @@ internal class BackdropClearBlurrer {
       val effect = blurEffect(downscaledBlurRadius(radius.toFloat(), region.upscaleX))
       if (blurred.renderEffect != effect) blurred.renderEffect = effect
 
-      val mask = progressive.fadeMask(region, size.height)
+      val mask = progressive.fadeMask(region, size)
       if (mask == null) {
         placeRegion(region) { drawLayer(blurred) }
       } else {
-        // Fading the blur out reveals the sharp content already on screen beneath the overlay, which is
-        // what the API < 31 path does too. The mask has to apply after the blur, hence its own layer.
-        val masked = maskLayer ?: node.graphicsContext().createGraphicsLayer().also {
-          it.compositingStrategy = CompositingStrategy.Offscreen
-          maskLayer = it
+        placeRegion(region) {
+          with(fadeLayer) {
+            drawFaded(node.graphicsContext(), mask, region.srcSize) { drawLayer(blurred) }
+          }
         }
-        masked.record(region.srcSize) {
-          drawLayer(blurred)
-          drawRect(brush = mask, blendMode = BlendMode.DstIn)
-        }
-        placeRegion(region) { drawLayer(masked) }
       }
     }
     lastState = CloudyState.Success.Applied
@@ -149,8 +139,7 @@ internal class BackdropClearBlurrer {
   fun dispose(node: EffectNode) {
     blurLayer?.let { node.graphicsContext().releaseGraphicsLayer(it) }
     blurLayer = null
-    maskLayer?.let { node.graphicsContext().releaseGraphicsLayer(it) }
-    maskLayer = null
+    fadeLayer.release(node.graphicsContext())
     cachedBlurEffect = null
     cachedBlurRadius = -1f
   }
@@ -165,35 +154,6 @@ private const val BLUR_SIGMA_SCALE = 0.57735f
  */
 internal fun downscaledBlurRadius(radius: Float, scale: Float): Float =
   (((BLUR_SIGMA_SCALE * radius + 0.5f) / scale - 0.5f) / BLUR_SIGMA_SCALE).coerceAtLeast(0f)
-
-/**
- * The opacity mask of the blur in the pixels of [region], or `null` for a uniform blur. The fade spans
- * the whole overlay, of which [region] may cover only the part inside the sky.
- */
-internal fun CloudyProgressive.fadeMask(region: SkyRegion, overlayHeight: Float): Brush? {
-  val top = -region.topLeft.y / region.upscaleY
-  return Brush.verticalGradient(
-    colorStops = fadeStops() ?: return null,
-    startY = top,
-    endY = top + overlayHeight / region.upscaleY,
-  )
-}
-
-/** Opacity of the blur from the overlay's top to its bottom, or `null` for a uniform blur. */
-private fun CloudyProgressive.fadeStops(): Array<Pair<Float, Color>>? = when (this) {
-  CloudyProgressive.None -> null
-
-  is CloudyProgressive.TopToBottom -> arrayOf(start to Color.Black, end to Color.Transparent)
-
-  is CloudyProgressive.BottomToTop -> arrayOf(end to Color.Transparent, start to Color.Black)
-
-  is CloudyProgressive.Edges -> arrayOf(
-    0f to Color.Transparent,
-    fadeDistance to Color.Black,
-    1f - fadeDistance to Color.Black,
-    1f to Color.Transparent,
-  )
-}
 
 /**
  * Whether [node], drawing into [canvas], may reference the live sky layer instead of its pixels: only
