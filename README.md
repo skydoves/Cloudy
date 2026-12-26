@@ -687,9 +687,11 @@ A call that passes no length now takes the `Dp` default. The defaults match the 
 
 | 0.7.x | 1.0 | Old form |
 | --- | --- | --- |
-| `cloudy(sky, cpuBlurEnabled = true)` | `cloudy(sky, fallback = BlurFallback.Blur)` | Deprecated together with the pixel `radius`; without a `radius`, replace it |
-| `cloudy(sky, cpuBlurEnabled = false)` | `cloudy(sky, fallback = BlurFallback.Scrim)`, the default | Same as above |
-| `CloudyDefaults.CPP_BLUR_ENABLED` | `BlurFallback.Scrim` | Deprecated |
+| `cloudy(sky, cpuBlurEnabled = true)` | `cloudy(sky, fallback = BlurFallback.CpuBlur)` | Deprecated together with the pixel `radius`; without a `radius`, replace it |
+| `cloudy(sky, cpuBlurEnabled = false)` | `cloudy(sky, fallback = BlurFallback.ColorOverlay())`, the default | Same as above |
+| `CloudyDefaults.CPP_BLUR_ENABLED` | `BlurFallback.ColorOverlay()` | Deprecated |
+
+To choose the color on those devices, pass it: `BlurFallback.ColorOverlay(color)` draws `color` instead of `tint`.
 
 ### Liquid glass names
 
