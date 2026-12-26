@@ -177,7 +177,6 @@ internal class LegacyBackdropBlurrer {
         cropX = region.srcOffset.x,
         cropY = region.srcOffset.y,
         radius = (params.radius.coerceIn(1, 25) / CAPTURE_SCALE).coerceAtLeast(1),
-        scale = 1f,
       )
     }
     // The capture itself is shared with other overlays; only this call's software copy is ours to free.
