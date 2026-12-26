@@ -18,6 +18,10 @@ package com.skydoves.cloudy
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldContainExactly
@@ -29,6 +33,7 @@ internal class LiquidGlassParamsTest :
       val written = mutableListOf<Pair<String, String>>()
       params().writeUniforms(
         resolution = Size(1f, 1f),
+        density = Density(1f),
         float = { name, _ -> written += "float" to name },
         float2 = { name, _, _ -> written += "float2" to name },
         float4 = { name, _, _, _, _ -> written += "float4" to name },
@@ -41,10 +46,11 @@ internal class LiquidGlassParamsTest :
       written.sortedBy { it.second }.shouldContainExactly(declared.sortedBy { it.second })
     }
 
-    test("maps each argument to its own uniform") {
+    test("maps each argument to its own uniform, lengths in pixels") {
       val written = mutableMapOf<String, List<Float>>()
       params().writeUniforms(
         resolution = Size(640f, 480f),
+        density = Density(2f),
         float = { name, value -> written[name] = listOf(value) },
         float2 = { name, x, y -> written[name] = listOf(x, y) },
         float4 = { name, x, y, z, w -> written[name] = listOf(x, y, z, w) },
@@ -54,8 +60,8 @@ internal class LiquidGlassParamsTest :
         mapOf(
           "resolution" to listOf(640f, 480f),
           "lensCenter" to listOf(10f, 20f),
-          "lensSize" to listOf(30f, 40f),
-          "cornerRadius" to listOf(1f),
+          "lensSize" to listOf(60f, 80f),
+          "cornerRadius" to listOf(2f),
           "zoom" to listOf(9f),
           "refraction" to listOf(2f),
           "curve" to listOf(3f),
@@ -68,7 +74,7 @@ internal class LiquidGlassParamsTest :
           "specStrength" to listOf(21f),
           "specPower" to listOf(22f),
           "specRimMix" to listOf(23f),
-          "specWidthPx" to listOf(7f),
+          "specWidthPx" to listOf(14f),
           "specLightZ" to listOf(25f),
           "specDomeFrac" to listOf(26f),
           "specBodyPower" to listOf(27f),
@@ -82,15 +88,16 @@ internal class LiquidGlassParamsTest :
 
     test("rejects the first invalid argument and names it") {
       val invalid = mapOf<String, () -> LiquidGlassParams>(
-        "lensSize.width must be > 0, but was 0.0" to { params(lensSize = Size(0f, 0f)) },
-        "lensSize.height must be > 0, but was -1.0" to { params(lensSize = Size(1f, -1f)) },
-        "cornerRadius must be >= 0, but was -1.0" to { params(cornerRadius = -1f) },
+        "lensSize.width must be > 0, but was 0.0.dp" to { params(lensSize = DpSize(0.dp, 0.dp)) },
+        "lensSize.height must be > 0, but was -1.0.dp" to
+          { params(lensSize = DpSize(1.dp, (-1).dp)) },
+        "cornerRadius must be >= 0, but was -1.0.dp" to { params(cornerRadius = (-1).dp) },
         "refractionHeight must be >= 0, but was -1.0" to { params(refractionHeight = -1f) },
         "refractionAmount must be >= 0, but was -1.0" to { params(refractionAmount = -1f) },
         "dispersion must be >= 0, but was -1.0" to { params(dispersion = -1f) },
         "saturation must be >= 0, but was -1.0" to { params(saturation = -1f) },
         "contrast must be >= 0, but was -1.0" to { params(contrast = -1f) },
-        "rimWidth must be >= 0, but was -1.0" to { params(rimWidth = -1f) },
+        "rimWidth must be >= 0, but was -1.0.dp" to { params(rimWidth = (-1).dp) },
       )
       invalid.forEach { (message, create) ->
         shouldThrow<IllegalArgumentException> { create() }.message.shouldBe(message)
@@ -99,14 +106,14 @@ internal class LiquidGlassParamsTest :
   })
 
 private fun params(
-  lensSize: Size = Size(30f, 40f),
-  cornerRadius: Float = 1f,
+  lensSize: DpSize = DpSize(30.dp, 40.dp),
+  cornerRadius: Dp = 1.dp,
   refractionHeight: Float = 2f,
   refractionAmount: Float = 3f,
   dispersion: Float = 4f,
   saturation: Float = 5f,
   contrast: Float = 6f,
-  rimWidth: Float = 7f,
+  rimWidth: Dp = 7.dp,
 ): LiquidGlassParams = LiquidGlassParams(
   lensCenter = Offset(10f, 20f),
   lensSize = lensSize,

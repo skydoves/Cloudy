@@ -32,6 +32,10 @@ internal class ModifierArgumentsTest :
 
     test("liquidGlass rejects invalid arguments") { assertLiquidGlassRejectsInvalidArguments() }
 
+    test("liquidGlass in pixels accepts infinite and rejects unspecified lengths") {
+      assertPixelLiquidGlassAcceptsInfiniteAndRejectsUnspecifiedLengths()
+    }
+
     test("disabled liquidGlass accepts zeros and returns its receiver") {
       assertDisabledLiquidGlassAcceptsZerosAndReturnsReceiver()
     }

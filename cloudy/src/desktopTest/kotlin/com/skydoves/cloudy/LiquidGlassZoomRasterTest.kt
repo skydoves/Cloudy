@@ -28,6 +28,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.use
 import io.kotest.core.spec.style.FunSpec
@@ -115,15 +116,15 @@ private fun renderZoom(
     Box(
       Modifier.fillMaxSize().liquidGlass(
         lensCenter = center,
-        lensSize = Size(153.6f, 153.6f),
-        cornerRadius = 9.6f,
+        lensSize = DpSize(153.6.dp, 153.6.dp),
+        cornerRadius = 9.6.dp,
         refractionHeight = if (refract) 0.5f else 0f,
         refractionAmount = if (refract) 0.5f else 0f,
         dispersion = if (refract) 0.8f else 0f,
         saturation = 1f,
         contrast = 1f,
         tint = Color.Transparent,
-        rimWidth = 0f,
+        rimWidth = 0.dp,
         specular = LiquidGlassDefaults.NoSpecular,
         enabled = enabled,
         zoom = zoom,
