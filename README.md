@@ -657,7 +657,7 @@ The experimental Mirage API now uses shader and uniform terminology. Update impo
 | Previous name | Current name |
 | --- | --- |
 | `MirageOptics` | `MirageShaders` |
-| `RainyWindowOptic` | `RainyWindowShader` |
+| `RainyWindowOptic`, `RainyWindowParams` | Removed, with no replacement |
 | `MirageParams`, preset `*Params` | `ShaderUniforms`, preset `*Uniforms` |
 | `paramsFactory`, modifier `params` argument | `uniformsFactory`, `uniforms` |
 | `UFloat`, `UOffset`, `USize` | `UniformFloat`, `UniformOffset`, `UniformSize` |
