@@ -29,6 +29,7 @@ package com.skydoves.cloudy.internal
  *   already writes sRGB float4 for GLES, matching skiko).
  * - the AGSL entry `half4 main(float2 xy) { ... return C; }` -> GLSL
  *   `void main() { ... _glesFragColor = C; }` with a `fragCoord` local and an `out vec4 _glesFragColor;`.
+ * - a name AGSL leaves free but GLSL ES takes (`filter`, `texture`) gets a prefix, see [glslName].
  * - names this adds start with `_gles`, so they stay clear of the shader's own uniforms: the DSL accepts
  *   any uniform name Skia does.
  *
@@ -69,6 +70,9 @@ internal object MirageGlslEs {
     compiled.category != ShaderCategory.Generate &&
     compiled.schema.entries.none { it.isTexture }
 
+  /** The name that a uniform declared as [name] in the AGSL source has in the translated program. */
+  fun glslName(name: String): String = if (name in GLSL_ONLY_NAMES) "_gles_$name" else name
+
   /**
    * Translates [agslSource] (the compiler's assembled AGSL for a non-raw content-filtering shader) to a
    * GLSL ES 3.0 fragment shader. Only Colorize / Composite reach here — a Generate overlay is declined
@@ -76,7 +80,8 @@ internal object MirageGlslEs {
    * so the content sampler is always emitted.
    */
   fun translate(agslSource: String): String {
-    var s = agslSource
+    // Before anything else, so that the GLSL this adds below keeps its real `texture()`.
+    var s = IDENTIFIER_RE.replace(agslSource) { glslName(it.value) }
 
     // 1. Drop AGSL's own uniform declarations that GLES expresses differently; we re-emit them.
     //    `uniform shader content;` -> handled by CONTENT_HELPER; strip the AGSL line.
@@ -131,6 +136,21 @@ internal object MirageGlslEs {
     "float4" to "vec4",
     "float3" to "vec3",
     "float2" to "vec2",
+  )
+
+  private val IDENTIFIER_RE = Regex("[A-Za-z_]\\w*")
+
+  /**
+   * Keywords, reserved words and built-in functions of GLSL ES 3.00 that mean nothing in AGSL, so a
+   * shader may use them as names there. GLSL ES rejects each of them as a uniform.
+   */
+  internal val GLSL_ONLY_NAMES: Set<String> = setOf(
+    "centroid", "smooth", "patch", "sample", "subroutine", "common", "partition", "active",
+    "resource", "coherent", "restrict", "shared", "filter", "packSnorm2x16", "unpackSnorm2x16",
+    "packHalf2x16", "unpackHalf2x16", "textureSize", "texture", "textureProj", "textureLod",
+    "textureOffset", "texelFetch", "texelFetchOffset", "textureProjOffset", "textureLodOffset",
+    "textureProjLod", "textureProjLodOffset", "textureGrad", "textureGradOffset",
+    "textureProjGrad", "textureProjGradOffset",
   )
 
   private val LAYOUT_COLOR_RE = Regex("""layout\(color\)\s+uniform\s+float4\s+(\w+)\s*;""")

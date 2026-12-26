@@ -76,6 +76,18 @@ internal class MirageGlslEsTest :
       glslChromatic shouldContain "_glesFragColor ="
     }
 
+    test("renames what only GLSL ES reserves, everywhere, and nothing that merely contains it") {
+      val glsl = MirageGlslEs.translate(
+        "uniform shader content;\nuniform float filter;\nuniform float filterGain;\n" +
+          "half4 main(float2 xy) {\nreturn content.eval(xy) * filter * filterGain;\n}",
+      )
+      glsl shouldContain "uniform float _gles_filter;"
+      glsl shouldContain "* _gles_filter * filterGain;"
+      glsl shouldContain "return texture(content, uv);"
+      MirageGlslEs.glslName("filter") shouldBe "_gles_filter"
+      MirageGlslEs.glslName("filterGain") shouldBe "filterGain"
+    }
+
     test("layout(color) uniforms become plain vec4 (sink writes sRGB float4 for GLES)") {
       // Duotone declares shadow / highlight as layout(color) uniforms.
       glslDuotone shouldContain "uniform vec4 shadow;"
