@@ -23,6 +23,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.ui.NavDisplay
 import demo.screen.BlurAppBarGridScreen
@@ -46,11 +47,14 @@ import demo.theme.PosterTheme
  *
  * Uses Navigation3's NavDisplay for type-safe navigation between screens.
  * The content is wrapped in PosterTheme and transitions between views use animated enter/exit transitions.
+ *
+ * @param backStack The screens on the navigation stack, starting with the menu. Must not be empty.
  */
 @Composable
-fun CloudyDemoApp() {
+fun CloudyDemoApp(
+  backStack: SnapshotStateList<Route> = remember { mutableStateListOf(Route.MenuHome) },
+) {
   PosterTheme {
-    val backStack = remember { mutableStateListOf<Route>(Route.MenuHome) }
     // NavDisplay throws on an empty back stack, which rapid back taps would otherwise reach.
     val onBack: () -> Unit = { if (backStack.size > 1) backStack.removeAt(backStack.lastIndex) }
 

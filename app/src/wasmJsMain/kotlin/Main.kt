@@ -13,9 +13,13 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.window.ComposeViewport
+import demo.BrowserHistoryEffect
 import demo.CloudyDemoApp
+import demo.Route
 import demo.installImageLoader
 import kotlinx.browser.document
 
@@ -28,6 +32,8 @@ fun main() {
 
   val body = document.body ?: return
   ComposeViewport(body) {
-    CloudyDemoApp()
+    val backStack = remember { mutableStateListOf<Route>(Route.MenuHome) }
+    BrowserHistoryEffect(backStack)
+    CloudyDemoApp(backStack)
   }
 }
