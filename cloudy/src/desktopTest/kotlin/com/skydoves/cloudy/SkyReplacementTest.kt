@@ -18,16 +18,21 @@ package com.skydoves.cloudy
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.unit.dp
+import com.skydoves.cloudy.internal.SkyModifierNode
+import io.kotest.assertions.throwables.shouldNotThrowAny
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.longs.shouldBeGreaterThan
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.types.shouldBeSameInstanceAs
 
 /** Swapping the [Sky] of a live `Modifier.sky` must hand the recorder over completely. */
 internal class SkyReplacementTest :
@@ -72,6 +77,33 @@ internal class SkyReplacementTest :
         pump(SETTLE_FRAMES)
         replacement.sourceBounds.shouldBe(Rect(0f, 0f, SURFACE.toFloat(), SURFACE.toFloat()))
       }
+    }
+
+    test("a recorder that moves to another parent and another sky at once is handed over") {
+      val replaced = Sky()
+      val replacement = Sky()
+      var moved by mutableStateOf(false)
+      withScene(
+        content = {
+          val recorder = remember {
+            movableContentOf { sky: Sky -> Box(Modifier.size(CARD_W.dp, CARD_H.dp).sky(sky)) }
+          }
+          if (moved) Box { recorder(replacement) } else recorder(replaced)
+        },
+      ) {
+        pump(SETTLE_FRAMES)
+        moved = true
+        pump(SETTLE_FRAMES)
+        replacement.backgroundLayer.shouldNotBeNull()
+        replaced.backgroundLayer.shouldBeNull()
+      }
+    }
+
+    test("a detached recorder takes a new sky without connecting to it") {
+      val replacement = Sky()
+      val node = SkyModifierNode(Sky())
+      shouldNotThrowAny { node.updateSky(replacement) }
+      node.recordedSky.shouldBeSameInstanceAs(replacement)
     }
   })
 

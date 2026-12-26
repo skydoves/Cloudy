@@ -104,6 +104,11 @@ internal class SkyModifierNode(private var sky: Sky) :
 
   fun updateSky(newSky: Sky) {
     if (newSky === sky) return
+    if (!isAttached) {
+      // onDetach already left the old sky, and onAttach joins the new one.
+      sky = newSky
+      return
+    }
     detachFromSky()
     sky = newSky
     attachToSky()
