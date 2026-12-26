@@ -53,12 +53,36 @@ public sealed interface Expression {
   public val type: ShaderType
 }
 
+/** The base of every node. Its own hash is the one of the object, unlike the one of the data classes. */
+internal sealed class ExpressionNode : Expression {
+  fun identityHash(): Int = super.hashCode()
+}
+
+/**
+ * [node] compared by identity. Nodes are shared, so a graph has far more paths than nodes, and the `equals`
+ * and `hashCode` of a node with children follow each path.
+ */
+internal class Identity(private val node: Expression) {
+  override fun equals(other: Any?): Boolean = other is Identity && node === other.node
+
+  override fun hashCode(): Int = (node as ExpressionNode).identityHash()
+}
+
+/** Tells which nodes read a local. The others mean the same in every statement, so one visit is enough. */
+internal class LocalReaders {
+  private val known = HashMap<Identity, Boolean>()
+
+  operator fun contains(node: Expression): Boolean = known.getOrPut(Identity(node)) {
+    node is VariableRead || node is VarRef || children(node).any { it in this }
+  }
+}
+
 /** A literal scalar constant, e.g. `0.5`, `SMOOTH_EDGE_PX`'s value inlined at each use. */
 internal data class Literal(val value: Float, override val type: ShaderType = ShaderType.Float1) :
-  Expression
+  ExpressionNode()
 
 /** A reference to a [com.skydoves.cloudy.ShaderUniforms] uniform handle, by declaration slot. */
-internal data class UniformRef(val slot: Int, override val type: ShaderType) : Expression
+internal data class UniformRef(val slot: Int, override val type: ShaderType) : ExpressionNode()
 
 /**
  * A constant-index element read of a `float[N]` uniform, e.g. `weights[3]`. The index is a Kotlin
@@ -66,7 +90,7 @@ internal data class UniformRef(val slot: Int, override val type: ShaderType) : E
  * shape AGSL/SkSL's ES2-restricted profile accepts unconditionally. Element type is always `float`
  * ([com.skydoves.cloudy.UniformFloatArray] is the only array uniform kind).
  */
-internal data class UniformIndexRef(val slot: Int, val index: Int) : Expression {
+internal data class UniformIndexRef(val slot: Int, val index: Int) : ExpressionNode() {
   override val type: ShaderType get() = ShaderType.Float1
 }
 
@@ -77,7 +101,8 @@ internal data class UniformIndexRef(val slot: Int, val index: Int) : Expression 
  * makes the compiler emit the declaration, exactly as it already does for the string kernels' textual
  * reference scan.
  */
-internal data class StandardUniform(val name: String, override val type: ShaderType) : Expression
+internal data class StandardUniform(val name: String, override val type: ShaderType) :
+  ExpressionNode()
 
 /**
  * A parameter of the function [function]: `xy` or `src` of a shader, or `p0` and so on of a helper.
@@ -87,7 +112,7 @@ internal data class Argument(
   val name: String,
   override val type: ShaderType,
   val function: TracedFunction? = null,
-) : Expression
+) : ExpressionNode()
 
 /** The function that a trace is recording: a shader body, or the shader function [name]. */
 internal class TracedFunction(val name: String?)
@@ -98,18 +123,18 @@ internal data class Binary(
   val left: Expression,
   val right: Expression,
   override val type: ShaderType,
-) : Expression
+) : ExpressionNode()
 
 /** A unary operator node (`-x`). */
 internal data class Unary(
   val operator: String,
   val operand: Expression,
   override val type: ShaderType,
-) : Expression
+) : ExpressionNode()
 
 /** A comparison node (`> < >= <= == !=`), always [ShaderType.Bool]. */
 internal data class Comparison(val operator: String, val left: Expression, val right: Expression) :
-  Expression {
+  ExpressionNode() {
   override val type: ShaderType get() = ShaderType.Bool
 }
 
@@ -122,14 +147,14 @@ internal data class Call(
   val args: List<Expression>,
   override val type: ShaderType,
   val helperOf: TraceContext? = null,
-) : Expression
+) : ExpressionNode()
 
 /** A swizzle read, e.g. `.rgb`, `.a`, `.x`. */
 internal data class Swizzle(
   val base: Expression,
   val components: String,
   override val type: ShaderType,
-) : Expression
+) : ExpressionNode()
 
 /**
  * A ternary select, e.g. `p.x >= 0.0 ? 1.0 : -1.0`. Kotlin has no ternary operator to overload, so the
@@ -140,7 +165,7 @@ internal data class Select(
   val ifTrue: Expression,
   val ifFalse: Expression,
   override val type: ShaderType,
-) : Expression
+) : ExpressionNode()
 
 /**
  * A `content.eval(coord)` sample. A dedicated node rather than a [Call] because it is the one construct
@@ -149,23 +174,22 @@ internal data class Select(
  * SkSL emit the same text either way, so [RuntimeEffectEmitter] does not yet need to branch on it — the
  * node exists so a GLSL emitter can, without touching callers.
  */
-internal data class SampleContent(val coord: Expression) : Expression {
+internal data class SampleContent(val coord: Expression) : ExpressionNode() {
   override val type: ShaderType get() = ShaderType.Half4
 }
 
 /**
  * A `<texture>.eval(coord)` sample of an arbitrary `uniform shader` texture child (a mask or a lookup
  * map), parallel to [SampleContent] but over a named [UniformRef] rather than the content
- * sampler. Position-dependent for the same reason [SampleContent] is: each tap must stay where the
- * author wrote it (the four bilinear taps of a mask read must not be CSE-merged), so [hoist] treats it
- * as un-liftable.
+ * sampler.
  */
-internal data class SampleTexture(val texture: Expression, val coord: Expression) : Expression {
+internal data class SampleTexture(val texture: Expression, val coord: Expression) :
+  ExpressionNode() {
   override val type: ShaderType get() = ShaderType.Half4
 }
 
 /** A reference to a local variable bound by a preceding [Assign]/[Reassign] statement. */
-internal data class VarRef(val name: String, override val type: ShaderType) : Expression
+internal data class VarRef(val name: String, override val type: ShaderType) : ExpressionNode()
 
 /** A variable of a trace. [label] names it in an error message. */
 internal class TracedVariable(val name: String, var label: String)
@@ -175,7 +199,7 @@ internal class TracedVariable(val name: String, var label: String)
  * of one variable can see different values. [resolveReads] replaces it with a [VarRef].
  */
 internal class VariableRead(val variable: TracedVariable, override val type: ShaderType) :
-  Expression
+  ExpressionNode()
 
 /** A statement in a traced kernel body: a binding, a reassignment, an early exit, or a guarded block. */
 internal sealed interface Statement

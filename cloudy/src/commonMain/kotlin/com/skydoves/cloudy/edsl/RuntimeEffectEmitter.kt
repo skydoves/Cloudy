@@ -26,11 +26,11 @@ import com.skydoves.cloudy.internal.PREAMBLE_HELPER_NAMES
  * name the hand-written kernels read (`shadow`, `highlight`, `amount`, ...).
  */
 internal fun emitColorFilterKernel(module: ShaderModule, uniformNames: List<String>): String =
-  hoistAll(module).let { hoisted ->
-    checkNames(hoisted, uniformNames, args = setOf("p", "src"), globals = COLOR_FILTER_NAMES)
-    emitHelpers(hoisted.helpers, uniformNames) +
+  shareAll(module).let { shared ->
+    checkNames(shared, uniformNames, args = setOf("p", "src"), globals = COLOR_FILTER_NAMES)
+    emitHelpers(shared.helpers, uniformNames) +
       "half4 kernel(float2 p, half4 src) {\n" +
-      emitBody(hoisted, uniformNames, indent = "    ") +
+      emitBody(shared, uniformNames, indent = "    ") +
       "}"
   }
 
@@ -44,12 +44,12 @@ internal fun emitMain(
   module: ShaderModule,
   uniformNames: List<String>,
   declaresContent: Boolean,
-): String = hoistAll(module).let { hoisted ->
+): String = shareAll(module).let { shared ->
   val globals = if (declaresContent) PREAMBLE_NAMES + "content" else PREAMBLE_NAMES
-  checkNames(hoisted, uniformNames, args = setOf("xy"), globals = globals)
-  emitHelpers(hoisted.helpers, uniformNames) +
+  checkNames(shared, uniformNames, args = setOf("xy"), globals = globals)
+  emitHelpers(shared.helpers, uniformNames) +
     "half4 main(float2 xy) {\n" +
-    emitBody(hoisted, uniformNames, indent = "    ") +
+    emitBody(shared, uniformNames, indent = "    ") +
     "}"
 }
 
@@ -150,62 +150,7 @@ private val STANDARD_UNIFORM_NAMES = setOf("mirageTime", "mirageResolution", "mi
 
 private fun emitBody(module: ShaderModule, uniformNames: List<String>, indent: String): String {
   val statements = module.statements.joinToString("") { emitStatement(it, uniformNames, indent) }
-  return statements + "$indent return ${emit(module.returnExpr, uniformNames)};\n"
-}
-
-/**
- * Common-subexpression hoisting. A fully-inlined trace repeats `lensSize * 0.5`, `max(halfDim.x, 1.0)`
- * and the like dozens of times, and the nesting depth alone overruns SkSL's parser (`exceeded max
- * parse depth`) — so this is a correctness pass, not a cosmetic one. It walks the whole forest
- * (return value + every statement, into nested `if` bodies), counts each **structurally equal**
- * subtree, and lifts every one that appears twice or more into a `_tN` local declared once at the top,
- * replacing its occurrences with a [VarRef].
- *
- * Deterministic by construction (same tree in → same names out), so equal bodies
- * share one compiled program.
- *
- * A subtree is liftable only when it is position-independent — it must contain no [SampleContent] (a
- * `content.eval` tap stays exactly where the author wrote it; identical taps are never merged) and no
- * [VarRef] (a mutable `local`, which is only valid after its own assignment, not at the top). Trivial
- * leaves ([Literal] / [Argument] / [UniformRef] / [StandardUniform] / [VarRef]) are never worth a name.
- *
- * Lifting a subtree to the top can move it *above* an [EarlyReturn] guard it originally sat behind, so
- * it is now computed even for pixels the guard would have skipped. That is safe here because the
- * intrinsics are total (a bevel `normalize`/`pow` on an out-of-lens pixel just yields a discarded
- * value — the guard still returns its own result), and the raster-parity tests exercise the guarded
- * out-of-lens region. A future kernel whose guard protects a genuinely undefined operation would need
- * that guard kept as real control flow rather than folded into a lifted expression.
- */
-private fun hoist(module: ShaderModule): ShaderModule {
-  val roots = expressionRoots(module.statements, module.returnExpr)
-
-  val counts = mutableMapOf<Expression, Int>()
-  for (root in roots) countSubtrees(root, counts)
-
-  // Liftable subtrees, ordered smallest-first so a lifted subtree's own lifted children are declared
-  // ahead of it (a smaller subtree strictly contained in a larger one has a lower node count).
-  val order = mutableMapOf<Expression, Int>() // first-encounter index, the deterministic tie-break
-  for (root in roots) recordOrder(root, order)
-  val lifted = counts.entries
-    .filter { it.value >= 2 && isLiftable(it.key) }
-    .map { it.key }
-    .sortedWith(compareBy({ nodeCount(it) }, { order[it] ?: Int.MAX_VALUE }))
-
-  if (lifted.isEmpty()) return module
-
-  val names = lifted.mapIndexed { i, expr -> expr to "_t$i" }.toMap()
-
-  // Each lifted subtree's initializer substitutes its *nested* lifted subtrees (but not itself).
-  val hoistAssigns = lifted.map { expr ->
-    Assign(names.getValue(expr), substitute(expr, names, self = expr))
-  }
-
-  val newStatements = hoistAssigns + module.statements.map { substituteStatement(it, names) }
-  return ShaderModule(
-    newStatements,
-    substitute(module.returnExpr, names, self = null),
-    module.helpers,
-  )
+  return statements + "${indent}return ${emit(module.returnExpr, uniformNames)};\n"
 }
 
 /** Every top-level expression of a function: its return value, then each statement's, nested ones included. */
@@ -245,69 +190,6 @@ private fun expressionRoots(
   collect(statements)
 }
 
-/** Counts every structurally distinct liftable subtree; recurses through children regardless. */
-private fun countSubtrees(node: Expression, counts: MutableMap<Expression, Int>) {
-  if (isLiftable(node)) counts[node] = (counts[node] ?: 0) + 1
-  for (child in children(node)) countSubtrees(child, counts)
-}
-
-private fun recordOrder(node: Expression, order: MutableMap<Expression, Int>) {
-  if (isLiftable(node) && node !in order) order[node] = order.size
-  for (child in children(node)) recordOrder(child, order)
-}
-
-/** Replaces each key subtree with its `_tN` [VarRef], except [self] (a lifted subtree's own body). */
-private fun substitute(
-  node: Expression,
-  names: Map<Expression, String>,
-  self: Expression?,
-): Expression {
-  if (node !== self) names[node]?.let { return VarRef(it, node.type) }
-  return withChildren(node) { substitute(it, names, self) }
-}
-
-private fun substituteStatement(node: Statement, names: Map<Expression, String>): Statement =
-  when (node) {
-    is Assign -> Assign(node.name, substitute(node.value, names, self = null))
-
-    is DeclareLocal, is ReadMark -> node
-
-    is Reassign -> Reassign(node.name, substitute(node.value, names, self = null))
-
-    is EarlyReturn -> EarlyReturn(
-      substitute(node.condition, names, self = null),
-      node.body.map { substituteStatement(it, names) },
-      substitute(node.value, names, self = null),
-    )
-
-    is IfBlock -> IfBlock(
-      substitute(node.condition, names, self = null),
-      node.body.map { substituteStatement(it, names) },
-      node.elseBody.map { substituteStatement(it, names) },
-    )
-
-    is LoopStatement -> LoopStatement(
-      substitute(node.count, names, self = null),
-      node.maxIterations,
-      node.indexName,
-      node.body.map { substituteStatement(it, names) },
-    )
-  }
-
-/** Trivial leaves and position-dependent nodes (`content.eval`, mutable locals) are never lifted. */
-private fun isLiftable(node: Expression): Boolean = when (node) {
-  is Literal, is Argument, is UniformRef, is UniformIndexRef, is StandardUniform, is VarRef,
-  is VariableRead,
-  -> false
-
-  else -> !containsPositionDependent(node)
-}
-
-private fun containsPositionDependent(node: Expression): Boolean = when (node) {
-  is SampleContent, is SampleTexture, is VarRef -> true
-  else -> children(node).any { containsPositionDependent(it) }
-}
-
 internal fun children(node: Expression): List<Expression> = when (node) {
   is Literal, is Argument, is UniformRef, is UniformIndexRef, is StandardUniform, is VarRef,
   is VariableRead,
@@ -330,8 +212,6 @@ internal fun children(node: Expression): List<Expression> = when (node) {
 
   is Call -> node.args
 }
-
-private fun nodeCount(node: Expression): Int = 1 + children(node).sumOf { nodeCount(it) }
 
 /** Rebuilds [node] with each child mapped through [transform], preserving its type. */
 internal fun withChildren(node: Expression, transform: (Expression) -> Expression): Expression =
@@ -362,14 +242,32 @@ internal fun withChildren(node: Expression, transform: (Expression) -> Expressio
     is Call -> node.copy(args = node.args.map(transform))
   }
 
-/** [hoist] over the kernel body and, each as its own scope, every helper body. */
-private fun hoistAll(module: ShaderModule): ShaderModule {
-  val kernel = hoist(module)
-  val helpers = module.helpers.map { helper ->
-    val body = hoist(ShaderModule(helper.body, helper.returnExpr))
-    HelperFunction(helper.name, helper.params, helper.returnType, body.statements, body.returnExpr)
+/** [shareValues] over the kernel body and, each as its own scope, every helper body. */
+private fun shareAll(module: ShaderModule): ShaderModule {
+  val (statements, result) = shareValues(module.statements, module.returnExpr)
+  return ShaderModule(statements, result, module.helpers.map { it.shared() })
+}
+
+private fun HelperFunction.shared(): HelperFunction {
+  val (statements, result) = shareValues(body, returnExpr)
+  return HelperFunction(name, params, returnType, statements, result)
+}
+
+private val TRACE_LOCAL = Regex("\\b_v[0-9]+\\b")
+
+/** Names a uniform by its slot, for source that is compared and never compiled. */
+private object SlotNames : AbstractList<String>() {
+  override val size: Int = Int.MAX_VALUE
+
+  override fun get(index: Int): String = "slot$index"
+}
+
+/** The source of the helper with its locals renumbered from zero, so two traces of one body compare equal. */
+internal fun HelperFunction.shape(): String {
+  val locals = mutableMapOf<String, String>()
+  return emitHelpers(listOf(shared()), SlotNames).replace(TRACE_LOCAL) { match ->
+    locals.getOrPut(match.value) { "_v${locals.size}" }
   }
-  return ShaderModule(kernel.statements, kernel.returnExpr, helpers)
 }
 
 private fun emitHelpers(helpers: List<HelperFunction>, uniformNames: List<String>): String =
@@ -492,7 +390,7 @@ private fun emitCall(node: Call, uniformNames: List<String>): String {
   }
 }
 
-private fun unresolved(): Nothing = error("a read of a local was not resolved")
+internal fun unresolved(): Nothing = error("a read of a local was not resolved")
 
 /** GLSL float literals always carry a decimal point; whole values print e.g. `1.0`, not `1`. */
 private fun formatLiteral(v: Float): String = if (v ==

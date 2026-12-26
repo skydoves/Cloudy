@@ -34,12 +34,17 @@ internal fun TraceContext.resolveReads(
   statements: List<Statement>,
   result: Expression,
 ): Pair<List<Statement>, Expression> {
-  val timeline = Timeline(statements, result)
-  return ReadResolver(this, function, timeline).run(statements, result)
+  val localReaders = LocalReaders()
+  val timeline = Timeline(statements, result, localReaders)
+  return ReadResolver(this, function, timeline, localReaders).run(statements, result)
 }
 
 /** When each read, use and write of one function happens, in the order of the source. */
-private class Timeline(statements: List<Statement>, result: Expression) {
+private class Timeline(
+  statements: List<Statement>,
+  result: Expression,
+  private val localReaders: LocalReaders,
+) {
   private class Loop(val start: Int) {
     var end: Int = start
   }
@@ -108,7 +113,9 @@ private class Timeline(statements: List<Statement>, result: Expression) {
 
   private fun use(node: Expression) {
     now++
+    val seen = HashSet<Identity>()
     fun visit(node: Expression) {
+      if (node !in localReaders || !seen.add(Identity(node))) return
       if (node is VariableRead) {
         lastUses[node] = now
         val start = marks[node] ?: return
@@ -125,10 +132,17 @@ private class ReadResolver(
   private val trace: TraceContext,
   private val function: TracedFunction,
   private val timeline: Timeline,
+  private val localReaders: LocalReaders,
 ) {
   /** The variables that the current block can use, with those of the enclosing blocks. */
   private val visible = mutableListOf<String>()
   private val copies = mutableMapOf<VariableRead, String>()
+
+  /** The result for each node, so that a value used twice stays one node. */
+  private val resolved = HashMap<Identity, Expression>()
+
+  /** The checked nodes that no later statement has to check again. */
+  private val checked = HashSet<Identity>()
 
   fun run(statements: List<Statement>, result: Expression): Pair<List<Statement>, Expression> =
     resolveAll(statements) to resolve(result)
@@ -182,25 +196,40 @@ private class ReadResolver(
     return Assign(name, original)
   }
 
-  private fun resolve(node: Expression): Expression = when (node) {
-    is VariableRead -> {
-      if (!timeline.has(node)) throw outOfScope(node.variable.label, function)
-      reference(copies[node] ?: node.variable.name, node)
-    }
+  private fun resolve(node: Expression): Expression {
+    checkScope(node, HashSet())
+    return rewrite(node)
+  }
 
-    is Argument -> {
-      if (node.function != null && node.function !== function) {
+  /** Each use checks its locals again, because a value resolved in a block may be used after the block. */
+  private fun checkScope(node: Expression, seen: HashSet<Identity>) {
+    if (!(if (node in localReaders) seen else checked).add(Identity(node))) return
+    when (node) {
+      is VariableRead -> {
+        if (!timeline.has(node)) throw outOfScope(node.variable.label, function)
+        reference(copies[node] ?: node.variable.name, node)
+      }
+
+      is Argument -> if (node.function != null && node.function !== function) {
         throw outOfScope("'${node.name}'", function, node.function)
       }
-      Argument(node.name, node.type)
-    }
 
-    is Call -> {
-      if (!hasHelper(node)) throw outOfScope("shader function '${node.functionName}'", function)
-      Call(node.functionName, node.args.map(::resolve), node.type)
-    }
+      is Call -> {
+        if (!hasHelper(node)) throw outOfScope("shader function '${node.functionName}'", function)
+        node.args.forEach { checkScope(it, seen) }
+      }
 
-    else -> withChildren(node, ::resolve)
+      else -> children(node).forEach { checkScope(it, seen) }
+    }
+  }
+
+  private fun rewrite(node: Expression): Expression = resolved.getOrPut(Identity(node)) {
+    when (node) {
+      is VariableRead -> VarRef(copies[node] ?: node.variable.name, node.type)
+      is Argument -> Argument(node.name, node.type)
+      is Call -> Call(node.functionName, node.args.map(::rewrite), node.type)
+      else -> withChildren(node, ::rewrite)
+    }
   }
 
   /** Whether the function that [call] calls is declared in this shader, or is not user-defined. */

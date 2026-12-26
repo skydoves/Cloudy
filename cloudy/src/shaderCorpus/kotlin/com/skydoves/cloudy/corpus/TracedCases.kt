@@ -397,4 +397,86 @@ internal val tracedCases: List<ShaderCase> = listOf(
     }
     half4(half3(float3(first(float1(0.25f)), float1(0f), float1(0f))), half(1f))
   },
+
+  // A value that is used more than once gets one variable, in a place where it is still the same value.
+  traced("coordinate rotated 16 times", expected = { _, _ -> Rgb(0.5f, 0f, 0f) }) { _, _ ->
+    var p = float2(0.5f, 0f)
+    repeat(16) {
+      // 16 quarter turns end where they began.
+      p = float2(p.x * 0f - p.y, p.x + p.y * 0f)
+    }
+    half4(half3(float3(p.x, float1(0f), float1(0f))), half(1f))
+  },
+  traced("sum of 64 deep samples", expected = { x, y -> corpusContent(x, y) }) { content, xy ->
+    var sum = half4(0f)
+    unroll(64) { sum = sum + content.eval(xy) }
+    half4((sum * half(1f / 64f)).rgb, half(1f))
+  },
+  traced("equal expressions around a write", expected = { _, _ -> Rgb(0.6f, 0f, 0f) }) { _, _ ->
+    var v by local(float1(0.1f))
+    val before = v * 2f + v * 2f
+    v = v + 0.1f - 0.15f
+    half4(half3(float3(before + v * 2f + v * 2f, float1(0f), float1(0f))), half(1f))
+  },
+  traced("equal expressions around a loop that writes", expected = { _, _ ->
+    Rgb(0.7f, 0f, 0f)
+  }) { _, _ ->
+    var v by local(float1(0.05f))
+    var sum by local(v * 2f) // 0.1
+    loop(count = float1(2f), maxIterations = 2) {
+      sum = sum + v * 2f // 0.1, then 0.2
+      v = v + 0.05f
+    }
+    half4(half3(float3(sum + v * 2f, float1(0f), float1(0f))), half(1f))
+  },
+  traced("equal expressions in both arms", expected = { x, _ ->
+    if (x >= 16) Rgb(0.8f, 0f, 0f) else Rgb(0.4f, 0f, 0f)
+  }) { _, xy ->
+    var v by local(float1(0.1f))
+    val out = branch(xy.x greaterThan 16f) {
+      v = v + 0.1f
+      v * 2f + v * 2f
+    } Else {
+      v * 2f + v * 2f
+    }
+    half4(half3(float3(out, float1(0f), float1(0f))), half(1f))
+  },
+  traced("sample kept through nested loops", expected = { x, y ->
+    corpusContent(x, y)
+  }) { content, xy ->
+    var p by local(xy)
+    var sum by local(half4(0f))
+    val fixed = content.eval(p)
+    loop(count = float1(2f), maxIterations = 2) {
+      loop(count = float1(2f), maxIterations = 2) { sum = sum + fixed * half(0.25f) }
+      p = p + 100f
+    }
+    half4(sum.rgb, half(1f))
+  },
+  traced("sample that moves in a loop", expected = { x, y ->
+    if (x < 16) corpusContent(x + 1, y) else corpusContent(x - 1, y)
+  }) { content, xy ->
+    var p by local(xy)
+    var last by local(half4(0f))
+    loop(count = float1(2f), maxIterations = 2) {
+      last = content.eval(p)
+      p = p + float2(select(xy.x lessThan 16f, float1(1f), float1(-1f)), float1(0f))
+    }
+    half4(last.rgb, half(1f))
+  },
+  traced("value computed again after a write in a nested block", expected = { x, _ ->
+    Rgb(if (x >= 16) 0.8f else 0.4f, 0.8f, 0f)
+  }) { _, xy ->
+    var v by local(float1(0.1f))
+    var w by local(float1(0.1f))
+    var red by local(v * 2f)
+    var green by local(w * 2f)
+    If(xy.x greaterThan 16f) { If(xy.y greaterThan -1f) { v = float1(0.3f) } }
+    loop(count = float1(2f), maxIterations = 2) {
+      loop(count = float1(1f), maxIterations = 2) { w = w + 0.1f }
+    }
+    red = red + v * 2f
+    green = green + w * 2f
+    half4(half3(float3(red, green, float1(0f))), half(1f))
+  },
 )

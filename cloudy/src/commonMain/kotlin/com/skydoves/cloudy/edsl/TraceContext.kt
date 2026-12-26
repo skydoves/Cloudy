@@ -334,16 +334,6 @@ public class ShaderLocal<T : ShaderValue> internal constructor(
   }
 }
 
-private val TRACE_LOCAL = Regex("\\b_v[0-9]+\\b")
-
-/** The helper's content with its locals renumbered from zero, so two traces of one body compare equal. */
-private fun HelperFunction.shape(): String {
-  val locals = mutableMapOf<String, String>()
-  return "$params $returnType $body $returnExpr".replace(TRACE_LOCAL) { match ->
-    locals.getOrPut(match.value) { "_v${locals.size}" }
-  }
-}
-
 /**
  * Registers an N-param, statement-body helper function once per [declaration] and returns the
  * [Expression] a call to it produces. The library-facing counterpart to [foilHash]'s single-expression

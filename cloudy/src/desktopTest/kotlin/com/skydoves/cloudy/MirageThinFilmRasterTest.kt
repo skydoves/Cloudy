@@ -21,7 +21,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import com.skydoves.cloudy.internal.CachedProgram
 import com.skydoves.cloudy.internal.Dialect
+import com.skydoves.cloudy.internal.MirageCompiler
 import com.skydoves.cloudy.internal.MirageProgramCache
+import com.skydoves.cloudy.internal.THIN_FILM_KERNEL_AGSL
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.doubles.shouldBeGreaterThan
 import io.kotest.matchers.doubles.shouldBeLessThan
@@ -120,8 +122,7 @@ internal class MirageThinFilmRasterTest :
     //
     // The broad-ridge metric is resolution- and content-sensitive (the smooth rounded-rect ring
     // gradients of the superellipse field also carry energy), so an absolute threshold is fragile.
-    // The self-normalizing guard re-synthesizes a box-SDF bevel from the compiled source
-    // (`toOldBoxBevel`) and compares it against the shipped superellipse field at the same framing:
+    // The self-normalizing guard puts a box-SDF bevel into the hand-written kernel and compares it against the shipped superellipse field at the same framing:
     // the superellipse must dump measurably less gradient energy onto the diagonals. Because the
     // comparison catches a box-like field, it cannot pass vacuously. The pool is muted via
     // thinFilmModulate 0 so only the bevel field shows.
@@ -238,9 +239,7 @@ private fun renderThroughLibraryBinder(
  * ring geometry (the pool is a separate, pre-existing feature — the X is purely the bevel field). Light
  * is aimed straight up (off both diagonals) so any diagonal energy is the field, not the light.
  *
- * When [oldBoxBevel] is true the compiled superellipse bevel block is rewritten to a box-SDF
- * construction (`depthIn = max(-sdf, 0)` depth + the soft-min direction), the contrasting field the
- * guard compares against.
+ * When [oldBoxBevel] is true it draws [boxBevelSource] instead of the shader's own program.
  */
 @OptIn(ExperimentalMirage::class)
 private fun <P : MirageLensUniforms> renderRidgeProbe(
@@ -264,7 +263,7 @@ private fun <P : MirageLensUniforms> renderRidgeProbe(
     if (handle is UniformFloat && name == "thinFilmModulate") handle.value = 0f
   }
 
-  val source = if (oldBoxBevel) toOldBoxBevel(cached.compiled.source) else cached.compiled.source
+  val source = if (oldBoxBevel) boxBevelSource() else cached.compiled.source
   val builder = RuntimeShaderBuilder(RuntimeEffect.makeForShader(source))
   bindUniformsAt(builder, uniforms, cached, size)
   builder.child("content", contentShaderAt(size))
@@ -272,72 +271,30 @@ private fun <P : MirageLensUniforms> renderRidgeProbe(
 }
 
 /**
- * Rewrites the thin-film superellipse bevel field in [source] to a box-SDF construction
- * (`depthIn = max(-sdf, 0)` depth normalized by minHalf + a soft-min interior direction). Rendering
- * this contrasting field lets the guard assert the box construction dumps more diagonal energy, so the
- * comparison cannot pass vacuously.
- *
- * The eDSL emitter now hoists every shared subexpression into a flat, size-ordered `_tN` list rather
- * than authoring-ordered `let` locals, so the superellipse computation is no longer a contiguous
- * block to excise. Instead this locates the two temps that feed the bevel normal — `cDir` (the tangent
- * direction) and `n_cos` (`1 - depth`) — by the distinctive shape of their initializers, then
- * overwrites those two declarations with a box construction (recomputing the geometry from the
- * uniforms, which are in scope). The temps the old superellipse init referenced are left as unused
- * declarations; the shader compiler drops them.
+ * The thin-film kernel with the bevel of a box: its depth is the distance to the nearest edge, and its
+ * direction points to that edge. The guard compares against this picture, so it cannot pass vacuously.
  */
-private fun toOldBoxBevel(source: String): String {
-  // cDir: hoisting lifts the `float2(1.0E-4, 1.0E-4)` epsilon into its own temp, so chain from that
-  // epsilon → the `(dir + eps)` temp → the `normalize(...)` temp. cLightVec's normalize takes the bare
-  // `lightDir` (no epsilon), so this path is unambiguous.
-  val epsName = tempWhoseInit(source, Regex("""^float2\(1\.0E-4, 1\.0E-4\)$"""))
-  val cDirArg = tempWhoseInit(source, Regex("""\+ ${Regex.escape(epsName)}\)$"""))
-  val cDirName = tempWhoseInit(source, Regex("""^normalize\(${Regex.escape(cDirArg)}\)$"""))
-  // n_cos = `1 - t` where `t = clamp(pow(..., 0.25), 0, 1)`; the `pow(_, 0.25)` (= 1/SE_POW) is the
-  // superellipse's fingerprint, so chain from it to the clamp to the `(1.0 - clamp)` that names n_cos.
-  val fName = tempWhoseInit(source, Regex("""^pow\([^,]+, 0\.25\)$"""))
-  val tName = tempWhoseInit(source, Regex("""^clamp\(${Regex.escape(fName)}, 0\.0, 1\.0\)$"""))
-  val nCosName = tempWhoseInit(source, Regex("""^\(1\.0 - ${Regex.escape(tName)}\)$"""))
-
-  // Recompute the lens geometry from the uniforms (all in scope) so the box block needs no other temp.
-  val prelude = """
-    float2 pBox = xy - lensCenter;
-    float2 halfDimBox = lensSize * 0.5;
-    float rBox = min(cornerRadius, min(halfDimBox.x, halfDimBox.y));
-    float sdfBox = sdRoundedBox(pBox, halfDimBox, rBox);
-    float2 d2Box = abs(pBox) - halfDimBox + float2(rBox);
-    float2 s2Box = float2(pBox.x >= 0.0 ? 1.0 : -1.0, pBox.y >= 0.0 ? 1.0 : -1.0);
-    float depthInBox = max(-sdfBox, 0.0);
-    float tBox = clamp(depthInBox / max(min(halfDimBox.x, halfDimBox.y), 1.0), 0.0, 1.0);
-  """.trimIndent().prependIndent("        ")
-
-  // Insert the prelude just after `main(...) {` so its box geometry precedes every `_tN` use.
-  val open = source.indexOf('{', source.indexOf("half4 main(")) + 1
-  val withPrelude = source.substring(0, open) + "\n" + prelude + source.substring(open)
-
-  // Overwrite the two bevel temps' initializers with the box construction (soft-min interior dir + box
-  // depth). A conditional needs a statement, so declare cDir up top and assign it here via a helper.
-  val boxCDir = "(max(d2Box.x, d2Box.y) > 0.0 ? s2Box * normalize(max(d2Box, 0.0)) : " +
-    "normalize(float2(s2Box.x * clamp(0.5 + 0.5 * (d2Box.x - d2Box.y) / SEAM_BLEND_PX, 0.0, 1.0)," +
-    " s2Box.y * (1.0 - clamp(0.5 + 0.5 * (d2Box.x - d2Box.y) / SEAM_BLEND_PX, 0.0, 1.0))) + " +
-    "float2(0.0, 1.0e-4)))"
-  return withPrelude
-    .let { replaceInit(it, cDirName, boxCDir) }
-    .let { replaceInit(it, nCosName, "(1.0 - tBox)") }
+private fun boxBevelSource(): String {
+  val kernel = THIN_FILM_KERNEL_AGSL
+  val direction = Regex("""float2 cDir = normalize\(.*?\);\n""", RegexOption.DOT_MATCHES_ALL)
+  val depth = Regex("""float n_cos\s*= [^;]+;""")
+  check(direction.containsMatchIn(kernel) && depth.containsMatchIn(kernel)) {
+    "update boxBevelSource"
+  }
+  val box = """
+    float2 d2 = abs(p) - halfDim + float2(r);
+    float2 side = float2(p.x >= 0.0 ? 1.0 : -1.0, p.y >= 0.0 ? 1.0 : -1.0);
+    float seam = clamp(0.5 + 0.5 * (d2.x - d2.y) / SEAM_BLEND_PX, 0.0, 1.0);
+    float2 cDir = max(d2.x, d2.y) > 0.0 ? side * normalize(max(d2, 0.0)) :
+        normalize(side * float2(seam, 1.0 - seam) + float2(0.0, 1.0e-4));
+  """
+  val boxDepth = "float n_cos = " +
+    "1.0 - clamp(max(-sdf, 0.0) / max(min(halfDim.x, halfDim.y), 1.0), 0.0, 1.0);"
+  val source = kernel.replace(direction, Regex.escapeReplacement(box))
+    .replace(depth, Regex.escapeReplacement(boxDepth))
+  val shader = MirageShader.imageFilter("boxBevel", ::ThinFilmUniforms, agsl = source)
+  return MirageCompiler.compile(shader, Dialect.Sksl).source
 }
-
-private val hoistedTempDeclarationPattern = Regex("""\b(_t\d+) = ([^;]+);""")
-
-/** The temp name declared as `<type> <name> = <init>;` whose `<init>` matches [initPattern]. */
-private fun tempWhoseInit(source: String, initPattern: Regex): String {
-  val decl = hoistedTempDeclarationPattern.findAll(source)
-    .firstOrNull { initPattern.containsMatchIn(it.groupValues[2].trim()) }
-    ?: error("no temp with init matching /$initPattern/ found — update toOldBoxBevel")
-  return decl.groupValues[1]
-}
-
-/** Rewrites the RHS of temp [name]'s declaration to [init], keeping its declared type and name. */
-private fun replaceInit(source: String, name: String, init: String): String =
-  source.replace(Regex("""(\b${Regex.escape(name)}) = [^;]+;"""), "$1 = $init;")
 
 /**
  * Broad diagonal-ridge metric. The box-bevel X is a *wide smooth ridge* whose luma gradient points
