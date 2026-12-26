@@ -19,6 +19,7 @@ package com.skydoves.cloudy.internal
 
 import androidx.compose.ui.graphics.Color
 import com.skydoves.cloudy.ExperimentalMirage
+import com.skydoves.cloudy.MirageShaders
 import com.skydoves.cloudy.ShaderUniforms
 import com.skydoves.cloudy.UniformColor
 import com.skydoves.cloudy.UniformFloat
@@ -51,23 +52,22 @@ import com.skydoves.cloudy.UniformFloat
 /** BT.709 luma weights — must match the `dot(src.rgb, half3(...))` in the Duotone kernel. */
 private val LUMA = floatArrayOf(0.2126f, 0.7152f, 0.0722f)
 
-/** Schema-entry names of the Duotone uniforms. A Colorize shader with exactly these is reproducible. */
+/** Schema-entry names of the Duotone uniforms. */
 private const val NAME_SHADOW = "shadow"
 private const val NAME_HIGHLIGHT = "highlight"
 private const val NAME_AMOUNT = "amount"
 
-/**
- * Whether [compiled] is a reproducible affine Duotone Colorize (category Colorize + `shadow`/
- * `highlight` color uniforms + a `float amount`). Only then can the ColorGrade band stand in for it
- * below API 33; any other shader's kernel is not affine and stays a no-op.
- */
-internal fun isColorGradeReproducible(compiled: CompiledProgram): Boolean {
-  if (compiled.category != ShaderCategory.Colorize) return false
-  val e = compiled.schema.entries
-  return e.any { it.name == NAME_SHADOW && it.isColor } &&
-    e.any { it.name == NAME_HIGHLIGHT && it.isColor } &&
-    e.any { it.name == NAME_AMOUNT && !it.isColor }
+/** The program [duotoneMatrix] stands in for. Its traced kernel reads the same in every dialect. */
+private val duotoneSource: String by lazy {
+  MirageCompiler.compile(MirageShaders.Duotone, Dialect.Agsl).source
 }
+
+/**
+ * Whether [compiled] runs the Duotone kernel, the only one known to be affine. The uniform names alone
+ * do not tell: another kernel may use the same ones for something a color matrix cannot do.
+ */
+internal fun isColorGradeReproducible(compiled: CompiledProgram): Boolean =
+  compiled.source == duotoneSource
 
 /**
  * Builds the 4x5 row-major color matrix (android.graphics.ColorMatrix layout: rows R,G,B,A; cols

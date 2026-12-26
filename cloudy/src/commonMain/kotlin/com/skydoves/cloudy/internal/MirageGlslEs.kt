@@ -36,8 +36,7 @@ package com.skydoves.cloudy.internal
  * content sampler's V is derived from that same flipped fragCoord, keeping content and geometry in one
  * consistent top-left frame. Get this wrong and the whole effect renders upside down.
  *
- * A raw shader ([FilterShader.skipLint]) owns its full source and cannot be mechanically translated, so
- * it is declined upstream (its GlslEs program is never built).
+ * Not every program can be translated, see [supports].
  */
 internal object MirageGlslEs {
 
@@ -55,6 +54,18 @@ internal object MirageGlslEs {
       "  vec2 uv = px / uResolution;\n" +
       "  return texture(content, uv);\n" +
       "}\n"
+
+  /**
+   * Whether the GLES band can run [compiled]. Declined:
+   * - a raw shader, which owns its full source and has no known structure to translate;
+   * - a time-driven one, because this band does not animate;
+   * - a Generate overlay, which is a ShaderBrush rather than a filter;
+   * - one with a texture child: only the content has a sampler and a pixel-space `eval` here.
+   */
+  fun supports(compiled: CompiledProgram): Boolean = !compiled.isRaw &&
+    !compiled.usesTime &&
+    compiled.category != ShaderCategory.Generate &&
+    compiled.schema.entries.none { it.isTexture }
 
   /**
    * Translates [agslSource] (the compiler's assembled AGSL for a non-raw content-filtering shader) to a

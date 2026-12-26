@@ -218,8 +218,8 @@ internal class GlProgram(private val fragmentSource: String) {
  * [UniformSink] that *records* each write as a closure over the program id; [GlProgram.render] replays
  * them on the GL thread (where uniform locations resolve and `glUniform*` is legal). Keys by name like
  * the AGSL/skiko sinks. A `layout(color)` uniform arrives as sRGB float4 (the translator dropped the
- * color layout), matching how skiko converts colors by hand. A texture child other than `content` is
- * unsupported on GLES (no built-in shader declares one), so it is dropped.
+ * color layout), matching how skiko converts colors by hand. A shader with a texture
+ * child other than `content` never gets here ([MirageGlslEs.supports]).
  */
 private class GlRecordingSink(
   private val out: MutableList<(Int) -> Unit>,
