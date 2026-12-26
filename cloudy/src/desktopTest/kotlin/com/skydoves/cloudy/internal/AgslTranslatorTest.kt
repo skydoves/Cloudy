@@ -202,6 +202,9 @@ private val REJECTED = listOf(
   main("float v = ${"-(".repeat(20_000)}") to "line 1: code nested deeper than 100 levels",
   "struct S { float a; } s;" to "line 1: a variable declared together with its struct",
   "uniform float content;" to "line 1: a uniform called 'content'",
+  "float step(float a, half b) { return 0.25; }\nhalf4 main(float2 xy) {\n" +
+    "  return half4(step(toLinearSrgb(float3(xy.x)).x, half(xy.y)));\n}" to
+    "line 3: a call of 'step', which may mean the built-in function",
   "uniform float mirageResolution;" to "line 1: the type of 'mirageResolution'",
   "float f(float a[2]) { return 0.0; }\nfloat f(float a[3]) { return 1.0; }" to
     "line 2: functions 'f' that differ only in an array size",
@@ -402,6 +405,14 @@ private val SNIPPETS: List<Pair<String, String>> = listOf(
     "half4 main(float2 xy) { highp const float v = 0.25; return half4(f(h, v, 0.25)); }",
   "parameter named like the function saturate needs" to
     "float f(float clamp) { return saturate(clamp); }\n" + main("return half4(f(0.5));"),
+  "constant initialized next to a variable called clamp" to
+    main("float clamp = 0.5; const float k = saturate(2); return half4(k * clamp);"),
+  "precision before uniform" to
+    "highp uniform float2 unused;\nmediump uniform float unusedToo;\n" +
+    main("return half4(0.5);"),
+  "overload chosen by the type of a color conversion" to
+    "float f(float a) { return 0.75; }\nfloat f(half a) { return 0.25; }\n" +
+    main("return half4(f(toLinearSrgb(float3(0.5)).x), f(fromLinearSrgb(float3(0.5)).x), 0, 1);"),
   "field called length" to
     "struct S { float length; };\n" + main("S s; s.length = 0.5; return half4(s.length);"),
   "function called content in another scope" to

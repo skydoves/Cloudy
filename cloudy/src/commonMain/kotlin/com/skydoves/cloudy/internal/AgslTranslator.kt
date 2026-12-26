@@ -110,7 +110,7 @@ private class AgslTranslator(private val source: String) {
 
   /** The translation adds a sampler called `content`, so nothing else may keep that name. */
   private fun glslName(name: String): String =
-    if (name == CONTENT) "_gles_$CONTENT" else MirageGlslEs.glslName(name)
+    if (name in CALLED_BY_OUTPUT) "_gles_$name" else MirageGlslEs.glslName(name)
 
   /** GLSL ES reads `.length` as the call that returns the size of an array. */
   private fun fieldName(name: String): String =
@@ -145,6 +145,10 @@ private class AgslTranslator(private val source: String) {
         next++
       }
       edits.remove(start until next)
+    }
+    if (token.text in PRECISIONS && at("uniform", offset = 1)) {
+      edits.remove(next..next)
+      next++
     }
     if (skip("uniform")) return uniformDeclaration(start)
     qualifiers()
@@ -182,7 +186,8 @@ private class AgslTranslator(private val source: String) {
     when {
       type == AgslType.Shader && name != CONTENT -> unsupported("the texture '$name'")
 
-      type != AgslType.Shader && name == CONTENT -> unsupported("a uniform called '$name'")
+      type != AgslType.Shader && name in CALLED_BY_OUTPUT ->
+        unsupported("a uniform called '$name'")
 
       type != AgslType.Float2 && name == STD_RESOLUTION -> unsupported("the type of '$name'")
 
@@ -583,8 +588,8 @@ private class AgslTranslator(private val source: String) {
     }
     // No built-in function of AGSL takes an integer.
     for (argument in arguments) convert(argument, AgslType.Float)
-    if (name == "saturate" && find("clamp") == null) {
-      // The built-in function, unlike a helper, may initialize a constant.
+    if (name == "saturate") {
+      // Not a helper function, because the call may initialize a constant.
       edits.replace(nameToken, "clamp")
       edits.insertAfter(arguments.last().tokens.last, ", 0.0, 1.0")
     } else {
@@ -593,7 +598,8 @@ private class AgslTranslator(private val source: String) {
         edits.replace(nameToken, "_gles_$name")
       }
     }
-    val base = AgslType.commonBase(types).takeIf { it == AgslType.Base.Half } ?: AgslType.Base.Float
+    val isHalf = name in HALF_RESULTS || AgslType.commonBase(types) == AgslType.Base.Half
+    val base = if (isHalf) AgslType.Base.Half else AgslType.Base.Float
     val shape = when (name) {
       in SCALAR_RESULTS -> AgslType.Float
       else -> widest
@@ -676,12 +682,16 @@ private class AgslTranslator(private val source: String) {
   private companion object {
     const val MAX_DEPTH = 100
     const val CONTENT = "content"
+
+    /** Names the translation reads or calls anywhere, so that no variable may hide them. */
+    val CALLED_BY_OUTPUT = setOf(CONTENT, "clamp")
     const val XYZW = "xyzw"
     val ALL = listOf(0, 1, 2, 3)
     val SWIZZLE_SETS = listOf(XYZW, "rgba", "stpq", "LTRB")
 
     /** In the order that GLSL ES wants. */
     val QUALIFIERS = listOf("const", "in", "out", "inout", "highp", "mediump", "lowp")
+    val PRECISIONS = setOf("highp", "mediump", "lowp")
     val SKIA_QUALIFIERS = setOf("inline", "noinline")
     val UNSUPPORTED_STATEMENTS = setOf("while", "do", "discard")
 
@@ -711,11 +721,11 @@ private class AgslTranslator(private val source: String) {
     )
     val SCALAR_RESULTS = setOf("length", "distance", "dot")
 
+    /** The functions of AGSL that return a half whatever they are given. */
+    val HALF_RESULTS = setOf("toLinearSrgb", "fromLinearSrgb")
+
     /** AGSL functions that GLSL ES lacks. The content is sRGB on this path, so the conversions are too. */
     val HELPERS = mapOf(
-      "saturate" to listOf("float", "vec2", "vec3", "vec4").joinToString("") {
-        "$it _gles_saturate($it v) { return clamp(v, 0.0, 1.0); }\n"
-      },
       "unpremul" to
         "vec4 _gles_unpremul(vec4 c) { return vec4(c.rgb / max(c.a, 0.0001), c.a); }\n",
       "toLinearSrgb" to

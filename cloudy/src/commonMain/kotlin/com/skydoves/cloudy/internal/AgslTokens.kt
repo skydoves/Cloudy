@@ -60,17 +60,10 @@ private class AgslScanner(private val source: String) {
       when {
         source[at].isWhitespace() -> advance(at + 1)
 
-        source.startsWith("//", at) -> advance(
-          source.indexOf('\n', at).let {
-            if (it <
-              0
-            ) {
-              source.length
-            } else {
-              it
-            }
-          },
-        )
+        source.startsWith("//", at) -> {
+          val end = source.indexOf('\n', at)
+          advance(if (end < 0) source.length else end)
+        }
 
         source.startsWith("/*", at) -> {
           val end = source.indexOf("*/", at + 2)
