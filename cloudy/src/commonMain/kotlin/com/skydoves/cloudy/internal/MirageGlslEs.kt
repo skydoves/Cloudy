@@ -191,8 +191,9 @@ internal object MirageGlslEs {
     val body = src.substring(bodyStart)
 
     val newEntry = buildString {
-      // On one line, so that the lines of the body keep their numbers.
+      // As many line breaks as the source has, so that the lines of the body keep their numbers.
       append("void main() {")
+      repeat(match.value.count { it == '\n' }) { append('\n') }
       // Y-flip: gl_FragCoord is bottom-left; kernels assume top-left.
       append(" vec2 $argName = vec2(gl_FragCoord.x, _glesResolution.y - gl_FragCoord.y);")
       append(rewriteReturns(body))
@@ -234,8 +235,8 @@ internal object MirageGlslEs {
         append(body.substring(idx))
         break
       }
-      val expr = body.substring(afterIdx, semi).trim()
-      append("{ _glesFragColor = $expr; return; }")
+      val expr = body.substring(afterIdx, semi)
+      append("{ _glesFragColor =$expr; return; }")
       i = semi + 1
     }
   }
