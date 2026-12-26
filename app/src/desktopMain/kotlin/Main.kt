@@ -17,23 +17,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
-import coil3.ImageLoader
-import coil3.PlatformContext
-import coil3.SingletonImageLoader
-import coil3.network.ktor3.KtorNetworkFetcherFactory
 import demo.CloudyDemoApp
+import demo.installImageLoader
 
 /**
  * Desktop application entry point for the Cloudy Demo.
  */
 fun main() {
-  SingletonImageLoader.setSafe {
-    ImageLoader.Builder(PlatformContext.INSTANCE)
-      .components {
-        add(KtorNetworkFetcherFactory())
-      }
-      .build()
-  }
+  installImageLoader()
 
   application {
     Window(

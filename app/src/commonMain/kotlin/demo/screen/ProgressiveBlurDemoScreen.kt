@@ -30,7 +30,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -49,7 +48,6 @@ import com.skydoves.cloudy.cloudy
 import com.skydoves.cloudy.rememberSky
 import com.skydoves.cloudy.sky
 import demo.component.CollapsingAppBarScaffold
-import demo.component.MaxWidthContainer
 import demo.model.MockUtil
 import demo.theme.Dimens
 
@@ -59,7 +57,6 @@ import demo.theme.Dimens
  *
  * @param onBackClick Callback when the back button is pressed.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ProgressiveBlurDemoScreen(onBackClick: () -> Unit) {
   val posters = remember { MockUtil.getMockPosters() }
@@ -67,54 +64,52 @@ fun ProgressiveBlurDemoScreen(onBackClick: () -> Unit) {
   CollapsingAppBarScaffold(
     title = "Progressive Blur",
     onBackClick = onBackClick,
-  ) { paddingValues, _ ->
-    MaxWidthContainer(modifier = Modifier.padding(paddingValues)) {
-      LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.spacedBy(Dimens.contentPadding),
-        contentPadding = PaddingValues(Dimens.contentPadding),
-      ) {
-        item {
-          ProgressiveBlurCard(
-            title = "Top to Bottom",
-            description = "Blur fades from top to bottom",
-            imageUrl = posters[0].image,
-            progressive = CloudyProgressive.TopToBottom(),
-          )
-        }
-        item {
-          ProgressiveBlurCard(
-            title = "Bottom to Top",
-            description = "Blur fades from bottom to top",
-            imageUrl = posters[1].image,
-            progressive = CloudyProgressive.BottomToTop(),
-          )
-        }
-        item {
-          ProgressiveBlurCard(
-            title = "Edges",
-            description = "Blur fades from edges toward center",
-            imageUrl = posters[2].image,
-            progressive = CloudyProgressive.Edges(),
-          )
-        }
-        item {
-          ProgressiveBlurCard(
-            title = "Custom Top to Bottom",
-            description = "start=0.2, end=0.8",
-            imageUrl = posters[3].image,
-            progressive = CloudyProgressive.TopToBottom(start = 0.2f, end = 0.8f),
-          )
-        }
-        item {
-          ProgressiveBlurCard(
-            title = "With Tint Color",
-            description = "Progressive blur with blue tint overlay",
-            imageUrl = posters[4].image,
-            progressive = CloudyProgressive.TopToBottom(),
-            tintColor = Color.Blue.copy(alpha = 0.2f),
-          )
-        }
+  ) {
+    LazyColumn(
+      modifier = Modifier.fillMaxSize(),
+      verticalArrangement = Arrangement.spacedBy(Dimens.contentPadding),
+      contentPadding = PaddingValues(Dimens.contentPadding),
+    ) {
+      item {
+        ProgressiveBlurCard(
+          title = "Top to Bottom",
+          description = "Blur fades from top to bottom",
+          imageUrl = posters[0].image,
+          progressive = CloudyProgressive.TopToBottom(),
+        )
+      }
+      item {
+        ProgressiveBlurCard(
+          title = "Bottom to Top",
+          description = "Blur fades from bottom to top",
+          imageUrl = posters[1].image,
+          progressive = CloudyProgressive.BottomToTop(),
+        )
+      }
+      item {
+        ProgressiveBlurCard(
+          title = "Edges",
+          description = "Blur fades from edges toward center",
+          imageUrl = posters[2].image,
+          progressive = CloudyProgressive.Edges(),
+        )
+      }
+      item {
+        ProgressiveBlurCard(
+          title = "Custom Top to Bottom",
+          description = "start=0.2, end=0.8",
+          imageUrl = posters[3].image,
+          progressive = CloudyProgressive.TopToBottom(start = 0.2f, end = 0.8f),
+        )
+      }
+      item {
+        ProgressiveBlurCard(
+          title = "With Tint Color",
+          description = "Progressive blur with blue tint overlay",
+          imageUrl = posters[4].image,
+          progressive = CloudyProgressive.TopToBottom(),
+          tintColor = Color.Blue.copy(alpha = 0.2f),
+        )
       }
     }
   }

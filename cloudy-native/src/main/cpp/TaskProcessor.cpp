@@ -19,82 +19,42 @@
 #include <cassert>
 #include <sys/prctl.h>
 
-#include "RenderScriptToolkit.h"
 #include "Utils.h"
-
-#define LOG_TAG "renderscript.toolkit.TaskProcessor"
 
 namespace renderscript {
 
 int Task::setTiling(unsigned int targetTileSizeInBytes) {
     // Empirically, values smaller than 1000 are unlikely to give good performance.
     targetTileSizeInBytes = std::max(1000u, targetTileSizeInBytes);
-    const size_t cellSizeInBytes =
-            mVectorSize;  // If we add float support, vectorSize * 4 for that.
-    const size_t targetCellsPerTile = targetTileSizeInBytes / cellSizeInBytes;
-    assert(targetCellsPerTile > 0);
-
-    size_t cellsToProcessY;
-    size_t cellsToProcessX;
-    if (mRestriction == nullptr) {
-        cellsToProcessX = mSizeX;
-        cellsToProcessY = mSizeY;
-    } else {
-        assert(mRestriction->endX > mRestriction->startX);
-        assert(mRestriction->endY > mRestriction->startY);
-        cellsToProcessX = mRestriction->endX - mRestriction->startX;
-        cellsToProcessY = mRestriction->endY - mRestriction->startY;
-    }
+    const size_t targetCellsPerTile = targetTileSizeInBytes / kBytesPerCell;
 
     // We want rows as large as possible, as the SIMD code we have is more efficient with
     // large rows.
-    mTilesPerRow = divideRoundingUp(cellsToProcessX, targetCellsPerTile);
+    mTilesPerRow = divideRoundingUp(mSizeX, targetCellsPerTile);
     // Once we know the number of tiles per row, we divide that row evenly. We round up to make
     // sure all cells are included in the last tile of the row.
-    mCellsPerTileX = divideRoundingUp(cellsToProcessX, mTilesPerRow);
+    mCellsPerTileX = divideRoundingUp(mSizeX, mTilesPerRow);
 
     // We do the same thing for the Y direction.
     size_t targetRowsPerTile = divideRoundingUp(targetCellsPerTile, mCellsPerTileX);
-    mTilesPerColumn = divideRoundingUp(cellsToProcessY, targetRowsPerTile);
-    mCellsPerTileY = divideRoundingUp(cellsToProcessY, mTilesPerColumn);
+    mTilesPerColumn = divideRoundingUp(mSizeY, targetRowsPerTile);
+    mCellsPerTileY = divideRoundingUp(mSizeY, mTilesPerColumn);
 
     return mTilesPerRow * mTilesPerColumn;
 }
 
 void Task::processTile(unsigned int threadIndex, size_t tileIndex) {
-    // Figure out the overall boundaries.
-    size_t startWorkX;
-    size_t startWorkY;
-    size_t endWorkX;
-    size_t endWorkY;
-    if (mRestriction == nullptr) {
-        startWorkX = 0;
-        startWorkY = 0;
-        endWorkX = mSizeX;
-        endWorkY = mSizeY;
-    } else {
-        startWorkX = mRestriction->startX;
-        startWorkY = mRestriction->startY;
-        endWorkX = mRestriction->endX;
-        endWorkY = mRestriction->endY;
-    }
     // Figure out the rectangle for this tileIndex. All our tiles form a 2D grid. Identify
     // first the X, Y coordinate of our tile in that grid.
     size_t tileIndexY = tileIndex / mTilesPerRow;
     size_t tileIndexX = tileIndex % mTilesPerRow;
     // Calculate the starting and ending point of that tile.
-    size_t startCellX = startWorkX + tileIndexX * mCellsPerTileX;
-    size_t startCellY = startWorkY + tileIndexY * mCellsPerTileY;
-    size_t endCellX = std::min(startCellX + mCellsPerTileX, endWorkX);
-    size_t endCellY = std::min(startCellY + mCellsPerTileY, endWorkY);
+    size_t startCellX = tileIndexX * mCellsPerTileX;
+    size_t startCellY = tileIndexY * mCellsPerTileY;
+    size_t endCellX = std::min(startCellX + mCellsPerTileX, mSizeX);
+    size_t endCellY = std::min(startCellY + mCellsPerTileY, mSizeY);
 
-    // Call the derived class to do the specific work.
-    if (mPrefersDataAsOneRow && startCellX == 0 && endCellX == mSizeX) {
-        // When the tile covers entire rows, we can take advantage that some ops are not 2D.
-        processData(threadIndex, 0, startCellY, mSizeX * (endCellY - startCellY), startCellY + 1);
-    } else {
-        processData(threadIndex, startCellX, startCellY, endCellX, endCellY);
-    }
+    processData(threadIndex, startCellX, startCellY, endCellX, endCellY);
 }
 
 TaskProcessor::TaskProcessor(unsigned int numThreads)

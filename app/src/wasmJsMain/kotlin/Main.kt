@@ -13,13 +13,14 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.window.ComposeViewport
-import coil3.ImageLoader
-import coil3.PlatformContext
-import coil3.SingletonImageLoader
-import coil3.network.ktor3.KtorNetworkFetcherFactory
+import demo.BrowserHistoryEffect
 import demo.CloudyDemoApp
+import demo.Route
+import demo.installImageLoader
 import kotlinx.browser.document
 
 /**
@@ -27,16 +28,12 @@ import kotlinx.browser.document
  */
 @OptIn(ExperimentalComposeUiApi::class)
 fun main() {
-  SingletonImageLoader.setSafe {
-    ImageLoader.Builder(PlatformContext.INSTANCE)
-      .components {
-        add(KtorNetworkFetcherFactory())
-      }
-      .build()
-  }
+  installImageLoader()
 
   val body = document.body ?: return
   ComposeViewport(body) {
-    CloudyDemoApp()
+    val backStack = remember { mutableStateListOf<Route>(Route.MenuHome) }
+    BrowserHistoryEffect(backStack)
+    CloudyDemoApp(backStack)
   }
 }

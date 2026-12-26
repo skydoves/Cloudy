@@ -452,6 +452,8 @@ You can customize the liquid glass effect with various parameters:
 
 `zoom` scales the content seen inside the lens around `lensCenter`; it does not scale the lens outline or lighting. Values below 1 zoom out and may expose transparent pixels outside the content bounds. Like the other lens effects, it transforms the modifier's own content, so keep foreground labels and controls in a separate layer if they should stay unscaled.
 
+> **Performance on Android 31–32:** if a `liquidGlass` inside a `Modifier.sky` container has a `Modifier.cloudy(sky = …)` in its own content, any zoom other than 1 (including the default) moves every overlay of that `sky` from the live GPU blur to a bitmap capture. Pass `zoom = 1f` to avoid this. Another overlay of that `sky` inside a clip or `graphicsLayer` has the same effect.
+
 ### Platform Support (Liquid Glass)
 
 | Platform | Implementation | Features |

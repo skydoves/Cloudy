@@ -27,8 +27,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
@@ -42,17 +40,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.skydoves.cloudy.cloudy
 import com.skydoves.landscapist.coil3.CoilImage
 import demo.component.CollapsingAppBarScaffold
-import demo.component.MaxWidthContainer
+import demo.component.DemoCard
+import demo.component.DemoDescription
 import demo.model.MockUtil
-import demo.model.Poster
+import demo.model.blurSigmaLabel
 import demo.theme.Dimens
-import kotlin.math.roundToInt
 
 /**
  * Interactive slider screen that allows users to adjust blur radius in real-time.
@@ -61,7 +58,6 @@ import kotlin.math.roundToInt
  *
  * @param onBackClick Callback when the back button is pressed.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun InteractiveSliderScreen(onBackClick: () -> Unit) {
   val poster = remember { MockUtil.getMockPoster() }
@@ -71,18 +67,16 @@ fun InteractiveSliderScreen(onBackClick: () -> Unit) {
   CollapsingAppBarScaffold(
     title = "Interactive Slider",
     onBackClick = onBackClick,
-  ) { paddingValues, _ ->
-    MaxWidthContainer(modifier = Modifier.padding(paddingValues)) {
-      InteractiveSliderContent(
-        radius = radius,
-        sliderValue = sliderValue,
-        onSliderValueChange = { sliderValue = it },
-      ) { modifier ->
-        CoilImage(
-          modifier = modifier,
-          imageModel = { poster.image },
-        )
-      }
+  ) {
+    InteractiveSliderContent(
+      radius = radius,
+      sliderValue = sliderValue,
+      onSliderValueChange = { sliderValue = it },
+    ) { modifier ->
+      CoilImage(
+        modifier = modifier,
+        imageModel = { poster.image },
+      )
     }
   }
 }
@@ -120,12 +114,9 @@ internal fun InteractiveSliderContent(
 
     Spacer(modifier = Modifier.height(24.dp))
 
-    Text(
+    DemoDescription(
       text = "Drag the slider to adjust the blur radius in real-time. " +
         "This demonstrates Cloudy's ability to dynamically change blur intensity.",
-      fontSize = 14.sp,
-      color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
-      textAlign = TextAlign.Center,
     )
   }
 }
@@ -138,62 +129,47 @@ internal fun InteractiveSliderContent(
  */
 @Composable
 internal fun BlurPreviewCard(radius: Int, imageContent: @Composable (Modifier) -> Unit) {
-  Card(
-    modifier = Modifier.fillMaxWidth(),
-    elevation = CardDefaults.cardElevation(defaultElevation = Dimens.cardElevation),
-    shape = RoundedCornerShape(Dimens.cardCornerRadius),
-    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-  ) {
-    Column(
-      modifier = Modifier
-        .fillMaxWidth()
-        .padding(Dimens.contentPadding),
-      horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-      Text(
-        text = "Live Blur Preview",
-        fontSize = 18.sp,
-        fontWeight = FontWeight.Bold,
-        color = MaterialTheme.colorScheme.onSurface,
-      )
+  DemoCard(horizontalAlignment = Alignment.CenterHorizontally) {
+    Text(
+      text = "Live Blur Preview",
+      fontSize = 18.sp,
+      fontWeight = FontWeight.Bold,
+      color = MaterialTheme.colorScheme.onSurface,
+    )
 
-      Spacer(modifier = Modifier.height(Dimens.contentPadding))
+    Spacer(modifier = Modifier.height(Dimens.contentPadding))
 
-      imageContent(
-        Modifier
-          .size(280.dp)
-          .clip(RoundedCornerShape(Dimens.itemSpacing))
-          .background(
-            MaterialTheme.colorScheme.surface,
-            RoundedCornerShape(Dimens.itemSpacing),
-          )
-          .cloudy(radius = radius),
-      )
+    imageContent(
+      Modifier
+        .size(280.dp)
+        .clip(RoundedCornerShape(Dimens.itemSpacing))
+        .background(
+          MaterialTheme.colorScheme.surface,
+          RoundedCornerShape(Dimens.itemSpacing),
+        )
+        .cloudy(radius = radius),
+    )
 
-      Spacer(modifier = Modifier.height(Dimens.contentPadding))
+    Spacer(modifier = Modifier.height(Dimens.contentPadding))
 
-      Text(
-        text = "Radius: $radius",
-        fontSize = 32.sp,
-        fontWeight = FontWeight.Bold,
-        color = MaterialTheme.colorScheme.secondary,
-      )
+    Text(
+      text = "Radius: $radius",
+      fontSize = 32.sp,
+      fontWeight = FontWeight.Bold,
+      color = MaterialTheme.colorScheme.secondary,
+    )
 
-      Spacer(modifier = Modifier.height(8.dp))
+    Spacer(modifier = Modifier.height(8.dp))
 
-      Text(
-        text = if (radius == 0) {
-          "No blur effect"
-        } else {
-          // The platform converts the blur radius to a Gaussian sigma internally
-          // (HWUI: sigma = 0.57735 * radius + 0.5).
-          val sigma = 0.57735f * radius + 0.5f
-          "Sigma: ${(sigma * 10).roundToInt() / 10f}"
-        },
-        fontSize = 14.sp,
-        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
-      )
-    }
+    Text(
+      text = if (radius == 0) {
+        "No blur effect"
+      } else {
+        blurSigmaLabel(radius)
+      },
+      fontSize = 14.sp,
+      color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
+    )
   }
 }
 
@@ -205,47 +181,35 @@ internal fun BlurPreviewCard(radius: Int, imageContent: @Composable (Modifier) -
  */
 @Composable
 internal fun BlurSliderCard(sliderValue: Float, onSliderValueChange: (Float) -> Unit) {
-  Card(
-    modifier = Modifier.fillMaxWidth(),
-    elevation = CardDefaults.cardElevation(defaultElevation = Dimens.cardElevation),
-    shape = RoundedCornerShape(Dimens.cardCornerRadius),
-    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-  ) {
-    Column(
-      modifier = Modifier
-        .fillMaxWidth()
-        .padding(Dimens.contentPadding),
-      horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-      Text(
-        text = "Adjust Blur Radius",
-        fontSize = 16.sp,
-        fontWeight = FontWeight.SemiBold,
-        color = MaterialTheme.colorScheme.onSurface,
-      )
+  DemoCard(horizontalAlignment = Alignment.CenterHorizontally) {
+    Text(
+      text = "Adjust Blur Radius",
+      fontSize = 16.sp,
+      fontWeight = FontWeight.SemiBold,
+      color = MaterialTheme.colorScheme.onSurface,
+    )
 
-      Spacer(modifier = Modifier.height(Dimens.itemSpacing))
+    Spacer(modifier = Modifier.height(Dimens.itemSpacing))
 
-      Slider(
-        value = sliderValue,
-        onValueChange = onSliderValueChange,
-        valueRange = 0f..100f,
-        steps = 19,
-        modifier = Modifier.fillMaxWidth(),
-        colors = SliderDefaults.colors(
-          thumbColor = MaterialTheme.colorScheme.secondary,
-          activeTrackColor = MaterialTheme.colorScheme.secondary,
-          inactiveTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.2f),
-        ),
-      )
+    Slider(
+      value = sliderValue,
+      onValueChange = onSliderValueChange,
+      valueRange = 0f..100f,
+      steps = 19,
+      modifier = Modifier.fillMaxWidth(),
+      colors = SliderDefaults.colors(
+        thumbColor = MaterialTheme.colorScheme.secondary,
+        activeTrackColor = MaterialTheme.colorScheme.secondary,
+        inactiveTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.2f),
+      ),
+    )
 
-      Spacer(modifier = Modifier.height(8.dp))
+    Spacer(modifier = Modifier.height(8.dp))
 
-      Text(
-        text = "0 - 100",
-        fontSize = 12.sp,
-        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
-      )
-    }
+    Text(
+      text = "0 - 100",
+      fontSize = 12.sp,
+      color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
+    )
   }
 }

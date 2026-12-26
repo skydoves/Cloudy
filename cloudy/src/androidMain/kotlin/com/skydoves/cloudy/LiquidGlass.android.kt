@@ -64,21 +64,22 @@ public actual fun Modifier.liquidGlass(
   enabled: Boolean,
   zoom: Float,
 ): Modifier = liquidGlassImpl(
-  lensCenter = lensCenter,
-  lensSize = lensSize,
-  cornerRadius = cornerRadius,
-  refraction = refraction,
-  curve = curve,
-  dispersion = dispersion,
-  saturation = saturation,
-  contrast = contrast,
-  tint = tint,
-  edge = edge,
-  light = light,
-  // Widen the two public knobs to the full tuning (extras at defaults) for the single uniform path.
-  tuning = glow.toTuning(),
+  LiquidGlassParams(
+    lensCenter = lensCenter,
+    lensSize = lensSize,
+    cornerRadius = cornerRadius,
+    refraction = refraction,
+    curve = curve,
+    dispersion = dispersion,
+    saturation = saturation,
+    contrast = contrast,
+    tint = tint,
+    edge = edge,
+    light = light,
+    tuning = glow.toTuning(),
+    zoom = resolvePlatformZoom(zoom),
+  ),
   enabled = enabled,
-  zoom = zoom,
 )
 
 /** Keeps the pre-zoom entry point available to already compiled callers. */
@@ -136,25 +137,27 @@ public actual fun Modifier.liquidGlassTuned(
   enabled: Boolean,
   zoom: Float,
 ): Modifier = liquidGlassImpl(
-  lensCenter = lensCenter,
-  lensSize = lensSize,
-  cornerRadius = cornerRadius,
-  refraction = refraction,
-  curve = curve,
-  dispersion = dispersion,
-  saturation = saturation,
-  contrast = contrast,
-  tint = tint,
-  edge = edge,
-  light = light,
-  tuning = GlowTuning(
-    intensity = glowIntensity,
-    sharpness = glowSharpness,
-    rimMix = glowRimMix,
-    widthPx = glowWidthPx,
+  LiquidGlassParams(
+    lensCenter = lensCenter,
+    lensSize = lensSize,
+    cornerRadius = cornerRadius,
+    refraction = refraction,
+    curve = curve,
+    dispersion = dispersion,
+    saturation = saturation,
+    contrast = contrast,
+    tint = tint,
+    edge = edge,
+    light = light,
+    tuning = GlowTuning(
+      intensity = glowIntensity,
+      sharpness = glowSharpness,
+      rimMix = glowRimMix,
+      widthPx = glowWidthPx,
+    ),
+    zoom = resolvePlatformZoom(zoom),
   ),
   enabled = enabled,
-  zoom = zoom,
 )
 
 /** Preserves the entry point used by previously compiled callers. */
@@ -198,99 +201,37 @@ public actual fun Modifier.liquidGlassTuned(
   zoom = LiquidGlassDefaults.ZOOM,
 )
 
-/**
- * Single entry point shared by [liquidGlass] and [liquidGlassTuned]. Takes the full internal
- * [GlowTuning] so there is exactly one uniform-writing code path (in [liquidGlassApi33]).
- */
+/** The automatic zoom differs between the shader and the fallback, so resolve it per API level. */
+private fun resolvePlatformZoom(zoom: Float): Float =
+  resolveLiquidGlassZoom(zoom, fallback = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU)
+
 @Composable
-private fun Modifier.liquidGlassImpl(
-  lensCenter: Offset,
-  lensSize: Size,
-  cornerRadius: Float,
-  refraction: Float,
-  curve: Float,
-  dispersion: Float,
-  saturation: Float,
-  contrast: Float,
-  tint: Color,
-  edge: Float,
-  light: LiquidGlassLight,
-  tuning: GlowTuning,
-  enabled: Boolean,
-  zoom: Float,
-): Modifier {
-  val resolvedZoom = resolveLiquidGlassZoom(
-    zoom,
-    fallback =
-    Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU,
-  )
-  require(lensSize.width > 0f) { "lensSize.width must be > 0, but was ${lensSize.width}" }
-  require(lensSize.height > 0f) { "lensSize.height must be > 0, but was ${lensSize.height}" }
-  require(cornerRadius >= 0f) { "cornerRadius must be >= 0, but was $cornerRadius" }
-  require(refraction >= 0f) { "refraction must be >= 0, but was $refraction" }
-  require(curve >= 0f) { "curve must be >= 0, but was $curve" }
-  require(dispersion >= 0f) { "dispersion must be >= 0, but was $dispersion" }
-  require(saturation >= 0f) { "saturation must be >= 0, but was $saturation" }
-  require(contrast >= 0f) { "contrast must be >= 0, but was $contrast" }
-  require(edge >= 0f) { "edge must be >= 0, but was $edge" }
-
-  if (!enabled) {
+private fun Modifier.liquidGlassImpl(params: LiquidGlassParams, enabled: Boolean): Modifier {
+  if (!enabled || LocalInspectionMode.current) {
     return this
   }
 
-  if (LocalInspectionMode.current) {
-    return this
-  }
-
-  // RuntimeShader requires API 33+.
   return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-    liquidGlassApi33(
-      zoom = resolvedZoom,
-      lensCenter = lensCenter,
-      lensSize = lensSize,
-      cornerRadius = cornerRadius,
-      refraction = refraction,
-      curve = curve,
-      dispersion = dispersion,
-      saturation = saturation,
-      contrast = contrast,
-      tint = tint,
-      edge = edge,
-      light = light,
-      tuning = tuning,
-    )
+    liquidGlassApi33(params)
   } else {
-    // Fallback (< API 33): no shader, so light/glow tuning is not forwarded (no specular uniforms).
+    // Pass plain values, not params: a new params instance per recomposition would rebuild the
+    // drawWithCache block even when nothing the fallback draws has changed.
     liquidGlassFallback(
-      zoom = resolvedZoom,
-      lensCenter = lensCenter,
-      lensSize = lensSize,
-      cornerRadius = cornerRadius,
-      saturation = saturation,
-      contrast = contrast,
-      tint = tint,
-      edge = edge,
+      zoom = params.zoom,
+      lensCenter = params.lensCenter,
+      lensSize = params.lensSize,
+      cornerRadius = params.cornerRadius,
+      saturation = params.saturation,
+      contrast = params.contrast,
+      tint = params.tint,
+      edge = params.edge,
     )
   }
 }
 
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
 @Composable
-private fun Modifier.liquidGlassApi33(
-  zoom: Float,
-  lensCenter: Offset,
-  lensSize: Size,
-  cornerRadius: Float,
-  refraction: Float,
-  curve: Float,
-  dispersion: Float,
-  saturation: Float,
-  contrast: Float,
-  tint: Color,
-  edge: Float,
-  light: LiquidGlassLight,
-  tuning: GlowTuning,
-): Modifier {
+private fun Modifier.liquidGlassApi33(params: LiquidGlassParams): Modifier {
   // Cache the RuntimeShader across recompositions.
   val shader = remember {
     try {
@@ -306,38 +247,13 @@ private fun Modifier.liquidGlassApi33(
   }
 
   return this.graphicsLayer {
-    val width = size.width
-    val height = size.height
-
-    if (width > 0 && height > 0) {
-      shader.setFloatUniform("resolution", width, height)
-      shader.setFloatUniform("lensCenter", lensCenter.x, lensCenter.y)
-      shader.setFloatUniform("lensSize", lensSize.width, lensSize.height)
-      shader.setFloatUniform("cornerRadius", cornerRadius)
-      shader.setFloatUniform("zoom", zoom)
-      shader.setFloatUniform("refraction", refraction)
-      shader.setFloatUniform("curve", curve)
-      shader.setFloatUniform("dispersion", dispersion)
-      shader.setFloatUniform("saturation", saturation)
-      shader.setFloatUniform("contrast", contrast)
-      shader.setFloatUniform("tint", tint.red, tint.green, tint.blue, tint.alpha)
-      shader.setFloatUniform("edge", edge)
-      // Draw-phase read: only the value changes per tick (holder identity is stable), so a
-      // high-frequency light source invalidates the draw without recomposing.
-      val lightDir = light.direction.value
-      shader.setFloatUniform("lightDir", lightDir.x, lightDir.y)
-      // Every declared uniform must be set on every draw (gate-free), or the shader reads garbage.
-      shader.setFloatUniform("specStrength", tuning.intensity)
-      shader.setFloatUniform("specPower", tuning.sharpness)
-      shader.setFloatUniform("specRimMix", tuning.rimMix)
-      shader.setFloatUniform("specWidthPx", tuning.widthPx)
-      shader.setFloatUniform("specLightZ", tuning.lightZ)
-      shader.setFloatUniform("specDomeFrac", tuning.domeFrac)
-      shader.setFloatUniform("specBodyPower", tuning.bodyPower)
-      shader.setFloatUniform("specBodyGain", tuning.bodyGain)
-      shader.setFloatUniform("specFocalK", tuning.focalK)
-      shader.setFloatUniform("specPoolFrac", tuning.poolFrac)
-      shader.setFloatUniform("specPoolGain", tuning.poolGain)
+    if (size.width > 0 && size.height > 0) {
+      params.writeUniforms(
+        resolution = size,
+        float = { name, value -> shader.setFloatUniform(name, value) },
+        float2 = { name, x, y -> shader.setFloatUniform(name, x, y) },
+        float4 = { name, x, y, z, w -> shader.setFloatUniform(name, x, y, z, w) },
+      )
 
       // "content" binds to the underlying layer.
       renderEffect = RenderEffect

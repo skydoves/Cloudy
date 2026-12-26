@@ -49,19 +49,19 @@ import com.skydoves.cloudy.UniformTexture
  * channel encoding, the smoothstep erosion pulse, and the fog-wipe math below are all original and are
  * deliberately GPU-robust (see the robustness notes and the desktop `RainyWindowRasterTest`).
  */
-public object RainyWindowShader {
+public object DropletRainShader {
 
   /** The rainy-window composite shader. Full-bleed by design — see the demo screen's framing note. */
-  public val RainyWindow: CompositeShader<RainyWindowUniforms> = MirageShader.composite(
-    name = "rainyWindow",
-    uniformsFactory = ::RainyWindowUniforms,
+  public val DropletRain: CompositeShader<DropletRainUniforms> = MirageShader.composite(
+    name = "dropletRain",
+    uniformsFactory = ::DropletRainUniforms,
     agsl = RAINY_WINDOW_KERNEL,
     sksl = RAINY_WINDOW_KERNEL,
   )
 }
 
 /**
- * Uniforms for [RainyWindowShader.RainyWindow]. The property names are the shader uniform identifiers.
+ * Uniforms for [DropletRainShader.DropletRain]. The property names are the shader uniform identifiers.
  *
  * @property dropletMap the baked, tileable droplet texture (REPEAT tile mode). The demo remembers one
  *   [DropletMap.generate] result and binds it every draw. It has no useful default (a null texture is
@@ -74,7 +74,7 @@ public object RainyWindowShader {
  * @property dropScale texture repeats across the screen; larger `dropScale` = smaller drops on screen
  *   (more repeats). Default `1.6` (a comfortable drop size on a phone pane).
  */
-public class RainyWindowUniforms : ShaderUniforms() {
+public class DropletRainUniforms : ShaderUniforms() {
   public val dropletMap: UniformTexture by texture(default = null, tileMode = TileMode.Repeated)
   public val rainAmount: UniformFloat by uniform(0.35f)
   public val blurRadius: UniformFloat by uniform(1.6f)

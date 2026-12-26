@@ -15,9 +15,18 @@
  */
 package com.skydoves.cloudy
 
+import com.skydoves.cloudy.internal.UniformSchema
+import com.skydoves.cloudy.internal.resetToDefaults
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
+
+private class CallerArrayUniforms(three: FloatArray, four: FloatArray, many: FloatArray) :
+  ShaderUniforms() {
+  val three by uniform3(three)
+  val four by uniform4(four)
+  val many by uniform(many)
+}
 
 private class VecUniforms : ShaderUniforms() {
   val three by uniform3(floatArrayOf(1f, 2f, 3f))
@@ -45,5 +54,19 @@ internal class UniformVecValueTest :
       four[0] = 0f
       uniforms.three.value shouldBe floatArrayOf(4f, 5f, 6f)
       uniforms.four.value shouldBe floatArrayOf(4f, 5f, 6f, 7f)
+    }
+
+    test("a default keeps its declared value when the caller reuses the array") {
+      val three = floatArrayOf(1f, 2f, 3f)
+      val four = floatArrayOf(1f, 2f, 3f, 4f)
+      val many = floatArrayOf(1f, 2f)
+      val uniforms = CallerArrayUniforms(three, four, many)
+      listOf(three, four, many).forEach { it.fill(9f) }
+
+      resetToDefaults(uniforms, UniformSchema(uniforms.schemaEntries))
+
+      uniforms.three.value shouldBe floatArrayOf(1f, 2f, 3f)
+      uniforms.four.value shouldBe floatArrayOf(1f, 2f, 3f, 4f)
+      uniforms.many.value shouldBe floatArrayOf(1f, 2f)
     }
   })

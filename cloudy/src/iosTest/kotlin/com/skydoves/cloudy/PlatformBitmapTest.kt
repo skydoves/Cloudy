@@ -17,6 +17,7 @@ package com.skydoves.cloudy
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
 internal class PlatformBitmapTest {
@@ -56,5 +57,15 @@ internal class PlatformBitmapTest {
     val uiImage = createTestUIImage(100, 100)
     val platformBitmap = PlatformBitmap(uiImage)
     assertEquals(uiImage, platformBitmap.toUIImage())
+  }
+
+  @Test
+  fun capturedStatesShouldCompareByTheirBitmap() {
+    val bitmap = createTestPlatformBitmap(100, 100)
+    assertEquals(CloudyState.Success.Captured(bitmap), CloudyState.Success.Captured(bitmap))
+    assertNotEquals(
+      CloudyState.Success.Captured(bitmap),
+      CloudyState.Success.Captured(createTestPlatformBitmap(100, 100)),
+    )
   }
 }
