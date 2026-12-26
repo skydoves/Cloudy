@@ -26,5 +26,5 @@ class Check {
   }
 
   @Test
-  fun blursOnOldAndroid() = assertTrue(Regex("cpuBlurEnabled\\s*=\\s*true") in source, "cpuBlurEnabled is not set")
+  fun blursOnOldAndroid() = assertTrue("BlurFallback.CpuBlur" in source, "the CPU blur is not chosen")
 }

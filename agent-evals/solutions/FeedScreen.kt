@@ -13,6 +13,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import com.skydoves.cloudy.BlurFallback
 import com.skydoves.cloudy.cloudy
 import com.skydoves.cloudy.rememberSky
 import com.skydoves.cloudy.sky
@@ -34,7 +35,7 @@ fun FeedScreen(rows: List<Color>, modifier: Modifier = Modifier) {
           sky = sky,
           radius = 10.dp,
           tint = Color.White.copy(alpha = 0.2f),
-          cpuBlurEnabled = true,
+          fallback = BlurFallback.CpuBlur,
           shape = RoundedCornerShape(28.dp),
         ),
     )

@@ -29,7 +29,7 @@ What each Android version draws. iOS, macOS, desktop and web draw everything.
 | API | Android 6-9 (23-28) | Android 10-11 (29-30) | Android 12-12L (31-32) | Android 13+ (33+) |
 |---|---|---|---|---|
 | `cloudy(radius)` | CPU blur | CPU blur | blur | blur |
-| `cloudy(sky)` | **no blur**, a color over the sharp background, unless `cpuBlurEnabled = true` | same as 6-9 | blur | blur |
+| `cloudy(sky)` | **no blur**, a color over the sharp background, unless `fallback = BlurFallback.CpuBlur` | same as 6-9 | blur | blur |
 | `liquidGlass` | zoom, tint and rim, **no refraction** | same | same | everything |
 | `mirage { }` | `MirageShaders.Duotone` only | **nothing** | **nothing** | everything |
 | `mirage(sky)` | `MirageShaders.Duotone` only | the first filter only | the first filter only | everything |
@@ -61,6 +61,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import com.skydoves.cloudy.BlurFallback
 import com.skydoves.cloudy.cloudy
 import com.skydoves.cloudy.rememberSky
 import com.skydoves.cloudy.sky
@@ -79,7 +80,7 @@ fun FrostedNavigation(background: @Composable () -> Unit, tabs: @Composable () -
           sky = sky,
           radius = 10.dp,
           tint = Color.Black.copy(alpha = 0.25f),
-          cpuBlurEnabled = true, // without it, Android 11 and earlier show only a color
+          fallback = BlurFallback.CpuBlur, // without it, Android 11 and earlier show only a color
           shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
         ),
     ) { tabs() }

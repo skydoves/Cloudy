@@ -9,8 +9,10 @@ that stays on an older version, use that version's column.
 |---|---|
 | `cloudy(radius = 24)` and `cloudy(sky, radius = 24)`, an `Int` in pixels | a `Dp`: `radius = 10.dp` |
 | `CloudyDefaults.BACKGROUND_RADIUS` | `CloudyDefaults.BackgroundBlurRadius` |
+| `cpuBlurEnabled = true` | `fallback = BlurFallback.CpuBlur` |
+| `cpuBlurEnabled = false`, the default | leave it out, or choose the color: `fallback = BlurFallback.ColorOverlay(color)` |
 
-- The `Int` overloads are deprecated. To keep the exact old look, pass `with(LocalDensity.current) { 24.toDp() }`. A
+- The `Int` overloads are deprecated, and only they take `cpuBlurEnabled`: change it together with the radius. To keep the exact old look, pass `with(LocalDensity.current) { 24.toDp() }`. A
   plain `Dp` value is better for new code, because it looks the same on every screen: divide the old number by the density
   it was chosen on, which is 2.5 to 3 on most phones.
 

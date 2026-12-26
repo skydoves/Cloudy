@@ -98,6 +98,14 @@ sourceSets {
 
 Kotlin 2.4.0+ and Compose Multiplatform 1.11.1+. Android apps also need `minSdk` 23, `compileSdk` 35+, and Android Gradle Plugin 8.6.0+.
 
+### AI coding agents
+
+An [agent skill](skills/cloudy) teaches Claude Code, Codex, Cursor and other agents the current API, the limits of each Android version, and the migration from older versions. Add it to your project:
+
+```bash
+npx skills add skydoves/cloudy
+```
+
 # Part I — Effects
 
 ## Self blur
