@@ -54,6 +54,9 @@ internal expect fun createBackendProgram(compiled: CompiledProgram): MirageBacke
  * length-3 array.
  */
 internal interface UniformSink {
+  /** The size of the content, for a backend that needs it even when the shader does not. */
+  fun contentSize(width: Float, height: Float) = Unit
+
   fun float(name: String, v: Float)
 
   fun float2(name: String, x: Float, y: Float)

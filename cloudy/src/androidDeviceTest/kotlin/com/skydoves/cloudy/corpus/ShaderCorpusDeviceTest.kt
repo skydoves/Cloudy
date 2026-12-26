@@ -28,7 +28,6 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.test.filters.SdkSuppress
 import com.skydoves.cloudy.corpus.KnownDefect.DrawsWrong
-import com.skydoves.cloudy.corpus.KnownDefect.RepeatsTheEdge
 import com.skydoves.cloudy.internal.CachedProgram
 import com.skydoves.cloudy.internal.Dialect
 import com.skydoves.cloudy.internal.MirageCompiler
@@ -46,11 +45,6 @@ internal class ShaderCorpusDeviceTest {
 
   private val usesGles = Build.VERSION.SDK_INT < 33
 
-  private val defects = buildSet {
-    add(DrawsWrong)
-    if (Build.VERSION.SDK_INT < 35) add(RepeatsTheEdge)
-  }
-
   @Test
   fun drawsTheHandWrittenCases() = assertDrawn(agslCases)
 
@@ -61,7 +55,7 @@ internal class ShaderCorpusDeviceTest {
   fun drawsTheTracedCases() = assertDrawn(tracedCases)
 
   private fun assertDrawn(cases: List<ShaderCase>) {
-    val surprises = checkCorpus(cases, defects) { case ->
+    val surprises = checkCorpus(cases, setOf(DrawsWrong)) { case ->
       val drawn = if (usesGles) renderWithGles(case) else renderWithAgsl(case)
       drawn?.let { it::getPixel }
     }

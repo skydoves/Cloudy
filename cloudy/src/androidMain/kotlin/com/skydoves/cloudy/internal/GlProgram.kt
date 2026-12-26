@@ -170,8 +170,8 @@ internal class GlProgram(private val name: String, private val fragmentSource: S
     val ids = IntArray(1)
     GLES30.glGenTextures(1, ids, 0)
     GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, ids[0])
-    // CLAMP + LINEAR: content.eval outside [0,1] clamps (matches AGSL child-shader default clamp), and
-    // the effects sample sub-pixel offsets, so bilinear.
+    // The effects sample sub-pixel offsets, so bilinear. MirageGlslEs.CONTENT_HELPER makes the outside
+    // transparent, which GLSL ES has no wrap mode for. It needs the edge color up to half a pixel out.
     GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_S, GLES30.GL_CLAMP_TO_EDGE)
     GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_T, GLES30.GL_CLAMP_TO_EDGE)
     GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_LINEAR)

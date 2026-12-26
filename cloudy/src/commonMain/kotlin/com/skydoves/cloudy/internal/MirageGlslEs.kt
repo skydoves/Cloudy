@@ -54,9 +54,11 @@ internal object MirageGlslEs {
       // `px` is already the Y-flipped fragCoord (top-left), and GLUtils.texImage2D uploads the bitmap
       // so texture V grows top->bottom, so a direct uv (no extra V flip) keeps content aligned with the
       // kernel frame and the readback. (Verified against the ColorMatrix reference by GlProgramMatchTest.)
+      // The texture repeats its edge, so the factor makes the outside transparent, as `content.eval` reads
+      // it elsewhere. It fades within half a pixel around the edge, like linear filtering does there.
       "vec4 _glesSampleContent(vec2 px) {\n" +
-      "  vec2 uv = px / _glesResolution;\n" +
-      "  return texture(content, uv);\n" +
+      "  vec2 c = clamp(px + 0.5, 0.0, 1.0) * clamp(_glesResolution + 0.5 - px, 0.0, 1.0);\n" +
+      "  return texture(content, px / _glesResolution) * (c.x * c.y);\n" +
       "}\n"
 
   /**

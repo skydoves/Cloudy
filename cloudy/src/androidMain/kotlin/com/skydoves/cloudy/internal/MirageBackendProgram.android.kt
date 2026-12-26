@@ -58,8 +58,10 @@ internal sealed interface AndroidBackend {
 
   class Agsl
   @RequiresApi(Build.VERSION_CODES.TIRAMISU)
-  constructor(val shader: RuntimeShader) :
-    AndroidBackend
+  constructor(
+    val shader: RuntimeShader,
+    val readsContentSize: Boolean,
+  ) : AndroidBackend
 
   /** API 29-32 GLES program: the AGSL source translated to GLSL ES, run through an offscreen FBO. */
   class Gles(val program: GlProgram) : AndroidBackend
@@ -94,8 +96,15 @@ internal sealed interface AndroidBackend {
  */
 internal actual fun createBackendProgram(compiled: CompiledProgram): MirageBackendProgram? =
   when (MirageBackendBand.resolve(Build.VERSION.SDK_INT)) {
-    MirageBackendBand.Agsl ->
-      MirageBackendProgram(AndroidBackend.Agsl(RuntimeShader(compiled.source)))
+    MirageBackendBand.Agsl -> {
+      val source = agslWithTransparentOutside(compiled)
+      MirageBackendProgram(
+        AndroidBackend.Agsl(
+          RuntimeShader(source ?: compiled.source),
+          readsContentSize = source != null,
+        ),
+      )
+    }
 
     // API 23-28: only an affine Colorize (Duotone) is reproducible as a color matrix; any other shader
     // (lens Composite / Generate) is unsupported and stays a no-op, so the node draws the fallback. The
@@ -127,6 +136,19 @@ internal actual fun createBackendProgram(compiled: CompiledProgram): MirageBacke
     }
   }
 
+/**
+ * API 33 and 34 repeat the edge color outside the content, and later versions read transparent. A Colorize
+ * shader reads only the pixel it draws, so it needs no change.
+ */
+private fun agslWithTransparentOutside(compiled: CompiledProgram): String? =
+  if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM &&
+    compiled.category == ShaderCategory.Composite
+  ) {
+    withTransparentOutside(compiled.source)
+  } else {
+    null
+  }
+
 private val warnings = Collections.newSetFromMap(ConcurrentHashMap<String, Boolean>())
 
 /** Every node asks for the program of its shaders again, so the same message would repeat. */
@@ -135,7 +157,7 @@ private fun warnOnce(message: String) {
 }
 
 internal actual fun MirageBackendProgram.uniformSink(): UniformSink = when (val b = backend) {
-  is AndroidBackend.Agsl -> AndroidUniformSink(b.shader)
+  is AndroidBackend.Agsl -> AndroidUniformSink(b)
 
   // ColorGrade captures this draw's shadow/highlight/amount and rebuilds its matrix, so a per-draw
   // uniforms override is honored (not just the schema default).
@@ -215,7 +237,12 @@ internal actual fun MirageBackendProgram.asShaderBrush(): ShaderBrush = when (va
 }
 
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
-private class AndroidUniformSink(private val shader: RuntimeShader) : UniformSink {
+private class AndroidUniformSink(private val leaf: AndroidBackend.Agsl) : UniformSink {
+  private val shader = leaf.shader
+
+  override fun contentSize(width: Float, height: Float) {
+    if (leaf.readsContentSize) shader.setFloatUniform(CONTENT_SIZE, width, height)
+  }
 
   override fun float(name: String, v: Float): Unit = shader.setFloatUniform(name, v)
 

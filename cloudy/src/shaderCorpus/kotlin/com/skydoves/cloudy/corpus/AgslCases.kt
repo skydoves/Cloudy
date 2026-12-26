@@ -20,7 +20,6 @@ package com.skydoves.cloudy.corpus
 import com.skydoves.cloudy.ExperimentalMirage
 import com.skydoves.cloudy.MirageShader
 import com.skydoves.cloudy.ShaderUniforms
-import com.skydoves.cloudy.corpus.KnownDefect.RepeatsTheEdge
 
 private class NoUniforms : ShaderUniforms()
 
@@ -263,5 +262,4 @@ internal val edgeCases: List<ShaderCase> = listOf(
 private fun edgeCase(name: String, dx: Float, dy: Float) = agslMain(
   name,
   "return half4(content.eval(xy + float2($dx, $dy)).rgb, 1.0);",
-  RepeatsTheEdge,
 ) { x, y -> sampledContent(x + 0.5f + dx, y + 0.5f + dy) }

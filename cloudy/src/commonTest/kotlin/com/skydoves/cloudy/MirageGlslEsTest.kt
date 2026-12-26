@@ -83,7 +83,7 @@ internal class MirageGlslEsTest :
       )
       glsl shouldContain "uniform float _gles_filter;"
       glsl shouldContain "* _gles_filter * filterGain;"
-      glsl shouldContain "return texture(content, uv);"
+      glsl shouldContain "return texture(content, px / _glesResolution)"
       MirageGlslEs.glslName("filter") shouldBe "_gles_filter"
       MirageGlslEs.glslName("filterGain") shouldBe "filterGain"
       MirageGlslEs.glslName("_glesResolution") shouldBe "agsl_glesResolution"
