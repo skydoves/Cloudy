@@ -23,6 +23,7 @@ import com.skydoves.cloudy.corpus.Glslang
 import com.skydoves.cloudy.internal.Dialect
 import com.skydoves.cloudy.internal.MirageCompiler
 import com.skydoves.cloudy.internal.MirageGlslEs
+import com.skydoves.cloudy.internal.glesSourceOf
 import com.skydoves.cloudy.port.Glass
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.comparables.shouldBeGreaterThan
@@ -52,8 +53,10 @@ internal class LiquidGlassPortTest :
 
     test("the GLSL ES translation compiles").config(enabled = Glslang.isUsable) {
       val compiled = MirageCompiler.compile(Glass, Dialect.GlslEs)
-      MirageGlslEs.supports(compiled) shouldBe true
-      Glslang.errorOf(MirageGlslEs.translate(compiled.source)) shouldBe null
+      MirageGlslEs.whyUnsupported(compiled) shouldBe null
+      val source = glesSourceOf(compiled)
+      source.rejection shouldBe null
+      Glslang.errorOf(source.fragment) shouldBe null
     }
   })
 
