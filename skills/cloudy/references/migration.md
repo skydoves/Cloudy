@@ -3,6 +3,17 @@
 Find the version the project had and the version it has now. "Current" is the version after `1.0.0-alpha01`. In a project
 that stays on an older version, use that version's column.
 
+## Blur
+
+| 0.7.x and 1.0.0-alpha01 | Current |
+|---|---|
+| `cloudy(radius = 24)` and `cloudy(sky, radius = 24)`, an `Int` in pixels | a `Dp`: `radius = 10.dp` |
+| `CloudyDefaults.BACKGROUND_RADIUS` | `CloudyDefaults.BackgroundBlurRadius` |
+
+- The `Int` overloads are deprecated. To keep the exact old look, pass `with(LocalDensity.current) { 24.toDp() }`. A
+  plain `Dp` value is better for new code, because it looks the same on every screen: divide the old number by the density
+  it was chosen on, which is 2.5 to 3 on most phones.
+
 ## Liquid glass
 
 | 0.7.x and 1.0.0-alpha01 | Current |

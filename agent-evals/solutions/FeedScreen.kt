@@ -32,7 +32,7 @@ fun FeedScreen(rows: List<Color>, modifier: Modifier = Modifier) {
         .height(80.dp)
         .cloudy(
           sky = sky,
-          radius = 24,
+          radius = 10.dp,
           tint = Color.White.copy(alpha = 0.2f),
           cpuBlurEnabled = true,
           shape = RoundedCornerShape(28.dp),

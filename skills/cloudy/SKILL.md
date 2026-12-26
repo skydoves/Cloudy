@@ -7,14 +7,14 @@ license: Apache-2.0
 # Cloudy
 
 Read the installed Cloudy version from the build files before you write code. This skill describes the version after
-`1.0.0-alpha01`. Older versions use other names for the same things: [references/migration.md](references/migration.md)
-lists them. Keep to the names of the installed version unless the task is to upgrade.
+`1.0.0-alpha01`. Older versions use other names and units for the same things: [references/migration.md](references/migration.md)
+lists them. Keep to those of the installed version unless the task is to upgrade.
 
 ## When to use it
 
 | Effect | API |
 |---|---|
-| Blur a composable's own content | `Modifier.cloudy(radius = 15)` |
+| Blur a composable's own content | `Modifier.cloudy(radius = 6.dp)` |
 | Blur what is behind a composable (frosted glass) | `Modifier.sky(sky)` on the background, `Modifier.cloudy(sky = sky)` on the surface |
 | A glass lens that bends a composable's own content | `Modifier.liquidGlass(lensCenter = ...)` |
 | A shader over a composable's own content | `Modifier.mirage { filter(...) }` |
@@ -77,7 +77,7 @@ fun FrostedNavigation(background: @Composable () -> Unit, tabs: @Composable () -
         .height(64.dp)
         .cloudy(
           sky = sky,
-          radius = 24, // pixels
+          radius = 10.dp,
           tint = Color.Black.copy(alpha = 0.25f),
           cpuBlurEnabled = true, // without it, Android 11 and earlier show only a color
           shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
@@ -153,8 +153,8 @@ fun PearlCover(cover: @Composable () -> Unit) {
 
 - **Wrong modifier for the job.** `cloudy(radius)`, `liquidGlass` and `mirage { }` change the content of the composable
   they are on. Only the overloads with `sky` read what is behind it.
-- **Numbers taken as dp.** `radius`, `lensCenter`, `lensSize`, `cornerRadius`, `rimWidth` and Mirage uniforms are
-  pixels. For the same size on every screen, convert: `with(LocalDensity.current) { 8.dp.roundToPx() }`.
+- **Pixels taken as dp.** The blur `radius` is a `Dp`. `lensCenter`, `lensSize`, `cornerRadius`, `rimWidth` and Mirage
+  uniforms are numbers in pixels. For the same size on every screen, convert: `with(LocalDensity.current) { 8.dp.toPx() }`.
 - **A stale background.** Scrolling and animations refresh the blur. After another change, such as a loaded image, call
   `sky.invalidate()`.
 - **Two `Modifier.sky` with one `Sky`.** A `Sky` holds one background. Use one `rememberSky()` for each.

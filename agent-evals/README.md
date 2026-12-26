@@ -9,7 +9,8 @@ export ANDROID_HOME=~/Library/Android/sdk
 runs=~/Library/Caches/cloudy-agent-eval
 
 # The version in project/build.gradle.kts, built from this checkout and published to a folder.
-./gradlew :cloudy:publishToMavenLocal -Dmaven.repo.local=$runs/m2
+./gradlew :cloudy:publishKotlinMultiplatformPublicationToMavenLocal :cloudy:publishDesktopPublicationToMavenLocal \
+  -PRELEASE_SIGNING_ENABLED=false -Dmaven.repo.local=$runs/m2
 
 for arm in none skill; do
   python3 agent-evals/run.py $runs/today $runs/m2 --arm $arm --agent sonnet
