@@ -140,8 +140,8 @@ internal data class SampleContent(val coord: Expression) : Expression {
 }
 
 /**
- * A `<texture>.eval(coord)` sample of an arbitrary `uniform shader` texture child (RainyWindow's
- * `wipeMask`), parallel to [SampleContent] but over a named [UniformRef] rather than the content
+ * A `<texture>.eval(coord)` sample of an arbitrary `uniform shader` texture child (a mask or a lookup
+ * map), parallel to [SampleContent] but over a named [UniformRef] rather than the content
  * sampler. Position-dependent for the same reason [SampleContent] is: each tap must stay where the
  * author wrote it (the four bilinear taps of a mask read must not be CSE-merged), so [hoist] treats it
  * as un-liftable.
@@ -215,8 +215,8 @@ internal data class LoopStatement(
 ) : Statement
 
 /**
- * A user-defined helper function traced alongside the kernel body (e.g. Foil's `foilHash`, RainyWindow's
- * `DropLayer2`), spliced into the emitted source ahead of the kernel/main it's used from.
+ * A user-defined helper function traced alongside the kernel body (e.g. Foil's `foilHash`, or a
+ * [shaderFunction]), spliced into the emitted source ahead of the kernel/main it's used from.
  *
  * A helper is a real emitted GLSL function, not a macro inline: it has [params] (N of them, each a
  * `name: type`), an ordered [body] of statements building explicit locals, and a [returnExpr]. It is
