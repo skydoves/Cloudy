@@ -380,7 +380,6 @@ internal class EffectNode(
     height: Float,
     recordRaw: DrawScope.() -> Unit,
   ): Boolean {
-    val dialect = currentDialect()
     val density = density()
     val time = resolveTime()
 
@@ -389,7 +388,7 @@ internal class EffectNode(
     var cached: CachedProgram? = null
     for (candidate in stages) {
       if (candidate !is Stage.ProgramFilter) continue
-      val program = MirageProgramCache.obtain(candidate.shader, dialect) ?: continue
+      val program = candidate.program ?: continue
       if (program.backend.filterApplication() is FilterApplication.Blit) {
         stage = candidate
         cached = program
