@@ -17,6 +17,8 @@ package com.skydoves.cloudy
 
 import android.app.Activity
 import android.app.UiAutomation
+import android.os.Build
+import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.view.Surface
 import androidx.activity.ComponentActivity
@@ -29,6 +31,8 @@ import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.After
 import org.junit.Assert.assertSame
 import org.junit.Assert.fail
+import org.junit.Assume.assumeTrue
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -41,10 +45,30 @@ internal class DisplayRotationDeviceTest {
   private val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
   private val base = LiquidGlassDefaults.LIGHT_DIR
 
-  @After
-  fun unfreeze() {
-    automation.setRotation(UiAutomation.ROTATION_UNFREEZE)
+  private var animatorScale: String? = null
+
+  @Before
+  fun prepareDevice() {
+    // A physical device can lie flat or upside down, and then the light has another direction.
+    assumeTrue("the pose is only known on an emulator", Build.HARDWARE in EMULATORS)
+    // Test setups often turn animations off, which reads as Reduce Motion and stops the light.
+    animatorScale = shell("settings get global animator_duration_scale")
+    shell("settings put global animator_duration_scale 1")
   }
+
+  @After
+  fun restoreDevice() {
+    automation.setRotation(UiAutomation.ROTATION_UNFREEZE)
+    when (val scale = animatorScale) {
+      null -> Unit
+      "null" -> shell("settings delete global animator_duration_scale")
+      else -> shell("settings put global animator_duration_scale $scale")
+    }
+  }
+
+  private fun shell(command: String): String =
+    ParcelFileDescriptor.AutoCloseInputStream(automation.executeShellCommand(command))
+      .bufferedReader().use { it.readText().trim() }
 
   @Test
   fun portraitHalfTurn_turnsTheLight() =
@@ -112,6 +136,7 @@ internal class DisplayRotationDeviceTest {
   }
 
   private companion object {
+    val EMULATORS = setOf("ranchu", "goldfish")
     const val GAIN = 1.2f
     const val ROTATE_ATTEMPTS = 3
     const val ROTATE_TIMEOUT_MS = 5_000L
