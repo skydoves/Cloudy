@@ -17,12 +17,13 @@
 #include <cstdint>
 #include <cstring>
 #include <mutex>
+#include <new>
 
 #include "RenderScriptToolkit.h"
 
 namespace renderscript {
 
-void RenderScriptToolkit::backgroundBlur(const uint8_t* src, uint8_t* dst, size_t srcWidth,
+bool RenderScriptToolkit::backgroundBlur(const uint8_t* src, uint8_t* dst, size_t srcWidth,
                                          size_t cropX, size_t cropY,
                                          size_t cropWidth, size_t cropHeight, int radius) {
     const size_t rowBytes = cropWidth * 4;
@@ -30,15 +31,23 @@ void RenderScriptToolkit::backgroundBlur(const uint8_t* src, uint8_t* dst, size_
     // backgroundBlur can run on several threads at once and the buffer is in use until blur returns.
     // blur takes the task mutex inside this lock, never the other way around.
     std::lock_guard<std::mutex> lock(cropMutex);
-    if (cropBuffer.size() < rowBytes * cropHeight) {
-        cropBuffer.resize(rowBytes * cropHeight);
+    if (cropBufferSize < rowBytes * cropHeight) {
+        // An exception must not unwind into the JNI caller. The old buffer goes first to lower the peak.
+        cropBufferSize = 0;
+        cropBuffer.reset();
+        cropBuffer.reset(new (std::nothrow) uint8_t[rowBytes * cropHeight]);
+        if (!cropBuffer) {
+            return false;
+        }
+        cropBufferSize = rowBytes * cropHeight;
     }
     // The blur clamps at the edges of its input, so the crop has to be an image of its own.
     for (size_t y = 0; y < cropHeight; y++) {
-        memcpy(cropBuffer.data() + y * rowBytes, src + ((cropY + y) * srcWidth + cropX) * 4,
+        memcpy(cropBuffer.get() + y * rowBytes, src + ((cropY + y) * srcWidth + cropX) * 4,
                rowBytes);
     }
-    blur(cropBuffer.data(), dst, cropWidth, cropHeight, radius);
+    blur(cropBuffer.get(), dst, cropWidth, cropHeight, radius);
+    return true;
 }
 
 }  // namespace renderscript

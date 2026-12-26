@@ -302,6 +302,9 @@ public class UniformTexture internal constructor(
   public var value: ImageBitmap?,
   public var tileMode: TileMode,
 ) : UniformHandle {
+  /** The tile mode of the declaration, which a uniforms block cannot change. */
+  internal val declaredTileMode: TileMode = tileMode
+
   public operator fun invoke(v: ImageBitmap?) {
     value = v
   }
