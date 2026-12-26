@@ -20,21 +20,31 @@ that stays on an older version, use that version's column.
 
 | 0.7.x and 1.0.0-alpha01 | Current |
 |---|---|
+| `lensSize = Size(350f, 350f)`, in pixels | `lensSize = DpSize(130.dp, 130.dp)` |
+| `cornerRadius = 50f`, in pixels | `cornerRadius = 20.dp` |
 | `refraction` | `refractionHeight` |
 | `curve` | `refractionAmount` |
-| `edge = x` | `rimWidth = x * 20f`, in pixels |
-| `edge = 0f` | `rimWidth = 0f` **and** `specular = LiquidGlassDefaults.NoSpecular` |
+| `edge = x` | `rimWidth`: `x * 20` pixels, converted to `Dp` |
+| `edge = 0f` | `rimWidth = 0.dp` **and** `specular = LiquidGlassDefaults.NoSpecular` |
 | `glow`, `LiquidGlassGlow` | `specular`, `LiquidGlassSpecular` |
 | `LiquidGlassDefaults.Glow`, `NoGlow` | `Specular`, `NoSpecular` |
-| `LiquidGlassDefaults.REFRACTION`, `CURVE`, `EDGE` | `REFRACTION_HEIGHT`, `REFRACTION_AMOUNT`, `RIM_WIDTH` |
+| `LiquidGlassDefaults.LENS_SIZE`, `CORNER_RADIUS`, `EDGE` | `LensSize`, `CornerRadius`, `RimWidth` |
+| `LiquidGlassDefaults.REFRACTION`, `CURVE` | `REFRACTION_HEIGHT`, `REFRACTION_AMOUNT` |
 | `LiquidGlassDefaults.GLOW_INTENSITY`, `GLOW_SHARPNESS` | `SPECULAR_INTENSITY`, `SPECULAR_SHARPNESS` |
 
-- **`edge` passed by position is a silent change.** It is the tenth argument, after `tint`. The call compiles without a
-  warning, and the value is now read as `rimWidth` in pixels. Multiply it by 20, and for 0 also pass `NoSpecular`.
+`lensCenter` stays in pixels, like pointer positions. To keep the exact old size, convert each pixel value with the
+density: `with(LocalDensity.current) { DpSize(350f.toDp(), 350f.toDp()) }`. A plain `Dp` value looks the same on every screen.
+
+- **A length that the old call left out changes too.** The old defaults were 350 x 350 and 50 pixels, the new ones are
+  130 x 130 and 20 dp. To keep the look, pass the old value converted to `Dp`.
+- **`edge` passed by position** is the tenth argument, after `tint`. It is now read as `rimWidth` in pixels, and the
+  warning is only about `Dp`. Multiply it by 20, and for 0 also pass `NoSpecular`.
 - Old and new argument names in one call do not compile. Rename all of them.
 - Where there is a shader (Android 13+, iOS, macOS, desktop, web), the old rim was 12 pixels wide for every `edge` above
-  0. `x * 20f` is the library's mapping, and `rimWidth = 12f` keeps the old look there.
-- Old names still compile as deprecated calls, so check for warnings and not only for errors.
+  0. `x * 20` pixels is the library's mapping, and 12 pixels keeps the old look there.
+- Old names and pixel lengths still compile as deprecated calls, so check for warnings and not only for errors.
+
+`sky`, `cloudy` and `liquidGlass` are no longer `@Composable`, except for the deprecated versions.
 
 ## Mirage
 

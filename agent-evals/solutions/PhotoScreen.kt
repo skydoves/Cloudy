@@ -9,7 +9,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.skydoves.cloudy.liquidGlass
@@ -27,12 +27,12 @@ fun PhotoScreen(
         .fillMaxSize()
         .liquidGlass(
           lensCenter = lens,
-          lensSize = Size(160f, 100f),
-          cornerRadius = 40f,
+          lensSize = DpSize(160.dp, 100.dp),
+          cornerRadius = 40.dp,
           refractionHeight = 0.4f,
           refractionAmount = 0.3f,
           dispersion = 0.2f,
-          rimWidth = 6f,
+          rimWidth = 6.dp,
         ),
     ) {
       photo()

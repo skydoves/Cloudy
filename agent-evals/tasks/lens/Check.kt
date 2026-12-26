@@ -4,7 +4,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
 import com.skydoves.cloudy.liquidGlass
 import kotlin.test.Test
 import kotlin.test.assertTrue
@@ -13,8 +14,8 @@ class Check {
   @Composable
   private fun Expected(lens: Offset) = Box(
     Modifier.liquidGlass(
-      lens, Size(160f, 100f), 40f, refractionHeight = 0.4f, refractionAmount = 0.3f, dispersion = 0.2f,
-      rimWidth = 6f,
+      lens, DpSize(160.dp, 100.dp), 40.dp, refractionHeight = 0.4f, refractionAmount = 0.3f, dispersion = 0.2f,
+      rimWidth = 6.dp,
     ),
   ) { Checkers() }
 

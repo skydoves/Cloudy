@@ -100,8 +100,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
 import com.skydoves.cloudy.liquidGlass
 
 @Composable
@@ -112,13 +113,13 @@ fun GlassLoupe(map: @Composable () -> Unit, label: @Composable () -> Unit) {
       Modifier
         .pointerInput(Unit) { detectDragGestures { change, _ -> center = change.position } }
         .liquidGlass(
-          lensCenter = center,
-          lensSize = Size(300f, 200f), // pixels
-          cornerRadius = 60f, // pixels
+          lensCenter = center, // pixels, like pointer positions
+          lensSize = DpSize(150.dp, 100.dp),
+          cornerRadius = 30.dp,
           refractionHeight = 0.35f, // width of the bending band, as a fraction of half the shorter side
           refractionAmount = 0.25f, // displacement at the edge, as a fraction of half the shorter side
           dispersion = 0.1f,
-          rimWidth = 3f, // pixels
+          rimWidth = 1.5.dp,
         ),
     ) { map() }
     label() // outside of the modifier, so the lens does not bend it
@@ -155,8 +156,9 @@ fun ThinFilmCover(cover: @Composable () -> Unit) {
 
 - **Wrong modifier for the job.** `cloudy(radius)`, `liquidGlass` and `mirage { }` change the content of the composable
   they are on. Only the overloads with `sky` read what is behind it.
-- **Pixels taken as dp.** The blur `radius` is a `Dp`. `lensCenter`, `lensSize`, `cornerRadius`, `rimWidth` and Mirage
-  uniforms are numbers in pixels. For the same size on every screen, convert: `with(LocalDensity.current) { 8.dp.toPx() }`.
+- **Pixels taken as dp.** Lengths of `cloudy` and `liquidGlass` are `Dp`. `lensCenter` and all Mirage uniforms, also
+  `lensSize` and `cornerRadius`, are numbers in pixels. For the same size on every screen, convert:
+  `with(LocalDensity.current) { 8.dp.toPx() }`.
 - **A stale background.** Scrolling and animations refresh the blur. After another change, such as a loaded image, call
   `sky.invalidate()`.
 - **Two `Modifier.sky` with one `Sky`.** A `Sky` holds one background. Use one `rememberSky()` for each.

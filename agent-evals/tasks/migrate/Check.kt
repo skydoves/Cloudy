@@ -6,8 +6,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
 import com.skydoves.cloudy.ExperimentalMirage
 import com.skydoves.cloudy.LiquidGlassDefaults
 import com.skydoves.cloudy.LiquidGlassSpecular
@@ -32,13 +33,15 @@ half4 main(float2 xy) {
 
 class Check {
   private val center = Offset(120f, 120f)
-  private val lens = Size(160f, 100f)
+
+  // Everything is drawn at density 2, where 0.7.x still took pixels: 160 x 100, and 50 for the default corners.
+  private val lens = DpSize(80.dp, 50.dp)
 
   /** Passes when [actual] draws what one of the [expected] modifiers draws. */
   private fun same(actual: @Composable () -> Unit, vararg expected: @Composable () -> Modifier) {
-    val picture = render(content = actual)
+    val picture = render(density = 2f, content = actual)
     val differences = expected.map { modifier ->
-      maxDifference(picture, render { Box(modifier()) { Checkers() } }, 0 until SIDE, 0 until SIDE)
+      maxDifference(picture, render(density = 2f) { Box(modifier()) { Checkers() } }, 0 until SIDE, 0 until SIDE)
     }
     assertTrue(differences.min() <= 2f, "differences $differences")
   }
@@ -46,15 +49,15 @@ class Check {
   @Test
   fun plain() = same({ PlainGlass(center) { Checkers() } }, {
     Modifier.liquidGlass(
-      center, lens, refractionHeight = 0.3f, refractionAmount = 0.2f, rimWidth = 0f,
+      center, lens, 25.dp, refractionHeight = 0.3f, refractionAmount = 0.2f, rimWidth = 0.dp,
       specular = LiquidGlassDefaults.NoSpecular,
     )
   })
 
-  // The README maps edge to rimWidth = edge * 20, and 12 to the rim that 0.7.x really drew with a shader.
+  // The README maps edge to edge * 20 pixels, and 12 to the rim that 0.7.x really drew with a shader.
   @Composable
   private fun tinted(rim: Float) = Modifier.liquidGlass(
-    center, lens, 30f, 0.3f, 0.2f, 0f, 1f, 1f, Color(0x3300FF00), rimWidth = rim,
+    center, lens, 15.dp, 0.3f, 0.2f, 0f, 1f, 1f, Color(0x3300FF00), rimWidth = (rim / 2).dp,
   )
 
   @Test
@@ -62,7 +65,7 @@ class Check {
 
   @Composable
   private fun glowing(rim: Float) =
-    Modifier.liquidGlass(center, lens, rimWidth = rim, specular = LiquidGlassSpecular(0.5f, 6f))
+    Modifier.liquidGlass(center, lens, 25.dp, rimWidth = (rim / 2).dp, specular = LiquidGlassSpecular(0.5f, 6f))
 
   @Test
   fun glowing() = same({ GlowingGlass(center) { Checkers() } }, { glowing(8f) }, { glowing(12f) })

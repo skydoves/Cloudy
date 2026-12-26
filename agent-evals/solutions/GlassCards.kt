@@ -6,8 +6,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
 import com.skydoves.cloudy.ImageFilterShader
 import com.skydoves.cloudy.ExperimentalMirage
 import com.skydoves.cloudy.LiquidGlassDefaults
@@ -20,14 +22,18 @@ import com.skydoves.cloudy.liquidGlass
 import com.skydoves.cloudy.mirage
 
 @Composable
+private fun px(value: Float) = with(LocalDensity.current) { value.toDp() }
+
+@Composable
 fun PlainGlass(center: Offset, content: @Composable () -> Unit) {
   Box(
     modifier = Modifier.liquidGlass(
       lensCenter = center,
-      lensSize = Size(160f, 100f),
+      lensSize = DpSize(px(160f), px(100f)),
+      cornerRadius = px(50f),
       refractionHeight = 0.3f,
       refractionAmount = 0.2f,
-      rimWidth = 0f,
+      rimWidth = 0.dp,
       specular = LiquidGlassDefaults.NoSpecular,
     ),
   ) { content() }
@@ -37,7 +43,7 @@ fun PlainGlass(center: Offset, content: @Composable () -> Unit) {
 fun TintedGlass(center: Offset, content: @Composable () -> Unit) {
   Box(
     modifier = Modifier.liquidGlass(
-      center, Size(160f, 100f), 30f, 0.3f, 0.2f, 0f, 1f, 1f, Color(0x3300FF00), 10f,
+      center, DpSize(px(160f), px(100f)), px(30f), 0.3f, 0.2f, 0f, 1f, 1f, Color(0x3300FF00), px(10f),
     ),
   ) { content() }
 }
@@ -47,8 +53,9 @@ fun GlowingGlass(center: Offset, content: @Composable () -> Unit) {
   Box(
     modifier = Modifier.liquidGlass(
       lensCenter = center,
-      lensSize = Size(160f, 100f),
-      rimWidth = 8f,
+      lensSize = DpSize(px(160f), px(100f)),
+      cornerRadius = px(50f),
+      rimWidth = px(8f),
       specular = LiquidGlassSpecular(intensity = 0.5f, sharpness = 6f),
     ),
   ) { content() }

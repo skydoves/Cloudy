@@ -17,8 +17,8 @@ class Picture(private val pixels: Array<Color>) {
 }
 
 /** Pumps frames, running [between] after the first half of them, and returns the last one. */
-fun render(between: () -> Unit = {}, content: @Composable () -> Unit): Picture =
-  ImageComposeScene(SIDE, SIDE, Density(1f), content = content).use { scene ->
+fun render(between: () -> Unit = {}, density: Float = 1f, content: @Composable () -> Unit): Picture =
+  ImageComposeScene(SIDE, SIDE, Density(density), content = content).use { scene ->
     var last: Picture? = null
     for (frame in 1..8) {
       if (frame == 5) between()
