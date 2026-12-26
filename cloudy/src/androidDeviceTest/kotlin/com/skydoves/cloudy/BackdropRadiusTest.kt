@@ -85,15 +85,25 @@ internal class BackdropRadiusTest {
   private fun assertBlursLikeRenderEffect(radii: List<Int>, content: @Composable () -> Unit) {
     radius = radii.first()
     rule.setContent(content)
-    val spreads = radii.map { next ->
+    val images = radii.map { next ->
       rule.runOnIdle { radius = next }
       // The GPU blur reports the same state for every radius, so only the CPU blur can be awaited.
       if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
         rule.waitUntil(10_000) { blurredRadius == next }
       }
       rule.waitForIdle()
-      spread(rule.onNodeWithTag("blurred").captureToImage().asAndroidBitmap())
+      rule.onNodeWithTag("blurred").captureToImage().asAndroidBitmap()
+        .copy(Bitmap.Config.ARGB_8888, false)
     }
+
+    val middle = images.first().width / 2f
+    val edges = images.map { it.countInMiddleRow(0..127).toFloat() }
+    for (edge in edges) {
+      assertEquals("radii $radii moved the edge from $middle to $edges", middle, edge, 2f)
+    }
+
+    // Width of the grey band around the black to white edge.
+    val spreads = images.map { it.countInMiddleRow(26..229) }
 
     val expected = radii.map { 2 * TENTH_QUANTILE * (0.57735f * it + 0.5f) }
     for ((actual, gaussian) in spreads.zip(expected)) {
@@ -112,17 +122,15 @@ internal class BackdropRadiusTest {
     drawRect(Color.White, topLeft = Offset(size.width / 2, 0f))
   }
 
-  /** Width of the grey band around the black to white edge. */
-  private fun spread(image: Bitmap): Int {
-    val pixels = image.copy(Bitmap.Config.ARGB_8888, false)
-    return (0 until pixels.width).count { x ->
-      pixels.getPixel(x, pixels.height / 2) and 0xFF in 26..229
-    }
-  }
+  private fun Bitmap.countInMiddleRow(levels: IntRange): Int =
+    (0 until width).count { x -> getPixel(x, height / 2) and 0xFF in levels }
 
   private companion object {
-    /** Pixels, so that the widest blur fits on a screen of any density. */
-    const val SCENE = 400
+    /**
+     * Pixels, so that the widest blur fits on a screen of any density. Not a multiple of 16, the
+     * largest block one blurred pixel stands for.
+     */
+    const val SCENE = 410
 
     /** Sigmas between the middle of a blurred edge and where it reaches 10%. */
     const val TENTH_QUANTILE = 1.2816f

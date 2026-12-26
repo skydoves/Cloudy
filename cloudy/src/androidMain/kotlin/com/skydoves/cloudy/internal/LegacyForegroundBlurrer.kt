@@ -192,8 +192,12 @@ internal class LegacyForegroundBlurrer(private val blur: BitmapBlur = NativeBlur
     val graphicsLayer = graphicsContext.createGraphicsLayer()
     withContentCapture {
       graphicsLayer.record(size = IntSize(captureWidth, captureHeight)) {
-        // pivot = Offset.Zero (origin) so the scaled content fills [0, captureW]x[0, captureH] exactly.
-        scale(captureScale, captureScale, pivot = Offset.Zero) {
+        // Not captureScale: the rounded size would leave the last row and column partly transparent.
+        scale(
+          captureWidth / nodeWidth.toFloat(),
+          captureHeight / nodeHeight.toFloat(),
+          Offset.Zero,
+        ) {
           recordSource()
         }
       }
