@@ -56,7 +56,7 @@ import kotlin.math.roundToInt
  *
  * ## Effect adoption on config change
  * [update] swaps [stages]/[postProcess]/[onStateChanged] on the cheap path, but a change to an
- * *effect-config* value (blur's `cpuBlurEnabled` / scrim tint) can't be swapped into the existing
+ * *effect-config* value (blur's fallback / scrim tint) can't be swapped into the existing
  * effect — those are constructor state of the [Effect]. The element carries an [effectKey] value:
  * when it differs, [update] treats it as a structural change and adopts the fresh [effect] instance
  * (releasing the old one's caches first). [effect] is therefore a `var`.
@@ -148,7 +148,7 @@ internal class EffectNode(
       }
     }
 
-    // An effect-config change (blur cpuBlurEnabled / scrim tint) can't be swapped into the live
+    // An effect-config change (blur fallback / scrim tint) can't be swapped into the live
     // effect instance, so a differing effectKey is a structural change that adopts the new one.
     val effectChanged = effectKey != this.effectKey
     val structuralChange = effectChanged || sky != this.sky || clock != this.clock ||

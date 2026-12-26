@@ -173,7 +173,7 @@ internal class EffectScreenshotTest(private val effect: Effect) {
         sky = sky,
         progressive = progressive,
         tint = tint,
-        cpuBlurEnabled = true,
+        fallback = BlurFallback.CpuBlur,
         onStateChanged = onStateChanged,
       )
     }

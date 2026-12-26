@@ -161,7 +161,7 @@ fun ApiCloudyScreen() {
       text = """
         • GPU blur converts the radius to a Gaussian sigma of 0.57735 * radius + 0.5, in pixels
         • On Android API 30 and below, the CPU blurs a capture scaled down to as little as 1/4 size
-        • Self blur never falls back to a scrim. Only Modifier.cloudy(sky = ...) does
+        • Self blur never falls back to a color overlay. Only Modifier.cloudy(sky = ...) does
         • GPU-accelerated blur does not provide a bitmap (performance optimization)
         • CPU-based blur (Android 30-) provides the blurred bitmap via CloudyState.Success.Captured
       """.trimIndent(),

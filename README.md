@@ -192,7 +192,7 @@ GlideImage(
 |-------|-------------|------------------|
 | `Success.Applied` | GPU blur applied in rendering pipeline | No |
 | `Success.Captured` | CPU blur completed with bitmap | Yes (`state.bitmap`) |
-| `Success.Scrim` | Sharp backdrop under a scrim instead of blur (backdrop blur only, on Android 30- without `cpuBlurEnabled`) | No |
+| `Success.Scrim` | Sharp backdrop under a scrim instead of blur (backdrop blur only, on Android 30- with `BlurFallback.ColorOverlay`) | No |
 | `Loading` | Blur processing in progress | No |
 | `Error` | Blur operation failed | No |
 | `Nothing` | Initial state | No |
@@ -326,7 +326,7 @@ Modifier.cloudy(
 
 `easing` shapes the transition between blurred and clear, and defaults to `FastOutSlowInEasing`.
 
-> Progressive blur works on every platform. On Android 30 and below it needs `cpuBlurEnabled = true`; the default scrim ignores it.
+> Progressive blur works on every platform. On Android 30 and below it needs `fallback = BlurFallback.CpuBlur`; a color overlay ignores it.
 
 ### Refreshing the Blur
 
@@ -356,10 +356,10 @@ LaunchedEffect(selectedTab) {
 | `sky` | – | The `Sky` holding the captured background (required). |
 | `radius` | `8.dp` (`CloudyDefaults.BackgroundBlurRadius`) | Blur radius. Must be non-negative. `0.dp` draws the backdrop without a blur or scrim. The CPU blur on Android 30 and below does not blur more above 100 pixels. |
 | `progressive` | `CloudyProgressive.None` | Gradient blur configuration. |
-| `tint` | `Color.Transparent` | Optional color blended over the blurred backdrop. Also the scrim color on Android 30-. |
-| `light` | `null` | Optional experimental `LiquidGlassLight`; when non-null, a moving specular highlight is drawn over the blurred backdrop. `null` leaves the blur unchanged. The scrim fallback ignores it, and gyro-driven motion needs Android API 33+. |
+| `tint` | `Color.Transparent` | Optional color blended over the blurred backdrop. Also the color of the default `fallback` on Android 30-. |
+| `light` | `null` | Optional experimental `LiquidGlassLight`; when non-null, a moving specular highlight is drawn over the blurred backdrop. `null` leaves the blur unchanged. A color overlay on Android 30- ignores it, and gyro-driven motion needs Android API 33+. |
 | `enabled` | `true` | When `false`, no backdrop is drawn, only the composable's own content. |
-| `cpuBlurEnabled` | `false` (`CloudyDefaults.CPP_BLUR_ENABLED`) | Enable CPU blur on Android 30-; otherwise a scrim is shown. |
+| `fallback` | `BlurFallback.ColorOverlay()` | What to show on Android 30-: a color over the sharp background, or `BlurFallback.CpuBlur`, which costs more. |
 | `shape` | `RectangleShape` | Shape the blurred backdrop is clipped to. |
 | `onStateChanged` | `{}` | Callback for `CloudyState` changes. |
 
@@ -368,10 +368,21 @@ LaunchedEffect(selectedTab) {
 | Platform | API Level | Implementation | Progressive Blur |
 |----------|-----------|----------------|------------------|
 | Android | 31+ | RenderEffect | Supported |
-| Android | 30- | Bitmap + CPU (if `cpuBlurEnabled`) or scrim | Supported with `cpuBlurEnabled` |
+| Android | 30- | Color overlay, or bitmap + CPU with `BlurFallback.CpuBlur` | Supported with `BlurFallback.CpuBlur` |
 | iOS / macOS / Desktop / WASM | – | Skia BlurEffect | Supported |
 
-> On Android 30 and below, CPU blur is disabled by default. The backdrop is drawn sharp under a scrim instead (`CloudyState.Success.Scrim`), following a performance-first approach. The scrim color is `tint`, or `CloudyDefaults.DefaultScrimColor` when `tint` is transparent. Set `cpuBlurEnabled = true` to force CPU blur on those devices.
+On Android 30 and below, the default is a translucent color over the sharp backdrop (`CloudyState.Success.Scrim`) instead of a blur, following a performance-first approach. Choose what those devices show with `fallback`:
+
+```kotlin
+// The tint, or CloudyDefaults.DefaultScrimColor without one. This is the default.
+Modifier.cloudy(sky = sky, tint = tint)
+
+// This color instead of the tint, for example a more opaque one that keeps text readable.
+Modifier.cloudy(sky = sky, tint = tint, fallback = BlurFallback.ColorOverlay(Color.White.copy(alpha = 0.8f)))
+
+// A real blur on the CPU, with the tint over it.
+Modifier.cloudy(sky = sky, tint = tint, fallback = BlurFallback.CpuBlur)
+```
 
 ## Liquid Glass
 

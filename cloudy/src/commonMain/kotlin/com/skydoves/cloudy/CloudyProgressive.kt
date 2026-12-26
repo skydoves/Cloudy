@@ -32,7 +32,7 @@ import androidx.compose.runtime.Stable
  * | Platform | API Level | Progressive Blur Support |
  * |----------|-----------|-------------------------|
  * | Android | 31+ | Full |
- * | Android | 30- | Full with `cpuBlurEnabled = true`, otherwise ignored by the scrim |
+ * | Android | 30- | Full with [BlurFallback.CpuBlur], ignored by a color overlay |
  * | iOS/macOS/Desktop/WASM | - | Full |
  *
  * ## Usage
