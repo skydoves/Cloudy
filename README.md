@@ -643,7 +643,7 @@ Apply it exactly like a preset: `Modifier.mirage { filter(Vignette) { strength(0
 
 `content` exists only in an `imageFilter` body, so a color filter or an overlay that reads the content does not compile. Positions are in pixels. A body can also read `mirageResolution` and `mirageTime`.
 
-Colors are premultiplied by alpha. To change the color or the alpha of a pixel, make a new one with `copy`: `src.copy(a = src.a * half(0.5f))`.
+Colors are premultiplied by alpha. To make a pixel more transparent, scale all of it: `src * half(0.5f)`. To change only a part, make a new color with `copy`: `src.copy(rgb = src.rgb * tint.rgb)`. It does not multiply `rgb` by a new `a`.
 
 Use `val … by shaderFunction(…)` for a function that the shader calls in more than one place. List the parameter types, and then the result type:
 

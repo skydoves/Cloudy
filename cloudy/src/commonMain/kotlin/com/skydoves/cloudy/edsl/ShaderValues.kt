@@ -238,7 +238,11 @@ internal class BoolNode(override val e: Expression) :
   ShaderNode(),
   Bool
 
-/** This color with another [rgb] or [a], for changing a part of a `local`: `pixel = pixel.copy(a = x)`. */
+/**
+ * This color with another [rgb] or [a], for changing a part of a `local`: `pixel = pixel.copy(rgb = x)`.
+ * Colors are premultiplied, and this does not multiply [rgb] by a new [a]. For another opacity, scale the
+ * whole color: `pixel * half(0.5f)`.
+ */
 @ExperimentalMirage
 public fun Half4.copy(rgb: Half3 = this.rgb, a: Half1 = this.a): Half4 = half4(rgb, a)
 
