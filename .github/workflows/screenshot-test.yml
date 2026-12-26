@@ -20,7 +20,7 @@ on:
   push:
     branches: [ main ]
   pull_request:
-    branches: [ '*' ]
+    branches: [ '**' ]
 
 # Default to no permissions; grant the minimum per job.
 permissions: {}
