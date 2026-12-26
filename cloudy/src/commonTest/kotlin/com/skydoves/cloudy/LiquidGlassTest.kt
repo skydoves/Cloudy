@@ -45,11 +45,11 @@ internal class LiquidGlassTest :
       }
 
       test("should have valid default refraction") {
-        LiquidGlassDefaults.REFRACTION.shouldBe(0.25f)
+        LiquidGlassDefaults.REFRACTION_HEIGHT.shouldBe(0.25f)
       }
 
       test("should have valid default curve") {
-        LiquidGlassDefaults.CURVE.shouldBe(0.25f)
+        LiquidGlassDefaults.REFRACTION_AMOUNT.shouldBe(0.25f)
       }
 
       test("should have valid default dispersion") {
@@ -72,23 +72,23 @@ internal class LiquidGlassTest :
         LiquidGlassDefaults.EDGE.shouldBe(0.2f)
       }
 
-      test("should have valid default glow intensity") {
+      test("should have valid default specular intensity") {
         // Default peak brightness for the new multi-term specular model.
-        LiquidGlassDefaults.GLOW_INTENSITY.shouldBe(0.7f)
+        LiquidGlassDefaults.SPECULAR_INTENSITY.shouldBe(0.7f)
       }
 
-      test("should have valid default glow sharpness") {
+      test("should have valid default specular sharpness") {
         // Default lobe sharpness for the new multi-term specular model.
-        LiquidGlassDefaults.GLOW_SHARPNESS.shouldBe(10.0f)
+        LiquidGlassDefaults.SPECULAR_SHARPNESS.shouldBe(10.0f)
       }
 
-      test("default Glow should carry the default intensity and sharpness") {
-        LiquidGlassDefaults.Glow.intensity.shouldBe(0.7f)
-        LiquidGlassDefaults.Glow.sharpness.shouldBe(10.0f)
+      test("default Specular should carry the default intensity and sharpness") {
+        LiquidGlassDefaults.Specular.intensity.shouldBe(0.7f)
+        LiquidGlassDefaults.Specular.sharpness.shouldBe(10.0f)
       }
 
-      test("NoGlow should have zero intensity") {
-        LiquidGlassDefaults.NoGlow.intensity.shouldBe(0f)
+      test("NoSpecular should have zero intensity") {
+        LiquidGlassDefaults.NoSpecular.intensity.shouldBe(0f)
       }
 
       test("should have valid default light direction") {
