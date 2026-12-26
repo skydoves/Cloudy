@@ -694,6 +694,8 @@ val Gray = MirageShader.colorFilter(
 }
 ```
 
+The matrix works on colors that are not multiplied by alpha. To match it on translucent pixels, multiply what the body adds to a color by `src.a`.
+
 `content` exists only in an `imageFilter` body, so a color filter or an overlay that reads the content does not compile. Positions are in pixels. A body can also read `mirageResolution` and `mirageTime`.
 
 Colors are premultiplied by alpha. To make a pixel more transparent, scale all of it: `src * half(0.5f)`. To change only a part, make a new color with `copy`: `src.copy(rgb = src.rgb * tint.rgb)`. It does not multiply `rgb` by a new `a`.

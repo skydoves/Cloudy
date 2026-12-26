@@ -92,16 +92,52 @@ internal class ContentColorMatrixTest {
       it[12] = 1f
       it[18] = 1f
     }
-    fun shader(matrix: FloatArray) =
-      MirageShader.colorFilter("channel", ::DuotoneUniforms, { ColorMatrix(matrix) }) { it }
-    val top = shader(red)
-    val bottom = shader(blue)
+    val top = matrixFilter("channel", red)
+    val bottom = matrixFilter("channel", blue)
 
     setBars(Modifier.mirage { filter(top) }, Modifier.mirage { filter(bottom) })
 
     assertBars("top") { red }
     assertBars("bottom") { blue }
   }
+
+  /** The filters without a matrix are left out, and the others draw in their order. */
+  @Test
+  fun matricesDrawInOrderAroundASkippedFilter() {
+    assumeTrue(Build.VERSION.SDK_INT < 33)
+    setBars(
+      Modifier.mirage {
+        filter(matrixFilter("invert", INVERT))
+        filter(MirageShaders.ThinFilm)
+        filter(matrixFilter("dim", DIM))
+      },
+    )
+    // The other order would halve first and end up at 255 - c / 2.
+    assertBars("top") { floatArrayOf(-0.5f, 0f, 0f, 0f, 127.5f) + greenAndBlue(-0.5f, 127.5f) }
+  }
+
+  @Test
+  fun aMatrixDrawsOverASkyWhereTheShaderCannotRun() {
+    assumeTrue(Build.VERSION.SDK_INT < 33)
+    // Android 10 to 12L cannot run a shader that reads mirageTime.
+    val timed = MirageShader.colorFilter(
+      "timed",
+      ::DuotoneUniforms,
+      "half4 kernel(float2 p, half4 src) { return src * half(fract(mirageTime)); }",
+      colorMatrix = { ColorMatrix(INVERT) },
+    )
+    rule.setContent {
+      val sky = rememberSky()
+      Box(Modifier.testTag("top").size(100.dp).sky(sky)) {
+        Bars(Modifier.fillMaxSize())
+        Box(Modifier.fillMaxSize().mirage(sky = sky) { filter(timed) })
+      }
+    }
+    assertBars("top") { INVERT }
+  }
+
+  private fun matrixFilter(name: String, matrix: FloatArray) =
+    MirageShader.colorFilter(name, ::DuotoneUniforms, { ColorMatrix(matrix) }) { it }
 
   private fun setBars(top: Modifier, bottom: Modifier = Modifier) = rule.setContent {
     Column {
@@ -149,6 +185,15 @@ internal class ContentColorMatrixTest {
     abs(AndroidColor.blue(a) - AndroidColor.blue(b)) <= 3
 
   private companion object {
+    /** The green, blue and alpha rows of a matrix that scales and shifts every color channel alike. */
+    fun greenAndBlue(scale: Float, offset: Float) = floatArrayOf(
+      0f, scale, 0f, 0f, offset,
+      0f, 0f, scale, 0f, offset,
+      0f, 0f, 0f, 1f, 0f,
+    )
+
+    val INVERT = floatArrayOf(-1f, 0f, 0f, 0f, 255f) + greenAndBlue(-1f, 255f)
+    val DIM = floatArrayOf(0.5f, 0f, 0f, 0f, 0f) + greenAndBlue(0.5f, 0f)
     val COLORS =
       listOf(Color.White, Color.Black, Color.Red, Color.Green, Color.Blue, Color(0xFF808080))
   }

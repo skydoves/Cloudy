@@ -45,10 +45,12 @@ import com.skydoves.cloudy.internal.sameDefaults
  * declare the same uniform defaults. The defaults are part of the look: two shaders can share one
  * kernel and differ only there, so a `MutableState` or a `remember` key that holds a shader has to
  * see them as different. [uniformsFactory] is a lambda and is not compared itself. The defaults it
- * declares are compared by value, so a shader rebuilt on each recomposition stays equal.
+ * declares are compared by value, so a shader rebuilt on each recomposition stays equal. The
+ * `colorMatrix` of a [color filter][colorFilter] is a lambda too, and shaders with different ones differ.
  *
  * GPU programs are shared by generated source, not by shader equality, so shaders that differ only in
- * their defaults still use one program. [runsSameProgram] is the comparison without the defaults.
+ * their defaults still use one program. [runsSameProgram] is the comparison without the defaults and
+ * the color matrix.
  *
  * @param P The [ShaderUniforms] subclass declaring this shader's uniforms.
  * @property name Stable identifier used in cache keys and diagnostics.
@@ -70,6 +72,7 @@ public sealed class MirageShader<P : ShaderUniforms> protected constructor(
     (
       other is MirageShader<*> &&
         runsSameProgram(other) &&
+        (this as? FilterShader<*>)?.colorMatrix == (other as? FilterShader<*>)?.colorMatrix &&
         sameDefaults(declaredUniforms, other.declaredUniforms)
       )
 
@@ -125,6 +128,12 @@ public sealed class MirageShader<P : ShaderUniforms> protected constructor(
      *   half4(mix(src.rgb, half3(luma(src.rgb)), amount), src.a)
      * }
      * ```
+     * The matrix works on colors that are not multiplied by alpha, and `src` is. To match on translucent
+     * pixels, multiply what [body] adds to a color by `src.a`. The last column of the matrix is that
+     * addition, in 0 to 255.
+     *
+     * Over a sky on Android 10 to 12L, the matrix draws only when no filter of the pipeline runs as a
+     * shader.
      *
      * @param name Stable identifier for cache keys and error messages.
      * @param uniformsFactory Creates the shader's [ShaderUniforms]; see [MirageShader.uniformsFactory].
@@ -191,13 +200,15 @@ public sealed class MirageShader<P : ShaderUniforms> protected constructor(
      * @param uniformsFactory Creates the shader's [ShaderUniforms]; see [MirageShader.uniformsFactory].
      * @param agsl The source for Android.
      * @param sksl The source for iOS, macOS, Desktop and Wasm; the same as [agsl] by default.
+     * @param colorMatrix Draws the filter where the shader cannot run, see the other [colorFilter].
      */
     public fun <P : ShaderUniforms> colorFilter(
       name: String,
       uniformsFactory: () -> P,
       agsl: String,
       sksl: String = agsl,
-    ): ColorFilterShader<P> = ColorFilterShader(name, uniformsFactory, agsl, sksl)
+      colorMatrix: (P.() -> ColorMatrix)? = null,
+    ): ColorFilterShader<P> = ColorFilterShader(name, uniformsFactory, agsl, sksl, colorMatrix)
 
     /**
      * Creates an overlay from source text that defines `half4 main(float2 xy)`. The uniforms and the
@@ -298,8 +309,7 @@ public sealed class FilterShader<P : ShaderUniforms> protected constructor(
         agsl == other.agsl &&
         sksl == other.sksl &&
         category == other.category &&
-        skipLint == other.skipLint &&
-        colorMatrix == other.colorMatrix
+        skipLint == other.skipLint
       )
 
   final override fun hashCode(): Int {

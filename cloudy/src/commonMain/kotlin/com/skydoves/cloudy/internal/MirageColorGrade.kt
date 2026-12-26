@@ -24,7 +24,8 @@ private val LUMA = floatArrayOf(0.2126f, 0.7152f, 0.0722f)
  * The 4x5 row-major color matrix (rows R,G,B,A; cols R,G,B,A,offset, with the offset in 0..255) that
  * gives the colors of [MirageShaders.Duotone][com.skydoves.cloudy.MirageShaders.Duotone].
  *
- * It is exact, because the kernel is affine in the unpremultiplied source color:
+ * It is exact on opaque pixels, where the kernel is affine in the source color. The kernel gets
+ * premultiplied colors but adds the shadow unscaled, so translucent pixels differ:
  * ```
  *   g       = dot(rgb, LUMA)                              // BT.709 luminance
  *   dz_c    = shadow_c + g * (highlight_c - shadow_c)     // shadow->highlight ramp
