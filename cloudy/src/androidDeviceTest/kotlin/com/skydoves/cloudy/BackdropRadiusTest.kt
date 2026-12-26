@@ -34,11 +34,11 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.dp
 import androidx.test.filters.SdkSuppress
-import org.junit.Assert.assertTrue
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 
-/** A larger backdrop radius must blur more, also where the CPU blurs a 1/4 scale capture. */
+/** A backdrop radius must blur as much where the CPU blurs a reduced capture as on the GPU. */
 @SdkSuppress(minSdkVersion = 26) // captureToImage needs PixelCopy
 internal class BackdropRadiusTest {
 
@@ -46,7 +46,7 @@ internal class BackdropRadiusTest {
   val rule = createComposeRule()
 
   @Test
-  fun largerRadius_blursMore() {
+  fun radius_blursLikeRenderEffect() {
     var radius by mutableStateOf(RADII.first())
     var blurredRadius by mutableStateOf(0)
     rule.setContent {
@@ -78,8 +78,14 @@ internal class BackdropRadiusTest {
       spread(rule.onNodeWithTag("sky").captureToImage().asAndroidBitmap())
     }
 
-    for ((smaller, larger) in spreads.zipWithNext()) {
-      assertTrue("radii $RADII spread the edge over $spreads px", larger > smaller * 1.3f)
+    val expected = RADII.map { 2 * TENTH_QUANTILE * (0.57735f * it + 0.5f) }
+    for ((actual, gaussian) in spreads.zip(expected)) {
+      assertEquals(
+        "radii $RADII spread the edge over $spreads px, not $expected",
+        gaussian,
+        actual.toFloat(),
+        2f + gaussian * 0.06f,
+      )
     }
   }
 
@@ -92,6 +98,9 @@ internal class BackdropRadiusTest {
   }
 
   private companion object {
-    val RADII = listOf(10, 25, 60, 100)
+    val RADII = listOf(10, 25, 39, 40, 60, 100, 127, 128, 200)
+
+    /** Sigmas between the middle of a blurred edge and where it reaches 10%. */
+    const val TENTH_QUANTILE = 1.2816f
   }
 }

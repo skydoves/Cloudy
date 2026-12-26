@@ -83,7 +83,7 @@ public:
      * @param radius The radius of the pixels used to blur.
      */
     void blur(const uint8_t *_Nonnull in, uint8_t *_Nonnull out, size_t sizeX, size_t sizeY,
-              int radius);
+              float radius);
 
     /**
      * Blur a region of an RGBA image as if it had been cropped out first: pixels outside the region
@@ -96,12 +96,13 @@ public:
      * @param cropY Y offset of the region to blur.
      * @param cropWidth Width of the region to blur.
      * @param cropHeight Height of the region to blur.
-     * @param radius The blur radius (1-25).
+     * @param radius The blur radius (1-25), in pixels of dst.
+     * @param reduce Averages reduce x reduce source pixels into one, so dst is that much smaller.
      * @return false if there is no memory for the cropped region; dst is left untouched.
      */
     bool backgroundBlur(const uint8_t *_Nonnull src, uint8_t *_Nonnull dst, size_t srcWidth,
                         size_t cropX, size_t cropY, size_t cropWidth, size_t cropHeight,
-                        int radius);
+                        float radius, size_t reduce);
 };
 }  // namespace renderscript
 
