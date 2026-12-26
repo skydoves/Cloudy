@@ -127,12 +127,11 @@ internal class MirageGlesBackdrop {
       if (output != null) {
         result = Result(key, output)
         failures = 0
-      } else if (failures < MAX_RETRIES) {
-        // A GL timeout is usually a busy moment, so leave it some time before the next attempt.
-        failures++
-        delay(RETRY_DELAY_MS * failures)
       } else {
-        abandoned = key
+        if (failures < MAX_RETRIES) failures++ else abandoned = key
+        // A GL timeout is usually a busy moment, so leave it some time. This also spaces out the
+        // attempts of a shader that never works while its request changes every frame.
+        delay(RETRY_DELAY_MS * failures)
       }
       invalidate()
     }

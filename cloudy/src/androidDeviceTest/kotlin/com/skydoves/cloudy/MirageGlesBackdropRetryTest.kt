@@ -125,6 +125,16 @@ internal class MirageGlesBackdropRetryTest {
     assertEquals("the new backdrop gets its own attempt", attempts + 1, blits)
   }
 
+  @Test
+  fun doesNotRetryEveryFrameWhileTheRequestKeepsChanging() {
+    setNode()
+    repeat(FRAMES) {
+      version++
+      drawFrames(1)
+    }
+    assertTrue("$blits attempts in $FRAMES frames", blits in 2..10)
+  }
+
   private companion object {
     const val FRAME_MS = 16L
 
