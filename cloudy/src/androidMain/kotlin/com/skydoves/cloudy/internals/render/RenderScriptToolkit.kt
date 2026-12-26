@@ -55,10 +55,14 @@ internal object RenderScriptToolkit {
    * bleed into the result.
    *
    * @param srcBitmap The source bitmap (full background).
-   * @param dstBitmap The destination bitmap; its size is the size of the region.
+   * @param dstBitmap The destination bitmap; its size is the size of the region divided by [reduce],
+   * rounded up.
    * @param cropX X offset of the region to blur.
    * @param cropY Y offset of the region to blur.
-   * @param radius The blur radius (1-25).
+   * @param radius The blur radius (1-25), in pixels of [dstBitmap].
+   * @param cropWidth Width of the region to blur.
+   * @param cropHeight Height of the region to blur.
+   * @param reduce Averages blocks of this many source pixels per axis into one before the blur.
    * @return true if successful, false otherwise.
    */
   internal fun backgroundBlur(
@@ -66,15 +70,21 @@ internal object RenderScriptToolkit {
     dstBitmap: Bitmap,
     cropX: Int,
     cropY: Int,
-    radius: Int,
+    radius: Float,
+    cropWidth: Int = dstBitmap.width,
+    cropHeight: Int = dstBitmap.height,
+    reduce: Int = 1,
   ): Boolean {
-    validate("backgroundBlur", srcBitmap, dstBitmap, radius)
+    validate("backgroundBlur", srcBitmap, dstBitmap, radius.toInt())
     return nativeBackgroundBlur(
       nativeHandle,
       srcBitmap,
       dstBitmap,
       cropX,
       cropY,
+      cropWidth,
+      cropHeight,
+      reduce,
       radius,
     )
   }
@@ -101,7 +111,10 @@ internal object RenderScriptToolkit {
     dstBitmap: Bitmap,
     cropX: Int,
     cropY: Int,
-    radius: Int,
+    cropWidth: Int,
+    cropHeight: Int,
+    reduce: Int,
+    radius: Float,
   ): Boolean
 }
 
