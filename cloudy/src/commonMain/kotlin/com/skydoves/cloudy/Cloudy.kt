@@ -76,7 +76,7 @@ internal val IgnoreState: (CloudyState) -> Unit = {}
  *               Skia BlurEffect on Skiko targets), which converts it to a Gaussian sigma
  *               internally (HWUI uses `sigma = 0.57735 * radius + 0.5`). This matches
  *               `Modifier.blur(radius)` and the legacy CPU path.
- *               On Android API 30 and below, values above 25 pixels use iterative passes.
+ *               On Android API 30 and below, the blur does not get wider above about 290 pixels.
  * @param enabled If false, disables the blur effect and returns the original modifier.
  * @param onStateChanged Callback invoked when the blur state changes.
  *        Check the state type to determine if a bitmap is available.
