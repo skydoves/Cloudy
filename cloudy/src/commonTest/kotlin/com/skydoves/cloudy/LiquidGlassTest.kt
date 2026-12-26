@@ -180,7 +180,7 @@ internal class LiquidGlassTest :
       test("should synthesize a fake-3D bevel normal for the specular term") {
         // radial-mix path was replaced by the SDF-bevel normal + body/rim crossfade.
         LiquidGlassShaderSource.AGSL.contains("specBodyPower").shouldBe(true)
-        LiquidGlassShaderSource.AGSL.contains("float3(specDir2 * n_cos").shouldBe(true)
+        LiquidGlassShaderSource.AGSL.contains("float3(rimDir * n_cos").shouldBe(true)
         LiquidGlassShaderSource.AGSL.contains("mix(normal, radial").shouldBe(false)
         LiquidGlassShaderSource.AGSL.contains("abs(dot(normal, lightVec))").shouldBe(false)
       }
@@ -287,7 +287,7 @@ internal class LiquidGlassTest :
       test("should synthesize a fake-3D bevel normal for the specular term") {
         // radial-mix path was replaced by the SDF-bevel normal + body/rim crossfade.
         LiquidGlassShaderSource.SKSL.contains("specBodyPower").shouldBe(true)
-        LiquidGlassShaderSource.SKSL.contains("float3(specDir2 * n_cos").shouldBe(true)
+        LiquidGlassShaderSource.SKSL.contains("float3(rimDir * n_cos").shouldBe(true)
         LiquidGlassShaderSource.SKSL.contains("mix(normal, radial").shouldBe(false)
         LiquidGlassShaderSource.SKSL.contains("abs(dot(normal, lightVec))").shouldBe(false)
       }

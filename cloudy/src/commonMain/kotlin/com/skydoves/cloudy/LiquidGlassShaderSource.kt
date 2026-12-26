@@ -63,7 +63,6 @@ uniform float specPoolGain;    // focal-pool peak scale
 uniform shader content;
 
 const float SMOOTH_EDGE_PX = 1.5;
-const float SEAM_BLEND_PX = 8.0;   // diagonal blend half-width (px); larger = softer interior crease
 
 // Signed distance to a box with rounded corners
 // Negative = inside, Positive = outside, Zero = on boundary
@@ -74,15 +73,32 @@ float boxRoundedSDF(float2 p, float2 halfDim, float r) {
     return exterior + interior - r;
 }
 
-// Outward-facing direction vector from the lens surface
-float2 lensNormalDirection(float2 p, float2 halfDim, float r) {
-    float2 d = abs(p) - halfDim + float2(r);
+// Outward-facing direction for an effect that fades out `band` px inward from the lens edge.
+// The SDF gradient flips where two edges are equally near. Rounding the corners by at least `band`
+// moves that crease to where the effect has faded out. Past the center it cannot move, so the
+// direction shrinks to zero there instead.
+float2 lensNormalDirection(float2 p, float2 halfDim, float r, float band) {
+    float minHalf = min(halfDim.x, halfDim.y);
     float2 s = float2(p.x >= 0.0 ? 1.0 : -1.0, p.y >= 0.0 ? 1.0 : -1.0);
+    float2 d = max(abs(p) - halfDim + float2(min(max(r, band), minHalf)), 0.0);
+    return s * d / max(length(d), clamp(band - minHalf, 1.0e-4, minHalf));
+}
 
-    if (max(d.x, d.y) > 0.0) {
-        return s * normalize(max(d, 0.0));
+// Refraction direction scaled by its strength: 1 at the lens edge, 0 from `band` px inward.
+float2 refractionBend(float2 p, float2 halfDim, float r, float sdf, float band) {
+    float curvature = 1.0 - clamp(-sdf / band, 0.0, 1.0);
+    float bend = 1.0 - sqrt(1.0 - curvature * curvature);
+    float2 rounded = bend * lensNormalDirection(p, halfDim, r, band);
+    if (r >= band) {
+        return rounded;
     }
-    return d.x > d.y ? float2(s.x, 0.0) : float2(0.0, s.y);
+
+    // Around a sharper corner that direction squeezes the content into a wedge, so approach bending
+    // each axis on its own as the corner gets square.
+    float2 curvatures = 1.0 - clamp((halfDim - abs(p)) / band, 0.0, 1.0);
+    float2 square = p / max(abs(p), clamp(float2(band) - halfDim, float2(1.0e-4), halfDim))
+        * (1.0 - sqrt(1.0 - curvatures * curvatures));
+    return mix(square, rounded, r / band);
 }
 
 // Perceptual brightness (ITU-R BT.709 standard)
@@ -115,16 +131,11 @@ half4 main(float2 xy) {
         return content.eval(xy);
     }
 
-    float2 normal = lensNormalDirection(p, halfDim, r);
-
     // Compute refracted sample position
     float2 sampleXY = xy;
     if (refraction > 0.0 && curve > 0.0) {
         float minDim = min(halfDim.x, halfDim.y);
-        float depth = clamp(-sdf / (minDim * refraction), 0.0, 1.0);
-        float curvature = 1.0 - depth;
-        float bend = 1.0 - sqrt(1.0 - curvature * curvature);
-        sampleXY = xy - bend * curve * minDim * normal;
+        sampleXY = xy - curve * minDim * refractionBend(p, halfDim, r, sdf, minDim * refraction);
     }
 
     // RGB channel separation for prismatic effect
@@ -161,29 +172,22 @@ half4 main(float2 xy) {
     if (edge > 0.0 && specStrength > 0.0) {
         float2 lightVec = normalize(lightDir);
 
-        // Seam-free in-plane direction (specular only; refraction's 'normal' is untouched). The
-        // rounded-rect interior is an L-inf field, so the true gradient is discontinuous along the
-        // diagonal; blend it over SEAM_BLEND_PX.
-        float2 d2 = abs(p) - halfDim + float2(r);
-        float2 s2 = float2(p.x >= 0.0 ? 1.0 : -1.0, p.y >= 0.0 ? 1.0 : -1.0);
-        float2 specDir2;
-        if (max(d2.x, d2.y) > 0.0) {
-            specDir2 = s2 * normalize(max(d2, 0.0));
-        } else {
-            // +1e-4 guards the dead-center normalize singularity.
-            float w  = clamp(0.5 + 0.5 * (d2.x - d2.y) / SEAM_BLEND_PX, 0.0, 1.0);
-            float2 v = float2(s2.x * w, s2.y * (1.0 - w)) + float2(0.0, 1.0e-4);
-            specDir2 = normalize(v);
-        }
-
-        // Fake-3D surface normal from the rounded-rect bevel.
+        // Fake-3D surface normal from the rounded-rect bevel, for the rim terms only.
         float minHalf = min(halfDim.x, halfDim.y);
         float bevelPx = max(minHalf * specDomeFrac, 1.0);
         float depthIn = max(-sdf, 0.0);
         float t       = clamp(depthIn / bevelPx, 0.0, 1.0);
         float n_cos   = 1.0 - t;
         float n_sin   = sqrt(max(1.0 - n_cos * n_cos, 0.0));      // float, not half: cancellation near n_cos~1
-        float3 N      = normalize(float3(specDir2 * n_cos, n_sin + 1.0e-3));
+        float2 rimDir = lensNormalDirection(p, halfDim, r, specWidthPx);
+        float3 N      = normalize(float3(rimDir * n_cos, n_sin + 1.0e-3));
+
+        // The body covers the center, so its normal comes from a smooth dome instead of the SDF. The
+        // exponents give both axes the same slope at the edge and keep the middle of a long lens flat.
+        float2 q     = abs(p) / halfDim;
+        float2 s     = float2(p.x >= 0.0 ? 1.0 : -1.0, p.y >= 0.0 ? 1.0 : -1.0);
+        float2 slope = s * float2(pow(q.x, halfDim.x / minHalf), pow(q.y, halfDim.y / minHalf));
+        float3 bodyN = normalize(float3(slope / max(specDomeFrac, 1.0e-2), 1.0));
 
         float3 L = normalize(float3(lightVec, specLightZ));
         float3 V = float3(0.0, 0.0, 1.0);
@@ -198,7 +202,7 @@ half4 main(float2 xy) {
         float  focalPool = pool * pool * specStrength * specPoolGain * inside; // pool^2 = tighter core
 
         // Broad body sheen (gentle modeling fill). float, not half: pow bands in fp16 (applies below too).
-        float ndl       = max(dot(N, L), 0.0);
+        float ndl       = max(dot(bodyN, L), 0.0);
         float bodySheen = pow(ndl, specBodyPower) * specStrength * specBodyGain;
 
         // Tight Blinn rim glint, confined to the rim band. max(specWidthPx, 1.0) guards the

@@ -57,10 +57,8 @@ internal actual class MirageBackendProgram(
    */
   private var overlayShader: SkShader? = null
 
-  /** Last texture child + the (bitmap identity, tileMode) it was built for, to skip rebuilds. */
-  private var textureImage: Image? = null
-  private var textureShader: SkShader? = null
-  private var textureKey: TextureKey? = null
+  /** The last child built for each texture uniform, to skip rebuilds. */
+  private val textureChildren = mutableMapOf<String, TextureChild>()
 
   fun swapOverlayShader(next: SkShader): SkShader {
     overlayShader?.close()
@@ -68,24 +66,25 @@ internal actual class MirageBackendProgram(
     return next
   }
 
-  /** Returns the child shader for [img]/[tileMode], reusing the last one when the key is unchanged. */
-  fun textureChild(img: ImageBitmap, tileMode: TileMode): SkShader {
+  /** Returns [name]'s child shader for [img]/[tileMode], reusing its last one when the key matches. */
+  fun textureChild(name: String, img: ImageBitmap, tileMode: TileMode): SkShader {
     val bitmap = img.asSkiaBitmap()
     // Key on generationId, not just identity: the same ImageBitmap mutated in place bumps the
     // generationId, so a stale Image/shader is not reused.
     val key = TextureKey(img, bitmap.generationId, tileMode)
-    textureShader?.let { if (key == textureKey) return it }
+    val last = textureChildren[name]
+    if (last?.key == key) return last.shader
     val tile = tileMode.toSkiaFilterTileMode()
     val image = Image.makeFromBitmap(bitmap)
     val shader = image.makeShader(tile, tile, null)
-    textureShader?.close()
-    textureImage?.close()
-    textureShader = shader
-    textureImage = image
-    textureKey = key
+    textureChildren[name] = TextureChild(key, image, shader)
+    last?.shader?.close()
+    last?.image?.close()
     return shader
   }
 }
+
+private class TextureChild(val key: TextureKey, val image: Image, val shader: SkShader)
 
 private data class TextureKey(val image: ImageBitmap, val generationId: Int, val tileMode: TileMode)
 
@@ -144,9 +143,6 @@ private class SkikoUniformSink(private val program: MirageBackendProgram) : Unif
 
   override fun float2(name: String, x: Float, y: Float): Unit = builder.uniform(name, x, y)
 
-  override fun float4(name: String, x: Float, y: Float, z: Float, w: Float): Unit =
-    builder.uniform(name, x, y, z, w)
-
   override fun int(name: String, v: Int): Unit = builder.uniform(name, v)
 
   override fun floatArray(name: String, v: FloatArray): Unit = builder.uniform(name, v)
@@ -175,7 +171,7 @@ private class SkikoUniformSink(private val program: MirageBackendProgram) : Unif
    */
   override fun texture(name: String, img: ImageBitmap?, tileMode: TileMode) {
     if (img == null) return
-    builder.child(name, program.textureChild(img, tileMode))
+    builder.child(name, program.textureChild(name, img, tileMode))
   }
 }
 
