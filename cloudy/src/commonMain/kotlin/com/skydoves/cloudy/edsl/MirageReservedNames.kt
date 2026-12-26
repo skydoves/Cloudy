@@ -30,7 +30,7 @@ internal object MirageReservedNames {
    * The GLSL intrinsic/type-constructor names that `ShaderValues` and `ShaderMath` print, plus
    * `foilHash` — a trace-registered helper, not a GLSL builtin or a [PREAMBLE_HELPER_NAMES] preamble
    * constant, so it has no other single source to draw from. Kept in sync with the emitter by
-   * [MirageReservedNamesTest]'s divergence gate. Preamble helpers (`boxRoundedSDF`, ...) are *also*
+   * [MirageReservedNamesTest]'s divergence gate. Preamble helpers (`sdRoundedBox`, ...) are *also*
    * emitted this way but are reserved via [PREAMBLE_HELPER_NAMES] instead — listing them here too would
    * be a second source for the same name.
    */

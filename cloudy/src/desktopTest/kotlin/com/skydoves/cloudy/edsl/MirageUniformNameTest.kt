@@ -43,8 +43,8 @@ internal class MirageUniformNameTest :
 
     test("a uniform shadowed by a kernel argument is rejected") {
       rejection { generate("xy") { _, u -> u } } shouldBe MirageDiagnosticCode.RESERVED_IDENTIFIER
-      rejection { colorize("src") } shouldBe MirageDiagnosticCode.RESERVED_IDENTIFIER
-      rejection { colorize("p") } shouldBe MirageDiagnosticCode.RESERVED_IDENTIFIER
+      rejection { colorFilter("src") } shouldBe MirageDiagnosticCode.RESERVED_IDENTIFIER
+      rejection { colorFilter("p") } shouldBe MirageDiagnosticCode.RESERVED_IDENTIFIER
     }
 
     test("a uniform shadowed by a helper parameter is rejected") {
@@ -65,15 +65,15 @@ internal class MirageUniformNameTest :
     }
 
     test("a uniform redeclaring a global of the emitted source is rejected") {
-      val names = listOf("main", "mirageTime", "SMOOTH_EDGE_PX", "boxRoundedSDF", "mix", "half2")
+      val names = listOf("main", "mirageTime", "SMOOTH_EDGE_PX", "sdRoundedBox", "mix", "half2")
       names.filter { name ->
         rejection { generate(name) { _, u -> u } } != MirageDiagnosticCode.RESERVED_IDENTIFIER
       } shouldBe emptyList()
-      rejection { colorize("kernel") } shouldBe MirageDiagnosticCode.RESERVED_IDENTIFIER
-      rejection { colorize("content") } shouldBe MirageDiagnosticCode.RESERVED_IDENTIFIER
-      // A composite gets the sampler even when its body never reads the content.
+      rejection { colorFilter("kernel") } shouldBe MirageDiagnosticCode.RESERVED_IDENTIFIER
+      rejection { colorFilter("content") } shouldBe MirageDiagnosticCode.RESERVED_IDENTIFIER
+      // An image filter gets the sampler even when its body never reads the content.
       rejection {
-        MirageShader.composite("uniform-content", { NamedUniforms("content") }) {
+        MirageShader.imageFilter("uniform-content", { NamedUniforms("content") }) { _, _ ->
           half4(half3(float3(value)), half(1f))
         }
       } shouldBe MirageDiagnosticCode.RESERVED_IDENTIFIER
@@ -87,7 +87,7 @@ internal class MirageUniformNameTest :
       // The helper binds p0 but does not read the uniform, so main still sees it.
       centerRed(generate("p0") { xy, u -> addUniform(xy.x * 0f, float1(0f)) + u }) shouldBe
         HALF_GRAY
-      RuntimeEffect.makeForShader(source(colorize("SMOOTH_EDGE_PX"))).close()
+      RuntimeEffect.makeForShader(source(colorFilter("SMOOTH_EDGE_PX"))).close()
     }
 
     test("every name rejected in all shaders really is unusable as a uniform") {
@@ -131,7 +131,7 @@ private class NamedUniformProperty(delegate: KProperty<*>, override val name: St
   KProperty<Any?> by delegate
 
 private fun addUniform(v: Float1, uniform: Float1): Float1 {
-  val shifted by shaderFunction(Float1Type, Float1Type) { p -> p * 0f + uniform }
+  val shifted by shaderFunction(Float1, Float1) { p -> p * 0f + uniform }
   return shifted(v)
 }
 
@@ -140,13 +140,13 @@ private fun generate(name: String, body: (Float2, Float1) -> Float1): MirageShad
     half4(half3(float3(body(xy, value))), half(1f))
   }
 
-private fun colorize(name: String): MirageShader<NamedUniforms> =
-  MirageShader.colorize("uniform-$name", { NamedUniforms(name) }) { src ->
+private fun colorFilter(name: String): MirageShader<NamedUniforms> =
+  MirageShader.colorFilter("uniform-$name", { NamedUniforms(name) }) { src ->
     half4(src.rgb * value, src.a)
   }
 
 private fun rejection(build: () -> MirageShader<*>): MirageDiagnosticCode? =
-  (runCatching(build).exceptionOrNull() as? MirageDiagnosticException)?.code
+  (runCatching(build).exceptionOrNull() as? MirageShaderException)?.code
 
 private fun source(shader: MirageShader<*>): String =
   MirageCompiler.compile(shader, Dialect.Sksl).source

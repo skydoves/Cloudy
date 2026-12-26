@@ -275,7 +275,7 @@ private fun Modifier.liquidGlassApi33(params: LiquidGlassParams): Modifier {
   // Cache the RuntimeShader across recompositions.
   val shader = remember {
     try {
-      RuntimeShader(LiquidGlassShaderSource.AGSL)
+      RuntimeShader(LiquidGlassSource.SOURCE)
     } catch (e: Exception) {
       Log.w("LiquidGlass", "RuntimeShader compilation failed", e)
       null

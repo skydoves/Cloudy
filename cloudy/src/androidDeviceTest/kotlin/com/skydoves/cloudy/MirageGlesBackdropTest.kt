@@ -114,7 +114,7 @@ internal class MirageGlesBackdropTest {
   fun followsAShaderChange() {
     setCard()
     awaitCard(Color.Red)
-    shader = MirageShader.colorize(
+    shader = MirageShader.colorFilter(
       name = "solid-green",
       uniformsFactory = ::DuotoneUniforms,
       agsl = SOLID_GREEN,

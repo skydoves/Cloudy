@@ -31,9 +31,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -60,8 +57,6 @@ import docs.theme.DocsTheme
 @Composable
 internal fun MirageDemo() {
   var lensCenter by remember { mutableStateOf(Offset.Zero) }
-  var preset by remember { mutableStateOf(MiragePresetOption.Chromatic) }
-  var dropdownExpanded by remember { mutableStateOf(false) }
   var enabled by remember { mutableStateOf(true) }
 
   Card(
@@ -79,10 +74,9 @@ internal fun MirageDemo() {
       Spacer(modifier = Modifier.height(8.dp))
 
       Text(
-        text = "Drag on the preview to move the shader's lens. Experimental — behind " +
-          "@OptIn(ExperimentalMirage::class). Foil (an overlay) and Duotone (no lens) " +
-          "aren't lens-driven presets, so they're left out of this drag demo — see the " +
-          "Mirage reference for the full gallery.",
+        text = "Drag on the preview to move the lens of the ThinFilm preset. Experimental — " +
+          "behind @OptIn(ExperimentalMirage::class). See the Mirage reference for the " +
+          "other presets.",
         style = DocsTheme.typography.bodySmall,
         color = DocsTheme.colors.onSurfaceVariant,
       )
@@ -95,36 +89,6 @@ internal fun MirageDemo() {
       ) {
         // Controls
         Column(modifier = Modifier.weight(1f)) {
-          Text(
-            text = "Preset",
-            style = DocsTheme.typography.bodySmall,
-            color = DocsTheme.colors.onSurface,
-          )
-          Spacer(modifier = Modifier.height(4.dp))
-
-          Box {
-            OutlinedButton(onClick = { dropdownExpanded = true }) {
-              Text(preset.displayName)
-            }
-
-            DropdownMenu(
-              expanded = dropdownExpanded,
-              onDismissRequest = { dropdownExpanded = false },
-            ) {
-              MiragePresetOption.entries.forEach { option ->
-                DropdownMenuItem(
-                  text = { Text(option.displayName) },
-                  onClick = {
-                    preset = option
-                    dropdownExpanded = false
-                  },
-                )
-              }
-            }
-          }
-
-          Spacer(modifier = Modifier.height(16.dp))
-
           // Enabled Toggle
           Row(verticalAlignment = Alignment.CenterVertically) {
             Checkbox(
@@ -156,45 +120,10 @@ internal fun MirageDemo() {
               }
             }
             .mirage(enabled = enabled) {
-              // Each preset carries its own MirageLensUniforms subclass, so the filter() call
-              // (and its type-inferred uniforms block) must be repeated per branch rather than
-              // hoisted behind a shared `val shader = when (...) { ... }`.
-              when (preset) {
-                MiragePresetOption.Specular -> filter(MirageShaders.Specular) {
-                  lensCenter(lensCenter)
-                  lensSize(Size(180f, 180f))
-                  cornerRadius(40f)
-                }
-
-                MiragePresetOption.Chromatic -> filter(MirageShaders.Chromatic) {
-                  lensCenter(lensCenter)
-                  lensSize(Size(180f, 180f))
-                  cornerRadius(40f)
-                }
-
-                MiragePresetOption.OilSlick -> filter(MirageShaders.OilSlick) {
-                  lensCenter(lensCenter)
-                  lensSize(Size(180f, 180f))
-                  cornerRadius(40f)
-                }
-
-                MiragePresetOption.SoapBubble -> filter(MirageShaders.SoapBubble) {
-                  lensCenter(lensCenter)
-                  lensSize(Size(180f, 180f))
-                  cornerRadius(40f)
-                }
-
-                MiragePresetOption.MetallicFoil -> filter(MirageShaders.MetallicFoil) {
-                  lensCenter(lensCenter)
-                  lensSize(Size(180f, 180f))
-                  cornerRadius(40f)
-                }
-
-                MiragePresetOption.Pearl -> filter(MirageShaders.Pearl) {
-                  lensCenter(lensCenter)
-                  lensSize(Size(180f, 180f))
-                  cornerRadius(40f)
-                }
+              filter(MirageShaders.ThinFilm) {
+                lensCenter(lensCenter)
+                lensSize(Size(180f, 180f))
+                cornerRadius(40f)
               }
             },
           contentAlignment = Alignment.Center,
@@ -235,7 +164,7 @@ internal fun MirageDemo() {
         append("      }\n")
         append("    }\n")
         append(if (enabled) "    .mirage {\n" else "    .mirage(enabled = false) {\n")
-        append("      filter(MirageShaders.${preset.displayName}) {\n")
+        append("      filter(MirageShaders.ThinFilm) {\n")
         append("        lensCenter(lensCenter)\n")
         append("        lensSize(Size(180f, 180f))\n")
         append("        cornerRadius(40f)\n")
@@ -249,13 +178,4 @@ internal fun MirageDemo() {
       CodeBlock(code = mirageCode)
     }
   }
-}
-
-private enum class MiragePresetOption(val displayName: String) {
-  Specular("Specular"),
-  Chromatic("Chromatic"),
-  OilSlick("OilSlick"),
-  SoapBubble("SoapBubble"),
-  MetallicFoil("MetallicFoil"),
-  Pearl("Pearl"),
 }

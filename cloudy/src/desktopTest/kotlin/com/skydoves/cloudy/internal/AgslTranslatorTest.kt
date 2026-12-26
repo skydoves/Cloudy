@@ -48,7 +48,7 @@ internal class AgslTranslatorTest :
   FunSpec({
 
     val corpus = agslCases + edgeCases + tracedCases
-    val presets = listOf(MirageShaders.Specular, MirageShaders.Chromatic, MirageShaders.Duotone)
+    val presets = listOf(MirageShaders.ThinFilm, MirageShaders.Duotone)
 
     test("the corpus translates to GLSL ES that compiles").config(enabled = Glslang.isUsable) {
       corpus.mapNotNull { case ->

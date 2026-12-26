@@ -44,46 +44,46 @@ import com.skydoves.cloudy.internal.bindUniforms as bindLibraryUniforms
 private const val RASTER = 64
 
 /**
- * Direct-skiko rasterization proof for the thin-film (chromatic) family. There is no compose-ui-test
+ * Direct-skiko rasterization proof for the thin-film shaders. There is no compose-ui-test
  * harness in the desktop test set (only `compose.desktop.currentOs`), so instead of driving a real
  * `Modifier.mirage { ... }` this rasterizes each shader's compiled SKSL through skiko's [RuntimeEffect]
  * exactly the way the skiko backend does at draw time — the same source, the same schema-default
  * uniforms, with the lens sized to cover the whole raster so every pixel goes through the thin-film
  * branch (not the `content.eval(xy)` early-out).
  *
- * The contract end to end: OilSlick and Pearl share one compiled program yet must produce
+ * The contract end to end: Saturated and Pale share one compiled program yet must produce
  * *different* pixels, and each must differ from the un-filtered content. If the cache aliased their
- * schema defaults to whichever compiled first, OilSlick and Pearl would be pixel-identical here.
+ * schema defaults to whichever compiled first, Saturated and Pale would be pixel-identical here.
  */
-internal class MirageChromaticRasterTest :
+internal class MirageThinFilmRasterTest :
   FunSpec({
 
-    test("OilSlick, Pearl, and baseline content all rasterize to distinct pixels") {
+    test("Saturated, Pale, and baseline content all rasterize to distinct pixels") {
       val baseline = renderContent()
-      val oil = renderChromatic(MirageShaders.OilSlick)
-      val pearl = renderChromatic(MirageShaders.Pearl)
+      val saturated = renderThinFilm(ThinFilmLooks.Saturated)
+      val pale = renderThinFilm(ThinFilmLooks.Pale)
 
       // Each filtered look must actually alter the content (non-passthrough), and the two looks must
       // differ from each other — the direct evidence that per-shader schema defaults reach the shader.
-      // If OilSlick and Pearl shared one schema, oil-vs-pearl would be 0.
-      meanAbsDiff(oil, baseline).shouldBeGreaterThan(1.0)
-      meanAbsDiff(pearl, baseline).shouldBeGreaterThan(1.0)
-      meanAbsDiff(oil, pearl).shouldBeGreaterThan(1.0)
+      // If Saturated and Pale shared one schema, saturated-vs-pale would be 0.
+      meanAbsDiff(saturated, baseline).shouldBeGreaterThan(1.0)
+      meanAbsDiff(pale, baseline).shouldBeGreaterThan(1.0)
+      meanAbsDiff(saturated, pale).shouldBeGreaterThan(1.0)
     }
 
     // Regression for the origin-pinned lens default. MirageLensUniforms used to default lensCenter to
-    // Offset.Zero with a fixed 350x350 lensSize, so a bare `filter(Chromatic)` on any node larger than
+    // Offset.Zero with a fixed 350x350 lensSize, so a bare `filter(ThinFilm)` on any node larger than
     // the lens graded only the origin quadrant and passed the rest through — on a backdrop card the
-    // rainbow showed only in the corner, reading as "chromatic draws behind the content". These renders
+    // rainbow showed only in the corner, reading as "thin-film draws behind the content". These renders
     // go through the REAL library binder (bindUniforms), the exact path both mirage nodes take.
     test("unset lens framing auto-binds as the full node frame, not an origin-pinned lens") {
       val size = 512
-      val auto = renderThroughLibraryBinder(MirageShaders.Chromatic, size)
-      val explicitFullBleed = renderThroughLibraryBinder(MirageShaders.Chromatic, size) {
+      val auto = renderThroughLibraryBinder(MirageShaders.ThinFilm, size)
+      val explicitFullBleed = renderThroughLibraryBinder(MirageShaders.ThinFilm, size) {
         lensCenter(Offset(size / 2f, size / 2f))
         lensSize(Size(size.toFloat(), size.toFloat()))
       }
-      val originPinned = renderThroughLibraryBinder(MirageShaders.Chromatic, size) {
+      val originPinned = renderThroughLibraryBinder(MirageShaders.ThinFilm, size) {
         lensCenter(Offset.Zero)
         lensSize(Size(350f, 350f))
       }
@@ -94,24 +94,24 @@ internal class MirageChromaticRasterTest :
       meanAbsDiff(auto, originPinned).shouldBeGreaterThan(1.0)
     }
 
-    // chromaticPoolFrac regression: OilSlick-vs-Pearl distinctness above doesn't exercise it (the
-    // chromatic effect differs regardless of pool radius), so this pins that the uniform actually
-    // reaches the shader through the real binder. Chromatic's default modulate is 1, so the pool
+    // thinFilmPoolFrac regression: Saturated-vs-Pale distinctness above doesn't exercise it (the
+    // thin-film effect differs regardless of pool radius), so this pins that the uniform actually
+    // reaches the shader through the real binder. ThinFilm's default modulate is 1, so the pool
     // fraction shapes the rainbow — a widened pool must change the render.
-    test("chromaticPoolFrac changes the render when the pool modulates the effect") {
+    test("thinFilmPoolFrac changes the render when the pool modulates the effect") {
       val size = 512
-      val defaultPool = renderThroughLibraryBinder(MirageShaders.Chromatic, size)
-      val widePool = renderThroughLibraryBinder(MirageShaders.Chromatic, size) {
-        chromaticPoolFrac(1.5f)
+      val defaultPool = renderThroughLibraryBinder(MirageShaders.ThinFilm, size)
+      val widePool = renderThroughLibraryBinder(MirageShaders.ThinFilm, size) {
+        thinFilmPoolFrac(1.5f)
       }
 
       meanAbsDiff(defaultPool, widePool).shouldBeGreaterThan(1.0)
     }
 
-    // Full-bleed / max-intensity X guard. At cornerRadius 0 + whole-pane lens + chromaticIntensity
+    // Full-bleed / max-intensity X guard. At cornerRadius 0 + whole-pane lens + thinFilmIntensity
     // 1.0, the dominant diagonal structure is the box depth field: `depthIn = -sdf` of a rounded box
     // is the distance to the nearest edge, whose ridge lines lie exactly on the diagonals, so the
-    // thin-film rings stack into a bright corner-to-corner X (MetallicFoil's Fresnel rim boost sharpens
+    // thin-film rings stack into a bright corner-to-corner X (Metallic's Fresnel rim boost sharpens
     // it most). This X is a *wide smooth ridge*, not a 1px crease. `diagonalRidgeExcess` bins the local
     // luma-gradient *magnitude* by angular position into a diagonal sector (±15 deg around each 45 deg
     // line) vs an axis sector, over the interior annulus. A box-SDF depth field dumps gradient energy
@@ -124,14 +124,14 @@ internal class MirageChromaticRasterTest :
     // (`toOldBoxBevel`) and compares it against the shipped superellipse field at the same framing:
     // the superellipse must dump measurably less gradient energy onto the diagonals. Because the
     // comparison catches a box-like field, it cannot pass vacuously. The pool is muted via
-    // chromaticModulate 0 so only the bevel field shows.
+    // thinFilmModulate 0 so only the bevel field shows.
     test(
-      "MetallicFoil superellipse bevel has far less diagonal-X energy than the old box bevel (full-bleed/max)",
+      "Metallic superellipse bevel has far less diagonal-X energy than the old box bevel (full-bleed/max)",
     ) {
       val fixed =
-        renderRidgeProbe(MirageShaders.MetallicFoil, BLEED_RASTER, corner = 0f, intensity = 1f)
+        renderRidgeProbe(ThinFilmLooks.Metallic, BLEED_RASTER, corner = 0f, intensity = 1f)
       val box = renderRidgeProbe(
-        MirageShaders.MetallicFoil,
+        ThinFilmLooks.Metallic,
         BLEED_RASTER,
         corner = 0f,
         intensity = 1f,
@@ -150,18 +150,18 @@ internal class MirageChromaticRasterTest :
     // land in the diagonal sector and the comparison inverts (a sampling artifact, not a real X), so
     // this runs at DFRAME_RASTER, well above that floor.
     test(
-      "MetallicFoil superellipse bevel beats the box bevel at the default framing too (no regression)",
+      "Metallic superellipse bevel beats the box bevel at the default framing too (no regression)",
     ) {
       val corner = DFRAME_RASTER * 0.23f
       val fixed =
         renderRidgeProbe(
-          MirageShaders.MetallicFoil,
+          ThinFilmLooks.Metallic,
           DFRAME_RASTER,
           corner = corner,
           intensity = 0.6f,
         )
       val box = renderRidgeProbe(
-        MirageShaders.MetallicFoil,
+        ThinFilmLooks.Metallic,
         DFRAME_RASTER,
         corner = corner,
         intensity = 0.6f,
@@ -185,7 +185,7 @@ private const val RIDGE_MIN_RATIO = 1.30
  * UniformSink] path the node uses.
  */
 @OptIn(ExperimentalMirage::class)
-private fun renderChromatic(shader: CompositeShader<ChromaticUniforms>): ByteArray {
+private fun <P : MirageLensUniforms> renderThinFilm(shader: ImageFilterShader<P>): ByteArray {
   val cached = MirageProgramCache.obtain(shader, Dialect.Sksl).shouldNotBeNull()
   val uniforms = shader.uniformsFactory()
 
@@ -211,16 +211,16 @@ private fun renderChromatic(shader: CompositeShader<ChromaticUniforms>): ByteArr
  */
 @OptIn(ExperimentalMirage::class)
 private fun renderThroughLibraryBinder(
-  shader: CompositeShader<ChromaticUniforms>,
+  shader: ImageFilterShader<ThinFilmUniforms>,
   size: Int,
-  frame: (ChromaticUniforms.() -> Unit)? = null,
+  frame: (ThinFilmUniforms.() -> Unit)? = null,
 ): ByteArray {
   val cached = MirageProgramCache.obtain(shader, Dialect.Sksl).shouldNotBeNull()
   val uniforms = shader.uniformsFactory()
   bindLibraryUniforms(
     cached = cached,
     uniforms = uniforms,
-    uniformsBlock = frame?.let { block -> { (this as ChromaticUniforms).block() } },
+    uniformsBlock = frame?.let { block -> { (this as ThinFilmUniforms).block() } },
     width = size.toFloat(),
     height = size.toFloat(),
     density = 1f,
@@ -233,8 +233,8 @@ private fun renderThroughLibraryBinder(
 
 /**
  * Renders [shader] at a square [size] with the bevel-field artifact isolated for the broad-ridge metric:
- * the lens covers the whole raster (center + size), corner is [corner], `chromaticIntensity` is forced
- * to [intensity], and `chromaticModulate` is forced to 0 so the light focal pool does not overlay the
+ * the lens covers the whole raster (center + size), corner is [corner], `thinFilmIntensity` is forced
+ * to [intensity], and `thinFilmModulate` is forced to 0 so the light focal pool does not overlay the
  * ring geometry (the pool is a separate, pre-existing feature — the X is purely the bevel field). Light
  * is aimed straight up (off both diagonals) so any diagonal energy is the field, not the light.
  *
@@ -243,8 +243,8 @@ private fun renderThroughLibraryBinder(
  * guard compares against.
  */
 @OptIn(ExperimentalMirage::class)
-private fun renderRidgeProbe(
-  shader: CompositeShader<ChromaticUniforms>,
+private fun <P : MirageLensUniforms> renderRidgeProbe(
+  shader: ImageFilterShader<P>,
   size: Int,
   corner: Float,
   intensity: Float,
@@ -257,11 +257,11 @@ private fun renderRidgeProbe(
   uniforms.lensCenter(Offset(size / 2f, size / 2f))
   uniforms.lensSize(Size(size.toFloat(), size.toFloat()))
   uniforms.cornerRadius(corner)
-  uniforms.iLight(Offset(0f, -1f))
+  uniforms.lightDir(Offset(0f, -1f))
   for (handle in uniforms.handles) {
     val name = cached.compiled.schema.entries[handle.slot].name
-    if (handle is UniformFloat && name == "chromaticIntensity") handle.value = intensity
-    if (handle is UniformFloat && name == "chromaticModulate") handle.value = 0f
+    if (handle is UniformFloat && name == "thinFilmIntensity") handle.value = intensity
+    if (handle is UniformFloat && name == "thinFilmModulate") handle.value = 0f
   }
 
   val source = if (oldBoxBevel) toOldBoxBevel(cached.compiled.source) else cached.compiled.source
@@ -272,7 +272,7 @@ private fun renderRidgeProbe(
 }
 
 /**
- * Rewrites the chromatic superellipse bevel field in [source] to a box-SDF construction
+ * Rewrites the thin-film superellipse bevel field in [source] to a box-SDF construction
  * (`depthIn = max(-sdf, 0)` depth normalized by minHalf + a soft-min interior direction). Rendering
  * this contrasting field lets the guard assert the box construction dumps more diagonal energy, so the
  * comparison cannot pass vacuously.
@@ -288,7 +288,7 @@ private fun renderRidgeProbe(
 private fun toOldBoxBevel(source: String): String {
   // cDir: hoisting lifts the `float2(1.0E-4, 1.0E-4)` epsilon into its own temp, so chain from that
   // epsilon → the `(dir + eps)` temp → the `normalize(...)` temp. cLightVec's normalize takes the bare
-  // `iLight` (no epsilon), so this path is unambiguous.
+  // `lightDir` (no epsilon), so this path is unambiguous.
   val epsName = tempWhoseInit(source, Regex("""^float2\(1\.0E-4, 1\.0E-4\)$"""))
   val cDirArg = tempWhoseInit(source, Regex("""\+ ${Regex.escape(epsName)}\)$"""))
   val cDirName = tempWhoseInit(source, Regex("""^normalize\(${Regex.escape(cDirArg)}\)$"""))
@@ -303,7 +303,7 @@ private fun toOldBoxBevel(source: String): String {
     float2 pBox = xy - lensCenter;
     float2 halfDimBox = lensSize * 0.5;
     float rBox = min(cornerRadius, min(halfDimBox.x, halfDimBox.y));
-    float sdfBox = boxRoundedSDF(pBox, halfDimBox, rBox);
+    float sdfBox = sdRoundedBox(pBox, halfDimBox, rBox);
     float2 d2Box = abs(pBox) - halfDimBox + float2(rBox);
     float2 s2Box = float2(pBox.x >= 0.0 ? 1.0 : -1.0, pBox.y >= 0.0 ? 1.0 : -1.0);
     float depthInBox = max(-sdfBox, 0.0);
@@ -431,7 +431,7 @@ private fun meanAbsDiff(a: ByteArray, b: ByteArray): Double {
 
 /**
  * Resets each handle to its schema-entry default, mirroring the node's per-draw reset so a raster
- * starts from this shader's declared look. Only the value uniforms the chromatic family uses are
+ * starts from this shader's declared look. Only the value uniforms the thin-film family uses are
  * handled; that is the whole schema for these shaders.
  */
 @OptIn(ExperimentalMirage::class)
@@ -444,7 +444,7 @@ private fun applySchemaDefaults(uniforms: ShaderUniforms, cached: CachedProgram)
       is UniformOffset -> handle.value = default as Offset
       is UniformSize -> handle.value = default as Size
       is UniformVec4 -> handle.value = (default as FloatArray).copyOf()
-      else -> error("unexpected handle type in chromatic schema: $handle")
+      else -> error("unexpected handle type in thin-film schema: $handle")
     }
   }
 }
@@ -484,7 +484,7 @@ private fun bindUniformsAt(
       is UniformOffset -> builder.uniform(name, handle.value.x, handle.value.y)
       is UniformSize -> builder.uniform(name, handle.value.width, handle.value.height)
       is UniformVec4 -> builder.uniform(name, handle.value)
-      else -> error("unexpected handle type in chromatic schema: $handle")
+      else -> error("unexpected handle type in thin-film schema: $handle")
     }
   }
 }

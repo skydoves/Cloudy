@@ -25,7 +25,7 @@ import com.skydoves.cloudy.UniformColor
 import com.skydoves.cloudy.UniformFloat
 
 /*
- * Below API 33 there is no `RuntimeShader`, so a lens shader cannot run. The one built-in Colorize
+ * Below API 33 there is no `RuntimeShader`, so a lens shader cannot run. The one built-in ColorFilter
  * shader — Duotone — is nonetheless a **pure affine transform of the source pixel**, so it can be
  * reproduced exactly with a 4x5 color matrix (the thing a `ColorMatrixColorFilter` runs, available on
  * every API). This file derives that matrix from the shader's schema defaults; the Android ColorGrade

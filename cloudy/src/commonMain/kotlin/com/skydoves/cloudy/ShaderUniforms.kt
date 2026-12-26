@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-@file:OptIn(ExperimentalMirage::class)
+@file:OptIn(ExperimentalMirage::class, InternalMirageValue::class)
 
 package com.skydoves.cloudy
 
@@ -28,6 +28,7 @@ import com.skydoves.cloudy.edsl.Float2
 import com.skydoves.cloudy.edsl.Float3
 import com.skydoves.cloudy.edsl.Float4
 import com.skydoves.cloudy.edsl.Half4
+import com.skydoves.cloudy.edsl.InternalMirageValue
 import com.skydoves.cloudy.edsl.ShaderType
 import com.skydoves.cloudy.edsl.UniformRef
 import com.skydoves.cloudy.internal.UniformEntry

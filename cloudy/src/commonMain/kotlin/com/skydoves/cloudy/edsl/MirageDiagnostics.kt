@@ -18,37 +18,53 @@ package com.skydoves.cloudy.edsl
 import com.skydoves.cloudy.ExperimentalMirage
 
 /**
- * Stable, machine-readable mirage diagnostic codes — stable across versions so tests and tooling assert
- * on the code, never on the (freely reworded) message.
- *
- * The full set is declared up front even though this scope only throws four of them: the remaining
- * codes are the stable contract the later authoring features (`shaderFunction`, `branch`/`When`) will
- * raise, and pinning them now keeps their code values from shifting once those features land.
+ * What is wrong with a shader, as a constant that a test or a tool can compare. The message of a
+ * [MirageShaderException] may be reworded, but a code keeps its meaning.
  */
 @ExperimentalMirage
 public enum class MirageDiagnosticCode {
-  INTRINSIC_OUTSIDE_BODY, // statement-recording intrinsic ran with no open trace
-  NESTED_TRACE, // a shader body started inside another one
-  RESERVED_IDENTIFIER, // a user helper name is taken by a builtin, a uniform or another helper
-  FUNCTION_CYCLE, // shaderFunction call cycle
-  FUNCTION_RETURN_TYPE_MISMATCH, // declared vs traced return type (not yet raised)
-  BRANCH_TYPE_MISMATCH, // branch/When arms produced different types (not yet raised)
-  WHEN_WITHOUT_OTHERWISE, // When returned a value not produced by otherwise {} (not yet raised)
-  FORBIDDEN_TOKEN, // raw-string body lint (fwidth / # / sk_FragCoord)
-  CONTENT_IN_COLORIZE, // Colorize/Generate referenced content
+  /** A function that records a statement, such as [guard], ran outside a shader body. */
+  INTRINSIC_OUTSIDE_BODY,
+
+  /** A shader was built inside the body of another shader. */
+  NESTED_TRACE,
+
+  /** A name is taken by the language, a uniform or another shader function. */
+  RESERVED_IDENTIFIER,
+
+  /** Shader functions call each other in a cycle. */
+  FUNCTION_CYCLE,
+
+  /** The body of a [shaderFunction] returns another type than the declared one. */
+  FUNCTION_RETURN_TYPE_MISMATCH,
+
+  /** The arms of a [branch] or a [When] return different types. */
+  BRANCH_TYPE_MISMATCH,
+
+  /** A [When] block does not end in `otherwise`. */
+  WHEN_WITHOUT_OTHERWISE,
+
+  /** The source uses something that no runtime shader has, such as `fwidth` or a preprocessor line. */
+  FORBIDDEN_TOKEN,
+
+  /** The source of a color filter or an overlay samples the content. */
+  CONTENT_NOT_AVAILABLE,
 }
 
 /**
- * The single failure type for every mirage authoring/compile diagnostic. Carries a stable [code] so a
- * test or tool can branch on it, plus a human-readable [rawMessage] and a [hint] on how to fix it.
- * [Throwable.message] is the formatted `"$rawMessage ($code) — $hint"` — not [rawMessage] alone — so a
- * stack trace or `toString()` shows the full diagnostic, not just its first clause.
+ * Thrown when the library finds a mistake in a shader; [MirageDiagnosticCode] lists what it looks for.
+ * A syntax error in a source is reported by the platform instead, with its own exception.
  *
- * `internal`: the [code] enum is the only part of the contract callers assert on, and it is public
- * behind the marker.
+ * A mistake in a Kotlin body throws where the shader is created. [MirageDiagnosticCode.FORBIDDEN_TOKEN]
+ * and [MirageDiagnosticCode.CONTENT_NOT_AVAILABLE] throw later, when the shader is compiled for
+ * drawing.
+ *
+ * @property code what is wrong.
+ * @property hint how to fix it.
  */
-internal class MirageDiagnosticException(
-  val code: MirageDiagnosticCode,
-  val rawMessage: String,
-  val hint: String,
-) : IllegalArgumentException("$rawMessage ($code) — $hint")
+@ExperimentalMirage
+public class MirageShaderException internal constructor(
+  public val code: MirageDiagnosticCode,
+  problem: String,
+  public val hint: String,
+) : IllegalArgumentException("$problem ($code) — $hint")

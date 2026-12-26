@@ -86,8 +86,7 @@ private fun shaderCalling(functions: List<Method>): String {
   }
   val results = functions.mapIndexed { index, function -> Assign("r$index", function.call().e) }
   val module = ShaderModule(variables + results, SampleContent(xy))
-  return "uniform shader content;\n" +
-    emitCompositeOrGenerateMain(module, emptyList(), declaresContent = true)
+  return "uniform shader content;\n" + emitMain(module, emptyList(), declaresContent = true)
 }
 
 private fun constructorOf(type: ShaderType): String = type.name.lowercase().removeSuffix("1")

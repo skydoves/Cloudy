@@ -301,8 +301,7 @@ private fun swizzles(): List<Function> = buildList {
     Type.Float3 to orders("xyz", 1) + orders("xyz", 2) + (orders("xyz", 3) - "xyz"),
     Type.Float4 to orders("xyzw", 1) + orders("xyzw", 2) + listOf("xyz", "yzw"),
     Type.Half3 to orders("rgb", 1) + (orders("rgb", 3) - "rgb"),
-    // `rgb` and `a` can be written too, so they are declared by hand.
-    Type.Half4 to listOf("r", "g", "b"),
+    Type.Half4 to listOf("r", "g", "b", "a", "rgb"),
   )
   for ((type, swizzles) in names) {
     for (swizzle in swizzles) {

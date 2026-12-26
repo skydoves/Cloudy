@@ -42,8 +42,8 @@ import org.robolectric.RobolectricTestRunner
 @RunWith(RobolectricTestRunner::class)
 internal class MiragePipelineModifierTest {
 
-  /** A trivial colorize filter and a trivial generator overlay, enough to populate a pipeline. */
-  private val tintFilter: ColorizeShader<ShaderUniforms> = MirageShader.colorize(
+  /** A trivial color filter filter and a trivial generator overlay, enough to populate a pipeline. */
+  private val tintFilter: ColorFilterShader<ShaderUniforms> = MirageShader.colorFilter(
     name = "test-tint",
     uniformsFactory = { EmptyUniforms() },
     agsl = "half4 kernel(float2 p, half4 src) { return src; }",

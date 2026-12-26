@@ -20,8 +20,8 @@ package com.skydoves.cloudy.internal
  * the front-end wraps and how the content input is wired, so the compiler can branch exhaustively.
  */
 internal enum class ShaderCategory {
-  Colorize,
-  Composite,
+  ColorFilter,
+  ImageFilter,
   Generate,
 }
 

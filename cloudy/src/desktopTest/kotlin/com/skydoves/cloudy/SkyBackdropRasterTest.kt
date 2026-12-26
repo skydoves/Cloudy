@@ -44,7 +44,7 @@ import kotlin.math.roundToInt
 /**
  * End-to-end skiko proof of the backdrop render path — the first test to actually drive
  * `Modifier.sky` + backdrop sampling (`Modifier.cloudy(sky = …)` / `Modifier.mirage(sky = …)`) through
- * a real Compose scene, not raw SKSL rasterization like [MirageChromaticRasterTest].
+ * a real Compose scene, not raw SKSL rasterization like [MirageThinFilmRasterTest].
  *
  * It renders a fixed-size hierarchy into an `ImageComposeScene` (raster N32 surface, so no GPU) and
  * reads back the composed pixels. The sky recorder records the striped backdrop into
@@ -57,7 +57,7 @@ import kotlin.math.roundToInt
  * refactor):
  *  - radius-20 backdrop blur differs from radius-0 (the blur executed),
  *  - radius-0 equals the raw backdrop (passthrough),
- *  - a mirage colorize (`filter(Duotone)`) over the backdrop differs from the same node with the pipeline
+ *  - a mirage color filter (`filter(Duotone)`) over the backdrop differs from the same node with the pipeline
  *    disabled, and the disabled render equals the raw backdrop (passthrough).
  */
 internal class SkyBackdropRasterTest :
@@ -118,7 +118,7 @@ internal class SkyBackdropRasterTest :
     }
 
     test(
-      "mirage backdrop colorize grades the backdrop, and disabled is the raw backdrop passthrough",
+      "mirage backdrop color filter grades the backdrop, and disabled is the raw backdrop passthrough",
     ) {
       val raw = renderScene { StripedBackdrop() }
       val disabled = renderScene { MirageCard(enabled = false) }
@@ -126,7 +126,7 @@ internal class SkyBackdropRasterTest :
 
       // A bypassed pipeline draws the node content over the raw backdrop unchanged in the card region.
       cardMeanAbsDiff(disabled, raw).shouldBe(0.0)
-      // The Duotone colorize remaps the backdrop luminance, so the graded card must differ from both
+      // The Duotone color filter remaps the backdrop luminance, so the graded card must differ from both
       // the disabled render and the raw backdrop.
       cardMeanAbsDiff(graded, disabled).shouldBeGreaterThan(1.0)
     }

@@ -31,7 +31,7 @@ internal class GlesSourceTest :
     fun compile(shader: MirageShader<*>) = MirageCompiler.compile(shader, Dialect.GlslEs)
 
     fun composite(vararg lines: String) = compile(
-      MirageShader.composite("broken", ::OneUniform, agsl = lines.joinToString("\n"), sksl = ""),
+      MirageShader.imageFilter("broken", ::OneUniform, agsl = lines.joinToString("\n"), sksl = ""),
     )
 
     test("a compile error names the line of the shader's own source")
@@ -48,7 +48,7 @@ internal class GlesSourceTest :
         source.rejection shouldBe null
         Glslang.errorOf(source.fragment)!! shouldContain "0:3:"
 
-        val filter = MirageShader.colorize(
+        val filter = MirageShader.colorFilter(
           "broken",
           ::OneUniform,
           agsl = "half4 kernel(float2 p, half4 src) { amount = 0.5; return src; }",
@@ -87,7 +87,7 @@ internal class GlesSourceTest :
       }
 
     test("a uniform that the parser refuses has no line") {
-      val shader = MirageShader.composite(
+      val shader = MirageShader.imageFilter(
         "clamp",
         ::BuiltInName,
         agsl = "half4 main(float2 xy) { return half4(1.0); }",
@@ -100,17 +100,17 @@ internal class GlesSourceTest :
       val main = "half4 main(float2 xy) { return half4(1.0); }"
       fun reason(shader: MirageShader<*>) = MirageGlslEs.whyUnsupported(compile(shader))
 
-      reason(MirageShader.composite("plain", ::OneUniform, agsl = main, sksl = "")) shouldBe null
+      reason(MirageShader.imageFilter("plain", ::OneUniform, agsl = main, sksl = "")) shouldBe null
       reason(MirageShader.raw("raw", ::OneUniform, agsl = main, sksl = ""))!! shouldContain
         "raw shader"
       reason(MirageShader.generate("overlay", ::OneUniform, agsl = main, sksl = ""))!! shouldContain
         "overlay"
       reason(
-        MirageShader.composite("texture", ::OneTexture, agsl = main, sksl = ""),
+        MirageShader.imageFilter("texture", ::OneTexture, agsl = main, sksl = ""),
       )!! shouldContain
         "texture"
       reason(
-        MirageShader.composite(
+        MirageShader.imageFilter(
           "time",
           ::OneUniform,
           agsl = "half4 main(float2 xy) { return half4(mirageTime); }",

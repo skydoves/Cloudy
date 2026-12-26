@@ -57,8 +57,7 @@ internal class ShaderCorpusTest :
   })
 
 private val PRESETS: List<FilterShader<*>> = listOf(
-  MirageShaders.Specular,
-  MirageShaders.Chromatic,
+  MirageShaders.ThinFilm,
   MirageShaders.Duotone,
 )
 

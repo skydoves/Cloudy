@@ -51,7 +51,7 @@ internal class EmittedNodesTranslateTest :
           else -> error("not a node: $sample")
         }
         val main =
-          emitCompositeOrGenerateMain(module, listOf("gain", "weights"), declaresContent = true)
+          emitMain(module, listOf("gain", "weights"), declaresContent = true)
         val source = UNIFORMS + main
         Glslang.errorOf(translateAgsl(source).fragmentShader()) shouldBe null
       }

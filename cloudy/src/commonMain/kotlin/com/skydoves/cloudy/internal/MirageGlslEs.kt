@@ -69,7 +69,7 @@ internal object MirageGlslEs {
    * - only the content has a sampler and a pixel-space `eval` here.
    */
   fun whyUnsupported(compiled: CompiledProgram): String? = when {
-    compiled.isRaw -> "it is a raw shader. Build it with composite or colorize instead"
+    compiled.isRaw -> "it is a raw shader. Build it with imageFilter or colorFilter instead"
     compiled.usesTime -> "it reads mirageTime, and shaders do not move there"
     compiled.category == ShaderCategory.Generate -> "it is an overlay"
     compiled.schema.entries.any { it.isTexture } -> "it has a texture uniform"
@@ -89,7 +89,7 @@ internal object MirageGlslEs {
 
   /**
    * Translates [agslSource] (the compiler's assembled AGSL for a non-raw content-filtering shader) to a
-   * GLSL ES 3.0 fragment shader. Only Colorize / Composite reach here — a Generate overlay is declined
+   * GLSL ES 3.0 fragment shader. Only ColorFilter / ImageFilter reach here — a Generate overlay is declined
    * for the GLES band (it has no content sampler and composites via a ShaderBrush, not the FBO path) —
    * so the content sampler is always emitted.
    */

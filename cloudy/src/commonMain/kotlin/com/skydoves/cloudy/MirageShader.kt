@@ -18,12 +18,14 @@
 package com.skydoves.cloudy
 
 import com.skydoves.cloudy.edsl.Argument
+import com.skydoves.cloudy.edsl.Content
+import com.skydoves.cloudy.edsl.ContentScope
 import com.skydoves.cloudy.edsl.Float2
 import com.skydoves.cloudy.edsl.Half4
 import com.skydoves.cloudy.edsl.ShaderModule
 import com.skydoves.cloudy.edsl.ShaderType
-import com.skydoves.cloudy.edsl.emitColorizeKernel
-import com.skydoves.cloudy.edsl.emitCompositeOrGenerateMain
+import com.skydoves.cloudy.edsl.emitColorFilterKernel
+import com.skydoves.cloudy.edsl.emitMain
 import com.skydoves.cloudy.edsl.trace
 import com.skydoves.cloudy.internal.ShaderCategory
 import com.skydoves.cloudy.internal.sameDefaults
@@ -33,14 +35,14 @@ import com.skydoves.cloudy.internal.sameDefaults
  * uniforms. A shader is the authored front end — its kernel plus its uniform schema — that the
  * compiler later lowers into a per-dialect [CompiledProgram][com.skydoves.cloudy.internal.CompiledProgram].
  *
- * Build one with the [Companion] factories ([colorize], [composite], [generate], [raw]) rather than
+ * Build one with the [Companion] factories ([imageFilter], [colorFilter], [generate], [raw]) rather than
  * constructing subtypes directly; the constructors are `internal` so new fields can be added without
  * breaking callers.
  *
  * ## Equality
  * Two shaders are equal when they run the same program (same name, kernel sources, and category) and
- * declare the same uniform defaults. The defaults are part of the look: the thin-film presets share
- * one kernel and differ only there, so a `MutableState` or a `remember` key that holds a shader has to
+ * declare the same uniform defaults. The defaults are part of the look: two shaders can share one
+ * kernel and differ only there, so a `MutableState` or a `remember` key that holds a shader has to
  * see them as different. [uniformsFactory] is a lambda and is not compared itself. The defaults it
  * declares are compared by value, so a shader rebuilt on each recomposition stays equal.
  *
@@ -80,131 +82,122 @@ public sealed class MirageShader<P : ShaderUniforms> protected constructor(
   @ExperimentalMirage
   public companion object {
     /**
-     * Creates a [ColorizeShader] — a point-wise color transform.
+     * Creates a shader that draws each pixel from any part of the content.
      *
-     * The author writes only the kernel `half4 kernel(float2 p, half4 src)`; codegen wraps it with
-     * the uniform declarations and the standard content-sampling `main`. Use for effects that map a
-     * pixel to a new color without reading its neighbours (tint, curves, grade).
+     * [body] runs once, when the shader is built, and records the shader that every platform then runs.
+     * Its receiver is the shader's [ShaderUniforms]. It gets the content to sample with
+     * `content.eval(position)` and the position `xy` of the pixel in px, and returns the color:
+     * ```kotlin
+     * val Shift = MirageShader.imageFilter("shift", ::ShiftUniforms) { content, xy ->
+     *   content.eval(xy + offset)
+     * }
+     * ```
      *
-     * @param name Stable identifier for cache keys / diagnostics.
-     * @param uniformsFactory Mints the shader's [ShaderUniforms]; see [MirageShader.uniformsFactory].
-     * @param agsl The Android (AGSL) `kernel` body.
-     * @param sksl The Skia (SKSL) `kernel` body for iOS / macOS / Desktop / Wasm.
+     * @param name Stable identifier for cache keys and error messages.
+     * @param uniformsFactory Creates the shader's [ShaderUniforms]; see [MirageShader.uniformsFactory].
      */
-    public fun <P : ShaderUniforms> colorize(
+    public fun <P : ShaderUniforms> imageFilter(
       name: String,
       uniformsFactory: () -> P,
-      agsl: String,
-      sksl: String,
-    ): ColorizeShader<P> = ColorizeShader(name, uniformsFactory, agsl, sksl)
+      body: P.(content: ContentScope, xy: Float2) -> Half4,
+    ): ImageFilterShader<P> {
+      val kernel = emitMain(
+        traceBody(uniformsFactory) { body(Content, XY_ARGUMENT) },
+        uniformNames(uniformsFactory),
+        declaresContent = true,
+      )
+      return imageFilter(name, uniformsFactory, agsl = kernel, sksl = kernel)
+    }
 
     /**
-     * Creates a [CompositeShader] — a free-access composite kernel.
+     * Creates a shader that draws each pixel from its own color, for a tint or a grade. [body] works as
+     * for [imageFilter], but gets the color `src` of the pixel instead of the content.
      *
-     * The author writes the full `half4 main(float2 xy)` directly; codegen supplies only the uniform
-     * declarations and the shared lens preamble, leaving content access to the kernel. Use for
-     * effects that need arbitrary sampling of the content and shared intermediates (specular,
-     * chromatic thin-film).
-     *
-     * `content.eval(p)` reads transparent more than half a pixel outside the content. To repeat the color of
-     * the edge instead, use `content.eval(clamp(p, float2(0.5), mirageResolution - 0.5))`.
-     *
-     * @param name Stable identifier for cache keys / diagnostics.
-     * @param uniformsFactory Mints the shader's [ShaderUniforms]; see [MirageShader.uniformsFactory].
-     * @param agsl The Android (AGSL) `main` body.
-     * @param sksl The Skia (SKSL) `main` body for the skiko platforms.
+     * @param name Stable identifier for cache keys and error messages.
+     * @param uniformsFactory Creates the shader's [ShaderUniforms]; see [MirageShader.uniformsFactory].
      */
-    public fun <P : ShaderUniforms> composite(
-      name: String,
-      uniformsFactory: () -> P,
-      agsl: String,
-      sksl: String,
-    ): CompositeShader<P> = CompositeShader(name, uniformsFactory, agsl, sksl)
-
-    /**
-     * Creates a [GeneratorShader] — a content-free generator for an overlay.
-     *
-     * The author writes a `half4 main(float2 xy)` that synthesizes pixels from uniforms only; there
-     * is no `content` sampler, so referencing content is a compile error. Not a [FilterShader]: the
-     * type system keeps it out of the content-filtering path.
-     *
-     * @param name Stable identifier for cache keys / diagnostics.
-     * @param uniformsFactory Mints the shader's [ShaderUniforms]; see [MirageShader.uniformsFactory].
-     * @param agsl The Android (AGSL) `main` body.
-     * @param sksl The Skia (SKSL) `main` body for the skiko platforms.
-     */
-    public fun <P : ShaderUniforms> generate(
-      name: String,
-      uniformsFactory: () -> P,
-      agsl: String,
-      sksl: String,
-    ): GeneratorShader<P> = GeneratorShader(name, uniformsFactory, agsl, sksl)
-
-    /**
-     * Creates a [ColorizeShader] from a **traced body lambda** instead of two hand-written dialect
-     * strings. The body runs once at construction with the shader's [ShaderUniforms] as receiver (so it
-     * reads uniform handles bare) and `src` as the sampled pixel; its final expression is the returned
-     * color. AGSL is a public-runtime-effect-restricted profile of SkSL, so the traced source compiles
-     * unchanged under either dialect; the emitter prints it once and hands it to the string [colorize]
-     * overload, so codegen, caching, and equality are unchanged.
-     */
-    public fun <P : ShaderUniforms> colorize(
+    public fun <P : ShaderUniforms> colorFilter(
       name: String,
       uniformsFactory: () -> P,
       body: P.(src: Half4) -> Half4,
-    ): ColorizeShader<P> {
-      val kernel =
-        emitColorizeKernel(
-          traceBody(uniformsFactory) {
-            body(SRC_ARGUMENT)
-          },
-          uniformNames(uniformsFactory),
-        )
-      return colorize(name, uniformsFactory, agsl = kernel, sksl = kernel)
+    ): ColorFilterShader<P> {
+      val kernel = emitColorFilterKernel(
+        traceBody(uniformsFactory) { body(SRC_ARGUMENT) },
+        uniformNames(uniformsFactory),
+      )
+      return colorFilter(name, uniformsFactory, agsl = kernel, sksl = kernel)
     }
 
     /**
-     * Creates a [CompositeShader] from a **traced body lambda**. The body runs once with the shader's
-     * [ShaderUniforms] as receiver and the fragment position `xy`; it samples content freely via
-     * `sampleContent(...)` and returns the final color. See [colorize] (body overload) for the trace →
-     * single-kernel-text pipeline.
-     */
-    public fun <P : ShaderUniforms> composite(
-      name: String,
-      uniformsFactory: () -> P,
-      body: P.(xy: Float2) -> Half4,
-    ): CompositeShader<P> {
-      val kernel =
-        emitCompositeOrGenerateMain(
-          traceBody(uniformsFactory) {
-            body(XY_ARGUMENT)
-          },
-          uniformNames(uniformsFactory),
-          declaresContent = true,
-        )
-      return composite(name, uniformsFactory, agsl = kernel, sksl = kernel)
-    }
-
-    /**
-     * Creates a [GeneratorShader] from a **traced body lambda**. The body synthesizes pixels from
-     * uniforms and `xy` only — there is no content sampler, so referencing content is a compile error.
-     * See [colorize] (body overload) for the trace → single-kernel-text pipeline.
+     * Creates a shader for an [overlay][MirageScope.overlay], which draws over the content without
+     * reading it. [body] works as for [imageFilter], but gets only the position `xy`.
+     *
+     * @param name Stable identifier for cache keys and error messages.
+     * @param uniformsFactory Creates the shader's [ShaderUniforms]; see [MirageShader.uniformsFactory].
      */
     public fun <P : ShaderUniforms> generate(
       name: String,
       uniformsFactory: () -> P,
       body: P.(xy: Float2) -> Half4,
     ): GeneratorShader<P> {
-      val kernel =
-        emitCompositeOrGenerateMain(
-          traceBody(uniformsFactory) {
-            body(XY_ARGUMENT)
-          },
-          uniformNames(uniformsFactory),
-          declaresContent = false,
-        )
+      val kernel = emitMain(
+        traceBody(uniformsFactory) { body(XY_ARGUMENT) },
+        uniformNames(uniformsFactory),
+        declaresContent = false,
+      )
       return generate(name, uniformsFactory, agsl = kernel, sksl = kernel)
     }
+
+    /**
+     * Creates an image filter from source text that defines `half4 main(float2 xy)`. The uniforms, the
+     * `content` shader and the shared lens functions are declared for it.
+     *
+     * @param name Stable identifier for cache keys and error messages.
+     * @param uniformsFactory Creates the shader's [ShaderUniforms]; see [MirageShader.uniformsFactory].
+     * @param agsl The source for Android.
+     * @param sksl The source for iOS, macOS, Desktop and Wasm. Both languages are the same for most
+     *   shaders, so it defaults to [agsl].
+     */
+    public fun <P : ShaderUniforms> imageFilter(
+      name: String,
+      uniformsFactory: () -> P,
+      agsl: String,
+      sksl: String = agsl,
+    ): ImageFilterShader<P> = ImageFilterShader(name, uniformsFactory, agsl, sksl)
+
+    /**
+     * Creates a color filter from source text that defines `half4 kernel(float2 p, half4 src)`: the
+     * position in px and the color of one pixel. The uniforms are declared for it. Sampling `content`
+     * throws a [MirageShaderException][com.skydoves.cloudy.edsl.MirageShaderException].
+     *
+     * @param name Stable identifier for cache keys and error messages.
+     * @param uniformsFactory Creates the shader's [ShaderUniforms]; see [MirageShader.uniformsFactory].
+     * @param agsl The source for Android.
+     * @param sksl The source for iOS, macOS, Desktop and Wasm; the same as [agsl] by default.
+     */
+    public fun <P : ShaderUniforms> colorFilter(
+      name: String,
+      uniformsFactory: () -> P,
+      agsl: String,
+      sksl: String = agsl,
+    ): ColorFilterShader<P> = ColorFilterShader(name, uniformsFactory, agsl, sksl)
+
+    /**
+     * Creates an overlay from source text that defines `half4 main(float2 xy)`. The uniforms and the
+     * shared lens functions are declared for it. Sampling `content` throws a
+     * [MirageShaderException][com.skydoves.cloudy.edsl.MirageShaderException].
+     *
+     * @param name Stable identifier for cache keys and error messages.
+     * @param uniformsFactory Creates the shader's [ShaderUniforms]; see [MirageShader.uniformsFactory].
+     * @param agsl The source for Android.
+     * @param sksl The source for iOS, macOS, Desktop and Wasm; the same as [agsl] by default.
+     */
+    public fun <P : ShaderUniforms> generate(
+      name: String,
+      uniformsFactory: () -> P,
+      agsl: String,
+      sksl: String = agsl,
+    ): GeneratorShader<P> = GeneratorShader(name, uniformsFactory, agsl, sksl)
 
     /** The uniform identifiers, in declaration (= bind) order, of a probe minted from [uniformsFactory]. */
     private fun <P : ShaderUniforms> uniformNames(uniformsFactory: () -> P): List<String> =
@@ -214,7 +207,7 @@ public sealed class MirageShader<P : ShaderUniforms> protected constructor(
      * Runs [body] against a fresh probe [ShaderUniforms] under one [trace], returning the recorded
      * kernel. The probe is discarded; the emitted source depends only on the uniform *schema* (slots),
      * not any per-instance default, so a probe at its own defaults yields the same text as any live
-     * instance would — which is why the five thin-film looks share one kernel program.
+     * instance would.
      */
     private fun <P : ShaderUniforms> traceBody(
       uniformsFactory: () -> P,
@@ -224,10 +217,10 @@ public sealed class MirageShader<P : ShaderUniforms> protected constructor(
       return ShaderModule(ctx.statements.toList(), result.e, ctx.helpers.toList())
     }
 
-    /** The `src` pixel argument a Colorize body receives. */
+    /** The `src` pixel argument a color filter body receives. */
     private val SRC_ARGUMENT: Half4 get() = Half4(Argument("src", ShaderType.Half4))
 
-    /** The `xy` fragment-position argument a Composite/Generate body receives. */
+    /** The `xy` fragment-position argument an image filter or overlay body receives. */
     private val XY_ARGUMENT: Float2 get() = Float2(Argument("xy", ShaderType.Float2))
 
     /**
@@ -235,7 +228,7 @@ public sealed class MirageShader<P : ShaderUniforms> protected constructor(
      *
      * The dialect sources are used verbatim: the author owns the uniform declarations and must keep
      * them in sync with [P] by hand (a later debug lint cross-checks the two). Always
-     * [Composite][ShaderCategory.Composite] category, since a raw kernel is assumed to access content.
+     * [ImageFilter][ShaderCategory.ImageFilter], since a raw kernel is assumed to access content.
      *
      * @param name Stable identifier for cache keys / diagnostics.
      * @param uniformsFactory Mints the shader's [ShaderUniforms]; see [MirageShader.uniformsFactory].
@@ -246,8 +239,8 @@ public sealed class MirageShader<P : ShaderUniforms> protected constructor(
       name: String,
       uniformsFactory: () -> P,
       agsl: String,
-      sksl: String,
-    ): FilterShader<P> = CompositeShader(name, uniformsFactory, agsl, sksl, skipLint = true)
+      sksl: String = agsl,
+    ): FilterShader<P> = ImageFilterShader(name, uniformsFactory, agsl, sksl, skipLint = true)
   }
 }
 
@@ -258,14 +251,13 @@ public sealed class MirageShader<P : ShaderUniforms> protected constructor(
  * Sealed so the compiler can branch exhaustively on the concrete filtering [category] and so new
  * filter kinds can be added without breaking callers that only construct the provided subtypes.
  *
- * @property agsl The Android (AGSL) source. For [Colorize][ShaderCategory.Colorize] and
- *   [Generate][ShaderCategory.Generate] this is the `kernel` body; for
- *   [Composite][ShaderCategory.Composite] and raw shaders it is the full `main` body.
+ * @property agsl The Android (AGSL) source. For [ColorFilter][ShaderCategory.ColorFilter] this is
+ *   the `kernel` function; for [ImageFilter][ShaderCategory.ImageFilter] and raw shaders it is `main`.
  * @property sksl The Skia (SKSL) counterpart of [agsl].
  * @property category The codegen category this shader lowers into.
  * @property skipLint Whether the compiler emits the source verbatim with no codegen and no lint (a
- *   raw escape-hatch shader, built via [MirageShader.raw]). A raw shader and a `composite()` shader with the
- *   same body compile to *different* programs (raw = source verbatim; composite = preamble + emitted
+ *   raw escape-hatch shader, built via [MirageShader.raw]). A raw shader and an `imageFilter` shader with
+ *   the same body compile to *different* programs (raw = source verbatim; otherwise preamble + emitted
  *   uniforms + body), so this flag is part of the cache-key identity below.
  */
 @ExperimentalMirage
@@ -302,31 +294,29 @@ public sealed class FilterShader<P : ShaderUniforms> protected constructor(
 }
 
 /**
- * A point-wise color transform. The author writes only `half4 kernel(float2 p, half4 src)`; codegen
- * wraps it with the uniform declarations and the content-sampling `main`. Build via [MirageShader.colorize].
+ * A shader that draws each pixel from its own color, without its neighbors. Build one with
+ * [MirageShader.colorFilter].
  */
 @ExperimentalMirage
-public class ColorizeShader<P : ShaderUniforms> internal constructor(
+public class ColorFilterShader<P : ShaderUniforms> internal constructor(
   name: String,
   uniformsFactory: () -> P,
   agsl: String,
   sksl: String,
-) : FilterShader<P>(name, uniformsFactory, agsl, sksl, ShaderCategory.Colorize)
+) : FilterShader<P>(name, uniformsFactory, agsl, sksl, ShaderCategory.ColorFilter)
 
 /**
- * A free-access composite kernel. The author writes `half4 main(float2 xy)` directly; codegen
- * supplies only the uniform declarations and the shared lens preamble. Use for shared-intermediate
- * effects (specular, chromatic thin-film). Build via [MirageShader.composite] (or [MirageShader.raw] for the
- * no-codegen escape hatch).
+ * A shader that draws each pixel from any part of the content. Build one with
+ * [MirageShader.imageFilter], or with [MirageShader.raw] to write the uniform declarations too.
  */
 @ExperimentalMirage
-public class CompositeShader<P : ShaderUniforms> internal constructor(
+public class ImageFilterShader<P : ShaderUniforms> internal constructor(
   name: String,
   uniformsFactory: () -> P,
   agsl: String,
   sksl: String,
   skipLint: Boolean = false,
-) : FilterShader<P>(name, uniformsFactory, agsl, sksl, ShaderCategory.Composite, skipLint)
+) : FilterShader<P>(name, uniformsFactory, agsl, sksl, ShaderCategory.ImageFilter, skipLint)
 
 /**
  * A content-free generator for an overlay (declared via [MirageScope.overlay]). The

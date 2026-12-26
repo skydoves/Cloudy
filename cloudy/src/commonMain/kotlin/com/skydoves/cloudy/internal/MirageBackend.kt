@@ -89,7 +89,7 @@ internal expect fun MirageBackendProgram.uniformSink(): UniformSink
  *   it as the layer draws. The only shape skiko and Android API 33+ AGSL ever use.
  * - [ColorFilter] : the backend is a per-pixel [ComposeColorFilter] set on the stage's layer (applied
  *   in the layer paint on API 23+, so it needs no `RenderEffect`, which is API 31+). Used by the
- *   Android ColorGrade band to reproduce a Colorize shader as an affine grade.
+ *   Android ColorGrade band to reproduce a ColorFilter shader as an affine grade.
  * - [Blit] : the backend reads the stage's recorded pixels as an [ImageBitmap], transforms them off
  *   the layer render-effect path, and returns the result. Used by the Android GLES band, whose FBO
  *   round-trip cannot be a `RenderEffect`. The readback itself is not synchronous in draw (Compose's

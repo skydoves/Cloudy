@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-@file:OptIn(ExperimentalMirage::class)
+@file:OptIn(ExperimentalMirage::class, InternalMirageValue::class)
 
 package com.skydoves.cloudy.edsl
 
@@ -26,9 +26,19 @@ import com.skydoves.cloudy.UniformInt1
 import com.skydoves.cloudy.UniformTexture
 
 /**
+ * Marks the types that only Cloudy implements. A member can be added to them in any version, which
+ * breaks other implementations.
+ */
+@RequiresOptIn(message = "Only Cloudy implements the shader value types.")
+@Retention(AnnotationRetention.BINARY)
+@Target(AnnotationTarget.CLASS)
+@ExperimentalMirage
+public annotation class InternalMirageValue
+
+/**
  * The typed values a mirage kernel body works with — a `float2` position, a `half4` color, etc. Public
  * (behind `@ExperimentalMirage`, so out of the committed ABI dump) because the body lambda handed to
- * [com.skydoves.cloudy.MirageShader.colorize] / `composite` / `generate` operates on them directly.
+ * [com.skydoves.cloudy.MirageShader.colorFilter] / `imageFilter` / `generate` operates on them directly.
  *
  * Each is an interface, not a class, for one reason: a [com.skydoves.cloudy.ShaderUniforms] uniform
  * handle (`UniformFloat`, `UniformColor`, ...) implements the matching value interface, so a handle *is* an
@@ -48,6 +58,7 @@ import com.skydoves.cloudy.UniformTexture
  * unifies the `.e` the eight leaves already declare identically.
  */
 @ExperimentalMirage
+@SubclassOptInRequired(InternalMirageValue::class)
 public interface ShaderValue {
   public val e: Expression
 }
@@ -71,77 +82,92 @@ internal fun wrapNode(type: ShaderType, node: Expression): ShaderValue = when (t
 }
 
 @ExperimentalMirage
+@SubclassOptInRequired(InternalMirageValue::class)
 public interface Float1 : ShaderValue {
   override val e: Expression
 
   @ExperimentalMirage
-  public companion object {
+  public companion object :
+    ShaderValueType<Float1>(ShaderType.Float1, { Float1Node(it) }, { it.e }) {
     internal operator fun invoke(e: Expression): Float1 = Float1Node(e)
   }
 }
 
 @ExperimentalMirage
+@SubclassOptInRequired(InternalMirageValue::class)
 public interface Float2 : ShaderValue {
   override val e: Expression
 
   @ExperimentalMirage
-  public companion object {
+  public companion object :
+    ShaderValueType<Float2>(ShaderType.Float2, { Float2Node(it) }, { it.e }) {
     internal operator fun invoke(e: Expression): Float2 = Float2Node(e)
   }
 }
 
 @ExperimentalMirage
+@SubclassOptInRequired(InternalMirageValue::class)
 public interface Float3 : ShaderValue {
   override val e: Expression
 
   @ExperimentalMirage
-  public companion object {
+  public companion object :
+    ShaderValueType<Float3>(ShaderType.Float3, { Float3Node(it) }, { it.e }) {
     internal operator fun invoke(e: Expression): Float3 = Float3Node(e)
   }
 }
 
 @ExperimentalMirage
+@SubclassOptInRequired(InternalMirageValue::class)
 public interface Float4 : ShaderValue {
   override val e: Expression
 
   @ExperimentalMirage
-  public companion object {
+  public companion object :
+    ShaderValueType<Float4>(ShaderType.Float4, { Float4Node(it) }, { it.e }) {
     internal operator fun invoke(e: Expression): Float4 = Float4Node(e)
   }
 }
 
 @ExperimentalMirage
+@SubclassOptInRequired(InternalMirageValue::class)
 public interface Half1 : ShaderValue {
   override val e: Expression
 
   @ExperimentalMirage
-  public companion object {
+  public companion object :
+    ShaderValueType<Half1>(ShaderType.Half1, { Half1Node(it) }, { it.e }) {
     internal operator fun invoke(e: Expression): Half1 = Half1Node(e)
   }
 }
 
 @ExperimentalMirage
+@SubclassOptInRequired(InternalMirageValue::class)
 public interface Half3 : ShaderValue {
   override val e: Expression
 
   @ExperimentalMirage
-  public companion object {
+  public companion object :
+    ShaderValueType<Half3>(ShaderType.Half3, { Half3Node(it) }, { it.e }) {
     internal operator fun invoke(e: Expression): Half3 = Half3Node(e)
   }
 }
 
 @ExperimentalMirage
+@SubclassOptInRequired(InternalMirageValue::class)
 public interface Half4 : ShaderValue {
   override val e: Expression
 
   @ExperimentalMirage
-  public companion object {
+  public companion object :
+    ShaderValueType<Half4>(ShaderType.Half4, { Half4Node(it) }, { it.e }) {
     internal operator fun invoke(e: Expression): Half4 = Half4Node(e)
   }
 }
 
 /** A boolean value — the result of a comparison, consumed only by [guard] / [If]. */
 @ExperimentalMirage
+@SubclassOptInRequired(InternalMirageValue::class)
 public interface Bool : ShaderValue {
   override val e: Expression
 
@@ -162,38 +188,9 @@ internal class Half3Node(override val e: Expression) : Half3
 internal class Half4Node(override val e: Expression) : Half4
 internal class BoolNode(override val e: Expression) : Bool
 
-/**
- * `.rgb` on a `half4`: read narrows to `half3`, and — on a `var pixel by local(...)` — *write* lowers to
- * `pixel.rgb = ...;` in place, exactly as the GLSL original writes a channel (instead of rebuilding the
- * whole `half4(processColor(pixel.rgb, ...), pixel.a)`).
- *
- * Only `plus` is defined on [Half3], never `plusAssign`, so `pixel.rgb += x` lowers as get→plus→set — one
- * `.rgb =` write — automatically; defining `plusAssign` alongside `plus` would be a compile error (Kotlin
- * rejects the assign-operator ambiguity), so it must never be added.
- *
- * The write only makes sense on a mutable local (a value whose node is a [VarRef]); writing a channel of a
- * computed `half4` has no target, so [localName] fails loudly there. The target `"$name.rgb"` prints
- * verbatim; the hoist leaves it alone (a [VarRef] is un-liftable) and only lifts the assigned value's CSEs.
- */
+/** This color with another [rgb] or [a], for changing a part of a `local`: `pixel = pixel.copy(a = x)`. */
 @ExperimentalMirage
-public var Half4.rgb: Half3
-  get() = Half3(Swizzle(e, "rgb", ShaderType.Half3))
-  set(value) {
-    activeTrace().statements += Reassign("${localName(e, "rgb")}.rgb", value.e)
-  }
-
-@ExperimentalMirage
-public var Half4.a: Half1
-  get() = Half1(Swizzle(e, "a", ShaderType.Half1))
-  set(value) {
-    activeTrace().statements += Reassign("${localName(e, "a")}.a", value.e)
-  }
-
-/** The backing local name a write-swizzle targets, or a loud failure if the value is not a mutable local. */
-private fun localName(node: Expression, channel: String): String = (node as? VarRef)?.name
-  ?: error(
-    "cannot write .$channel of a computed half4 — write-swizzle needs a `var x by local(...)`",
-  )
+public fun Half4.copy(rgb: Half3 = this.rgb, a: Half1 = this.a): Half4 = half4(rgb, a)
 
 /** `cond ? ifTrue : ifFalse` — Kotlin has no ternary to overload, so this is the DSL spelling of one. */
 @ExperimentalMirage
@@ -201,55 +198,23 @@ public fun select(condition: Bool, ifTrue: Float1, ifFalse: Float1): Float1 =
   Float1(Select(condition.e, ifTrue.e, ifFalse.e, ShaderType.Float1))
 
 /**
- * `p.x >= 0.0 ? 1.0 : -1.0` — the sign-select the superellipse bevel direction needs on each axis.
- * Shared by the Specular and Chromatic bodies (both build the same bevel field).
+ * The signed distance from [p] to the edge of a box with rounded corners: negative inside, positive
+ * outside. The box is centered at the origin, reaches [halfDim] to each side and has corners of radius
+ * [r].
  */
 @ExperimentalMirage
-public fun signSelect(v: Float1): Float1 = select(v greaterThanEqual 0f, float1(1f), float1(-1f))
-
-/**
- * `processColor(src, vibrancy, intensity, overlay)` — the preamble helper every Composite/Generate
- * kernel already has in scope (MiragePreamble.kt); Specular calls it at saturation=1/contrast=1/
- * transparent-overlay (identity, kept only for bit-parity with the hand-written kernel).
- */
-@ExperimentalMirage
-public fun processColor(src: Half3, vibrancy: Float1, intensity: Float1, overlay: Float4): Half3 =
-  Half3(Call("processColor", listOf(src.e, vibrancy.e, intensity.e, overlay.e), ShaderType.Half3))
-
-@ExperimentalMirage
-public fun processColor(src: Half3, vibrancy: Float, intensity: Float, overlay: Float4): Half3 =
-  Half3(
-    Call(
-      "processColor",
-      listOf(src.e, Literal(vibrancy), Literal(intensity), overlay.e),
-      ShaderType.Half3,
-    ),
-  )
-
-/**
- * `boxRoundedSDF(p, halfDim, r)` — signed distance to the rounded lens box (negative inside), a
- * preamble helper (MiragePreamble.kt) every Composite/Generate lens kernel already has in scope.
- */
-@ExperimentalMirage
-public fun boxRoundedSDF(p: Float2, halfDim: Float2, r: Float1): Float1 =
-  Float1(Call("boxRoundedSDF", listOf(p.e, halfDim.e, r.e), ShaderType.Float1))
-
-/** `lensNormalDirection(p, halfDim, r)` — outward lens-surface direction; a preamble helper. */
-@ExperimentalMirage
-public fun lensNormalDirection(p: Float2, halfDim: Float2, r: Float1): Float2 =
-  Float2(Call("lensNormalDirection", listOf(p.e, halfDim.e, r.e), ShaderType.Float2))
+public fun sdRoundedBox(p: Float2, halfDim: Float2, r: Float1): Float1 =
+  Float1(Call("sdRoundedBox", listOf(p.e, halfDim.e, r.e), ShaderType.Float1))
 
 /** Rec. 709 luma weights — the same constant the hand-written Duotone kernel uses. */
 @ExperimentalMirage
 public fun luma(c: Half3): Half1 = Half1(Call("mirage_luma", listOf(c.e), ShaderType.Half1))
 
 /**
- * `foilHash(c)` — a bounded-input hash so `sin()` never blows up at scale, declared as a top-level
- * helper function ahead of `main`. Registers the function on the active trace the first time it is
- * called and returns the call node, so the body just writes `foilHash(cell)`.
+ * A pseudo-random number in `0..1` for the cell [c], declared as a function of the shader. The input is
+ * bounded so that `sin()` stays precise.
  */
-@ExperimentalMirage
-public fun foilHash(c: Float2): Float1 {
+internal fun foilHash(c: Float2): Float1 {
   activeTrace().addHelper(
     HelperFunction(
       name = "foilHash",
@@ -317,7 +282,7 @@ public fun mix(a: Half4, b: Color, t: Float1): Half4 = mix(a, color(b), t)
 
 /**
  * `<texture>.eval(coord)` — samples an arbitrary `uniform shader` texture child (a mask or a
- * lookup map), the texture counterpart of [sampleContent]. Position-dependent: each
+ * lookup map), the texture counterpart of [ContentScope.eval]. Position-dependent: each
  * tap stays where written (the four bilinear taps of a mask read are never CSE-merged) — see
  * [SampleTexture].
  */

@@ -18,16 +18,16 @@ package com.skydoves.cloudy.edsl
 import com.skydoves.cloudy.internal.PREAMBLE_HELPER_NAMES
 
 /**
- * Prints a [ShaderModule] to a Colorize `kernel(float2 p, half4 src)` body. One printer for both AGSL
+ * Prints a [ShaderModule] to a ColorFilter `kernel(float2 p, half4 src)` body. One printer for both AGSL
  * and SkSL: AGSL is Skia's public (ES2-restricted) runtime-effect profile, so any expression this
  * emitter can produce compiles under both — there is no dialect branch to make here.
  *
  * [uniformNames] maps a declaration slot to its uniform identifier, so [UniformRef] prints the same
  * name the hand-written kernels read (`shadow`, `highlight`, `amount`, ...).
  */
-internal fun emitColorizeKernel(module: ShaderModule, uniformNames: List<String>): String =
+internal fun emitColorFilterKernel(module: ShaderModule, uniformNames: List<String>): String =
   hoistAll(module).let { hoisted ->
-    checkNames(hoisted, uniformNames, args = setOf("p", "src"), globals = COLORIZE_NAMES)
+    checkNames(hoisted, uniformNames, args = setOf("p", "src"), globals = COLOR_FILTER_NAMES)
     emitHelpers(hoisted.helpers, uniformNames) +
       "half4 kernel(float2 p, half4 src) {\n" +
       emitBody(hoisted, uniformNames, indent = "    ") +
@@ -35,12 +35,12 @@ internal fun emitColorizeKernel(module: ShaderModule, uniformNames: List<String>
   }
 
 /**
- * Prints a [ShaderModule] to a Composite/Generate `main(float2 xy)` body — the shape both categories
+ * Prints a [ShaderModule] to a ImageFilter/Generate `main(float2 xy)` body — the shape both categories
  * splice into the preamble verbatim (MirageCompiler.kt's `assemble`), content sampling included in the
- * traced expressions rather than synthesized by a wrapper (unlike Colorize). The compiler declares the
- * `content` sampler for every Composite, sampled or not; [declaresContent] says so.
+ * traced expressions rather than synthesized by a wrapper (unlike ColorFilter). The compiler declares
+ * the `content` sampler for every image filter, sampled or not; [declaresContent] says so.
  */
-internal fun emitCompositeOrGenerateMain(
+internal fun emitMain(
   module: ShaderModule,
   uniformNames: List<String>,
   declaresContent: Boolean,
@@ -53,10 +53,10 @@ internal fun emitCompositeOrGenerateMain(
     "}"
 }
 
-/** What the compiler declares around a Colorize kernel, whose content-sampling `main` it appends. */
-private val COLORIZE_NAMES: Set<String> = setOf("kernel", "content")
+/** What the compiler declares around a ColorFilter kernel, whose content-sampling `main` it appends. */
+private val COLOR_FILTER_NAMES: Set<String> = setOf("kernel", "content")
 
-/** What the preamble declares ahead of a Composite/Generate `main`; a Colorize kernel gets none of it. */
+/** What the preamble declares ahead of a ImageFilter/Generate `main`; a ColorFilter kernel gets none of it. */
 private val PREAMBLE_NAMES: Set<String> =
   PREAMBLE_HELPER_NAMES + setOf("SMOOTH_EDGE_PX", "SEAM_BLEND_PX")
 
@@ -80,7 +80,7 @@ private fun checkNames(
     if (MirageReservedNames.isUnusableAsUniform(name) || name in taken ||
       scopes.any { name in it.reads && name in it.declared }
     ) {
-      throw MirageDiagnosticException(
+      throw MirageShaderException(
         MirageDiagnosticCode.RESERVED_IDENTIFIER,
         "uniform name '$name' is already used by the emitted shader source",
         "rename the uniform property, e.g. '${name}Value'",
@@ -159,8 +159,8 @@ private fun emitBody(module: ShaderModule, uniformNames: List<String>, indent: S
  * subtree, and lifts every one that appears twice or more into a `_tN` local declared once at the top,
  * replacing its occurrences with a [VarRef].
  *
- * Deterministic by construction (same tree in → same names out), which the Chromatic five-look test
- * needs: it asserts every look emits byte-identical source, and each look re-runs this pass.
+ * Deterministic by construction (same tree in → same names out), so equal bodies
+ * share one compiled program.
  *
  * A subtree is liftable only when it is position-independent — it must contain no [SampleContent] (a
  * `content.eval` tap stays exactly where the author wrote it; identical taps are never merged) and no
