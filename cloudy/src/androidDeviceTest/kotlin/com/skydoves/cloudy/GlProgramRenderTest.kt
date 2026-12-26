@@ -1,0 +1,107 @@
+/*
+ * Designed and developed by 2022 skydoves (Jaewoong Eum)
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+@file:OptIn(ExperimentalMirage::class)
+
+package com.skydoves.cloudy
+
+import android.graphics.Bitmap
+import android.graphics.Color
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.filters.SdkSuppress
+import com.skydoves.cloudy.internal.Dialect
+import com.skydoves.cloudy.internal.GlProgram
+import com.skydoves.cloudy.internal.MirageCompiler
+import com.skydoves.cloudy.internal.MirageGlslEs
+import com.skydoves.cloudy.internal.UniformSink
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/** How [GlProgram] and its shared GL thread behave with overlapping, odd or failing renders. */
+@RunWith(AndroidJUnit4::class)
+@SdkSuppress(minSdkVersion = 29)
+internal class GlProgramRenderTest {
+
+  private class NoUniforms : ShaderUniforms()
+
+  private class VectorUniforms : ShaderUniforms() {
+    val three by uniform3(FloatArray(3))
+    val four by uniform4(FloatArray(4))
+  }
+
+  private fun <P : ShaderUniforms> programOf(uniforms: () -> P, kernel: String): GlProgram {
+    val shader = MirageShader.colorize("test", uniforms, agsl = kernel, sksl = kernel)
+    return GlProgram(MirageGlslEs.translate(MirageCompiler.compile(shader, Dialect.GlslEs).source))
+  }
+
+  private fun GlProgram.renderBlocking(
+    content: Bitmap = solid(8, 8, Color.WHITE),
+    bind: UniformSink.() -> Unit = {},
+  ): Bitmap? {
+    val (sink, writes) = uniformSink()
+    sink.bind()
+    return runBlocking { render(content, writes) }
+  }
+
+  private fun passthrough() =
+    programOf(::NoUniforms, "half4 kernel(float2 p, half4 src) { return src; }")
+
+  @Test
+  fun bindsVectors() {
+    val program = programOf(
+      ::VectorUniforms,
+      "half4 kernel(float2 p, half4 src) { return half4(three.x, three.z, four.w, 1.0); }",
+    )
+    val out = program.renderBlocking {
+      floatArray("three", floatArrayOf(1f, 0f, 1f))
+      floatArray("four", floatArrayOf(0f, 0f, 0f, 1f))
+    }
+    assertPixel("float3 + float4", Color.WHITE, out)
+  }
+
+  @Test
+  fun aFailedRenderLeavesTheNextOneWorking() {
+    val good = passthrough()
+    assertPixel("before", Color.WHITE, good.renderBlocking())
+
+    val broken = programOf(::NoUniforms, "half4 kernel(float2 p, half4 src) { return missing; }")
+    repeat(3) { assertNull(broken.renderBlocking()) }
+    assertPixel("after a compile failure", Color.WHITE, good.renderBlocking())
+
+    // Larger than any GPU surface, so the render target itself cannot be used.
+    val oversized = solid(1, 100_000, Color.WHITE)
+    runBlocking { good.render(oversized, emptyList()) }
+    assertPixel("after an unusable target", Color.WHITE, good.renderBlocking())
+  }
+
+  /** Compose rasterizes a layer into a hardware bitmap from API 28 on, so this is what a backdrop is. */
+  @Test
+  fun samplesAHardwareBitmap() {
+    val content = solid(8, 8, Color.GREEN).copy(Bitmap.Config.HARDWARE, false)
+    assertPixel("hardware", Color.GREEN, passthrough().renderBlocking(content))
+  }
+
+  private fun assertPixel(label: String, expected: Int, actual: Bitmap?) {
+    assertNotNull("$label: no result", actual)
+    assertEquals(label, Integer.toHexString(expected), Integer.toHexString(actual!!.getPixel(4, 4)))
+  }
+
+  private fun solid(width: Int, height: Int, color: Int): Bitmap =
+    Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).apply { eraseColor(color) }
+}
