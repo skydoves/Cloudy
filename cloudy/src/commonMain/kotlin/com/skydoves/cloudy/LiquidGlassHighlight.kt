@@ -26,7 +26,7 @@ import androidx.compose.ui.unit.IntSize
  * but are kept here (not in the shader's `GlowTuning`) because the cloudy highlight is a flat radial
  * gradient composited over an already-blurred backdrop, not a per-pixel lens evaluation.
  *
- * Internal: `internal/PostProcess.kt` reads these on every platform.
+ * Internal: both platform bindings ([CloudyBackground.android] / [CloudyBackground.skiko]) read these.
  */
 
 /** Moving-hotspot offset toward the light, as a fraction of the min lens dimension. Mirrors `GlowTuning.focalK`. */
