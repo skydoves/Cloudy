@@ -151,6 +151,21 @@ internal fun bindUniformsInto(
   }
 }
 
+/** The current value of every handle on [uniforms], in slot order, detached from later writes. */
+internal fun uniformValues(uniforms: ShaderUniforms): List<Any?> = uniforms.handles.map { handle ->
+  when (handle) {
+    is UniformFloat -> handle.value
+    is UniformOffset -> handle.value
+    is UniformSize -> handle.value
+    is UniformInt1 -> handle.value
+    is UniformVec3 -> handle.value.toList()
+    is UniformVec4 -> handle.value.toList()
+    is UniformFloatArray -> handle.value.toList()
+    is UniformColor -> handle.value
+    is UniformTexture -> handle.value to handle.tileMode
+  }
+}
+
 /**
  * Resets each handle on [uniforms] back to the declared default from its schema entry, so an unset
  * uniform this draw re-uses its default rather than a stale prior-draw value.
