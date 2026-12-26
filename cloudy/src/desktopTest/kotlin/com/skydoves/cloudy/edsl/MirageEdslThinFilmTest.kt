@@ -18,7 +18,7 @@
 package com.skydoves.cloudy.edsl
 
 import com.skydoves.cloudy.ExperimentalMirage
-import com.skydoves.cloudy.MirageShaders
+import com.skydoves.cloudy.TestShaders
 import com.skydoves.cloudy.ThinFilmLooks
 import com.skydoves.cloudy.internal.Dialect
 import com.skydoves.cloudy.internal.MirageProgramCache
@@ -32,11 +32,11 @@ import org.jetbrains.skia.Shader
 
 private const val RASTER = 64
 
-/** Compares [MirageShaders.ThinFilm] to the kernel it was ported from, at the default look. */
+/** Compares [TestShaders.ThinFilm] to the kernel it was ported from, at the default look. */
 internal class MirageEdslThinFilmTest :
   FunSpec({
 
-    test("MirageShaders.ThinFilm compiles and rasterizes through the real skiko RuntimeEffect") {
+    test("TestShaders.ThinFilm compiles and rasterizes through the real skiko RuntimeEffect") {
       meanAbsDiff(
         rasterize(buildEdslThinFilmShader(), RASTER),
         rasterize(handRolledThinFilmShader(), RASTER),
@@ -44,7 +44,7 @@ internal class MirageEdslThinFilmTest :
     }
 
     test("shaders that differ only in their defaults share one kernel program") {
-      val sources = listOf(MirageShaders.ThinFilm, ThinFilmLooks.Saturated, ThinFilmLooks.Pale)
+      val sources = listOf(TestShaders.ThinFilm, ThinFilmLooks.Saturated, ThinFilmLooks.Pale)
         .map { MirageProgramCache.obtain(it, Dialect.Sksl).shouldNotBeNull().compiled.source }
 
       sources.distinct().size shouldBe 1
@@ -58,7 +58,7 @@ internal class MirageEdslThinFilmTest :
   })
 
 private fun buildEdslThinFilmShader(): Shader {
-  val cached = MirageProgramCache.obtain(MirageShaders.ThinFilm, Dialect.Sksl).shouldNotBeNull()
+  val cached = MirageProgramCache.obtain(TestShaders.ThinFilm, Dialect.Sksl).shouldNotBeNull()
   return bindThinFilmUniforms(
     RuntimeShaderBuilder(RuntimeEffect.makeForShader(cached.compiled.source)),
   )

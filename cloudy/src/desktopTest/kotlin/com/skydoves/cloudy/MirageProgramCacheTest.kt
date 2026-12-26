@@ -98,7 +98,7 @@ internal class MirageProgramCacheTest :
       b.shouldNotBeSameInstanceAs(a)
     }
 
-    // Saturated and Pale are the same thin-film kernel at different ThinFilmUniforms defaults, so they
+    // Saturated and Pale are the same thin-film kernel at different ThinFilmTestUniforms defaults, so they
     // share one backend but must keep separate schemas: a cache hit must return this shader's own
     // CachedProgram, not the first-compiled one, or every same-source shader would render identically.
     test("same-source shaders keep their own schema defaults over a shared backend") {
@@ -117,16 +117,16 @@ internal class MirageProgramCacheTest :
       gainDefaultOf(pale).shouldBe(2.4f)
     }
 
-    // Every bundled MirageShaders kernel must compile through the pipeline on the skiko backend
+    // Every kind of traced shader must compile through the pipeline on the skiko backend
     // (schema uniforms emitted, no duplicate inline declaration, standard uniforms resolved): if the
     // inline-uniform strip or the iTime -> mirageTime rename were wrong, RuntimeEffect.makeForShader
     // would throw here.
-    test("every bundled preset shader compiles through the skiko backend") {
+    test("every kind of traced shader compiles through the skiko backend") {
       shouldNotThrowAny {
         listOf(
-          MirageShaders.ThinFilm,
-          MirageShaders.Foil,
-          MirageShaders.Duotone,
+          TestShaders.ThinFilm,
+          TestShaders.Glow,
+          TestShaders.Duotone,
         ).forEach { shader ->
           MirageProgramCache.obtain(shader, Dialect.Sksl).shouldNotBeNull()
         }
