@@ -175,7 +175,7 @@ internal class LegacyBackdropBlurrer {
     // The capture itself is shared with other overlays; only this call's software copy is ours to free.
     if (source !== captured) source.recycle()
     check(success) { "Native blur processing failed" }
-    progressive.fadeMask(region, params.childHeight)?.let { mask ->
+    progressive.fadeMask(region, Size(params.childWidth, params.childHeight))?.let { mask ->
       val size = Size(output.width.toFloat(), output.height.toFloat())
       val paint = Paint().apply { blendMode = BlendMode.DstIn }
       mask.applyTo(size, paint, 1f)
