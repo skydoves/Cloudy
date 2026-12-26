@@ -59,8 +59,7 @@ internal class TraceContext {
    * locally re-declares it on every call, which is fine, but a different body would silently be dropped.
    */
   fun declareHelper(name: String, declaration: Any, traceBody: () -> HelperFunction) {
-    val known = declarations.getOrPut(name) { mutableListOf() }
-    if (declaration in known) return
+    if (declaration in declarations[name].orEmpty()) return
 
     val open = openHelpers.indexOfFirst { it.first == name }
     if (open >= 0) {
@@ -73,17 +72,22 @@ internal class TraceContext {
       )
     }
 
+    val helpersBefore = helpers.size
     openHelpers += name to declaration
-    val helper = try {
-      traceBody()
+    try {
+      val helper = traceBody()
+      val registered = helpers.find { it.name == name }
+      if (registered != null && registered.shape() != helper.shape()) throw duplicateHelper(name)
+      addHelper(helper)
+      declarations.getOrPut(name) { mutableListOf() } += declaration
+    } catch (e: Throwable) {
+      // The body may catch this and go on, so the callees of the failed helper must not stay behind.
+      helpers.subList(helpersBefore, helpers.size).clear()
+      declarations.keys.retainAll(helpers.map { it.name }.toSet())
+      throw e
     } finally {
       openHelpers.removeAt(openHelpers.lastIndex)
     }
-
-    val registered = helpers.find { it.name == name }
-    if (registered != null && registered.shape() != helper.shape()) throw duplicateHelper(name)
-    addHelper(helper)
-    known += declaration
   }
 
   private fun duplicateHelper(name: String) = MirageDiagnosticException(

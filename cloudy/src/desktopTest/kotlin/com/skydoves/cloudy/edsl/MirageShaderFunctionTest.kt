@@ -178,6 +178,22 @@ internal class MirageShaderFunctionTest :
       RuntimeEffect.makeForShader(source).close()
     }
 
+    test("a helper whose body threw leaves none of its callees behind") {
+      val source = compiled(
+        MirageShader.generate("rolledBack", ::EmptyUniforms) { xy ->
+          val broken by shaderFunction(Float2Type, Float1Type) { p ->
+            val callee = ringA(p)
+            check(false) { "after the callee was registered" }
+            callee
+          }
+          gray(runCatching { broken(xy) }.getOrElse { ringB(xy) })
+        },
+      )
+      source shouldContain "9.0"
+      Regex("float ring\\(").findAll(source).count() shouldBe 1
+      RuntimeEffect.makeForShader(source).close()
+    }
+
     test("a helper named after a uniform fails with RESERVED_IDENTIFIER") {
       val ex = shouldThrow<MirageDiagnosticException> {
         MirageShader.generate("uniformClash", ::RingUniforms) { xy -> gray(ringA(xy) * ring) }
