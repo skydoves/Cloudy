@@ -106,6 +106,9 @@ public sealed class MirageShader<P : ShaderUniforms> protected constructor(
      * effects that need arbitrary sampling of the content and shared intermediates (specular,
      * chromatic thin-film).
      *
+     * `content.eval(p)` reads transparent outside the content. To repeat the color of the edge instead, use
+     * `content.eval(clamp(p, float2(0.5), mirageResolution - 0.5))`.
+     *
      * @param name Stable identifier for cache keys / diagnostics.
      * @param uniformsFactory Mints the shader's [ShaderUniforms]; see [MirageShader.uniformsFactory].
      * @param agsl The Android (AGSL) `main` body.

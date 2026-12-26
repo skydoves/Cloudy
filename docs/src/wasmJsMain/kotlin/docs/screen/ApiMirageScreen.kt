@@ -381,6 +381,25 @@ fun ApiMirageScreen() {
 
     Spacer(modifier = Modifier.height(12.dp))
 
+    Text(
+      text =
+      "content.eval reads transparent outside the content on every platform, and possibly in " +
+        "the parts that a parent clips away. To repeat the color of the edge instead, limit the " +
+        "coordinates to the centers of the outermost pixels:",
+      style = DocsTheme.typography.body,
+      color = DocsTheme.colors.onSurfaceVariant,
+    )
+
+    Spacer(modifier = Modifier.height(12.dp))
+
+    CodeBlock(
+      code = """
+        half4 color = content.eval(clamp(p, float2(0.5), mirageResolution - 0.5));
+      """,
+    )
+
+    Spacer(modifier = Modifier.height(12.dp))
+
     Callout(
       text = "Lint constraints: a kernel must not use derivative functions (fwidth / dFdx / " +
         "dFdy), any preprocessor directive (#), or the raw sk_FragCoord builtin — none compile " +

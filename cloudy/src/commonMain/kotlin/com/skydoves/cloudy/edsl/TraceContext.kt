@@ -321,7 +321,13 @@ internal fun defineHelper(
   return Call(name, args, returnType)
 }
 
-/** `sampleContent(coord)` — the `content.eval(coord)` sample point, Composite-only. */
+/**
+ * `sampleContent(coord)` — the `content.eval(coord)` sample point, Composite-only.
+ *
+ * Reads transparent outside the content, and possibly in the parts that a parent clips away. To repeat the
+ * color of the edge instead, limit the coordinates to the centers of the outermost pixels:
+ * `sampleContent(clamp(p, float2(0.5f, 0.5f), mirageResolution - 0.5f))`.
+ */
 @ExperimentalMirage
 public fun sampleContent(coord: Float2): Half4 = Half4(SampleContent(coord.e))
 

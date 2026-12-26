@@ -650,6 +650,14 @@ half4 main(float2 xy) {
 
 Apply it exactly like a preset: `Modifier.mirage { filter(Vignette) { strength(0.8f) } }`.
 
+`content.eval` reads transparent outside the content on every platform. The parts that a parent clips away can read transparent too, so do not rely on their color. To repeat the color of the edge instead, limit the coordinates to the centers of the outermost pixels:
+
+```glsl
+half4 color = content.eval(clamp(p, float2(0.5), mirageResolution - 0.5));
+```
+
+In a Kotlin shader body, write `sampleContent(clamp(p, float2(0.5f, 0.5f), mirageResolution - 0.5f))`.
+
 The other factories are `MirageShader.colorize` (a point-wise `half4 kernel(float2 p, half4 src)` that never reaches `content` directly), `MirageShader.generate` (a content-free overlay), and `MirageShader.raw` (an escape hatch that emits your source verbatim). The compiler declares the standard uniforms (`mirageResolution` / `mirageTime` / `mirageDensity`) only when the kernel references them, and rejects kernels that use derivative builtins, preprocessor directives, or the raw fragment-coord builtin (none of which compile as a runtime shader).
 
 ## Mirage naming migration
@@ -674,6 +682,8 @@ If you upgrade from 0.7.x, also apply these renames, which first shipped in `1.0
 | `Optic`, `FilterOptic` | `MirageShader`, `FilterShader` |
 | `ColorizeOptic`, `CompositeOptic`, `GenerateOptic` | `ColorizeShader`, `CompositeShader`, `GeneratorShader` |
 | `optic` argument of `filter` and `overlay` | `shader` |
+
+On Android 10 to 14, `content.eval` and `sampleContent` used to repeat the color of the edge outside the content. They now read transparent, as on Android 15 and the other platforms. A shader that moves or spreads the content can look different along the edges there. To keep the old picture, limit the coordinates as [shown above](#authoring-your-own-mirage-shader).
 
 `UniformInt1` retains the scalar suffix and represents a signed integer. `Bool` represents a shader expression; the `Uniform` prefix is reserved for uniform handles. `lensCenter` and `lensSize` retain their names.
 
