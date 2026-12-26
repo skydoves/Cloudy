@@ -104,9 +104,13 @@ internal class MirageFilterChain {
       // a leftover effect/filter from a prior pipeline must not carry over onto this stage.
       layer.renderEffect = null
       layer.colorFilter = null
+      layer.clip = false
       when (val application = cached.backend.filterApplication()) {
         // API 33+ AGSL / every skiko target: a content-bound render effect.
-        is FilterApplication.Effect -> layer.renderEffect = application.renderEffect
+        is FilterApplication.Effect -> {
+          layer.renderEffect = application.renderEffect
+          layer.clip = contentRenderEffectNeedsClip
+        }
 
         // API 23-28 ColorGrade: an affine color filter applied in the layer paint (no RenderEffect).
         is FilterApplication.ColorFilter -> layer.colorFilter = application.colorFilter

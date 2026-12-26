@@ -69,6 +69,7 @@ internal class LiquidGlassLayerNode(params: LiquidGlassParams) :
         density = this,
         inspecting = currentValueOf(LocalInspectionMode),
       )
+      clip = renderEffect != null && contentRenderEffectNeedsClip
     }
   }
 

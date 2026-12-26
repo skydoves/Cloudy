@@ -146,6 +146,8 @@ internal actual fun MirageBackendProgram.asContentRenderEffect(): RenderEffect =
       error("only the Agsl backend applies via RenderEffect; others use FilterApplication.Blit")
   }
 
+internal actual val contentRenderEffectNeedsClip: Boolean = true
+
 /**
  * How this backend applies to a stage's content:
  * - AGSL : a content-bound RenderEffect.
