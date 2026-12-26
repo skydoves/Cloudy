@@ -96,7 +96,7 @@ fun PlatformSupportScreen() {
         Progressive (gradient) blur works with both. See the Progressive Blur Support table below.
 
         Liquid Glass's lens refraction and Mirage run on AGSL RuntimeShader, so they need API 33+
-        for the full effect.
+        for the full effect. See the Liquid Glass & Mirage Support table below.
       """.trimIndent(),
       style = DocsTheme.typography.body,
       color = DocsTheme.colors.onSurfaceVariant,
@@ -105,9 +105,10 @@ fun PlatformSupportScreen() {
     Spacer(modifier = Modifier.height(16.dp))
 
     Callout(
-      text = "Android API 30 and below: Background blur (Modifier.cloudy(sky:)) shows a scrim " +
-        "overlay by default. To blur instead, pass fallback = BlurFallback.CpuBlur. " +
-        "Note that this blur may impact performance on lower-end devices.",
+      text = "Android API 30 and below: Background blur (Modifier.cloudy(sky:)) draws the " +
+        "backdrop sharp under a color by default. To blur it on the CPU instead, pass " +
+        "fallback = BlurFallback.CpuBlur. Self blur (Modifier.cloudy(radius:)) always uses the CPU. " +
+        "Note that CPU blur may impact performance on lower-end devices.",
       type = CalloutType.WARNING,
     )
 
@@ -136,8 +137,9 @@ fun PlatformSupportScreen() {
     Spacer(modifier = Modifier.height(16.dp))
 
     Text(
-      text = "Both effects run on a RuntimeShader, so they need Android API 33+ for the " +
-        "full effect, with a shader-free fallback below it.",
+      text = "Both effects run on a runtime shader, so they need Android API 33+ for the " +
+        "full effect. Below it, Liquid Glass uses a shader-free fallback and Mirage renders " +
+        "only what the table lists. Unsupported Mirage stages leave the content unchanged.",
       style = DocsTheme.typography.body,
       color = DocsTheme.colors.onSurfaceVariant,
     )
@@ -206,13 +208,13 @@ private fun ProgressiveBlurTable() {
     }
 
     // Rows
-    ProgressiveRow("Android 31+", "Full", "RenderEffect blur with a gradient mask")
+    ProgressiveRow("Android 31+", "Full", "GPU blur")
     ProgressiveRow(
       "Android 23-30",
-      "With a blur fallback",
+      "With CPU blur",
       "Requires fallback = BlurFallback.CpuBlur",
     )
-    ProgressiveRow("iOS/macOS/Desktop/WASM", "Full", "Skia shader support")
+    ProgressiveRow("iOS/macOS/Desktop/WASM", "Full", "GPU blur")
   }
 }
 
@@ -242,9 +244,14 @@ private fun ShaderEffectSupportTable() {
     // Rows
     ShaderEffectRow("Android 33+", "Full effect", "Full effect")
     ShaderEffectRow(
-      "Android 23-32",
-      "Fallback (tint + rim, no refraction)",
-      "Content passes through unchanged",
+      "Android 29-32",
+      "Fallback (zoom + tint + rim, no refraction)",
+      "mirage(sky = ...) only: one filter, no overlays, raw shaders, mirageTime, or extra textures",
+    )
+    ShaderEffectRow(
+      "Android 23-28",
+      "Fallback (zoom + tint + rim, no refraction)",
+      "Duotone only",
     )
     ShaderEffectRow("iOS/macOS/Desktop/WASM", "Full effect", "Full effect")
   }

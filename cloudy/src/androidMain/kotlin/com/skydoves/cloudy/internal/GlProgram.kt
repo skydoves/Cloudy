@@ -227,25 +227,28 @@ private class GlRecordingSink(
   private val typeOf: (String) -> Int?,
 ) : UniformSink {
 
+  private fun locationOf(program: Int, name: String): Int =
+    GLES30.glGetUniformLocation(program, MirageGlslEs.glslName(name))
+
   override fun float(name: String, v: Float) {
-    out += { p -> GLES30.glUniform1f(GLES30.glGetUniformLocation(p, name), v) }
+    out += { p -> GLES30.glUniform1f(locationOf(p, name), v) }
   }
 
   override fun float2(name: String, x: Float, y: Float) {
-    out += { p -> GLES30.glUniform2f(GLES30.glGetUniformLocation(p, name), x, y) }
+    out += { p -> GLES30.glUniform2f(locationOf(p, name), x, y) }
   }
 
   override fun int(name: String, v: Int) {
-    out += { p -> GLES30.glUniform1i(GLES30.glGetUniformLocation(p, name), v) }
+    out += { p -> GLES30.glUniform1i(locationOf(p, name), v) }
   }
 
   override fun floatArray(name: String, v: FloatArray) {
     // The handle reuses its array across draws; snapshot for the deferred replay.
     val copy = v.copyOf()
     out += { p ->
-      val loc = GLES30.glGetUniformLocation(p, name)
+      val loc = locationOf(p, name)
       // The length cannot tell a vector from a float array, and GL ignores a write of the wrong type.
-      when (typeOf(name)) {
+      when (typeOf(MirageGlslEs.glslName(name))) {
         GLES30.GL_FLOAT_VEC2 -> GLES30.glUniform2fv(loc, 1, copy, 0)
         GLES30.GL_FLOAT_VEC3 -> GLES30.glUniform3fv(loc, 1, copy, 0)
         GLES30.GL_FLOAT_VEC4 -> GLES30.glUniform4fv(loc, 1, copy, 0)
@@ -258,7 +261,7 @@ private class GlRecordingSink(
   override fun color(name: String, c: Color) {
     val s = c.convert(ColorSpaces.Srgb)
     out += { p ->
-      GLES30.glUniform4f(GLES30.glGetUniformLocation(p, name), s.red, s.green, s.blue, s.alpha)
+      GLES30.glUniform4f(locationOf(p, name), s.red, s.green, s.blue, s.alpha)
     }
   }
 
