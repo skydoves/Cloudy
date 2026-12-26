@@ -219,13 +219,19 @@ internal class LegacyForegroundBlurrer(private val blur: BitmapBlur = NativeBlur
         val blurResult: Bitmap? = withContext(Dispatchers.Default) {
           val output: Bitmap = capturedBitmap.copy(Bitmap.Config.ARGB_8888, true)
           val scaledRadius = (capturedRadius * captureScale).roundToInt().coerceAtLeast(1)
-          val success = blur(capturedBitmap, output, scaledRadius)
-          if (!success) {
-            output.recycle()
-            capturedBitmap.recycle()
+          if (scaledRadius <= 25) {
+            RenderScriptToolkit.blur(
+              inputBitmap = capturedBitmap,
+              outputBitmap = output,
+              radius = scaledRadius,
+            )
+          } else {
+            iterativeBlur(
+              androidBitmap = capturedBitmap,
+              outputBitmap = output,
+              radius = scaledRadius,
+            ).await()
           }
-          check(success) { "Native blur processing failed" }
-          output
         }
 
         if (!capturedBitmap.isRecycled) {

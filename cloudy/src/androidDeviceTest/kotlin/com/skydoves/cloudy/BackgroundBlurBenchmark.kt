@@ -46,7 +46,7 @@ internal class BackgroundBlurBenchmark(private val case: Case) {
 
   private fun setUp() {
     src = gradientBitmap(case.srcW, case.srcH)
-    // dst must be exactly the crop size (backgroundBlur writes only the cropped region).
+    // dst must be exactly the crop size (backgroundBlur writes the full-res cropped output).
     dst = Bitmap.createBitmap(case.cropW, case.cropH, Bitmap.Config.ARGB_8888)
   }
 
@@ -60,13 +60,14 @@ internal class BackgroundBlurBenchmark(private val case: Case) {
         cropX = case.cropX,
         cropY = case.cropY,
         radius = case.radius,
+        scale = case.scale,
       )
     }
   }
 
   /**
-   * One benchmark case. [srcW]/[srcH] is the shared capture, already 1/4 of the screen; [cropW]/[cropH]
-   * (== dst) is the blurred region.
+   * One benchmark case. [srcW]/[srcH] is the full background; [cropW]/[cropH] (== dst) is the
+   * blurred region; [scale] is the internal downscale before blur.
    */
   data class Case(
     val name: String,
@@ -77,6 +78,7 @@ internal class BackgroundBlurBenchmark(private val case: Case) {
     val cropW: Int,
     val cropH: Int,
     val radius: Int,
+    val scale: Float,
   ) {
     override fun toString(): String = name // Parameterized uses this for the test name.
   }
@@ -103,9 +105,11 @@ internal class BackgroundBlurBenchmark(private val case: Case) {
     @JvmStatic
     @Parameterized.Parameters(name = "{0}")
     fun cases(): List<Case> = listOf(
-      Case("phone_270x200_r6", 270, 600, 0, 200, 270, 200, 6),
-      Case("tablet_500x375_r6", 640, 400, 70, 12, 500, 375, 6),
-      Case("bigcard_270x480_r6", 270, 480, 0, 0, 270, 480, 6),
+      Case("phone_1080x800_s25_r25", 1080, 2400, 0, 800, 1080, 800, 25, 0.25f),
+      Case("tablet_2000x1500_s25_r25", 2560, 1600, 280, 50, 2000, 1500, 25, 0.25f),
+      // Aggressive scale 0.10 with a large dst: shows scale-up-to-full-res dominating regardless
+      // of how small the downscaled blur input is.
+      Case("bigcard_1080x1920_s10_r25", 1080, 1920, 0, 0, 1080, 1920, 25, 0.10f),
     )
   }
 }
