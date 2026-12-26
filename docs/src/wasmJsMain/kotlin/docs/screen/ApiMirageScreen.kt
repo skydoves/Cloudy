@@ -403,7 +403,7 @@ fun ApiMirageScreen() {
     Text(
       text = """
         • Android API 33+ and Skia targets (iOS, macOS, Desktop, Web) run the full effect.
-        • Android API 29-32 renders one filter, on the sky overload only. It skips overlays, raw shaders, and shaders that read mirageTime.
+        • Android API 29-32 renders one filter, on the sky overload only. It skips overlays, raw shaders, and shaders that read mirageTime or a texture other than the content.
         • Android API 23-28 renders Duotone only.
         • The pipeline block runs once (its stage list is the node's equality key); each stage's uniforms block runs per draw.
         • Compiled programs are cached process-wide by shader source, so reusing a shader or toggling enabled never recompiles.

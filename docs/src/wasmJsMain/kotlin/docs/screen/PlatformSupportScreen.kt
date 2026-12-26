@@ -246,7 +246,7 @@ private fun ShaderEffectSupportTable() {
     ShaderEffectRow(
       "Android 29-32",
       "Fallback (zoom + tint + edge, no refraction)",
-      "mirage(sky = ...) only: one filter, no overlays, raw shaders, or mirageTime",
+      "mirage(sky = ...) only: one filter, no overlays, raw shaders, mirageTime, or extra textures",
     )
     ShaderEffectRow(
       "Android 23-28",

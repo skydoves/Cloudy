@@ -351,7 +351,7 @@ LaunchedEffect(selectedTab) {
 | Parameter | Default | Description |
 |-----------|---------|-------------|
 | `sky` | – | The `Sky` holding the captured background (required). |
-| `radius` | `20` (`CloudyDefaults.BACKGROUND_RADIUS`) | Blur radius in pixels. Must be non-negative. CPU blur on Android 30- caps it at 25. |
+| `radius` | `20` (`CloudyDefaults.BACKGROUND_RADIUS`) | Blur radius in pixels. Must be non-negative. `0` draws the backdrop without a blur or scrim. CPU blur on Android 30- caps it at 25. |
 | `progressive` | `CloudyProgressive.None` | Gradient blur configuration. |
 | `tint` | `Color.Transparent` | Optional color blended over the blurred backdrop. Also the scrim color on Android 30-. |
 | `light` | `null` | Optional experimental `LiquidGlassLight`; when non-null, a moving specular highlight is drawn over the blurred backdrop. `null` leaves the blur unchanged. The scrim fallback ignores it, and gyro-driven motion needs Android API 33+. |
@@ -548,7 +548,7 @@ Modifier.mirage {
 | Platform | Implementation | Behavior |
 |----------|----------------|----------|
 | Android 33+ | RuntimeShader (AGSL) | Full effect |
-| Android 29–32 | OpenGL ES 3.0 | `Modifier.mirage(sky = …)` only: one filter, without overlays, raw shaders, or shaders that read `mirageTime` |
+| Android 29–32 | OpenGL ES 3.0 | `Modifier.mirage(sky = …)` only: one filter, without overlays, raw shaders, or shaders that read `mirageTime` or a texture other than the content |
 | Android 23–28 | ColorMatrix | `Duotone` only |
 | iOS / macOS / Desktop (JVM) / WASM | Skia RuntimeEffect (SKSL) | Full effect |
 

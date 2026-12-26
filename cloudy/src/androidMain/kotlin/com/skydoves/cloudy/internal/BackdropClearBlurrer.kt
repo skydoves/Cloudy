@@ -83,8 +83,8 @@ internal class BackdropClearBlurrer {
       }
     } else {
       val snapshot = with(sky.snapshots) { obtain(layer, sky.contentVersion, scale) }
-      if (snapshot == null) {
-        // Nothing captured yet: draw nothing, the blur appears when the first capture lands.
+      if (snapshot == null || !node.shownContent.accept(sky, snapshot)) {
+        // Nothing usable captured yet: draw nothing, the blur appears when the first capture lands.
         val error = sky.snapshots.error
         if (error != null) Log.e(TAG, "Failed to capture backdrop layer", error)
         lastState = if (error != null) CloudyState.Error(error) else CloudyState.Loading

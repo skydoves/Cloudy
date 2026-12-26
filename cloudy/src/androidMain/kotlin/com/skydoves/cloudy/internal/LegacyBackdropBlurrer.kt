@@ -96,8 +96,8 @@ internal class LegacyBackdropBlurrer {
     }
 
     val snapshot = with(sky.snapshots) { obtain(layer, sky.contentVersion, CAPTURE_SCALE) }
-    if (snapshot == null) {
-      // No capture yet (API < 28 captures asynchronously): draw nothing until it lands.
+    if (snapshot == null || !node.shownContent.accept(sky, snapshot)) {
+      // No usable capture yet (API < 28 captures asynchronously): draw nothing until it lands.
       val error = sky.snapshots.error
       if (error != null) Log.e(TAG, "Failed to capture layer as bitmap", error)
       lastState = if (error != null) CloudyState.Error(error) else CloudyState.Loading
@@ -202,5 +202,6 @@ internal class LegacyBackdropBlurrer {
     blurred?.bitmap?.dispose()
     blurred = null
     failedKey = null
+    lastState = CloudyState.Nothing
   }
 }

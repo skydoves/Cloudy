@@ -45,6 +45,10 @@ private fun inlineShader(
   return MirageShader.colorize("inline", { InlineUniforms(gain, weight, tileMode) }, kernel, kernel)
 }
 
+private fun inlineStages(tileMode: TileMode): List<Stage> = MiragePipelineBuilder()
+  .apply { filter(inlineShader(gain = 1f, weight = 2f, tileMode)) }
+  .stages
+
 private fun <P : ShaderUniforms> elementOf(
   shader: FilterShader<P>,
   block: (P.() -> Unit)?,
@@ -155,6 +159,20 @@ internal class MirageElementEqualityTest :
       (base == elementOf(inlineShader(gain = 1f, weight = 4f), null)).shouldBe(false)
       (base == elementOf(inlineShader(gain = 1f, weight = 2f, TileMode.Mirror), null))
         .shouldBe(false)
+    }
+
+    test("a tile mode written by a uniforms block does not change equality or the next draw") {
+      val drawn = inlineStages(TileMode.Clamp)
+      val uniforms = (drawn.single() as Stage.Program).uniforms
+      (uniforms as InlineUniforms).mask.tileMode = TileMode.Repeated
+
+      sameDefaults(uniforms, (inlineStages(TileMode.Clamp).single() as Stage.Program).uniforms)
+        .shouldBe(true)
+      sameDefaults(uniforms, (inlineStages(TileMode.Repeated).single() as Stage.Program).uniforms)
+        .shouldBe(false)
+
+      resetToDefaults(uniforms, UniformSchema(uniforms.schemaEntries))
+      uniforms.mask.tileMode.shouldBe(TileMode.Clamp)
     }
 
     test("a content-source element is never equal to a backdrop element of the same pipeline") {
