@@ -192,7 +192,10 @@ internal class BoolNode(override val e: Expression) : Bool
 @ExperimentalMirage
 public fun Half4.copy(rgb: Half3 = this.rgb, a: Half1 = this.a): Half4 = half4(rgb, a)
 
-/** `cond ? ifTrue : ifFalse` — Kotlin has no ternary to overload, so this is the DSL spelling of one. */
+/**
+ * `cond ? ifTrue : ifFalse` — Kotlin has no ternary to overload, so this is the DSL spelling of one. The
+ * shader may compute both values. For an expensive one, such as a sample, use [If] or [branch].
+ */
 @ExperimentalMirage
 public fun select(condition: Bool, ifTrue: Float1, ifFalse: Float1): Float1 =
   Float1(Select(condition.e, ifTrue.e, ifFalse.e, ShaderType.Float1))
