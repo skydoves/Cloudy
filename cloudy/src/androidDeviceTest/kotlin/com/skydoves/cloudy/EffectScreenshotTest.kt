@@ -36,8 +36,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.captureToImage
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.dp
 import androidx.test.filters.SdkSuppress
@@ -115,7 +116,13 @@ internal class EffectScreenshotTest(private val effect: Effect) {
 
   private fun captureRoot(): Bitmap {
     rule.waitForIdle()
-    val image = rule.onNodeWithTag("root").captureToImage().asAndroidBitmap()
+    val root = rule.onNodeWithTag("root")
+    val image = try {
+      root.captureToImage()
+    } catch (_: ComposeTimeoutException) {
+      // It waits 2 s for a frame, but compiling a shader for its first frame can take longer in CI.
+      root.captureToImage()
+    }.asAndroidBitmap()
     return image.copy(Bitmap.Config.ARGB_8888, false)
   }
 
