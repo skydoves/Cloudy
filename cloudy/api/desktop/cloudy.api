@@ -1,5 +1,9 @@
-public final class com/skydoves/cloudy/CloudyBackground_skikoKt {
+public final class com/skydoves/cloudy/CloudyBackgroundKt {
 	public static final fun cloudy-Hzv_svQ (Landroidx/compose/ui/Modifier;Lcom/skydoves/cloudy/Sky;ILcom/skydoves/cloudy/CloudyProgressive;JLcom/skydoves/cloudy/LiquidGlassLight;ZZLandroidx/compose/ui/graphics/Shape;Lkotlin/jvm/functions/Function1;Landroidx/compose/runtime/Composer;II)Landroidx/compose/ui/Modifier;
+}
+
+public final class com/skydoves/cloudy/CloudyBackground_skikoKt {
+	public static final fun cloudy-uaz4sy8 (Landroidx/compose/ui/Modifier;Lcom/skydoves/cloudy/Sky;FLcom/skydoves/cloudy/CloudyProgressive;JLcom/skydoves/cloudy/LiquidGlassLight;ZZLandroidx/compose/ui/graphics/Shape;Lkotlin/jvm/functions/Function1;Landroidx/compose/runtime/Composer;II)Landroidx/compose/ui/Modifier;
 	public static final fun sky (Landroidx/compose/ui/Modifier;Lcom/skydoves/cloudy/Sky;Landroidx/compose/runtime/Composer;I)Landroidx/compose/ui/Modifier;
 }
 
@@ -10,7 +14,13 @@ public final class com/skydoves/cloudy/CloudyDefaults {
 	public static final field EDGES_FADE_DISTANCE F
 	public static final field INSTANCE Lcom/skydoves/cloudy/CloudyDefaults;
 	public static final field PROGRESSIVE_FADE_END F
+	public final fun getBackgroundBlurRadius-D9Ej5fM ()F
+	public final fun getContentBlurRadius-D9Ej5fM ()F
 	public final fun getDefaultScrimColor-0d7_KjU ()J
+}
+
+public final class com/skydoves/cloudy/CloudyKt {
+	public static final fun cloudy (Landroidx/compose/ui/Modifier;IZLkotlin/jvm/functions/Function1;Landroidx/compose/runtime/Composer;II)Landroidx/compose/ui/Modifier;
 }
 
 public abstract interface class com/skydoves/cloudy/CloudyProgressive {
@@ -139,7 +149,7 @@ public final class com/skydoves/cloudy/CloudyState$Success$Scrim : com/skydoves/
 }
 
 public final class com/skydoves/cloudy/Cloudy_skikoKt {
-	public static final fun cloudy (Landroidx/compose/ui/Modifier;IZLkotlin/jvm/functions/Function1;Landroidx/compose/runtime/Composer;II)Landroidx/compose/ui/Modifier;
+	public static final fun cloudy-DzVHIIc (Landroidx/compose/ui/Modifier;FZLkotlin/jvm/functions/Function1;Landroidx/compose/runtime/Composer;II)Landroidx/compose/ui/Modifier;
 }
 
 public abstract interface annotation class com/skydoves/cloudy/ExperimentalLiquidGlassMotion : java/lang/annotation/Annotation {

@@ -77,7 +77,7 @@ internal fun BasicBlurDemo() {
         Column(modifier = Modifier.weight(1f)) {
           // Radius Slider
           Text(
-            text = "Radius: ${radius.toInt()}",
+            text = "Radius: ${radius.toInt()}.dp",
             style = DocsTheme.typography.bodySmall,
             color = DocsTheme.colors.onSurface,
           )
@@ -121,7 +121,7 @@ internal fun BasicBlurDemo() {
             modifier = Modifier
               .fillMaxSize()
               .cloudy(
-                radius = radius.toInt(),
+                radius = radius.toInt().dp,
                 enabled = enabled,
               ),
           ) {
@@ -130,7 +130,7 @@ internal fun BasicBlurDemo() {
 
           // Label
           Text(
-            text = if (enabled) "radius = ${radius.toInt()}" else "disabled",
+            text = if (enabled) "radius = ${radius.toInt()}.dp" else "disabled",
             style = DocsTheme.typography.caption,
             color = Color.White,
             fontWeight = FontWeight.Bold,
@@ -153,7 +153,7 @@ internal fun BasicBlurDemo() {
       val basicBlurCode = buildString {
         append("Box(\n")
         append("  modifier = Modifier.cloudy(\n")
-        append("    radius = ${radius.toInt()},\n")
+        append("    radius = ${radius.toInt()}.dp,\n")
         if (!enabled) {
           append("    enabled = false,\n")
         }

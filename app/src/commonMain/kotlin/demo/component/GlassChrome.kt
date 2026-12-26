@@ -179,7 +179,7 @@ private fun GlassButton(
       .size(48.dp)
       .cloudy(
         sky = sky,
-        radius = 14,
+        radius = 5.dp,
         tint = Color.White.copy(alpha = 0.10f),
         light = light,
         shape = CircleShape,
@@ -204,7 +204,13 @@ private fun RecipeCard(
     modifier = modifier
       .widthIn(max = 460.dp)
       .fillMaxWidth()
-      .cloudy(sky = sky, radius = 34, tint = Color(0x66080A18), light = light, shape = PanelShape)
+      .cloudy(
+        sky = sky,
+        radius = 13.dp,
+        tint = Color(0x66080A18),
+        light = light,
+        shape = PanelShape,
+      )
       .glassEdge(PanelShape)
       .pointerInput(Unit) {} // Keeps touches that miss a slider out of the scene behind.
       .padding(horizontal = 22.dp, vertical = 20.dp),

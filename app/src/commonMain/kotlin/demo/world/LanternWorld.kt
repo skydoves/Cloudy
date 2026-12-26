@@ -52,6 +52,7 @@ import demo.component.DepthPlateImage
 import demo.component.Dial
 import demo.component.Downsampled
 import demo.component.Recipe
+import demo.component.pxToDp
 import demo.stage.FrameLoop
 import demo.stage.Stage
 import demo.stage.chance
@@ -298,13 +299,13 @@ private fun FocusPlane(
     Box(if (opaque || blurred) Modifier else Modifier.offscreen()) {
       content(
         (if (opaque || share == 0f) Modifier else Modifier.offscreen(1f - share, BlendMode.Plus))
-          .cloudy(radius = defocus.radius),
+          .cloudy(radius = defocus.radius.pxToDp()),
       )
       if (share > 0f) {
         // Over an opaque sheet, SrcOver mixes exactly. Elsewhere only weights that add up do.
         content(
           Modifier.offscreen(share, if (opaque) BlendMode.SrcOver else BlendMode.Plus)
-            .cloudy(radius = defocus.radius + 1),
+            .cloudy(radius = (defocus.radius + 1).pxToDp()),
         )
       }
     }

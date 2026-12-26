@@ -60,7 +60,7 @@ internal class BackdropRadiusTest {
         Box(
           Modifier.fillMaxSize().cloudy(
             sky = sky,
-            radius = current,
+            radius = current.pxToDp(),
             cpuBlurEnabled = true,
             onStateChanged = { if (it is CloudyState.Success) blurredRadius = current },
           ),

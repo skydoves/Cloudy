@@ -102,7 +102,7 @@ internal fun BackgroundBlurDemo() {
         Column(modifier = Modifier.weight(1f)) {
           // Radius Slider
           Text(
-            text = "Radius: ${radius.toInt()}",
+            text = "Radius: ${radius.toInt()}.dp",
             style = DocsTheme.typography.bodySmall,
             color = DocsTheme.colors.onSurface,
           )
@@ -239,7 +239,7 @@ internal fun BackgroundBlurDemo() {
               .clip(RoundedCornerShape(16.dp))
               .cloudy(
                 sky = sky,
-                radius = radius.toInt(),
+                radius = radius.toInt().dp,
                 progressive = progressive,
                 tint = Color.White.copy(alpha = tintAlpha),
               )
@@ -254,7 +254,7 @@ internal fun BackgroundBlurDemo() {
                 color = Color.White,
               )
               Text(
-                text = "radius = ${radius.toInt()}",
+                text = "radius = ${radius.toInt()}.dp",
                 style = DocsTheme.typography.caption,
                 color = Color.White.copy(alpha = 0.8f),
               )
@@ -312,7 +312,7 @@ private fun buildBackgroundBlurCode(
   append("  Box(\n")
   append("    modifier = Modifier.cloudy(\n")
   append("      sky = sky,\n")
-  append("      radius = $radius,\n")
+  append("      radius = $radius.dp,\n")
 
   when (progressive) {
     CloudyProgressive.None -> {

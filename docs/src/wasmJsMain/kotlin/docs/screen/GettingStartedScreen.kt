@@ -78,7 +78,7 @@ fun GettingStartedScreen() {
         Box(
           modifier = Modifier
             .size(200.dp)
-            .cloudy(radius = 15)
+            .cloudy(radius = 6.dp)
         ) {
           Image(
             painter = painterResource(Res.drawable.image),
@@ -123,7 +123,7 @@ fun GettingStartedScreen() {
           Card(
             modifier = Modifier
               .align(Alignment.Center)
-              .cloudy(sky = sky, radius = 25)
+              .cloudy(sky = sky, radius = 10.dp)
           ) {
             Text("Blurred Background Card")
           }
@@ -153,7 +153,7 @@ fun GettingStartedScreen() {
     CodeBlock(
       code = """
         Modifier.cloudy(
-          radius = 15,
+          radius = 6.dp,
           onStateChanged = { state ->
             when (state) {
               is CloudyState.Success.Applied -> {
@@ -208,7 +208,7 @@ fun GettingStartedScreen() {
 
         Box(
           modifier = Modifier
-            .cloudy(radius = 15) // Optional: combine with Cloudy blur
+            .cloudy(radius = 6.dp) // Optional: combine with Cloudy blur
             .liquidGlass(lensCenter = lensCenter)
         ) {
           Image(painter = painterResource(Res.drawable.photo), contentDescription = null)

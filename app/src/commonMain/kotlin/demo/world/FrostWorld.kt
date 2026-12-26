@@ -45,6 +45,7 @@ import demo.component.Dial
 import demo.component.Downsampled
 import demo.component.GlowingParticles
 import demo.component.Recipe
+import demo.component.pxToDp
 import demo.shader.FrostPane
 import demo.stage.FrameLoop
 import demo.stage.Particle
@@ -134,7 +135,7 @@ fun FrostWorld(art: WorldArt, frost: ImageBitmap, stage: Stage, publish: (Recipe
           Box(Modifier.mirage {
             filter(FrostPane) { frost(crystals) }
           }) {
-            Image(Modifier.cloudy(radius = 28))
+            Image(Modifier.cloudy(radius = 11.dp))
             WarmTrail(BlendMode.DstOut)
           }
         """.trimIndent(),
@@ -177,7 +178,9 @@ fun FrostWorld(art: WorldArt, frost: ImageBitmap, stage: Stage, publish: (Recipe
         }
       },
     ) {
-      Downsampled({ 4f }) { DepthPlateImage(art, { stage.tilt }, Modifier.cloudy(radius = 7)) }
+      Downsampled({ 4f }) {
+        DepthPlateImage(art, { stage.tilt }, Modifier.cloudy(radius = 7.pxToDp()))
+      }
       Canvas(Modifier.fillMaxSize()) {
         trail.frame
         trail.forEach { wipe ->

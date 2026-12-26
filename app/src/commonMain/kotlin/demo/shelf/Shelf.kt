@@ -77,6 +77,7 @@ import com.skydoves.cloudy.cloudy
 import com.skydoves.cloudy.mirage
 import demo.component.Downsampled
 import demo.component.Plate
+import demo.component.pxToDp
 import demo.shader.SnowGlobe
 import demo.stage.FrameLoop
 import demo.stage.Stage
@@ -258,7 +259,7 @@ private fun Backdrop(artwork: Artwork, position: () -> Float, opening: () -> Flo
         scaleY = 1.25f
       },
     ) {
-      Plate(artwork.worlds.getValue(world).plate, Modifier.cloudy(radius = 10))
+      Plate(artwork.worlds.getValue(world).plate, Modifier.cloudy(radius = 10.pxToDp()))
     }
   }
   Canvas(Modifier.fillMaxSize()) {
