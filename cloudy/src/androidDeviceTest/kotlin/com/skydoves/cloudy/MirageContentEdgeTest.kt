@@ -19,7 +19,6 @@ package com.skydoves.cloudy
 
 import android.graphics.Bitmap
 import android.graphics.Color
-import android.os.Build
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentSize
@@ -45,8 +44,6 @@ import androidx.compose.ui.graphics.Color as ComposeColor
  * What `content.eval` reads past the edge of the content on the AGSL band. Each shader paints a pixel red
  * where the sample was opaque and green where it was transparent. The content is opaque in some quarters
  * only, so that a shader that ignores its offset shows as well.
- *
- * API 33 and 34 repeat the edge color, and later versions read transparent.
  */
 @SdkSuppress(minSdkVersion = 33)
 internal class MirageContentEdgeTest {
@@ -54,16 +51,14 @@ internal class MirageContentEdgeTest {
   @get:Rule
   val composeTestRule = createComposeRule()
 
-  private val repeatsTheEdge = Build.VERSION.SDK_INT < 35
-
   private class NoUniforms : ShaderUniforms()
 
   /** Reads the content a quarter of its size away in the direction ([x], [y]). */
-  private fun quarterAway(x: Int, y: Int): CompositeShader<*> {
+  private fun quarterAway(x: Int, y: Int): ImageFilterShader<*> {
     val source = "half4 main(float2 xy) { " +
       "half a = content.eval(xy + mirageResolution * 0.25 * float2($x.0, $y.0)).a; " +
       "return a > 0.5 ? half4(1.0, 0.0, 0.0, 1.0) : half4(0.0, 1.0, 0.0, 1.0); }"
-    return MirageShader.composite("edge", ::NoUniforms, agsl = source, sksl = source)
+    return MirageShader.imageFilter("edge", ::NoUniforms, agsl = source, sksl = source)
   }
 
   private fun Modifier.opaqueColumns(vararg quarters: Int) = drawBehind {
@@ -110,7 +105,7 @@ internal class MirageContentEdgeTest {
     val actual = capture {
       Box(Modifier.size(80.dp).mirage { filter(shader) }.opaqueColumns(0, 3))
     }
-    assertEquals(if (repeatsTheEdge) "GGRR/GGRR/GGRR/GGRR" else "GGRG/GGRG/GGRG/GGRG", actual)
+    assertEquals("GGRG/GGRG/GGRG/GGRG", actual)
   }
 
   @Test
@@ -119,7 +114,7 @@ internal class MirageContentEdgeTest {
     val actual = capture {
       Box(Modifier.size(80.dp).mirage { filter(shader) }.opaqueRows(0, 3))
     }
-    assertEquals(if (repeatsTheEdge) "RRRR/RRRR/GGGG/GGGG" else "GGGG/RRRR/GGGG/GGGG", actual)
+    assertEquals("GGGG/RRRR/GGGG/GGGG", actual)
   }
 
   @Test
@@ -132,7 +127,7 @@ internal class MirageContentEdgeTest {
         Box(Modifier.size(80.dp).mirage(sky = sky) { filter(shader) })
       }
     }
-    assertEquals(if (repeatsTheEdge) "GGRR/GGRR/GGRR/GGRR" else "GGRG/GGRG/GGRG/GGRG", actual)
+    assertEquals("GGRG/GGRG/GGRG/GGRG", actual)
   }
 
   /** The parent shows the left half of the content, and only the quarter right after that is opaque. */

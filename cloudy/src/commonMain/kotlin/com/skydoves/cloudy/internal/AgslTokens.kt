@@ -15,9 +15,12 @@
  */
 package com.skydoves.cloudy.internal
 
-/** The source uses [construct], which the GLSL ES translation does not know. [line] counts from 1. */
+/**
+ * The source uses [construct], which the GLSL ES translation does not know. [line] counts from 1, and is 0
+ * for the uniforms that the library declares.
+ */
 internal class UnsupportedAgslException(val construct: String, val line: Int) :
-  IllegalArgumentException("line $line: $construct")
+  IllegalArgumentException((if (line > 0) "line $line" else "among its uniforms") + ": $construct")
 
 /** One token of an AGSL source. Whitespace and comments have none: they are the gaps in between. */
 internal class AgslToken(val kind: Kind, val text: String, val start: Int, val line: Int) {

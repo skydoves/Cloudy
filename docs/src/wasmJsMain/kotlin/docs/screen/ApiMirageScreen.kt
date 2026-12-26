@@ -134,8 +134,8 @@ fun ApiMirageScreen() {
     Spacer(modifier = Modifier.height(12.dp))
 
     Text(
-      text = "Declare one filter stage with a preset. Lens-shaped presets (Specular, the " +
-        "thin-film family, Foil) read a shared lens framing: lensCenter defaults to the " +
+      text = "Declare one filter stage with a preset. Lens-shaped presets (ThinFilm " +
+        "and Foil) read a shared lens framing: lensCenter defaults to the " +
         "node center and lensSize to the node size, so a preset with no uniforms block covers " +
         "the whole node. Set them for a smaller or pointer-tracked lens. " +
         "The uniforms block runs per draw, so reading snapshot state inside it invalidates only " +
@@ -150,10 +150,10 @@ fun ApiMirageScreen() {
       code = """
         @OptIn(ExperimentalMirage::class)
         @Composable
-        fun SpecularPoster(image: Painter) {
+        fun ThinFilmPoster(image: Painter) {
           Box(
             modifier = Modifier.mirage {
-              filter(MirageShaders.Specular) {
+              filter(MirageShaders.ThinFilm) {
                 // lensCenter is left unset, so the lens stays centered.
                 lensSize(Size(350f, 350f))
                 cornerRadius(50f)
@@ -182,10 +182,8 @@ fun ApiMirageScreen() {
     Spacer(modifier = Modifier.height(12.dp))
 
     Callout(
-      text = "The five thin-film looks (Chromatic, OilSlick, SoapBubble, MetallicFoil, Pearl) " +
-        "are one GPU program at different uniform defaults, so switching between them never " +
-        "recompiles. Applying a lens-shaped preset with no uniforms block frames the " +
-        "whole node.",
+      text = "A lens-shaped preset with no uniforms block frames the whole node. Its look " +
+        "comes from uniforms, so changing one never recompiles the shader.",
       type = CalloutType.INFO,
     )
 
@@ -259,7 +257,7 @@ fun ApiMirageScreen() {
           Box(
             modifier = Modifier.mirage {
               // Tint the content, then composite the foil sparkle over it (Screen blend).
-              filter(MirageShaders.OilSlick) { framing() }
+              filter(MirageShaders.ThinFilm) { framing() }
               overlay(MirageShaders.Foil, blendMode = BlendMode.Screen) { framing() }
             },
           ) { /* ... */ }
@@ -293,7 +291,7 @@ fun ApiMirageScreen() {
         Modifier.mirage(
           fallback = MirageFallback.Content(Modifier.background(Color.White.copy(alpha = 0.2f))),
         ) {
-          filter(MirageShaders.Chromatic)
+          filter(MirageShaders.ThinFilm)
         }
       """,
     )
@@ -312,9 +310,9 @@ fun ApiMirageScreen() {
     Text(
       text = "A shader is a kernel plus a ShaderUniforms subclass. Declare uniforms with by " +
         "uniform(...) / by uniformColor(...) — the property name is the shader uniform " +
-        "identifier, and declaration order is the binding order. MirageShader.composite " +
+        "identifier, and declaration order is the binding order. MirageShader.imageFilter " +
         "authors a full half4 main(float2 xy) that samples the content through the " +
-        "auto-declared content shader (content.eval(xy)); MirageShader.colorize authors only " +
+        "auto-declared content shader (content.eval(xy)); MirageShader.colorFilter authors only " +
         "half4 kernel(float2 p, half4 src) and codegen wraps the content sampling for you.",
       style = DocsTheme.typography.body,
       color = DocsTheme.colors.onSurfaceVariant,
@@ -332,14 +330,13 @@ fun ApiMirageScreen() {
           val vignette: UniformFloat by uniform(0.6f)
         }
 
-        // A composite shader authors the whole main(); it may sample the content freely via content.eval.
+        // An image filter authors the whole main() and can sample the content anywhere with content.eval.
         // The standard uniform mirageResolution is auto-declared when referenced by name.
         @OptIn(ExperimentalMirage::class)
-        val TintVignette = MirageShader.composite(
+        val TintVignette = MirageShader.imageFilter(
           name = "tint-vignette",
           uniformsFactory = ::TintVignetteUniforms,
           agsl = TINT_VIGNETTE_KERNEL,
-          sksl = TINT_VIGNETTE_KERNEL,
         )
       """,
     )
@@ -381,11 +378,30 @@ fun ApiMirageScreen() {
 
     Spacer(modifier = Modifier.height(12.dp))
 
+    Text(
+      text =
+      "content.eval reads transparent outside the content on every platform, and possibly in " +
+        "the parts that a parent clips away. To repeat the color of the edge instead, limit the " +
+        "coordinates to the centers of the outermost pixels:",
+      style = DocsTheme.typography.body,
+      color = DocsTheme.colors.onSurfaceVariant,
+    )
+
+    Spacer(modifier = Modifier.height(12.dp))
+
+    CodeBlock(
+      code = """
+        half4 color = content.eval(clamp(p, float2(0.5), mirageResolution - 0.5));
+      """,
+    )
+
+    Spacer(modifier = Modifier.height(12.dp))
+
     Callout(
       text = "Lint constraints: a kernel must not use derivative functions (fwidth / dFdx / " +
         "dFdy), any preprocessor directive (#), or the raw sk_FragCoord builtin — none compile " +
-        "as a runtime shader. A Colorize kernel reaches content only through its src argument; " +
-        "a Generate overlay must not reference content at all.",
+        "as a runtime shader. A color filter kernel reaches content only through its src " +
+        "argument; an overlay kernel must not reference content at all.",
       type = CalloutType.WARNING,
     )
 
@@ -460,34 +476,9 @@ private fun PresetTable() {
     }
 
     PresetRow(
-      "Specular",
-      "Specular",
-      "The liquid-glass specular glint: a moving focal hotspot plus a Blinn rim. Lens-shaped.",
-    )
-    PresetRow(
-      "Chromatic",
-      "Thin-film",
-      "The default thin-film iridescence (Newton's rings). Lens-shaped.",
-    )
-    PresetRow(
-      "OilSlick",
-      "Thin-film",
-      "High band count, wide RGB spread, near-zero floor — a saturated, dark-based rainbow.",
-    )
-    PresetRow(
-      "SoapBubble",
-      "Thin-film",
-      "Few wide bands with a high floor and strong wash-out — pale, pastel iridescence.",
-    )
-    PresetRow(
-      "MetallicFoil",
-      "Thin-film",
-      "Dark floor plus a Fresnel rim boost toward white at the edge — a sharp metallic sheen.",
-    )
-    PresetRow(
-      "Pearl",
-      "Thin-film",
-      "High floor, strong wash-out, and a rim boost — a soft, luminous, low-saturation lustre.",
+      "ThinFilm",
+      "Image filter",
+      "Thin-film iridescence: colored rings that follow the edge of the lens. Lens-shaped.",
     )
     PresetRow(
       "Foil",
@@ -496,7 +487,7 @@ private fun PresetTable() {
     )
     PresetRow(
       "Duotone",
-      "Colorize",
+      "Color filter",
       "A point-wise duotone grade mapping luminance onto a shadow -> highlight gradient. " +
         "No lens framing.",
     )

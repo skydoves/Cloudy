@@ -40,7 +40,7 @@ public enum class ShaderType(internal val components: Int, internal val isHalf: 
 }
 
 /**
- * A node in the traced expression tree for a Colorize/Generate/Composite kernel body. Plain classes,
+ * A node in the traced expression tree for a ColorFilter/Generate/ImageFilter kernel body. Plain classes,
  * not value classes: a polymorphic AST boxes on every use as the [Expression] supertype regardless, so
  * a value-class wrapper buys nothing here.
  *
@@ -53,12 +53,46 @@ public sealed interface Expression {
   public val type: ShaderType
 }
 
+/** The base of every node. Its own hash is the one of the object, unlike the one of the data classes. */
+internal sealed class ExpressionNode : Expression {
+  fun identityHash(): Int = super.hashCode()
+}
+
+/**
+ * [node] compared by identity. Nodes are shared, so a graph has far more paths than nodes, and the `equals`
+ * and `hashCode` of a node with children follow each path.
+ */
+internal class Identity(private val node: Expression) {
+  override fun equals(other: Any?): Boolean = other is Identity && node === other.node
+
+  override fun hashCode(): Int = (node as ExpressionNode).identityHash()
+}
+
+/** Tells which nodes read a local. The others mean the same in every statement, so one visit is enough. */
+internal class LocalReaders {
+  private val known = HashMap<Identity, Boolean>()
+
+  operator fun contains(node: Expression): Boolean = known.getOrPut(Identity(node)) {
+    node is VariableRead || node is VarRef || children(node).any { it in this }
+  }
+}
+
 /** A literal scalar constant, e.g. `0.5`, `SMOOTH_EDGE_PX`'s value inlined at each use. */
 internal data class Literal(val value: Float, override val type: ShaderType = ShaderType.Float1) :
-  Expression
+  ExpressionNode() {
+  init {
+    if (!value.isFinite()) {
+      throw MirageShaderException(
+        MirageDiagnosticCode.NON_FINITE_LITERAL,
+        "a shader cannot contain the number $value",
+        "check the Kotlin calculation that gives this number",
+      )
+    }
+  }
+}
 
 /** A reference to a [com.skydoves.cloudy.ShaderUniforms] uniform handle, by declaration slot. */
-internal data class UniformRef(val slot: Int, override val type: ShaderType) : Expression
+internal data class UniformRef(val slot: Int, override val type: ShaderType) : ExpressionNode()
 
 /**
  * A constant-index element read of a `float[N]` uniform, e.g. `weights[3]`. The index is a Kotlin
@@ -66,7 +100,15 @@ internal data class UniformRef(val slot: Int, override val type: ShaderType) : E
  * shape AGSL/SkSL's ES2-restricted profile accepts unconditionally. Element type is always `float`
  * ([com.skydoves.cloudy.UniformFloatArray] is the only array uniform kind).
  */
-internal data class UniformIndexRef(val slot: Int, val index: Int) : Expression {
+internal data class UniformIndexRef(val slot: Int, val index: Int) : ExpressionNode() {
+  override val type: ShaderType get() = ShaderType.Float1
+}
+
+/**
+ * An element read of a `float[N]` uniform at the [index] of a [loop], e.g. `weights[_i3]`. AGSL accepts only
+ * the `int` counter of the `for` there, so the emitter prints that and not the float value of [index].
+ */
+internal data class UniformLoopIndexRef(val slot: Int, val index: Expression) : ExpressionNode() {
   override val type: ShaderType get() = ShaderType.Float1
 }
 
@@ -77,10 +119,21 @@ internal data class UniformIndexRef(val slot: Int, val index: Int) : Expression 
  * makes the compiler emit the declaration, exactly as it already does for the string kernels' textual
  * reference scan.
  */
-internal data class StandardUniform(val name: String, override val type: ShaderType) : Expression
+internal data class StandardUniform(val name: String, override val type: ShaderType) :
+  ExpressionNode()
 
-/** A kernel argument: `xy` (Composite/Generate) or `src` (Colorize). */
-internal data class Argument(val name: String, override val type: ShaderType) : Expression
+/**
+ * A parameter of the function [function]: `xy` or `src` of a shader, or `p0` and so on of a helper.
+ * [resolveReads] checks that no other function uses it, and clears [function].
+ */
+internal data class Argument(
+  val name: String,
+  override val type: ShaderType,
+  val function: TracedFunction? = null,
+) : ExpressionNode()
+
+/** The function that a trace is recording: a shader body, or the shader function [name]. */
+internal class TracedFunction(val name: String?, val returnType: ShaderType)
 
 /** A binary operator node (`+ - * /`), GLSL scalar-broadcast semantics. */
 internal data class Binary(
@@ -88,34 +141,38 @@ internal data class Binary(
   val left: Expression,
   val right: Expression,
   override val type: ShaderType,
-) : Expression
+) : ExpressionNode()
 
 /** A unary operator node (`-x`). */
 internal data class Unary(
   val operator: String,
   val operand: Expression,
   override val type: ShaderType,
-) : Expression
+) : ExpressionNode()
 
 /** A comparison node (`> < >= <= == !=`), always [ShaderType.Bool]. */
 internal data class Comparison(val operator: String, val left: Expression, val right: Expression) :
-  Expression {
+  ExpressionNode() {
   override val type: ShaderType get() = ShaderType.Bool
 }
 
-/** An intrinsic, type-constructor, or user-defined-function call, e.g. `mix(a, b, t)`, `half4(r, g, b, a)`. */
+/**
+ * An intrinsic, type-constructor, or user-defined-function call, e.g. `mix(a, b, t)`, `half4(r, g, b, a)`.
+ * [helperOf] is the trace that declares a user-defined function. [resolveReads] checks and clears it.
+ */
 internal data class Call(
   val functionName: String,
   val args: List<Expression>,
   override val type: ShaderType,
-) : Expression
+  val helperOf: TraceContext? = null,
+) : ExpressionNode()
 
 /** A swizzle read, e.g. `.rgb`, `.a`, `.x`. */
 internal data class Swizzle(
   val base: Expression,
   val components: String,
   override val type: ShaderType,
-) : Expression
+) : ExpressionNode()
 
 /**
  * A ternary select, e.g. `p.x >= 0.0 ? 1.0 : -1.0`. Kotlin has no ternary operator to overload, so the
@@ -126,35 +183,47 @@ internal data class Select(
   val ifTrue: Expression,
   val ifFalse: Expression,
   override val type: ShaderType,
-) : Expression
+) : ExpressionNode()
 
 /**
  * A `content.eval(coord)` sample. A dedicated node rather than a [Call] because it is the one construct
  * whose spelling actually differs across dialects — AGSL/SkSL both write `.eval()`, but a future GLSL
- * ES 3.0 emitter would lower this to a `sampleContent()` helper over a `sampler2D`/`texture()`. AGSL/
+ * ES 3.0 emitter would lower this to a helper over a `sampler2D`/`texture()`. AGSL/
  * SkSL emit the same text either way, so [RuntimeEffectEmitter] does not yet need to branch on it — the
  * node exists so a GLSL emitter can, without touching callers.
  */
-internal data class SampleContent(val coord: Expression) : Expression {
+internal data class SampleContent(val coord: Expression) : ExpressionNode() {
   override val type: ShaderType get() = ShaderType.Half4
 }
 
 /**
  * A `<texture>.eval(coord)` sample of an arbitrary `uniform shader` texture child (a mask or a lookup
  * map), parallel to [SampleContent] but over a named [UniformRef] rather than the content
- * sampler. Position-dependent for the same reason [SampleContent] is: each tap must stay where the
- * author wrote it (the four bilinear taps of a mask read must not be CSE-merged), so [hoist] treats it
- * as un-liftable.
+ * sampler.
  */
-internal data class SampleTexture(val texture: Expression, val coord: Expression) : Expression {
+internal data class SampleTexture(val texture: Expression, val coord: Expression) :
+  ExpressionNode() {
   override val type: ShaderType get() = ShaderType.Half4
 }
 
 /** A reference to a local variable bound by a preceding [Assign]/[Reassign] statement. */
-internal data class VarRef(val name: String, override val type: ShaderType) : Expression
+internal data class VarRef(val name: String, override val type: ShaderType) : ExpressionNode()
+
+/** A variable of a trace. [label] names it in an error message. */
+internal class TracedVariable(val name: String, var label: String)
+
+/**
+ * The value that [variable] has at the [ReadMark] of this read. Compared by identity, because two reads
+ * of one variable can see different values. [resolveReads] replaces it with a [VarRef].
+ */
+internal class VariableRead(val variable: TracedVariable, override val type: ShaderType) :
+  ExpressionNode()
 
 /** A statement in a traced kernel body: a binding, a reassignment, an early exit, or a guarded block. */
 internal sealed interface Statement
+
+/** The place where the body took [read]. [resolveReads] turns it into a copy or removes it. */
+internal class ReadMark(val read: VariableRead) : Statement
 
 /** `val <name> = <value>` — a named intermediate, emitted as a local declaration before it is read. */
 internal data class Assign(val name: String, val value: Expression) : Statement
@@ -167,21 +236,22 @@ internal data class Assign(val name: String, val value: Expression) : Statement
 internal data class DeclareLocal(val name: String, val declaredType: ShaderType) : Statement
 
 /**
- * `<name> = <value>;` — updates a var previously introduced by [Assign] (e.g. Specular's mutable
- * `pixel`, which the `content.eval` fallback and the highlight block both write). The [VarRef] used to
+ * `<name> = <value>;` — updates a var previously introduced by [Assign] (such as a `pixel`
+ * that starts as a content sample and that a highlight block then changes). The [VarRef] used to
  * build [value] and the reassigned [name] refer to the same local; the emitter does not re-declare it.
  */
 internal data class Reassign(val name: String, val value: Expression) : Statement
 
-/**
- * `if (<condition>) return <value>;` — the one control-flow shape Foil's early-out needs. Not a general
- * if/else; that is P3+ scope if a kernel needs it.
- */
-internal data class EarlyReturn(val condition: Expression, val value: Expression) : Statement
+/** `if (<condition>) { <body> return <value>; }`, recorded by [guard]. */
+internal data class EarlyReturn(
+  val condition: Expression,
+  val body: List<Statement>,
+  val value: Expression,
+) : Statement
 
 /**
- * `if (<condition>) { <body> }` with no `return` — Specular's highlight block, which conditionally
- * computes and folds into `pixel` via a [Reassign] inside [body]. Distinct from [EarlyReturn]: this one
+ * `if (<condition>) { <body> }` with no `return`, such as a highlight block that folds into a
+ * `pixel` via a [Reassign] inside [body]. Distinct from [EarlyReturn]: this one
  * doesn't exit the kernel, its statements just don't run when the guard is false.
  */
 internal data class IfBlock(
@@ -195,9 +265,9 @@ internal data class IfBlock(
  * `break` (KorGE's `FOR_0_UNTIL_FIXED_BREAK` pattern):
  *
  * ```glsl
- * for (int _i = 0; _i < <maxIterations>; _i++) {
- *   float <indexName> = float(_i);
- *   if (<indexName> >= <count>) break;   // the real (possibly dynamic) upper bound
+ * for (int _i3 = 0; _i3 < <maxIterations>; _i3++) {
+ *   float _v3 = float(_i3);
+ *   if (_v3 >= <count>) break;   // the real (possibly dynamic) upper bound
  *   <body>
  * }
  * ```
@@ -205,7 +275,7 @@ internal data class IfBlock(
  * ES2's four loop rules (constant init/compare/increment + an unmodified index) are met **by
  * construction** because [maxIterations] is a Kotlin `Int` constant — the dynamic [count] never touches
  * the `for` header, only the guarded `break`. The index is a `float` at the surface ([indexName]) but an
- * `int` counter underneath, so no `Int1` value type is needed.
+ * `int` counter underneath ([loopCounter]), so no `Int1` value type is needed.
  */
 internal data class LoopStatement(
   val count: Expression,
@@ -213,6 +283,9 @@ internal data class LoopStatement(
   val indexName: String,
   val body: List<Statement>,
 ) : Statement
+
+/** The `int` counter of the loop whose float index is called [indexName]. Nested loops need their own. */
+internal fun loopCounter(indexName: String): String = "_i" + indexName.removePrefix("_v")
 
 /**
  * A user-defined helper function traced alongside the kernel body (e.g. Foil's `foilHash`, or a
@@ -235,8 +308,8 @@ internal class HelperFunction(
 
 /**
  * The completed trace of one kernel: the ordered [statements] leading up to [returnExpr], plus any
- * [helpers] the body called. A Colorize trace typically has no statements (MVP is expression-only); a
- * Composite/Generate trace with an early-return has one [EarlyReturn] statement before the final value.
+ * [helpers] the body called. A ColorFilter trace typically has no statements (MVP is expression-only); a
+ * ImageFilter/Generate trace with an early-return has one [EarlyReturn] statement before the final value.
  */
 internal class ShaderModule(
   val statements: List<Statement>,

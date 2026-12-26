@@ -71,17 +71,17 @@ private class PaneUniforms : ShaderUniforms() {
 }
 
 /** One expression, no locals. */
-private val lanes by shaderFunction(Float1Type, Float3Type) { t ->
+private val lanes by shaderFunction(Float1, Float3) { t ->
   val v = float3(t, t + 0.25f, t * 0.5f)
   fract(v * (v.yzx + 0.1f) + t)
 }
 
-private val ramp by shaderFunction(Float1Type, Float1Type, Float1Type) { edge, t ->
+private val ramp by shaderFunction(Float1, Float1, Float1) { edge, t ->
   smoothstep(float1(0f), edge, t) * (1f - t)
 }
 
 /** Reassigns `p` and `y` after `cell` and `before` have read them, so those two must keep the old value. */
-private val bands by shaderFunction(Float2Type, Float1Type, Float2Type) { uv, t ->
+private val bands by shaderFunction(Float2, Float1, Float2) { uv, t ->
   var p by local(uv * 4f)
   val cell by local(floor(p))
   p = fract(p) - 0.5f
@@ -95,12 +95,12 @@ private val bands by shaderFunction(Float2Type, Float1Type, Float2Type) { uv, t 
 }
 
 private val field by shaderFunction(
-  Float2Type,
-  Float1Type,
-  Float1Type,
-  Float1Type,
-  Float1Type,
-  Float2Type,
+  Float2,
+  Float1,
+  Float1,
+  Float1,
+  Float1,
+  Float2,
 ) { uv, t, near, far, limit ->
   val one = bands(uv, t) * near
   val two = bands(uv * 1.7f, t) * far
@@ -109,7 +109,7 @@ private val field by shaderFunction(
   float2(sum, max(one.y, two.y))
 }
 
-private val Pane = MirageShader.composite("pane", ::PaneUniforms) { xy ->
+private val Pane = MirageShader.imageFilter("pane", ::PaneUniforms) { content, xy ->
   val res = mirageResolution
   val uv = (xy - 0.5f * res) / max(res.y, 1f)
   val t = mod(mirageTime, 10f) * 0.9f
@@ -119,10 +119,10 @@ private val Pane = MirageShader.composite("pane", ::PaneUniforms) { xy ->
   val at = clamp(xy / max(res, float2(1f, 1f)), 0f, 1f) * maskSize - 0.5f
   val corner = floor(at) + 0.5f
   val f = fract(at)
-  val m00 = clamp(mask.eval(clamp(corner, lo, hi)).r, 0f, 1f)
-  val m10 = clamp(mask.eval(clamp(corner + float2(1f, 0f), lo, hi)).r, 0f, 1f)
-  val m01 = clamp(mask.eval(clamp(corner + float2(0f, 1f), lo, hi)).r, 0f, 1f)
-  val m11 = clamp(mask.eval(clamp(corner + float2(1f, 1f), lo, hi)).r, 0f, 1f)
+  val m00 = clamp(float1(mask.eval(clamp(corner, lo, hi)).r), 0f, 1f)
+  val m10 = clamp(float1(mask.eval(clamp(corner + float2(1f, 0f), lo, hi)).r), 0f, 1f)
+  val m01 = clamp(float1(mask.eval(clamp(corner + float2(0f, 1f), lo, hi)).r), 0f, 1f)
+  val m11 = clamp(float1(mask.eval(clamp(corner + float2(1f, 1f), lo, hi)).r), 0f, 1f)
   val covered = mix(mix(m00, m10, f.x), mix(m01, m11, f.x), f.y)
 
   val far = weight * 0.5f
@@ -136,12 +136,12 @@ private val Pane = MirageShader.composite("pane", ::PaneUniforms) { xy ->
   strength = strength * (1f - covered)
 
   val tap = clamp(xy + shift, lo, res - 0.5f)
-  val sharp = sampleContent(tap)
+  val sharp = content.eval(tap)
   var pixel by local(sharp)
   If(strength greaterThan 0.1f) {
     val sum = sharp +
-      sampleContent(clamp(tap + float2(-9f, 0f), lo, res - 0.5f)) +
-      sampleContent(clamp(tap + float2(0f, 9f), lo, res - 0.5f))
+      content.eval(clamp(tap + float2(-9f, 0f), lo, res - 0.5f)) +
+      content.eval(clamp(tap + float2(0f, 9f), lo, res - 0.5f))
     pixel = mix(sharp, sum * half(1f / 3f), half(strength))
   }
   val tinted = mix(pixel.rgb, half3(0.2f, 0.5f, 0.9f), half(strength) * half(tintAmount))

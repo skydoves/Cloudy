@@ -22,7 +22,7 @@ import androidx.compose.ui.unit.IntSize
 /*
  * Shared tuning for the background-blur specular highlight drawn by [Modifier.cloudy] when a
  * [LiquidGlassLight] is supplied. These mirror the focal-pool terms of the AGSL/SKSL Liquid Glass
- * shader (`LiquidGlassShaderSource`) so the Compose-side approximation lines up with the shader look,
+ * shader (`LiquidGlassSource`) so the Compose-side approximation lines up with the shader look,
  * but are kept here (not in the shader's `SpecularTuning`) because the cloudy highlight is a flat radial
  * gradient composited over an already-blurred backdrop, not a per-pixel lens evaluation.
  *
