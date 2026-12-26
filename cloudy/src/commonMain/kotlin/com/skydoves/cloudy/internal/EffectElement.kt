@@ -27,8 +27,7 @@ import com.skydoves.cloudy.Sky
 /**
  * Element that reconciles an [EffectNode]. Equatable on the stage-0 [sky] (the backdrop's [Sky], or
  * null for a content source), [clock], [enabled], the pipeline's ordered stage structure, the
- * per-program-stage uniform defaults and uniforms-block identities, the [postProcess] (by value), and
- * the [effectKey].
+ * per-program-stage uniforms-block identities, the [postProcess] (by value), and the [effectKey].
  *
  * ## effectKey
  * The [effect] instance is not compared directly (a fresh `MirageEffect`/`BlurStrategy` each
@@ -43,10 +42,6 @@ import com.skydoves.cloudy.Sky
  * (e.g. to feed a freshly measured lens center) is *not* equal and [update] runs to adopt them.
  * [update] takes a cheap path when only the blocks changed. Blur's [Stage.PlatformFilter] has no
  * uniforms block, so it contributes nothing to this loop.
- *
- * ## uniform defaults
- * [sameStructure] ignores the defaults a stage's shader declares, so they are compared here, by value.
- * A look change then reaches [update], which keeps the program and draws with the new defaults.
  */
 @OptIn(ExperimentalMirage::class)
 internal class EffectElement(
@@ -89,16 +84,11 @@ internal class EffectElement(
     if (onStateChanged !== other.onStateChanged) return false
     if (!sameStructure(stages, other.stages)) return false
     for (i in stages.indices) {
-      val stage = stages[i]
-      val otherStage = other.stages[i]
-      if (stage is Stage.Program && otherStage is Stage.Program) {
-        if (stage.uniformsBlock !== otherStage.uniformsBlock) return false
-        if (!sameDefaults(stage.uniforms, otherStage.uniforms)) return false
-      }
+      if (uniformsBlockOf(stages[i]) !== uniformsBlockOf(other.stages[i])) return false
       // Blur radius/progressive are draw-time keys (excluded from sameStructure so an update stays on
       // the cheap path), but a change must still make the element unequal so update() runs at all and
       // the node adopts the new stages — mirroring the old cloudy element's data-class radius equality.
-      if (drawKeyOf(stage) != drawKeyOf(otherStage)) return false
+      if (drawKeyOf(stages[i]) != drawKeyOf(other.stages[i])) return false
     }
     return true
   }
@@ -112,15 +102,27 @@ internal class EffectElement(
     result = 31 * result + (onStateChanged?.hashCode() ?: 0)
     for (stage in stages) {
       result = 31 * result + stage::class.hashCode()
-      if (stage is Stage.Program) {
-        result = 31 * result + stage.shader.hashCode()
-        result = 31 * result + (stage.uniformsBlock?.hashCode() ?: 0)
+      when (stage) {
+        is Stage.ProgramFilter -> result = 31 * result + stage.shader.hashCode()
+
+        is Stage.Overlay -> {
+          result = 31 * result + stage.shader.hashCode()
+          result = 31 * result + stage.blendMode.hashCode()
+        }
+
+        is Stage.PlatformFilter -> Unit
       }
-      if (stage is Stage.Overlay) result = 31 * result + stage.blendMode.hashCode()
+      result = 31 * result + (uniformsBlockOf(stage)?.hashCode() ?: 0)
       result = 31 * result + (drawKeyOf(stage)?.hashCode() ?: 0)
     }
     return result
   }
+}
+
+private fun uniformsBlockOf(stage: Stage): Any? = when (stage) {
+  is Stage.ProgramFilter -> stage.uniformsBlock
+  is Stage.Overlay -> stage.uniformsBlock
+  is Stage.PlatformFilter -> null
 }
 
 /** The draw-time key (radius/progressive) for a blur stage; null for program stages (they have none). */

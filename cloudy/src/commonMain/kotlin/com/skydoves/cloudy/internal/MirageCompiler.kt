@@ -53,12 +53,9 @@ internal object MirageCompiler {
   fun schemaOf(uniformsFactory: () -> ShaderUniforms): UniformSchema =
     UniformSchema(uniformsFactory().schemaEntries)
 
-  /** Lowers [shader] into a ready-to-run program for [dialect], declaring the uniforms of [schema]. */
-  fun compile(
-    shader: MirageShader<*>,
-    dialect: Dialect,
-    schema: UniformSchema = schemaOf(shader.uniformsFactory),
-  ): CompiledProgram {
+  /** Lowers [shader] into a ready-to-run program for [dialect]. */
+  fun compile(shader: MirageShader<*>, dialect: Dialect): CompiledProgram {
+    val schema = schemaOf(shader.uniformsFactory)
     val category = categoryOf(shader)
     val kernel = kernelOf(shader, dialect)
 
@@ -292,6 +289,11 @@ internal object MirageCompiler {
   }
 
   private fun isRaw(shader: MirageShader<*>): Boolean = shader is FilterShader<*> && shader.skipLint
+
+  /** Standard uniform names the compiler emits on demand. The kernel references these directly. */
+  private const val STD_RESOLUTION = "mirageResolution"
+  private const val STD_TIME = "mirageTime"
+  private const val STD_DENSITY = "mirageDensity"
 
   /** The content child sampler name (both the generated declaration and the wrapper reference it). */
   private const val CONTENT_TOKEN = "content"

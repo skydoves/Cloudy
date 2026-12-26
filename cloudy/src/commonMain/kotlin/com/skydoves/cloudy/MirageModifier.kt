@@ -18,6 +18,7 @@ package com.skydoves.cloudy
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.BlendMode
 import com.skydoves.cloudy.internal.MiragePipelineBuilder
+import com.skydoves.cloudy.internal.currentDialect
 import com.skydoves.cloudy.internal.mirageElement
 import com.skydoves.cloudy.internal.pipelineRenders
 
@@ -161,11 +162,13 @@ internal fun Modifier.mirageOrFallback(
   fallback: MirageFallback,
   pipeline: MirageScope.() -> Unit,
 ): Modifier {
-  val stages = MiragePipelineBuilder().apply(pipeline).stages
-  if (fallback is MirageFallback.Content && enabled && !pipelineRenders(stages)) {
-    return this.then(fallback.modifier)
+  if (fallback is MirageFallback.Content && enabled) {
+    val stages = MiragePipelineBuilder().apply(pipeline).stages
+    if (!pipelineRenders(stages, currentDialect())) {
+      return this.then(fallback.modifier)
+    }
   }
-  return this.then(mirageElement(sky = null, clock, enabled, stages))
+  return this.then(mirageElement(sky = null, clock, enabled, pipeline))
 }
 
 /**

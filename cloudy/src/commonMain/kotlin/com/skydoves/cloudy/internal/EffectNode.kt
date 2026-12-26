@@ -194,13 +194,22 @@ internal class EffectNode(
   }
 
   /**
-   * Resolve every program stage (so usesTime is known and the draw loop enters with programs ready),
-   * then start the frame loop when the clock is Auto and some stage is time-driven.
+   * Warm the cache for every program stage (so usesTime is known and the draw loop enters with
+   * programs ready), then start the frame loop when the clock is Auto and some stage is time-driven.
+   * Only [Stage.ProgramFilter]/[Stage.Overlay] touch [MirageProgramCache]; [Stage.PlatformFilter]
+   * (blur) has no program to warm.
    */
   private fun warmAndSchedule() {
+    val dialect = currentDialect()
     var usesTime = false
     for (stage in stages) {
-      if (stage is Stage.Program && stage.program?.compiled?.usesTime == true) usesTime = true
+      val shader = when (stage) {
+        is Stage.ProgramFilter -> stage.shader
+        is Stage.Overlay -> stage.shader
+        is Stage.PlatformFilter -> continue
+      }
+      val cached = MirageProgramCache.obtain(shader, dialect) ?: continue
+      if (cached.compiled.usesTime) usesTime = true
     }
     pipelineUsesTime = usesTime
     startNanos = -1L

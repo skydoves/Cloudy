@@ -52,14 +52,14 @@ internal class MirageFilterChain {
    * Draws [applicable] as a chained stack of content-bound render effects.
    *
    * When [applicable] is empty (no stage declared, or every stage unsupported — e.g. Android below
-   * API 33 where [Stage.Program.program] is `null`), [recordSource] is drawn straight to the
+   * API 33 where [MirageProgramCache.obtain] returns `null`), [recordSource] is drawn straight to the
    * screen. This single contract is why both the self-content pass-through and the backdrop API < 33
    * "raw region" fallback need no extra branch: the caller's `recordSource` (own content, or the
    * offset backdrop region) is what shows.
    *
    * @param context the graphics context that owns the layer pool (`requireGraphicsContext()` from the
    *   calling node — passed in because the chain is a plain collaborator, not a `Modifier.Node`).
-   * @param applicable already-resolved (non-null program) filter stages in declared order.
+   * @param applicable already-resolved (`obtain != null`) filter stages in declared order.
    * @param bind writes a stage's per-draw uniforms into its program (called before the effect is set,
    *   so the effect captures the current uniforms). The caller keeps clock/uniforms ownership.
    * @param recordSource records the stage-0 input — the self content for a node, or the offset Sky
@@ -112,9 +112,8 @@ internal class MirageFilterChain {
         is FilterApplication.ColorFilter -> layer.colorFilter = application.colorFilter
 
         // Blit (API 29-32 GLES) never reaches the synchronous chain: the backdrop node routes it to the
-        // async GLES runner and self-lit nodes filter it out ([Stage.Program.rendersInPlace]). A Blit here
-        // is a wiring bug — it would silently pass through, which is the self-lit no-op gap this guards
-        // against.
+        // async GLES runner and self-lit nodes filter it out (rendersInPlace). A Blit here is a wiring
+        // bug — it would silently pass through, which is the self-lit no-op gap this guards against.
         is FilterApplication.Blit ->
           error("Blit filter reached the synchronous chain; it must run via MirageGlesBackdrop")
       }

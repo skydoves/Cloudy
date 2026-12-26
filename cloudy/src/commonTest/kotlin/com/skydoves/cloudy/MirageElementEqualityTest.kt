@@ -17,40 +17,14 @@
 
 package com.skydoves.cloudy.internal
 
-import androidx.compose.ui.graphics.TileMode
 import com.skydoves.cloudy.ExperimentalMirage
-import com.skydoves.cloudy.FilterShader
 import com.skydoves.cloudy.MirageClock
 import com.skydoves.cloudy.MirageScope
-import com.skydoves.cloudy.MirageShader
 import com.skydoves.cloudy.MirageShaders
 import com.skydoves.cloudy.ShaderUniforms
 import com.skydoves.cloudy.Sky
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
-
-private class InlineUniforms(gain: Float, weight: Float, tileMode: TileMode) : ShaderUniforms() {
-  val gain by uniform(gain)
-  val weights by uniform(floatArrayOf(weight, 0f))
-  val mask by texture(tileMode = tileMode)
-}
-
-/** Builds the shader the way an inline call site does: a new shader and factory lambda each time. */
-private fun inlineShader(
-  gain: Float,
-  weight: Float,
-  tileMode: TileMode = TileMode.Clamp,
-): FilterShader<InlineUniforms> {
-  val kernel = "half4 kernel(float2 p, half4 src) { return src; }"
-  return MirageShader.colorize("inline", { InlineUniforms(gain, weight, tileMode) }, kernel, kernel)
-}
-
-private fun <P : ShaderUniforms> elementOf(
-  shader: FilterShader<P>,
-  block: (P.() -> Unit)?,
-): EffectElement = mirageElement(sky = null, MirageClock.Auto, enabled = true) {
-  filter(shader, block)
-}
 
 /**
  * [EffectElement] equality must include the per-stage uniforms-block identity, so a recomposition that
@@ -95,66 +69,19 @@ internal class MirageElementEqualityTest :
       (first == second).shouldBe(true)
     }
 
-    test(
-      "presets that share a kernel but not their defaults are unequal (update runs on a look change)",
-    ) {
-      // Compose skips update() for an equal element, so the element has to carry the difference or the
-      // node keeps drawing the first look.
+    test("OilSlick and Pearl share one block instance and reconcile equal at the element level") {
+      // OilSlick and Pearl are .equals-equal shaders (same kernel), so with a shared block instance the
+      // elements ARE equal here. The look difference between them lives in the schema defaults reached
+      // at draw time, not in element identity.
       val block: ShaderUniforms.() -> Unit = { }
+      val oil = mirageElement(sky = null, MirageClock.Auto, enabled = true) {
+        filter(MirageShaders.OilSlick, block)
+      }
+      val pearl = mirageElement(sky = null, MirageClock.Auto, enabled = true) {
+        filter(MirageShaders.Pearl, block)
+      }
 
-      (elementOf(MirageShaders.OilSlick, block) == elementOf(MirageShaders.Pearl, block))
-        .shouldBe(false)
-      (elementOf(MirageShaders.OilSlick, null) == elementOf(MirageShaders.Pearl, null))
-        .shouldBe(false)
-    }
-
-    test("a look change keeps the pipeline structure, so programs are not rebuilt") {
-      val oil = MiragePipelineBuilder().apply { filter(MirageShaders.OilSlick) }.stages
-      val pearl = MiragePipelineBuilder().apply { filter(MirageShaders.Pearl) }.stages
-
-      sameStructure(oil, pearl).shouldBe(true)
-    }
-
-    test("a pipeline whose captured default changes is unequal even when it reuses one shader") {
-      var gain = 1f
-      val kernel = "half4 kernel(float2 p, half4 src) { return src; }"
-      val shader = MirageShader.colorize(
-        "captured",
-        { InlineUniforms(gain, 0f, TileMode.Clamp) },
-        kernel,
-        kernel,
-      )
-      val before = elementOf(shader, null)
-      gain = 2f
-
-      (before == elementOf(shader, null)).shouldBe(false)
-    }
-
-    test("shaders are equal by program and default values, not by factory identity") {
-      (MirageShaders.OilSlick == MirageShaders.Pearl).shouldBe(false)
-      MirageShaders.OilSlick.runsSameProgram(MirageShaders.Pearl).shouldBe(true)
-
-      val first = inlineShader(gain = 1f, weight = 2f)
-      val second = inlineShader(gain = 1f, weight = 2f)
-      (first == second).shouldBe(true)
-      first.hashCode().shouldBe(second.hashCode())
-    }
-
-    test("a shader rebuilt with a fresh uniforms factory is equal while its defaults are equal") {
-      val first = elementOf(inlineShader(gain = 1f, weight = 2f), null)
-      val second = elementOf(inlineShader(gain = 1f, weight = 2f), null)
-
-      (first == second).shouldBe(true)
-      first.hashCode().shouldBe(second.hashCode())
-    }
-
-    test("a changed scalar, array, or tile mode default makes the element unequal") {
-      val base = elementOf(inlineShader(gain = 1f, weight = 2f), null)
-
-      (base == elementOf(inlineShader(gain = 3f, weight = 2f), null)).shouldBe(false)
-      (base == elementOf(inlineShader(gain = 1f, weight = 4f), null)).shouldBe(false)
-      (base == elementOf(inlineShader(gain = 1f, weight = 2f, TileMode.Mirror), null))
-        .shouldBe(false)
+      (oil == pearl).shouldBe(true)
     }
 
     test("a content-source element is never equal to a backdrop element of the same pipeline") {

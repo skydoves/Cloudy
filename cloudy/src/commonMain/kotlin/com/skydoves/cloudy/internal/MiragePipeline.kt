@@ -25,7 +25,6 @@ import com.skydoves.cloudy.GeneratorShader
 import com.skydoves.cloudy.MirageScope
 import com.skydoves.cloudy.MirageShader
 import com.skydoves.cloudy.ShaderUniforms
-import com.skydoves.cloudy.UniformTexture
 
 /** The shading language the current platform runs (Android = AGSL, every skiko target = SKSL). */
 internal expect fun currentDialect(): Dialect
@@ -45,57 +44,29 @@ internal const val TIME_WRAP_SECONDS = 3600f
 
 /**
  * One declared stage of a pipeline. Sealed so the draw loop branches exhaustively over the application
- * shapes: a [Program] stage ([ProgramFilter]/[Overlay]) carried by [MirageEffect], or a platform-blur
- * stage ([PlatformFilter]) carried by BlurStrategy.
+ * shapes: a program stage ([ProgramFilter]/[Overlay]) carried by [MirageEffect], or a
+ * platform-blur stage ([PlatformFilter]) carried by BlurStrategy.
  */
 internal sealed class Stage {
 
-  /** The members the two shader-running stages share. */
-  sealed interface Program {
-    val shader: MirageShader<*>
-
-    /** The single uniforms instance the node mints once and reuses every draw (no per-draw allocation). */
-    val uniforms: ShaderUniforms
-
-    /** The caller's per-draw uniform block, re-run each draw against [uniforms]. */
-    val uniformsBlock: (ShaderUniforms.() -> Unit)?
-
-    /**
-     * The program this stage draws with, or null when the platform cannot build it. Resolved on first
-     * use and kept, because resolving lowers the shader source again. The answer cannot change later:
-     * the shader is fixed and the backend depends only on the device.
-     */
-    val program: CachedProgram?
-
-    /**
-     * Whether [program] draws in place on a self-lit content node. A null program (unsupported band)
-     * and a [FilterApplication.Blit] one (async, backdrop-only) both draw nothing there.
-     */
-    val rendersInPlace: Boolean
-  }
-
-  /** A content-transforming shader filter — applied as a content-bound render effect. */
+  /**
+   * A content-transforming shader filter — applied as a content-bound render effect. [uniforms] is the
+   * single uniforms instance the node mints once and reuses every draw (no per-draw allocation);
+   * [uniformsBlock] is the caller's per-draw uniform block, re-run each draw against [uniforms].
+   */
   class ProgramFilter(
-    override val shader: FilterShader<*>,
-    override val uniforms: ShaderUniforms,
-    override val uniformsBlock: (ShaderUniforms.() -> Unit)?,
-  ) : Stage(),
-    Program {
-    override val program by lazy(LazyThreadSafetyMode.NONE) { resolveProgram() }
-    override val rendersInPlace by lazy(LazyThreadSafetyMode.NONE) { resolveRendersInPlace() }
-  }
+    val shader: FilterShader<*>,
+    val uniforms: ShaderUniforms,
+    val uniformsBlock: (ShaderUniforms.() -> Unit)?,
+  ) : Stage()
 
   /** A content-free overlay generator — drawn over the content with [blendMode]. */
   class Overlay(
-    override val shader: GeneratorShader<*>,
-    override val uniforms: ShaderUniforms,
-    override val uniformsBlock: (ShaderUniforms.() -> Unit)?,
+    val shader: GeneratorShader<*>,
+    val uniforms: ShaderUniforms,
+    val uniformsBlock: (ShaderUniforms.() -> Unit)?,
     val blendMode: BlendMode,
-  ) : Stage(),
-    Program {
-    override val program by lazy(LazyThreadSafetyMode.NONE) { resolveProgram() }
-    override val rendersInPlace by lazy(LazyThreadSafetyMode.NONE) { resolveRendersInPlace() }
-  }
+  ) : Stage()
 
   /**
    * The platform blur stage. [radius]/[progressive] are draw-time cache keys, **not** structural
@@ -103,15 +74,6 @@ internal sealed class Stage {
    * cached effect, so a slider animation re-keys the effect without re-warming layers.
    */
   class PlatformFilter(val radius: Int, val progressive: CloudyProgressive) : Stage()
-}
-
-/** Uses the schema the stage's own uniforms declared, so each draw binds the defaults equality compares. */
-private fun Stage.Program.resolveProgram(): CachedProgram? =
-  MirageProgramCache.obtain(shader, currentDialect(), UniformSchema(uniforms.schemaEntries))
-
-private fun Stage.Program.resolveRendersInPlace(): Boolean {
-  val backend = program?.backend ?: return false
-  return backend.filterApplication() !is FilterApplication.Blit
 }
 
 /**
@@ -162,37 +124,30 @@ internal fun mirageElement(
   clock: com.skydoves.cloudy.MirageClock,
   enabled: Boolean,
   pipeline: MirageScope.() -> Unit,
-): EffectElement =
-  mirageElement(sky, clock, enabled, MiragePipelineBuilder().apply(pipeline).stages)
-
-/** The [EffectElement] over already-built [stages]. */
-@OptIn(ExperimentalMirage::class)
-internal fun mirageElement(
-  sky: com.skydoves.cloudy.Sky?,
-  clock: com.skydoves.cloudy.MirageClock,
-  enabled: Boolean,
-  stages: List<Stage>,
-): EffectElement = EffectElement(
-  effect = MirageEffect,
-  sky = sky,
-  clock = clock,
-  enabled = enabled,
-  stages = stages,
-  postProcess = PostProcess(
-    androidx.compose.ui.graphics.RectangleShape,
-    androidx.compose.ui.graphics.Color.Transparent,
-    null,
-  ),
-  effectKey = Unit,
-  onStateChanged = null,
-)
+): EffectElement {
+  val stages = MiragePipelineBuilder().apply(pipeline).stages
+  return EffectElement(
+    effect = MirageEffect,
+    sky = sky,
+    clock = clock,
+    enabled = enabled,
+    stages = stages,
+    postProcess = PostProcess(
+      androidx.compose.ui.graphics.RectangleShape,
+      androidx.compose.ui.graphics.Color.Transparent,
+      null,
+    ),
+    effectKey = Unit,
+    onStateChanged = null,
+  )
+}
 
 /**
  * True when two stage lists describe the same pipeline structure: same length and, in order, the same
- * stage kind, shader program, and (for overlays) blend mode. The uniform defaults and the per-draw
- * uniforms blocks are deliberately not compared — this is the "would the same programs and layer stack
- * be built?" test that decides whether [EffectNode.update] can take the cheap uniforms-only path. Kept
- * beside [EffectElement.equals], which starts from the same comparison to decide element equality.
+ * stage kind, shader, and (for overlays) blend mode. The per-draw uniforms blocks are deliberately not
+ * compared — this is the "would the same programs and layer stack be built?" test that decides whether
+ * [EffectNode.update] can take the cheap blocks-only path. Kept beside [EffectElement.equals], which
+ * runs the identical comparison to decide element equality.
  *
  * [Stage.PlatformFilter] matches by kind only: its radius/progressive are draw-time cache keys (a
  * blur re-keys the cached effect at draw time without a re-warm), so they must not force a structural
@@ -207,41 +162,12 @@ internal fun sameStructure(a: List<Stage>, b: List<Stage>): Boolean {
     if (x::class != y::class) return false
     when {
       x is Stage.ProgramFilter && y is Stage.ProgramFilter ->
-        if (!x.shader.runsSameProgram(y.shader)) return false
+        if (x.shader != y.shader) return false
 
       x is Stage.Overlay && y is Stage.Overlay ->
-        if (!x.shader.runsSameProgram(y.shader) || x.blendMode != y.blendMode) return false
+        if (x.shader != y.shader || x.blendMode != y.blendMode) return false
 
       // PlatformFilter: kind match suffices — radius/progressive are draw-time keys.
-    }
-  }
-  return true
-}
-
-/** True when [a] and [b] declare the same uniforms with the same defaults. */
-@OptIn(ExperimentalMirage::class)
-internal fun sameDefaults(a: ShaderUniforms, b: ShaderUniforms): Boolean {
-  if (a.schemaEntries.size != b.schemaEntries.size) return false
-  for (i in a.schemaEntries.indices) {
-    val x = a.schemaEntries[i]
-    val y = b.schemaEntries[i]
-    if (x.name != y.name || x.glslType != y.glslType) return false
-    if (x.isColor != y.isColor || x.isTexture != y.isTexture) return false
-    val xDefault = x.default
-    val yDefault = y.default
-    val sameDefault = if (xDefault is FloatArray && yDefault is FloatArray) {
-      xDefault.contentEquals(yDefault)
-    } else {
-      xDefault == yDefault
-    }
-    if (!sameDefault) return false
-    // The tile mode is declared with the texture but lives on the handle, not in the schema entry.
-    val xHandle = a.handles[i]
-    val yHandle = b.handles[i]
-    if (xHandle is UniformTexture && yHandle is UniformTexture &&
-      xHandle.tileMode != yHandle.tileMode
-    ) {
-      return false
     }
   }
   return true

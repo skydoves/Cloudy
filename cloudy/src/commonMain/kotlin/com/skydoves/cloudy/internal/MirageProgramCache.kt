@@ -69,16 +69,11 @@ internal object MirageProgramCache {
    * Returns `null` when the platform cannot build the program right now (Android API < 33), which the
    * caller treats as a draw-time no-op.
    *
-   * The returned [CachedProgram] carries **this call's** [CompiledProgram] (so the defaults in [schema]
-   * reach the binder) over the source-shared backend. Every call lowers the shader source again, only
-   * the backend is cached, so a draw path goes through [Stage.Program.program] instead.
+   * The returned [CachedProgram] carries **this call's** [CompiledProgram] (so this shader's schema
+   * defaults reach the binder) over the source-shared backend.
    */
-  fun obtain(
-    shader: MirageShader<*>,
-    dialect: Dialect,
-    schema: UniformSchema = MirageCompiler.schemaOf(shader.uniformsFactory),
-  ): CachedProgram? {
-    val compiled = MirageCompiler.compile(shader, dialect, schema)
+  fun obtain(shader: MirageShader<*>, dialect: Dialect): CachedProgram? {
+    val compiled = MirageCompiler.compile(shader, dialect)
     val backend = obtainBackend(compiled) ?: return null
     return CachedProgram(compiled, backend)
   }
@@ -109,17 +104,34 @@ internal object MirageProgramCache {
 }
 
 /**
- * True when at least one of [stages]'s programs renders **on a self-lit content node** — i.e. the
- * pipeline produces some output there. False when every stage is unsupported (e.g. a lens shader on
- * Android below API 33, or any shader on the API 29-32 GLES band, which is backdrop-only), which is
- * when a [com.skydoves.cloudy.MirageFallback.Content] should stand in.
+ * True when at least one of [stages]'s programs renders **on a self-lit content node** under [dialect]
+ * — i.e. the pipeline produces some output there. False when every stage is unsupported (e.g. a lens
+ * shader on Android below API 33, or any shader on the API 29-32 GLES band, which is backdrop-only), which
+ * is when a [com.skydoves.cloudy.MirageFallback.Content] should stand in.
  *
  * A [FilterApplication.Blit] stage (the async GLES path) does **not** count as rendering here: only the
  * backdrop node drives that async capture (it has the `Sky.contentVersion` cache key a self-lit node
  * lacks — see [MirageGlesBackdrop]). So a self-lit GLES pipeline renders nothing and its fallback shows.
  *
- * Only program stages count. A blur [Stage.PlatformFilter] renders on its own path and is never gated
- * by a fallback.
+ * Uses the same [MirageProgramCache.obtain] + [filterApplication] the self-lit draw loop uses, so
+ * "renders" here means exactly what that node will draw. Warming the cache during composition is cheap.
  */
-internal fun pipelineRenders(stages: List<Stage>): Boolean =
-  stages.any { it is Stage.Program && it.rendersInPlace }
+@OptIn(ExperimentalMirage::class)
+internal fun pipelineRenders(stages: List<Stage>, dialect: Dialect): Boolean = stages.any { stage ->
+  // Only program stages have a shader to compile; a blur PlatformFilter renders on its own path and
+  // is never gated by a MirageFallback, so it does not participate in this check.
+  val shader = when (stage) {
+    is Stage.ProgramFilter -> stage.shader
+    is Stage.Overlay -> stage.shader
+    is Stage.PlatformFilter -> return@any false
+  }
+  rendersInPlace(MirageProgramCache.obtain(shader, dialect))
+}
+
+/**
+ * Whether [cached]'s program renders on a self-lit content node (drawn in place synchronously). Null
+ * (unsupported band) and [FilterApplication.Blit] (async, backdrop-only) both render nothing in place.
+ */
+@OptIn(ExperimentalMirage::class)
+internal fun rendersInPlace(cached: CachedProgram?): Boolean =
+  cached != null && cached.backend.filterApplication() !is FilterApplication.Blit
