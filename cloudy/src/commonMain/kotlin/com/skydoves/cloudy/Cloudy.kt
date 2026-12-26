@@ -21,6 +21,12 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 
 /**
+ * One instance on every platform, so that calls without a callback build equal modifiers and a
+ * recomposition does not redraw the blur.
+ */
+internal val IgnoreState: (CloudyState) -> Unit = {}
+
+/**
  * Applies a cross-platform blur effect to the current modifier.
  *
  * This modifier uses GPU-accelerated blur when available for optimal performance,
@@ -79,11 +85,10 @@ import androidx.compose.ui.unit.Dp
  * @see CloudyState.Success.Applied
  * @see CloudyState.Success.Captured
  */
-@Composable
 public expect fun Modifier.cloudy(
   radius: Dp = CloudyDefaults.ContentBlurRadius,
   enabled: Boolean = true,
-  onStateChanged: (CloudyState) -> Unit = {},
+  onStateChanged: (CloudyState) -> Unit = IgnoreState,
 ): Modifier
 
 /** [cloudy] with a radius in pixels, which blurs less the denser the screen is. */

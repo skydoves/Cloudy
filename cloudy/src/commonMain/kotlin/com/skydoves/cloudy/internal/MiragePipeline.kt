@@ -155,7 +155,7 @@ internal class MiragePipelineBuilder : MirageScope {
 /**
  * Builds the [EffectElement] for a `Modifier.mirage` pipeline: runs [pipeline] once to fix the stages and
  * wires the stateless [MirageEffect] with an empty [PostProcess] (mirage clips/tints nothing — it
- * grades in-shader). The effect key is [Unit] because [MirageEffect] is a stateless object.
+ * grades in-shader).
  */
 @OptIn(ExperimentalMirage::class)
 internal fun mirageElement(
@@ -174,7 +174,7 @@ internal fun mirageElement(
   enabled: Boolean,
   stages: List<Stage>,
 ): EffectElement = EffectElement(
-  effect = MirageEffect,
+  effectFactory = MirageEffect,
   sky = sky,
   clock = clock,
   enabled = enabled,
@@ -184,7 +184,6 @@ internal fun mirageElement(
     androidx.compose.ui.graphics.Color.Transparent,
     null,
   ),
-  effectKey = Unit,
   onStateChanged = null,
 )
 

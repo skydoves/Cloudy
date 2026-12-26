@@ -28,14 +28,12 @@ import com.skydoves.cloudy.Sky
  * Element that reconciles an [EffectNode]. Equatable on the stage-0 [sky] (the backdrop's [Sky], or
  * null for a content source), [clock], [enabled], the pipeline's ordered stage structure, the
  * per-program-stage uniform defaults and uniforms-block identities, the [postProcess] (by value), and
- * the [effectKey].
+ * the [effectFactory].
  *
- * ## effectKey
- * The [effect] instance is not compared directly (a fresh `MirageEffect`/`BlurStrategy` each
- * recomposition would make every element unequal). Instead an [effectKey] value captures whatever
- * effect-construction state matters — `Unit` for the stateless [MirageEffect] object, or the blur's
- * `(fallback, scrimTint)` — so a real config change makes the element unequal *and* recreates
- * the node's effect via [EffectNode.update]'s structural path.
+ * ## effectFactory
+ * An [Effect] holds caches, so the element carries a factory and the node owns the effect it made. A
+ * recomposition builds a new factory, but an equal one keeps the element equal; a real config change
+ * makes it unequal *and* replaces the node's effect via [EffectNode.update]'s structural path.
  *
  * ## uniforms-block identity
  * Program stages' uniforms blocks are compared by reference (`===`), like Compose's own
@@ -50,21 +48,20 @@ import com.skydoves.cloudy.Sky
  */
 @OptIn(ExperimentalMirage::class)
 internal class EffectElement(
-  private val effect: Effect,
+  private val effectFactory: EffectFactory,
   private val sky: Sky?,
   private val clock: MirageClock,
   private val enabled: Boolean,
   private val stages: List<Stage>,
   private val postProcess: PostProcess,
-  private val effectKey: Any?,
   private val onStateChanged: ((CloudyState) -> Unit)?,
 ) : ModifierNodeElement<EffectNode>() {
 
   override fun create(): EffectNode =
-    EffectNode(effect, sky, clock, enabled, stages, postProcess, effectKey, onStateChanged)
+    EffectNode(effectFactory, sky, clock, enabled, stages, postProcess, onStateChanged)
 
   override fun update(node: EffectNode) {
-    node.update(effect, sky, clock, enabled, stages, postProcess, effectKey, onStateChanged)
+    node.update(effectFactory, sky, clock, enabled, stages, postProcess, onStateChanged)
   }
 
   override fun InspectorInfo.inspectableProperties() {
@@ -80,7 +77,7 @@ internal class EffectElement(
     if (other !is EffectElement) return false
     if (sky != other.sky) return false
     if (clock != other.clock || enabled != other.enabled) return false
-    if (effectKey != other.effectKey) return false
+    if (effectFactory != other.effectFactory) return false
     if (postProcess != other.postProcess) return false
     // Compose REUSEs (never calls update()) when the element is equal, so a fresh onStateChanged
     // lambda each recomposition would leave the node invoking the stale callback. Compare it by
@@ -107,7 +104,7 @@ internal class EffectElement(
     var result = sky?.hashCode() ?: 0
     result = 31 * result + clock.hashCode()
     result = 31 * result + enabled.hashCode()
-    result = 31 * result + (effectKey?.hashCode() ?: 0)
+    result = 31 * result + effectFactory.hashCode()
     result = 31 * result + postProcess.hashCode()
     result = 31 * result + (onStateChanged?.hashCode() ?: 0)
     for (stage in stages) {

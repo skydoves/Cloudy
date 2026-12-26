@@ -72,7 +72,6 @@ fun ApiCloudyScreen() {
 
     CodeBlock(
       code = """
-        @Composable
         fun Modifier.cloudy(
           radius: Dp = CloudyDefaults.ContentBlurRadius,
           enabled: Boolean = true,
