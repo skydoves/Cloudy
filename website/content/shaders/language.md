@@ -82,8 +82,8 @@ val TintVignette = MirageShader.imageFilter(
 private const val TINT_VIGNETTE = """
 half4 main(float2 xy) {
     half4 src = content.eval(xy);
-    // Mix a flat tint into the content
-    half3 tinted = mix(src.rgb, tint.rgb, half(amount));
+    // Mix a flat tint into the content, premultiplied like the content
+    half3 tinted = mix(src.rgb, tint.rgb * src.a, half(amount));
     // Darken toward the edges
     float2 uv = xy / mirageResolution;
     float d = distance(uv, float2(0.5));
@@ -127,5 +127,5 @@ A Kotlin body also throws for:
 
 - `==` between two shader values, or the `value` of a uniform
 - a number that is NaN or infinite
-- a `loop` with fewer than 1 or more than 99,999 iterations
+- a `loop` whose `maxIterations` is not from 1 to 99,999. A `count` outside that range is fine: it is known only when the shader runs, and `maxIterations` limits it
 - a `guard` in a shader function that does not return a `Half4`

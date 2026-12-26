@@ -3,7 +3,7 @@ import { join } from 'node:path';
 
 /** Reads the version that the library is built with, so that the pages cannot name another one. */
 export function parseVersion(source) {
-  const read = (name) => source.match(new RegExp(`const val ${name} = "?([^"\\n]*)"?`))?.[1];
+  const read = (name) => source.match(new RegExp(`const val ${name} = "?([^"\\r\\n]*)"?`))?.[1];
   const parts = ['majorVersion', 'minorVersion', 'patchVersion'].map(read);
   const preRelease = read('preRelease');
   if (parts.includes(undefined) || preRelease === undefined) {

@@ -94,7 +94,7 @@ Modifier.mirage(sky = sky) {
 
 | Clock | Time |
 | --- | --- |
-| `MirageClock.Auto` | Runs, but only if a shader reads `mirageTime`. The default |
+| `MirageClock.Auto` | Runs, but only if a shader reads `mirageTime`. Starts again from 0 after an hour. The default |
 | `MirageClock.Paused` | Stays at its last value |
 | `MirageClock.Fixed(seconds)` | Is always this value, for screenshot tests |
 

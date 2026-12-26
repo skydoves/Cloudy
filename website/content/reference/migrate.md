@@ -34,7 +34,7 @@ To choose the color on those devices, pass it: `BlurFallback.ColorOverlay(color)
 
 ## Liquid glass names
 
-The refraction and specular renames do not change the rendering of a call that also passes its lengths. A call without `lensSize` or `cornerRadius` moves from the pixel defaults of the old names to the `Dp` defaults of the new ones, so its lens changes size. To keep the size, convert 350 and 50 pixels to `Dp` and pass them.
+The refraction and specular renames do not change the rendering of a call that also passes its lengths. A call without `lensSize` or `cornerRadius` moves from the pixel defaults of the old names to the `Dp` defaults of the new ones, so its lens changes size. To keep the size, convert 350 and 50 pixels to `Dp` and pass them. The same goes for a call without `edge`: its rim was 4 pixels wide where the shader does not run, and is now `1.5.dp`.
 
 | 0.7.x name | 1.0 name | Old name |
 | --- | --- | --- |
@@ -72,7 +72,7 @@ Modifier.liquidGlass(
 
 `edge` was only an on/off switch on every platform with a shader. `rimWidth` is a real width everywhere:
 
-- The default is about as wide as before on Android 23–32. On the other platforms the rim is narrower than before (1.5.dp instead of a fixed 12 pixels), which is a slight difference. Pass 12 pixels converted to `Dp` for the previous look.
+- The default is about as wide as before on Android 23–32 at a density of about 2.6, and narrower on a lower one. On the other platforms the rim is narrower than before (1.5.dp instead of a fixed 12 pixels), which is a slight difference. Pass 12 pixels converted to `Dp` for the previous look.
 - `edge = 0f` also removed the whole highlight. Use `rimWidth = 0.dp` with `specular = LiquidGlassDefaults.NoSpecular` for that.
 - On Android 23–32 the stroke opacity is now fixed at 10%. It used to grow with `edge`.
 
@@ -104,7 +104,7 @@ The experimental Mirage API now uses shader and uniform terminology. Update impo
 | `MirageShader.composite`, `CompositeShader` | `MirageShader.imageFilter`, `ImageFilterShader` |
 | `MirageShader.colorize`, `ColorizeShader` | `MirageShader.colorFilter`, `ColorFilterShader` |
 | `{ xy -> sampleContent(xy) }` in a body | `{ content, xy -> content.eval(xy) }` |
-| `color.rgb = …`, `color.a = …` in a body | `color = color.copy(rgb = …)`, `color.copy(a = …)` |
+| `color.rgb = …`, `color.a = …` in a body | `color = color.copy(rgb = …)`, `color = color.copy(a = …)` |
 | `LocalFloat1`, `LocalFloat2`, `LocalHalf4` | `ShaderLocal` |
 | `Float1Type`, `Half4Type` and the other type tokens | `Float1`, `Half4` and so on |
 | `ShaderFunction1` to `ShaderFunction5` | A Kotlin function type, such as `(Float1) -> Half4` |
@@ -161,7 +161,7 @@ fun shifted(content: ContentScope, xy: Float2): Half4 = content.eval(xy + float2
 
 A mistake that the library detects in a shader throws a `MirageShaderException`, which is still an `IllegalArgumentException`. Its `code` tells what is wrong, and its `hint` how to fix it. A mistake in a Kotlin body throws where you create the shader. A source that uses a forbidden token, or `content` where there is none, throws later, when the shader is compiled for drawing. A syntax error in a source is reported by the platform, with its own exception.
 
-These mistakes in a shader body now throw it too: `==` between two shader values, the `value` of a uniform, a number that is NaN or infinite, a `loop` with fewer than 1 or more than 99,999 iterations, and a `guard` in a shader function that does not return a `Half4`.
+These mistakes in a shader body now throw it too: `==` between two shader values, the `value` of a uniform, a number that is NaN or infinite, a `loop` whose `maxIterations` is not from 1 to 99,999, and a `guard` in a shader function that does not return a `Half4`.
 
 In a shader body, `clamp` of a `Half1` now returns a `Half1` instead of a `Float1`. Write `float1(clamp(v, 0f, 1f))` where a `Float1` is needed.
 

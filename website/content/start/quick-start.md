@@ -87,6 +87,8 @@ Box {
     modifier = Modifier
       .align(Alignment.Center)
       .cloudy(sky = sky, radius = 10.dp),
+    // An opaque card would hide the blur, which is behind its content
+    colors = CardDefaults.cardColors(containerColor = Color.Transparent),
   ) {
     Text("Frosted card")
   }
