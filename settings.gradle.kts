@@ -27,3 +27,4 @@ include(":cloudy-native")
 include(":docs")
 
 include(":cloudy-shaders")
+include(":skills-check")

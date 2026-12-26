@@ -1,0 +1,174 @@
+---
+name: cloudy
+description: Use when code uses or should use Cloudy (com.github.skydoves:cloudy, com.skydoves.cloudy) in Jetpack Compose or Compose Multiplatform - blur, backdrop blur or frosted glass, liquid glass, Mirage shaders and their Kotlin shader DSL, porting AGSL, upgrading from 0.7.x or 1.0.0-alpha01, or an effect that is missing on some Android versions.
+license: Apache-2.0
+---
+
+# Cloudy
+
+Read the installed Cloudy version from the build files before you write code. This skill describes the version after
+`1.0.0-alpha01`. Older versions use other names for the same things: [references/migration.md](references/migration.md)
+lists them. Keep to the names of the installed version unless the task is to upgrade.
+
+## When to use it
+
+| Effect | API |
+|---|---|
+| Blur a composable's own content | `Modifier.cloudy(radius = 15)` |
+| Blur what is behind a composable (frosted glass) | `Modifier.sky(sky)` on the background, `Modifier.cloudy(sky = sky)` on the surface |
+| A glass lens that bends a composable's own content | `Modifier.liquidGlass(lensCenter = ...)` |
+| A shader over a composable's own content | `Modifier.mirage { filter(...) }` |
+| A shader over what is behind a composable | `Modifier.sky(sky)` on the background, `Modifier.mirage(sky = sky) { filter(...) }` on the surface |
+| Your own shader | `MirageShader.composite` with a Kotlin body: read [references/shader-dsl.md](references/shader-dsl.md) first |
+
+Everything is in the package `com.skydoves.cloudy`, except the shader DSL in `com.skydoves.cloudy.edsl`. Mirage needs
+`@OptIn(ExperimentalMirage::class)`.
+
+What each Android version draws. iOS, macOS, desktop and web draw everything.
+
+| API | Android 6-9 (23-28) | Android 10-11 (29-30) | Android 12-12L (31-32) | Android 13+ (33+) |
+|---|---|---|---|---|
+| `cloudy(radius)` | CPU blur | CPU blur | blur | blur |
+| `cloudy(sky)` | **no blur**, a color over the sharp background, unless `cpuBlurEnabled = true` | same as 6-9 | blur | blur |
+| `liquidGlass` | zoom, tint and rim, **no refraction** | same | same | everything |
+| `mirage { }` | `MirageShaders.Duotone` only | **nothing** | **nothing** | everything |
+| `mirage(sky)` | `MirageShaders.Duotone` only | the first filter only | the first filter only | everything |
+
+On Android 10-12L, `mirage(sky)` skips overlays, and it skips a filter that uses `mirageTime`, a `texture` or
+`MirageShader.raw`. Nothing is thrown when an effect is skipped: the content is drawn unchanged. Tell the user when the
+app's `minSdk` includes a version that does not draw what they asked for.
+
+## When to use something else
+
+- Only Android 12 and later, and one even blur of a composable's own content: Compose's `Modifier.blur` is enough.
+- Glass that refracts the background behind it: `liquidGlass` cannot do it, because it only sees its own content.
+
+## Set up
+
+Add `com.github.skydoves:cloudy` to `commonMain` (or to the Android module). It needs Kotlin 2.4.0, Compose
+Multiplatform 1.11.1, `minSdk` 23 and `compileSdk` 35 or later.
+
+Frosted glass:
+
+```kotlin
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import com.skydoves.cloudy.cloudy
+import com.skydoves.cloudy.rememberSky
+import com.skydoves.cloudy.sky
+
+@Composable
+fun FrostedNavigation(background: @Composable () -> Unit, tabs: @Composable () -> Unit) {
+  val sky = rememberSky()
+  Box(Modifier.fillMaxSize()) {
+    Box(Modifier.fillMaxSize().sky(sky)) { background() }
+    Box(
+      Modifier
+        .align(Alignment.BottomCenter)
+        .fillMaxWidth()
+        .height(64.dp)
+        .cloudy(
+          sky = sky,
+          radius = 24, // pixels
+          tint = Color.Black.copy(alpha = 0.25f),
+          cpuBlurEnabled = true, // without it, Android 11 and earlier show only a color
+          shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
+        ),
+    ) { tabs() }
+  }
+}
+```
+
+A glass lens that follows the finger, with a label that stays sharp:
+
+```kotlin
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.input.pointer.pointerInput
+import com.skydoves.cloudy.liquidGlass
+
+@Composable
+fun GlassLoupe(map: @Composable () -> Unit, label: @Composable () -> Unit) {
+  var center by remember { mutableStateOf(Offset(200f, 200f)) }
+  Box {
+    Box(
+      Modifier
+        .pointerInput(Unit) { detectDragGestures { change, _ -> center = change.position } }
+        .liquidGlass(
+          lensCenter = center,
+          lensSize = Size(300f, 200f), // pixels
+          cornerRadius = 60f, // pixels
+          refractionHeight = 0.35f, // width of the bending band, as a fraction of half the shorter side
+          refractionAmount = 0.25f, // displacement at the edge, as a fraction of half the shorter side
+          dispersion = 0.1f,
+          rimWidth = 3f, // pixels
+        ),
+    ) { map() }
+    label() // outside of the modifier, so the lens does not bend it
+  }
+}
+```
+
+A bundled shader on the background, which is the form that also works on Android 10-12L:
+
+```kotlin
+@file:OptIn(ExperimentalMirage::class)
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import com.skydoves.cloudy.ExperimentalMirage
+import com.skydoves.cloudy.MirageShaders
+import com.skydoves.cloudy.mirage
+import com.skydoves.cloudy.rememberSky
+import com.skydoves.cloudy.sky
+
+@Composable
+fun PearlCover(cover: @Composable () -> Unit) {
+  val sky = rememberSky()
+  Box {
+    Box(Modifier.sky(sky)) { cover() }
+    Box(Modifier.matchParentSize().mirage(sky = sky) { filter(MirageShaders.Pearl) { cornerRadius(0f) } })
+  }
+}
+```
+
+## Common mistakes
+
+- **Wrong modifier for the job.** `cloudy(radius)`, `liquidGlass` and `mirage { }` change the content of the composable
+  they are on. Only the overloads with `sky` read what is behind it.
+- **Numbers taken as dp.** `radius`, `lensCenter`, `lensSize`, `cornerRadius`, `rimWidth` and Mirage uniforms are
+  pixels. For the same size on every screen, convert: `with(LocalDensity.current) { 8.dp.roundToPx() }`.
+- **A stale background.** Scrolling and animations refresh the blur. After another change, such as a loaded image, call
+  `sky.invalidate()`.
+- **Two `Modifier.sky` with one `Sky`.** A `Sky` holds one background. Use one `rememberSky()` for each.
+- **State read too early.** Read changing values inside the `filter(...) { }` block. It runs on every draw, without
+  recomposition.
+- **Uniforms set with `=`.** Call them: `cornerRadius(0f)`, not `cornerRadius = 0f`.
+
+## Migrate
+
+Follow [references/migration.md](references/migration.md). Some renamed arguments also changed their unit, and one case
+compiles without a warning and draws something else.
+
+## Check the app
+
+A shader mistake often shows only when the shader is built or drawn, so compiling is not enough. Render the composable
+to a PNG on the JVM and look at it: [references/check.md](references/check.md). That covers the shader itself. The
+Android 12L and earlier paths need a device or an emulator of that version.
