@@ -33,7 +33,9 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import com.skydoves.cloudy.cloudy
@@ -164,7 +166,10 @@ fun FrostWorld(art: WorldArt, frost: ImageBitmap, stage: Stage, publish: (Recipe
     DepthPlateImage(art, { stage.tilt })
     GlowingParticles(snow, bloomRadius = 8)
     Box(
-      Modifier.fillMaxSize().mirage {
+      // Where the shader cannot run there is no layer, and wiping would erase the scene behind too.
+      Modifier.fillMaxSize().graphicsLayer {
+        compositingStrategy = CompositingStrategy.Offscreen
+      }.mirage {
         filter(FrostPane) {
           frost(frost)
           growth(growth)
