@@ -16,9 +16,8 @@
 package com.skydoves.cloudy.internal
 
 /*
- * Kernel bodies the [MirageCompiler] splices onto the [MiragePreamble] and generated uniform
- * declarations. Each body is paired with its [ShaderUniforms] subclass and registered as an
- * [MirageShader][com.skydoves.cloudy.MirageShader] in [MirageShaders][com.skydoves.cloudy.MirageShaders].
+ * Hand-written kernel bodies the compiler and program cache tests feed to [MirageCompiler]. The bundled
+ * [MirageShaders][com.skydoves.cloudy.MirageShaders] are traced from Kotlin and do not read them.
  *
  * ## Uniforms are declared by the paired uniforms, not inline
  * A Composite / Generate body names its uniforms (`lensCenter`, `iLight`, `spec*`, `chromatic*`,
