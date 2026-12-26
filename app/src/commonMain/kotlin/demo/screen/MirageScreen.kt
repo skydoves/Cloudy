@@ -74,8 +74,7 @@ import demo.component.CollapsingAppBarScaffold
 import demo.component.MaxWidthContainer
 import demo.model.MockUtil
 import demo.shader.DropletMap
-import demo.shader.RainyWindowShader
-import demo.shader.RainyWindowUniforms
+import demo.shader.DropletRainShader
 import demo.theme.Dimens
 
 /**
@@ -126,7 +125,7 @@ private sealed interface MiragePick {
   data class RainyWindow(private val dropletMap: ImageBitmap) : MiragePick {
     override val label = "Rainy Window"
     override fun MirageScope.declare(framing: MirageLensUniforms.() -> Unit, strength: Float) {
-      filter(RainyWindowShader.RainyWindow) {
+      filter(DropletRainShader.DropletRain) {
         dropletMap(this@RainyWindow.dropletMap)
         rainAmount(strength)
       }
@@ -152,7 +151,7 @@ private val BASE_PICKS: List<MiragePick> = listOf(
  * `Modifier.mirage { … }` block, no bespoke component.
  *
  * Demonstrated here:
- * - **MirageShader catalog:** chips swap between the bundled looks and a demo-authored [RainyWindowShader]
+ * - **MirageShader catalog:** chips swap between the bundled looks and a demo-authored [DropletRainShader]
  *   proving any app can author a shader through the public API with no core change.
  * - **Strength slider:** one `0..1` slider feeds each look's "how strong" uniform (`specStrength` /
  *   `chromaticIntensity` / `rainAmount`) from the per-draw uniforms block, so sliding re-renders live
