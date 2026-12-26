@@ -22,6 +22,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import com.skydoves.cloudy.ExperimentalMirage
 import com.skydoves.cloudy.UniformFloatArray
+import com.skydoves.cloudy.UniformInt1
 import com.skydoves.cloudy.UniformTexture
 
 /**
@@ -162,176 +163,6 @@ internal class Half4Node(override val e: Expression) : Half4
 internal class BoolNode(override val e: Expression) : Bool
 
 /**
- * The comparisons Foil/Specular's guards need (`sdf > SMOOTH_EDGE_PX`, `pixel.a <= 0.0`). The names
- * reuse GLSL's vector relational builtins (`greaterThan`/`lessThanEqual`/...), but note the semantics
- * differ: our infix compares two **scalars** and yields a [Bool], where GLSL's builtins compare vector
- * components element-wise and yield a `bvec` — same spelling, scalar meaning.
- */
-@ExperimentalMirage
-public infix fun Float1.greaterThan(o: Float1): Bool = Bool(Comparison(">", e, o.e))
-
-@ExperimentalMirage
-public infix fun Float1.greaterThan(o: Float): Bool = Bool(Comparison(">", e, Literal(o)))
-
-@ExperimentalMirage
-public infix fun Half1.lessThanEqual(o: Float): Bool = Bool(Comparison("<=", e, Literal(o)))
-
-/** `&&` — Specular's highlight gate (`edge > 0.0 && specStrength > 0.0`). */
-@ExperimentalMirage
-public infix fun Bool.and(o: Bool): Bool = Bool(Comparison("&&", e, o.e))
-
-@ExperimentalMirage
-public operator fun Float1.plus(o: Float1): Float1 = Float1(Binary("+", e, o.e, ShaderType.Float1))
-
-@ExperimentalMirage
-public operator fun Float1.minus(o: Float1): Float1 = Float1(Binary("-", e, o.e, ShaderType.Float1))
-
-@ExperimentalMirage
-public operator fun Float1.times(o: Float1): Float1 = Float1(Binary("*", e, o.e, ShaderType.Float1))
-
-@ExperimentalMirage
-public operator fun Float1.div(o: Float1): Float1 = Float1(Binary("/", e, o.e, ShaderType.Float1))
-
-@ExperimentalMirage
-public operator fun Float1.unaryMinus(): Float1 = Float1(Unary("-", e, ShaderType.Float1))
-
-// Float literals directly on the left/right of a scalar op, so a body can write `0.5f * along` and
-// `t * 0.25f` without a `float1(...)` wrapper. Distinct parameter types from the built-in
-// `Float.times(Float)`, so there is no ambiguity.
-@ExperimentalMirage
-public operator fun Float1.plus(o: Float): Float1 =
-  Float1(Binary("+", e, Literal(o), ShaderType.Float1))
-
-@ExperimentalMirage
-public operator fun Float.plus(o: Float1): Float1 =
-  Float1(Binary("+", Literal(this), o.e, ShaderType.Float1))
-
-@ExperimentalMirage
-public operator fun Float1.minus(o: Float): Float1 =
-  Float1(Binary("-", e, Literal(o), ShaderType.Float1))
-
-@ExperimentalMirage
-public operator fun Float.minus(o: Float1): Float1 =
-  Float1(Binary("-", Literal(this), o.e, ShaderType.Float1))
-
-@ExperimentalMirage
-public operator fun Float1.times(o: Float): Float1 =
-  Float1(Binary("*", e, Literal(o), ShaderType.Float1))
-
-@ExperimentalMirage
-public operator fun Float.times(o: Float1): Float1 =
-  Float1(Binary("*", Literal(this), o.e, ShaderType.Float1))
-
-@ExperimentalMirage
-public operator fun Float1.div(o: Float): Float1 =
-  Float1(Binary("/", e, Literal(o), ShaderType.Float1))
-
-@ExperimentalMirage
-public operator fun Float.div(o: Float1): Float1 =
-  Float1(Binary("/", Literal(this), o.e, ShaderType.Float1))
-
-@ExperimentalMirage
-public operator fun Float2.plus(o: Float2): Float2 = Float2(Binary("+", e, o.e, ShaderType.Float2))
-
-@ExperimentalMirage
-public operator fun Float2.plus(o: Float1): Float2 = Float2(Binary("+", e, o.e, ShaderType.Float2))
-
-@ExperimentalMirage
-public operator fun Float2.plus(o: Float): Float2 =
-  Float2(Binary("+", e, Literal(o), ShaderType.Float2))
-
-@ExperimentalMirage
-public operator fun Float2.minus(o: Float2): Float2 = Float2(Binary("-", e, o.e, ShaderType.Float2))
-
-@ExperimentalMirage
-public operator fun Float2.times(o: Float1): Float2 = Float2(Binary("*", e, o.e, ShaderType.Float2))
-
-@ExperimentalMirage
-public operator fun Float2.times(o: Float): Float2 =
-  Float2(Binary("*", e, Literal(o), ShaderType.Float2))
-
-@ExperimentalMirage
-public operator fun Float2.times(o: Float2): Float2 = Float2(Binary("*", e, o.e, ShaderType.Float2))
-
-@ExperimentalMirage
-public operator fun Float2.div(o: Float1): Float2 = Float2(Binary("/", e, o.e, ShaderType.Float2))
-
-@ExperimentalMirage
-public operator fun Float2.div(o: Float2): Float2 = Float2(Binary("/", e, o.e, ShaderType.Float2))
-
-@ExperimentalMirage
-public operator fun Float2.unaryMinus(): Float2 = Float2(Unary("-", e, ShaderType.Float2))
-
-@ExperimentalMirage
-public operator fun Float3.plus(o: Float3): Float3 = Float3(Binary("+", e, o.e, ShaderType.Float3))
-
-@ExperimentalMirage
-public operator fun Float3.minus(o: Float1): Float3 = Float3(Binary("-", e, o.e, ShaderType.Float3))
-
-@ExperimentalMirage
-public operator fun Float3.minus(o: Float): Float3 =
-  Float3(Binary("-", e, Literal(o), ShaderType.Float3))
-
-@ExperimentalMirage
-public operator fun Float3.times(o: Float1): Float3 = Float3(Binary("*", e, o.e, ShaderType.Float3))
-
-@ExperimentalMirage
-public operator fun Float3.times(o: Float): Float3 =
-  Float3(Binary("*", e, Literal(o), ShaderType.Float3))
-
-@ExperimentalMirage
-public operator fun Float1.times(o: Float3): Float3 = Float3(Binary("*", e, o.e, ShaderType.Float3))
-
-@ExperimentalMirage
-public operator fun Float3.times(o: Float3): Float3 = Float3(Binary("*", e, o.e, ShaderType.Float3))
-
-@ExperimentalMirage
-public operator fun Float3.div(o: Float1): Float3 = Float3(Binary("/", e, o.e, ShaderType.Float3))
-
-@ExperimentalMirage
-public operator fun Half3.plus(o: Half3): Half3 = Half3(Binary("+", e, o.e, ShaderType.Half3))
-
-@ExperimentalMirage
-public operator fun Half3.minus(o: Half3): Half3 = Half3(Binary("-", e, o.e, ShaderType.Half3))
-
-@ExperimentalMirage
-public operator fun Half3.times(o: Half3): Half3 = Half3(Binary("*", e, o.e, ShaderType.Half3))
-
-@ExperimentalMirage
-public operator fun Half3.times(o: Half1): Half3 = Half3(Binary("*", e, o.e, ShaderType.Half3))
-
-@ExperimentalMirage
-public operator fun Half1.times(o: Half3): Half3 = Half3(Binary("*", e, o.e, ShaderType.Half3))
-
-/**
- * `half3 * float` — GLSL's implicit scalar-widening lets a `float` multiply a `half3` directly (as
- * `SPECULAR_KERNEL_AGSL`'s `(1.0 - pixel.rgb) * clamp(highlight, 0.0, 1.0)` does); the eDSL keeps the
- * operand a plain [Float1] here rather than forcing an explicit `half()` cast the source doesn't have.
- */
-@ExperimentalMirage
-public operator fun Half3.times(o: Float1): Half3 = Half3(Binary("*", e, o.e, ShaderType.Half3))
-
-/** `half3(1.0)` — a broadcast constant, e.g. the `(1.0 - pixel.rgb)` screen-blend complement. */
-@ExperimentalMirage
-public fun half3(scalar: Float): Half3 =
-  Half3(Call("half3", listOf(Literal(scalar)), ShaderType.Half3))
-
-/** `.x` / `.y` on a `float2`. */
-@ExperimentalMirage
-public val Float2.x: Float1 get() = Float1(Swizzle(e, "x", ShaderType.Float1))
-
-@ExperimentalMirage
-public val Float2.y: Float1 get() = Float1(Swizzle(e, "y", ShaderType.Float1))
-
-/** `.x` on a `float3` (the `p.x >= 0.0` sign-select pattern). */
-@ExperimentalMirage
-public val Float3.x: Float1 get() = Float1(Swizzle(e, "x", ShaderType.Float1))
-
-/** `.xyz` on a `float4` (Chromatic's `chromaticKRGB.xyz` — the uniform's `.w` is declared but unused). */
-@ExperimentalMirage
-public val Float4.xyz: Float3 get() = Float3(Swizzle(e, "xyz", ShaderType.Float3))
-
-/**
  * `.rgb` on a `half4`: read narrows to `half3`, and — on a `var pixel by local(...)` — *write* lowers to
  * `pixel.rgb = ...;` in place, exactly as the GLSL original writes a channel (instead of rebuilding the
  * whole `half4(processColor(pixel.rgb, ...), pixel.a)`).
@@ -364,68 +195,10 @@ private fun localName(node: Expression, channel: String): String = (node as? Var
     "cannot write .$channel of a computed half4 — write-swizzle needs a `var x by local(...)`",
   )
 
-@ExperimentalMirage
-public fun float1(v: Float): Float1 = Float1(Literal(v, ShaderType.Float1))
-
-@ExperimentalMirage
-public fun float2(x: Float1, y: Float1): Float2 =
-  Float2(Call("float2", listOf(x.e, y.e), ShaderType.Float2))
-
-@ExperimentalMirage
-public fun float2(x: Float, y: Float): Float2 =
-  Float2(Call("float2", listOf(Literal(x), Literal(y)), ShaderType.Float2))
-
-@ExperimentalMirage
-public fun float3(x: Float, y: Float, z: Float): Float3 = Float3(
-  Call("float3", listOf(Literal(x), Literal(y), Literal(z)), ShaderType.Float3),
-)
-
-@ExperimentalMirage
-public fun float3(v: Float1): Float3 = Float3(Call("float3", listOf(v.e), ShaderType.Float3))
-
-@ExperimentalMirage
-public fun float3(xy: Float2, z: Float1): Float3 =
-  Float3(Call("float3", listOf(xy.e, z.e), ShaderType.Float3))
-
-@ExperimentalMirage
-public fun float3(xy: Float2, z: Float): Float3 =
-  Float3(Call("float3", listOf(xy.e, Literal(z)), ShaderType.Float3))
-
-/**
- * `float4(0.0, 0.0, 0.0, 0.0)` — Specular's transparent-tint argument to `processColor`. A [Float4],
- * like every other value type, so a body can pass it around; the emitter prints the `float4(...)`
- * constructor verbatim.
- */
-@ExperimentalMirage
-public fun float4(x: Float, y: Float, z: Float, w: Float): Float4 =
-  Float4(Call("float4", listOf(Literal(x), Literal(y), Literal(z), Literal(w)), ShaderType.Float4))
-
-@ExperimentalMirage
-public fun half3(v: Float3): Half3 = Half3(Call("half3", listOf(v.e), ShaderType.Half3))
-
-@ExperimentalMirage
-public fun half(v: Float1): Half1 = Half1(Call("half", listOf(v.e), ShaderType.Half1))
-
-@ExperimentalMirage
-public fun half4(rgb: Half3, a: Half1): Half4 =
-  Half4(Call("half4", listOf(rgb.e, a.e), ShaderType.Half4))
-
-@ExperimentalMirage
-public fun mix(a: Half4, b: Half4, t: Float1): Half4 =
-  Half4(Call("mix", listOf(a.e, b.e, t.e), ShaderType.Half4))
-
-/** `half4(0.0)` — the all-channels-zero constructor Foil's lens-bounds early-out returns. */
-@ExperimentalMirage
-public fun half4(scalar: Float): Half4 =
-  Half4(Call("half4", listOf(Literal(scalar)), ShaderType.Half4))
-
 /** `cond ? ifTrue : ifFalse` — Kotlin has no ternary to overload, so this is the DSL spelling of one. */
 @ExperimentalMirage
 public fun select(condition: Bool, ifTrue: Float1, ifFalse: Float1): Float1 =
   Float1(Select(condition.e, ifTrue.e, ifFalse.e, ShaderType.Float1))
-
-@ExperimentalMirage
-public infix fun Float1.greaterThanEqual(o: Float): Bool = Bool(Comparison(">=", e, Literal(o)))
 
 /**
  * `p.x >= 0.0 ? 1.0 : -1.0` — the sign-select the superellipse bevel direction needs on each axis.
@@ -433,101 +206,6 @@ public infix fun Float1.greaterThanEqual(o: Float): Bool = Bool(Comparison(">=",
  */
 @ExperimentalMirage
 public fun signSelect(v: Float1): Float1 = select(v greaterThanEqual 0f, float1(1f), float1(-1f))
-
-@ExperimentalMirage
-public fun min(a: Float1, b: Float1): Float1 =
-  Float1(Call("min", listOf(a.e, b.e), ShaderType.Float1))
-
-@ExperimentalMirage
-public fun max(a: Float1, b: Float1): Float1 =
-  Float1(Call("max", listOf(a.e, b.e), ShaderType.Float1))
-
-@ExperimentalMirage
-public fun max(a: Float1, b: Float): Float1 =
-  Float1(Call("max", listOf(a.e, Literal(b)), ShaderType.Float1))
-
-@ExperimentalMirage
-public fun max(a: Half1, b: Half1): Half1 = Half1(Call("max", listOf(a.e, b.e), ShaderType.Half1))
-
-@ExperimentalMirage
-public fun exp(v: Float1): Float1 = Float1(Call("exp", listOf(v.e), ShaderType.Float1))
-
-@ExperimentalMirage
-public fun abs(a: Float1): Float1 = Float1(Call("abs", listOf(a.e), ShaderType.Float1))
-
-@ExperimentalMirage
-public fun abs(a: Float2): Float2 = Float2(Call("abs", listOf(a.e), ShaderType.Float2))
-
-@ExperimentalMirage
-public fun abs(a: Float3): Float3 = Float3(Call("abs", listOf(a.e), ShaderType.Float3))
-
-@ExperimentalMirage
-public fun clamp(a: Float1, lo: Float1, hi: Float1): Float1 =
-  Float1(Call("clamp", listOf(a.e, lo.e, hi.e), ShaderType.Float1))
-
-@ExperimentalMirage
-public fun clamp(a: Float1, lo: Float, hi: Float): Float1 =
-  Float1(Call("clamp", listOf(a.e, Literal(lo), Literal(hi)), ShaderType.Float1))
-
-@ExperimentalMirage
-public fun clamp(a: Float3, lo: Float1, hi: Float1): Float3 =
-  Float3(Call("clamp", listOf(a.e, lo.e, hi.e), ShaderType.Float3))
-
-@ExperimentalMirage
-public fun clamp(a: Float3, lo: Float, hi: Float): Float3 =
-  Float3(Call("clamp", listOf(a.e, Literal(lo), Literal(hi)), ShaderType.Float3))
-
-@ExperimentalMirage
-public fun smoothstep(lo: Float1, hi: Float1, x: Float1): Float1 =
-  Float1(Call("smoothstep", listOf(lo.e, hi.e, x.e), ShaderType.Float1))
-
-@ExperimentalMirage
-public fun smoothstep(lo: Float, hi: Float, x: Float1): Float1 =
-  Float1(Call("smoothstep", listOf(Literal(lo), Literal(hi), x.e), ShaderType.Float1))
-
-@ExperimentalMirage
-public fun smoothstep(lo: Float, hi: Float1, x: Float1): Float1 =
-  Float1(Call("smoothstep", listOf(Literal(lo), hi.e, x.e), ShaderType.Float1))
-
-@ExperimentalMirage
-public fun smoothstep(lo: Float1, hi: Float, x: Float1): Float1 =
-  Float1(Call("smoothstep", listOf(lo.e, Literal(hi), x.e), ShaderType.Float1))
-
-@ExperimentalMirage
-public fun step(edge: Float1, x: Float1): Float1 =
-  Float1(Call("step", listOf(edge.e, x.e), ShaderType.Float1))
-
-@ExperimentalMirage
-public fun step(edge: Float, x: Float1): Float1 =
-  Float1(Call("step", listOf(Literal(edge), x.e), ShaderType.Float1))
-
-@ExperimentalMirage
-public fun length(v: Float2): Float1 = Float1(Call("length", listOf(v.e), ShaderType.Float1))
-
-@ExperimentalMirage
-public fun normalize(v: Float2): Float2 = Float2(Call("normalize", listOf(v.e), ShaderType.Float2))
-
-@ExperimentalMirage
-public fun normalize(v: Float3): Float3 = Float3(Call("normalize", listOf(v.e), ShaderType.Float3))
-
-@ExperimentalMirage
-public fun dot(a: Float2, b: Float2): Float1 =
-  Float1(Call("dot", listOf(a.e, b.e), ShaderType.Float1))
-
-@ExperimentalMirage
-public fun dot(a: Float3, b: Float3): Float1 =
-  Float1(Call("dot", listOf(a.e, b.e), ShaderType.Float1))
-
-@ExperimentalMirage
-public fun pow(base: Float1, exponent: Float1): Float1 =
-  Float1(Call("pow", listOf(base.e, exponent.e), ShaderType.Float1))
-
-@ExperimentalMirage
-public fun pow(base: Float1, exponent: Float): Float1 =
-  Float1(Call("pow", listOf(base.e, Literal(exponent)), ShaderType.Float1))
-
-@ExperimentalMirage
-public fun sqrt(v: Float1): Float1 = Float1(Call("sqrt", listOf(v.e), ShaderType.Float1))
 
 /**
  * `processColor(src, vibrancy, intensity, overlay)` — the preamble helper every Composite/Generate
@@ -548,44 +226,6 @@ public fun processColor(src: Half3, vibrancy: Float, intensity: Float, overlay: 
     ),
   )
 
-@ExperimentalMirage
-public fun fract(v: Float1): Float1 = Float1(Call("fract", listOf(v.e), ShaderType.Float1))
-
-@ExperimentalMirage
-public fun fract(v: Float2): Float2 = Float2(Call("fract", listOf(v.e), ShaderType.Float2))
-
-@ExperimentalMirage
-public fun fract(v: Float3): Float3 = Float3(Call("fract", listOf(v.e), ShaderType.Float3))
-
-@ExperimentalMirage
-public fun floor(v: Float2): Float2 = Float2(Call("floor", listOf(v.e), ShaderType.Float2))
-
-@ExperimentalMirage
-public fun sin(v: Float1): Float1 = Float1(Call("sin", listOf(v.e), ShaderType.Float1))
-
-@ExperimentalMirage
-public fun cos(v: Float3): Float3 = Float3(Call("cos", listOf(v.e), ShaderType.Float3))
-
-@ExperimentalMirage
-public fun mix(a: Float1, b: Float1, t: Float1): Float1 =
-  Float1(Call("mix", listOf(a.e, b.e, t.e), ShaderType.Float1))
-
-@ExperimentalMirage
-public fun mix(a: Float1, b: Float1, t: Float): Float1 =
-  Float1(Call("mix", listOf(a.e, b.e, Literal(t)), ShaderType.Float1))
-
-@ExperimentalMirage
-public fun mix(a: Float, b: Float1, t: Float1): Float1 =
-  Float1(Call("mix", listOf(Literal(a), b.e, t.e), ShaderType.Float1))
-
-@ExperimentalMirage
-public fun mix(a: Float3, b: Float3, t: Float1): Float3 =
-  Float3(Call("mix", listOf(a.e, b.e, t.e), ShaderType.Float3))
-
-@ExperimentalMirage
-public fun mix(a: Float3, b: Float3, t: Float): Float3 =
-  Float3(Call("mix", listOf(a.e, b.e, Literal(t)), ShaderType.Float3))
-
 /**
  * `boxRoundedSDF(p, halfDim, r)` — signed distance to the rounded lens box (negative inside), a
  * preamble helper (MiragePreamble.kt) every Composite/Generate lens kernel already has in scope.
@@ -602,19 +242,6 @@ public fun lensNormalDirection(p: Float2, halfDim: Float2, r: Float1): Float2 =
 /** Rec. 709 luma weights — the same constant the hand-written Duotone kernel uses. */
 @ExperimentalMirage
 public fun luma(c: Half3): Half1 = Half1(Call("mirage_luma", listOf(c.e), ShaderType.Half1))
-
-@ExperimentalMirage
-public fun mix(a: Half3, b: Half3, t: Half1): Half3 =
-  Half3(Call("mix", listOf(a.e, b.e, t.e), ShaderType.Half3))
-
-/** `mix(half3, half3, float)` — GLSL widens the `float` t, so Duotone blends by a bare `float` amount. */
-@ExperimentalMirage
-public fun mix(a: Half3, b: Half3, t: Float1): Half3 =
-  Half3(Call("mix", listOf(a.e, b.e, t.e), ShaderType.Half3))
-
-@ExperimentalMirage
-public fun mix(a: Half1, b: Half1, t: Half1): Half1 =
-  Half1(Call("mix", listOf(a.e, b.e, t.e), ShaderType.Half1))
 
 /**
  * `foilHash(c)` — a bounded-input hash so `sin()` never blows up at scale, declared as a top-level
@@ -689,14 +316,20 @@ public fun size(s: Size): Float2 =
 public fun mix(a: Half4, b: Color, t: Float1): Half4 = mix(a, color(b), t)
 
 /**
- * `<texture>.eval(coord)` — samples an arbitrary `uniform shader` texture child (RainyWindow's
- * `wipeMask` finger-wipe mask), the texture counterpart of [sampleContent]. Position-dependent: each
+ * `<texture>.eval(coord)` — samples an arbitrary `uniform shader` texture child (a mask or a
+ * lookup map), the texture counterpart of [sampleContent]. Position-dependent: each
  * tap stays where written (the four bilinear taps of a mask read are never CSE-merged) — see
  * [SampleTexture].
  */
 @ExperimentalMirage
 public fun UniformTexture.eval(coord: Float2): Half4 =
   Half4(SampleTexture(UniformRef(slot, ShaderType.Half4), coord.e))
+
+/** The value of an `int` uniform, which a body can only use as a float. */
+@ExperimentalMirage
+public fun UniformInt1.toFloat1(): Float1 =
+  // The node is typed float, but only this conversion ever reads it.
+  Float1(Call("float", listOf(UniformRef(slot, ShaderType.Float1)), ShaderType.Float1))
 
 /**
  * `<array>[index]` — reads one element of a `float[N]` uniform as a [Float1] (`weights[3]`). The index
@@ -711,133 +344,3 @@ public operator fun UniformFloatArray.get(index: Int): Float1 {
   require(index in 0 until size) { "index $index out of bounds for float[$size]" }
   return Float1(UniformIndexRef(slot, index))
 }
-
-// --- Builtins / operators / swizzles the RainyWindow ("Heartfelt") port needs, added one-per-line in
-// the same factory style as the block above. Each mirrors an AGSL/SkSL builtin or GLSL operator the
-// hand-written kernel spells out. ---
-
-/** `mod(x, y)` — GLSL floating modulo (`x - y * floor(x/y)`), a real AGSL/SkSL builtin. */
-@ExperimentalMirage
-public fun mod(a: Float1, b: Float): Float1 =
-  Float1(Call("mod", listOf(a.e, Literal(b)), ShaderType.Float1))
-
-/** `float * float2` — GLSL scalar-broadcast on the left (`0.5 * res`). */
-@ExperimentalMirage
-public operator fun Float.times(o: Float2): Float2 =
-  Float2(Binary("*", Literal(this), o.e, ShaderType.Float2))
-
-/** `float2 - float` — GLSL scalar-broadcast subtract (`res - 0.5`). */
-@ExperimentalMirage
-public operator fun Float2.minus(o: Float): Float2 =
-  Float2(Binary("-", e, Literal(o), ShaderType.Float2))
-
-/** `max(float2, float2)` — component-wise max (`max(res, float2(1.0))`, the resolution floor). */
-@ExperimentalMirage
-public fun max(a: Float2, b: Float2): Float2 =
-  Float2(Call("max", listOf(a.e, b.e), ShaderType.Float2))
-
-/** `min(float1, float)` — scalar min (`min(nLen, 24.0)`, the refraction-offset length clamp). */
-@ExperimentalMirage
-public fun min(a: Float1, b: Float): Float1 =
-  Float1(Call("min", listOf(a.e, Literal(b)), ShaderType.Float1))
-
-/** `max(half1, float)` — the droplet-brightness floor (`max(0.0, sin(...) - st.y)` in `DropLayer2`). */
-@ExperimentalMirage
-public fun max(a: Half1, b: Float): Half1 =
-  Half1(Call("max", listOf(a.e, Literal(b)), ShaderType.Half1))
-
-/** `clamp` over `float2` with `float2` bounds (`clamp(tap, float2(0.5), res - 0.5)`). */
-@ExperimentalMirage
-public fun clamp(a: Float2, lo: Float2, hi: Float2): Float2 =
-  Float2(Call("clamp", listOf(a.e, lo.e, hi.e), ShaderType.Float2))
-
-/** `clamp` over `float2` with scalar bounds (`clamp(xy / res, 0.0, 1.0)`). */
-@ExperimentalMirage
-public fun clamp(a: Float2, lo: Float, hi: Float): Float2 =
-  Float2(Call("clamp", listOf(a.e, Literal(lo), Literal(hi)), ShaderType.Float2))
-
-/**
- * `clamp(float(half1), float, float)` — the mask-read channel clamp
- * (`clamp(float(wipeMask.eval(...).r), 0, 1)`). The `half` read is cast to `float` so the call
- * resolves against SkSL/AGSL's `clamp($genType, float, float)` overload instead of relying on
- * implicit `half`→`float` promotion; this mirrors the original hand-written kernel's explicit cast.
- */
-@ExperimentalMirage
-public fun clamp(a: Half1, lo: Float, hi: Float): Float1 = Float1(
-  Call(
-    "clamp",
-    listOf(Call("float", listOf(a.e), ShaderType.Float1), Literal(lo), Literal(hi)),
-    ShaderType.Float1,
-  ),
-)
-
-/** `mix(float, float, float1)` — bare-float endpoints with a value blend factor (`mix(3.0, 6.0, amount)`). */
-@ExperimentalMirage
-public fun mix(a: Float, b: Float, t: Float1): Float1 =
-  Float1(Call("mix", listOf(Literal(a), Literal(b), t.e), ShaderType.Float1))
-
-/** `half4 + half4` — the 5-tap box-blur accumulation (`sharpBg + content.eval(...) + ...`). */
-@ExperimentalMirage
-public operator fun Half4.plus(o: Half4): Half4 = Half4(Binary("+", e, o.e, ShaderType.Half4))
-
-/** `mix(half4, half4, half1)` — blend by a `half` factor (`mix(sharpBg, blur, half(foggy))`). */
-@ExperimentalMirage
-public fun mix(a: Half4, b: Half4, t: Half1): Half4 =
-  Half4(Call("mix", listOf(a.e, b.e, t.e), ShaderType.Half4))
-
-/** `half4 * half1` — normalizing the blur sum (`blur *= half(1.0 / 5.0)`). */
-@ExperimentalMirage
-public operator fun Half4.times(o: Half1): Half4 = Half4(Binary("*", e, o.e, ShaderType.Half4))
-
-/** `half1 * half1` — `half(foggy) * half(hazeStrength)`. */
-@ExperimentalMirage
-public operator fun Half1.times(o: Half1): Half1 = Half1(Binary("*", e, o.e, ShaderType.Half1))
-
-/** `half3(r, g, b)` from bare floats — the haze constant `half3(0.86, 0.90, 0.94)`. */
-@ExperimentalMirage
-public fun half3(r: Float, g: Float, b: Float): Half3 =
-  Half3(Call("half3", listOf(Literal(r), Literal(g), Literal(b)), ShaderType.Half3))
-
-/** `float3(x, y, z)` from three scalar expressions (`float3(p, p, p)`, the hash lane spread). */
-@ExperimentalMirage
-public fun float3(x: Float1, y: Float1, z: Float1): Float3 =
-  Float3(Call("float3", listOf(x.e, y.e, z.e), ShaderType.Float3))
-
-/** `half(v)` from a bare Kotlin float (`half(1.0 / 5.0)`, the box-blur normalizer). */
-@ExperimentalMirage
-public fun half(v: Float): Half1 = Half1(Call("half", listOf(Literal(v)), ShaderType.Half1))
-
-// Swizzles the drop-field math reads.
-
-/** `.yx` on a `float2` — component swap (`(st - p) * a.yx`, the anisotropic drop-distance stretch). */
-@ExperimentalMirage
-public val Float2.yx: Float2 get() = Float2(Swizzle(e, "yx", ShaderType.Float2))
-
-/** `.y` on a `float3` — the green lane of a hash triple (`p3.y` in `N13`). */
-@ExperimentalMirage
-public val Float3.y: Float1 get() = Float1(Swizzle(e, "y", ShaderType.Float1))
-
-/** `.z` on a `float3` — the blue lane of a hash triple (`p3.z` / `n.z` in `N13`/`DropLayer2`). */
-@ExperimentalMirage
-public val Float3.z: Float1 get() = Float1(Swizzle(e, "z", ShaderType.Float1))
-
-/** `.xy` on a `float3` — the first two hash lanes (`n.xy` seeding the static-drop offset). */
-@ExperimentalMirage
-public val Float3.xy: Float2 get() = Float2(Swizzle(e, "xy", ShaderType.Float2))
-
-/** `.yzx` on a `float3` — the rotated-lane self-dot term (`p3.yzx + 19.19` in `N13`). */
-@ExperimentalMirage
-public val Float3.yzx: Float3 get() = Float3(Swizzle(e, "yzx", ShaderType.Float3))
-
-/** `.r` on a `half4` — the wipe-mask alpha/red channel read. */
-@ExperimentalMirage
-public val Half4.r: Half1 get() = Half1(Swizzle(e, "r", ShaderType.Half1))
-
-/** `float3 + float` scalar-broadcast (`p3.yzx + 19.19`). */
-@ExperimentalMirage
-public operator fun Float3.plus(o: Float): Float3 =
-  Float3(Binary("+", e, Literal(o), ShaderType.Float3))
-
-/** `float3 + float1` scalar-broadcast (`p3 += dot(...)`, adding a scalar to every lane). */
-@ExperimentalMirage
-public operator fun Float3.plus(o: Float1): Float3 = Float3(Binary("+", e, o.e, ShaderType.Float3))
