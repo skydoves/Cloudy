@@ -165,9 +165,9 @@ internal class EffectScreenshotTest(private val effect: Effect) {
       thinFilm("soap_bubble", 1.7f, floatArrayOf(1f, 1.11f, 1.26f), 0.22f, 0.50f, 0.22f, 0f),
       thinFilm("metallic_foil", 3.6f, floatArrayOf(1f, 1.26f, 1.62f), 0.03f, 0.05f, 0.82f, 0.45f),
       thinFilm("pearl", 2.4f, floatArrayOf(1f, 1.07f, 1.18f), 0.46f, 0.58f, 0.20f, 0.45f),
-      // Foil moves with the clock, and generator shaders need AGSL.
-      Effect("foil", minSdk = 33) { sky, _ ->
-        Modifier.mirage(sky = sky, clock = MirageClock.Fixed(0f)) { overlay(MirageShaders.Foil) }
+      // The glow moves with the clock, and generator shaders need AGSL.
+      Effect("glow", minSdk = 33) { sky, _ ->
+        Modifier.mirage(sky = sky, clock = MirageClock.Fixed(0f)) { overlay(TestShaders.Glow) }
       },
     )
 
@@ -196,7 +196,7 @@ internal class EffectScreenshotTest(private val effect: Effect) {
       rimBoost: Float,
     ) = Effect(name, minSdk = 29) { sky, _ ->
       Modifier.mirage(sky = sky) {
-        filter(MirageShaders.ThinFilm) {
+        filter(TestShaders.ThinFilm) {
           thinFilmGain(gain)
           thinFilmKRGB(kRGB[0], kRGB[1], kRGB[2], 0f)
           thinFilmFloor(floor)

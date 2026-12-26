@@ -54,7 +54,7 @@ internal class MirageUniformDefaultsUpdateTest :
   FunSpec({
 
     test("switching presets under one retained uniforms block redraws with the new preset") {
-      val block: ThinFilmLookUniforms.() -> Unit = { thinFilmIntensity(0.9f) }
+      val block: ThinFilmTestUniforms.() -> Unit = { thinFilmIntensity(0.9f) }
       assertSwapMatchesFresh(ThinFilmLooks.Saturated, ThinFilmLooks.Pale) { filter(it, block) }
     }
 

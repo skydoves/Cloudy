@@ -55,7 +55,7 @@ internal class ShaderEffectBoundsTest {
 
   @Test
   fun mirage_paintsOnlyInsideItsBounds() {
-    assertPaintsOnlyInside { Modifier.mirage { filter(MirageShaders.Duotone) } }
+    assertPaintsOnlyInside { Modifier.mirage { filter(TestShaders.Duotone) } }
   }
 
   private fun assertPaintsOnlyInside(effect: @Composable () -> Modifier) {

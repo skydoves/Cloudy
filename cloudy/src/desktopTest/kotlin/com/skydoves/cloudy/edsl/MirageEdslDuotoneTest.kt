@@ -18,7 +18,7 @@
 package com.skydoves.cloudy.edsl
 
 import com.skydoves.cloudy.ExperimentalMirage
-import com.skydoves.cloudy.MirageShaders
+import com.skydoves.cloudy.TestShaders
 import com.skydoves.cloudy.internal.Dialect
 import com.skydoves.cloudy.internal.MirageProgramCache
 import io.kotest.core.spec.style.FunSpec
@@ -31,7 +31,7 @@ import org.jetbrains.skia.Shader
 private const val RASTER = 32
 
 /**
- * MVP proof that [MirageShaders.Duotone] — now traced through the eDSL (see [traceDuotone] /
+ * MVP proof that [TestShaders.Duotone] — now traced through the eDSL (see [traceDuotone] /
  * [emitColorFilterKernel]) instead of authored as two hand-written AGSL/SkSL strings — still compiles
  * through the real skiko [RuntimeEffect] and rasterizes byte-for-byte identically to a build of the
  * old hand-written kernel text. A text diff would catch a wording change, but only a pixel diff proves
@@ -41,7 +41,7 @@ private const val RASTER = 32
 internal class MirageEdslDuotoneTest :
   FunSpec({
 
-    test("MirageShaders.Duotone compiles and rasterizes through the real skiko RuntimeEffect") {
+    test("TestShaders.Duotone compiles and rasterizes through the real skiko RuntimeEffect") {
       meanAbsDiff(
         rasterize(buildEdslDuotoneShader(), RASTER),
         rasterize(handRolledDuotoneShader(), RASTER),
@@ -49,9 +49,9 @@ internal class MirageEdslDuotoneTest :
     }
   })
 
-/** Binds [MirageShaders.Duotone]'s eDSL-traced, program-cache-compiled source to a live shader. */
+/** Binds [TestShaders.Duotone]'s eDSL-traced, program-cache-compiled source to a live shader. */
 private fun buildEdslDuotoneShader(): Shader {
-  val cached = MirageProgramCache.obtain(MirageShaders.Duotone, Dialect.Sksl).shouldNotBeNull()
+  val cached = MirageProgramCache.obtain(TestShaders.Duotone, Dialect.Sksl).shouldNotBeNull()
   return bindDuotoneUniforms(
     RuntimeShaderBuilder(RuntimeEffect.makeForShader(cached.compiled.source)),
   )

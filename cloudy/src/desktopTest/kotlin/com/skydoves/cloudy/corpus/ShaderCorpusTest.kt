@@ -19,7 +19,7 @@ package com.skydoves.cloudy.corpus
 
 import com.skydoves.cloudy.ExperimentalMirage
 import com.skydoves.cloudy.FilterShader
-import com.skydoves.cloudy.MirageShaders
+import com.skydoves.cloudy.TestShaders
 import com.skydoves.cloudy.internal.Dialect
 import com.skydoves.cloudy.internal.MirageCompiler
 import com.skydoves.cloudy.internal.glesSourceOf
@@ -57,8 +57,8 @@ internal class ShaderCorpusTest :
   })
 
 private val PRESETS: List<FilterShader<*>> = listOf(
-  MirageShaders.ThinFilm,
-  MirageShaders.Duotone,
+  TestShaders.ThinFilm,
+  TestShaders.Duotone,
 )
 
 private fun translationError(shader: FilterShader<*>): String? {
