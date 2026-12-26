@@ -66,3 +66,4 @@ docs/api
 openspec/
 CLAUDE.md
 AGENTS.md
+__pycache__/

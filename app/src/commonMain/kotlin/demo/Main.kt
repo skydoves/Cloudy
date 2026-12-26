@@ -15,99 +15,91 @@
  */
 package demo
 
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateList
-import androidx.navigation3.runtime.NavEntry
-import androidx.navigation3.ui.NavDisplay
-import demo.screen.BlurAppBarGridScreen
-import demo.screen.BlurLightScreen
-import demo.screen.GridListScreen
-import demo.screen.GyroLightScreen
-import demo.screen.InteractiveSliderScreen
-import demo.screen.Issue112BottomNavScreen
-import demo.screen.LiquidGlassDemoScreen
-import demo.screen.MenuHomeScreen
-import demo.screen.MirageScreen
-import demo.screen.MirageSkyScreen
-import demo.screen.ProgressiveBlurDemoScreen
-import demo.screen.RadiusDetailScreen
-import demo.screen.RadiusItemsScreen
-import demo.screen.TransformLightScreen
-import demo.theme.PosterTheme
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.backhandler.BackHandler
+import androidx.compose.ui.graphics.graphicsLayer
+import demo.shelf.Shelf
+import demo.stage.rememberStage
+import demo.theme.LocalLettering
+import demo.theme.Palette
+import demo.theme.rememberLettering
+import demo.world.World
+import demo.world.WorldScene
+import demo.world.rememberArtwork
 
 /**
- * Hosts the Cloudy demo UI with menu-driven navigation to multiple blur demo scenarios.
+ * The Cloudy showcase: a shelf of snow globes, each holding a world built on a different Cloudy
+ * effect. Entering a world grows its glass until the visitor is inside it.
  *
- * Uses Navigation3's NavDisplay for type-safe navigation between screens.
- * The content is wrapped in PosterTheme and transitions between views use animated enter/exit transitions.
- *
- * @param backStack The screens on the navigation stack, starting with the menu. Must not be empty.
+ * @param backStack The screens on the navigation stack, starting with the shelf. Must not be empty.
  */
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun CloudyDemoApp(
-  backStack: SnapshotStateList<Route> = remember { mutableStateListOf(Route.MenuHome) },
+  backStack: SnapshotStateList<Route> = remember { mutableStateListOf(Route.Shelf) },
 ) {
-  PosterTheme {
-    // NavDisplay throws on an empty back stack, which rapid back taps would otherwise reach.
-    val onBack: () -> Unit = { if (backStack.size > 1) backStack.removeAt(backStack.lastIndex) }
+  CompositionLocalProvider(LocalLettering provides rememberLettering()) {
+    Box(Modifier.fillMaxSize().background(Palette.Night)) {
+      val artwork = rememberArtwork() ?: return@Box
+      val stage = rememberStage()
+      val destination = (backStack.last() as? Route.Inside)?.world
+      val onBack: () -> Unit = { if (backStack.size > 1) backStack.removeAt(backStack.lastIndex) }
+      BackHandler(enabled = backStack.size > 1, onBack = onBack)
 
-    NavDisplay(
-      backStack = backStack,
-      onBack = onBack,
-      entryProvider = { route ->
-        NavEntry(route) {
-          when (route) {
-            Route.MenuHome -> MenuHomeScreen(onNavigate = { backStack.add(it) })
+      var inside by remember { mutableStateOf<World?>(null) }
+      val opening = remember { Animatable(0f) }
+      val reveal = remember { Animatable(0f) }
+      val carousel = remember { Animatable(0f) }
+      LaunchedEffect(destination) {
+        if (destination != null) {
+          inside = destination
+          opening.animateTo(1f, tween(OPEN_MILLIS, easing = GlassEasing))
+          reveal.animateTo(1f, tween(REVEAL_MILLIS))
+        } else {
+          reveal.animateTo(0f, tween(REVEAL_MILLIS))
+          opening.animateTo(0f, tween(CLOSE_MILLIS, easing = GlassEasing))
+          inside = null
+        }
+      }
 
-            Route.RadiusItems -> RadiusItemsScreen(
-              onRadiusSelected = { radius -> backStack.add(Route.RadiusDetail(radius)) },
-              onBackClick = onBack,
-            )
-
-            is Route.RadiusDetail -> RadiusDetailScreen(
-              radius = route.radius,
-              onBackClick = onBack,
-            )
-
-            Route.GridList -> GridListScreen(onBackClick = onBack)
-
-            Route.BlurAppBarGrid -> BlurAppBarGridScreen(onBackClick = onBack)
-
-            Route.InteractiveSlider -> InteractiveSliderScreen(onBackClick = onBack)
-
-            Route.ProgressiveBlur -> ProgressiveBlurDemoScreen(onBackClick = onBack)
-
-            Route.LiquidGlass -> LiquidGlassDemoScreen(onBackClick = onBack)
-
-            Route.Issue112BottomNav -> Issue112BottomNavScreen(onBackClick = onBack)
-
-            Route.GyroLight -> GyroLightScreen(onBackClick = onBack)
-
-            Route.TransformLight -> TransformLightScreen(onBackClick = onBack)
-
-            Route.BlurLight -> BlurLightScreen(onBackClick = onBack)
-
-            Route.Mirage -> MirageScreen(onBackClick = onBack)
-
-            Route.MirageSky -> MirageSkyScreen(onBackClick = onBack)
+      Box(Modifier.fillMaxSize()) {
+        if (reveal.value < 1f) {
+          Shelf(
+            artwork = artwork,
+            stage = stage,
+            carousel = carousel,
+            opening = { opening.value },
+            enabled = destination == null && inside == null,
+            onEnter = { backStack.add(Route.Inside(it)) },
+          )
+        }
+        inside?.takeIf { opening.value >= 1f }?.let { world ->
+          Box(Modifier.fillMaxSize().graphicsLayer { alpha = reveal.value }) {
+            WorldScene(world, artwork, stage, onBack)
           }
         }
-      },
-      transitionSpec = {
-        slideInHorizontally { it } + fadeIn() togetherWith
-          slideOutHorizontally { -it } + fadeOut()
-      },
-      popTransitionSpec = {
-        slideInHorizontally { -it } + fadeIn() togetherWith
-          slideOutHorizontally { it } + fadeOut()
-      },
-    )
+      }
+    }
   }
 }
+
+private val GlassEasing = CubicBezierEasing(0.62f, 0.02f, 0.18f, 1f)
+private const val OPEN_MILLIS = 1250
+private const val CLOSE_MILLIS = 950
+private const val REVEAL_MILLIS = 260

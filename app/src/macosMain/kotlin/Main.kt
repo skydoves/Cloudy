@@ -15,7 +15,6 @@
  */
 import androidx.compose.ui.window.Window
 import demo.CloudyDemoApp
-import demo.installImageLoader
 import platform.AppKit.NSApp
 import platform.AppKit.NSApplication
 
@@ -23,8 +22,6 @@ import platform.AppKit.NSApplication
  * macOS native application entry point for the Cloudy Demo.
  */
 fun main() {
-  installImageLoader()
-
   NSApplication.sharedApplication()
   Window(title = "Cloudy Demo") {
     CloudyDemoApp()

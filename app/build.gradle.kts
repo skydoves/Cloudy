@@ -21,7 +21,6 @@ plugins {
   id(libs.plugins.android.kotlin.multiplatform.library.get().pluginId)
   id(libs.plugins.compose.multiplatform.get().pluginId)
   id(libs.plugins.compose.compiler.get().pluginId)
-  alias(libs.plugins.kotlinx.serialization)
 }
 
 kotlin {
@@ -97,35 +96,31 @@ kotlin {
     namespace = "com.skydoves.cloudydemo.shared"
     compileSdk = Configuration.compileSdk
     minSdk = Configuration.minSdk
-    // The android @Preview functions render Res.drawable.poster; the KMP-library plugin leaves
-    // Compose-resource generation for the Android target off by default.
+    // The KMP-library plugin leaves Compose-resource packaging for Android off by default.
     androidResources.enable = true
   }
 
   sourceSets {
+    all {
+      languageSettings.optIn("com.skydoves.cloudy.ExperimentalMirage")
+      languageSettings.optIn("com.skydoves.cloudy.ExperimentalLiquidGlassMotion")
+    }
+
     getByName("desktopMain") {
       dependencies {
         implementation(compose.desktop.currentOs)
         implementation(libs.slf4j.simple)
-        implementation(libs.ktor.client.okhttp)
       }
     }
 
-    getByName("wasmJsMain") {
+    getByName("desktopTest") {
       dependencies {
-        implementation(libs.ktor.client.js)
-      }
-    }
-
-    getByName("macosMain") {
-      dependencies {
-        implementation(libs.ktor.client.darwin)
+        implementation(libs.kotlin.test)
       }
     }
 
     androidMain.dependencies {
       implementation(libs.androidx.activity.compose)
-      implementation(libs.androidx.compose.ui.tooling.preview)
     }
 
     commonMain.dependencies {
@@ -134,18 +129,14 @@ kotlin {
       implementation(libs.compose.runtime)
       implementation(libs.compose.foundation)
       implementation(libs.compose.ui)
-      implementation(libs.compose.ui.tooling.preview)
       implementation(libs.compose.resources)
-      implementation(libs.compose.material)
-      implementation(libs.compose.material3)
-      implementation(libs.compose.material.icons.extended)
+      implementation(libs.compose.ui.backhandler)
 
-      implementation(libs.landscapist.coil)
-      implementation(libs.coil)
-      implementation(libs.coil.network)
 
-      implementation(libs.androidx.nav3.ui)
-      implementation(libs.kotlinx.serialization.json)
     }
   }
+}
+
+compose.resources {
+  packageOfResClass = "com.skydoves.cloudydemo.resources"
 }
