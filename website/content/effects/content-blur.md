@@ -14,6 +14,8 @@ Text(
 )
 ```
 
+::example[ContentBlur]
+
 To blur what is *behind* a composable instead, use [Backdrop blur](backdrop-blur.md).
 
 ## Change the strength

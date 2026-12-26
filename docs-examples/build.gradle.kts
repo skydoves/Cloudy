@@ -70,6 +70,7 @@ kotlin {
   }
 
   sourceSets {
+    commonMain.dependencies { implementation(libs.compose.resources) }
     wasmJsMain {
       kotlin.srcDir(listExamples)
       dependencies {
@@ -81,3 +82,5 @@ kotlin {
     }
   }
 }
+
+compose.resources { packageOfResClass = "stage.resources" }

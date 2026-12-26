@@ -7,6 +7,8 @@ order: 2
 status: stable
 ---
 
+::example[BackdropBlur]
+
 A backdrop blur has three parts:
 
 | API | Role |

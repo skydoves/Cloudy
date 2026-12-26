@@ -7,36 +7,23 @@ order: 2
 status: experimental
 ---
 
-This shader darkens the content toward its edges:
+This shader darkens the content toward its edges. `Modifier.mirage` then uses it like a bundled one:
 
-```kotlin
-@OptIn(ExperimentalMirage::class)
-class VignetteUniforms : ShaderUniforms() {
-  val strength by uniform(0.6f)
-}
-
-@OptIn(ExperimentalMirage::class)
-val Vignette = MirageShader.imageFilter("vignette", ::VignetteUniforms) { content, xy ->
-  val src = content.eval(xy)
-  val fromCenter = length(xy / mirageResolution - float2(0.5f, 0.5f))
-  val shade = 1f - strength * smoothstep(0.3f, 0.75f, fromCenter)
-  half4(src.rgb * half(shade), src.a)
-}
-```
-
-Use it like a bundled shader:
-
-```kotlin
-Modifier.mirage {
-  filter(Vignette) { strength(0.8f) }
-}
-```
+::example[Vignette]
 
 1. `VignetteUniforms` lists the values that can change. Each property needs a default. A new value never compiles the shader again.
 2. The body gets `xy`, the position of the pixel to draw, and returns its color.
 3. `content.eval(xy)` reads the content at a position. `mirageResolution` is the size of the content. Both are in pixels.
 
 The body is ordinary Kotlin, but it runs only once, when the shader is created. It records the calculation, and every platform runs that recording.
+
+## A shader that reads around a pixel
+
+The line at the top of this page is drawn with this shader. It splits the content into cells, reads the middle of each cell, and draws a dot there:
+
+::example[Dots]
+
+`mirageDensity` turns the size of a cell from `dp` into pixels.
 
 ## Pick a kind
 

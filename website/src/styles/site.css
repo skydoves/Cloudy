@@ -1,0 +1,164 @@
+@font-face { font-family: 'Cloudy Text'; src: url('/Cloudy/fonts/cloudy-text.woff2') format('woff2'); font-weight: 400 800; font-stretch: 100% 125%; font-display: swap; }
+@font-face { font-family: Martian; src: url('/Cloudy/fonts/martian.woff2') format('woff2'); font-weight: 400 800; font-stretch: 75% 87.5%; font-display: swap; }
+
+:root {
+  --night: #1a0a3c;
+  --paper: #f3efe4;
+  --sheet: #fffdf6;
+  --orange: #ff5a1f;
+  --pink: #b3126b;
+  --blue: #2b3bff;
+  --lime: #c8f03c;
+  --cream: #fff2dc;
+  --edge: clamp(1.1rem, 4vw, 4rem);
+  --top: 3.4rem;
+  color: var(--night);
+  background: var(--paper);
+  font-family: 'Cloudy Text', system-ui, sans-serif;
+  scroll-padding-top: 1.5rem;
+  -webkit-text-size-adjust: 100%;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; overflow-x: clip; }
+ul { list-style: none; margin: 0; padding: 0; }
+a { color: inherit; text-underline-offset: 0.2em; }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 3px solid currentColor; outline-offset: 3px; }
+[hidden] { display: none !important; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.skip { position: absolute; left: -99em; z-index: 9; }
+.skip:focus { left: 1rem; top: 1rem; padding: 0.5rem 0.8rem; background: var(--sheet); }
+
+.top { position: relative; z-index: 5; display: flex; align-items: center; min-height: var(--top); padding: 0 var(--edge); background: var(--night); color: #fff; font-weight: 600; }
+.top nav { display: flex; align-items: center; gap: clamp(0.9rem, 2vw, 1.6rem); margin-left: auto; }
+.top .logo img { display: block; height: 26px; width: auto; }
+.top a, .top button { text-decoration: none; }
+.top a:hover, .top button:hover, .top summary:hover { text-decoration: underline; }
+.top button { padding: 0; border: 0; background: none; font-weight: 600; }
+.menu summary { cursor: pointer; list-style: none; }
+.menu summary::-webkit-details-marker { display: none; }
+.menu summary::after { content: ' ▾'; }
+.menu > div { position: absolute; right: var(--edge); top: 100%; display: grid; grid-template-columns: repeat(4, auto); gap: 1.2rem 2.6rem; padding: 1.4rem 1.6rem 1.6rem; background: var(--night); }
+.menu h2, footer h2 { margin: 0 0 0.5rem; font-size: 1rem; font-weight: 800; }
+.menu li a { display: block; padding: 0.25rem 0; font-weight: 450; }
+.menu [aria-current] { color: var(--lime); }
+
+/* Set font-stretch with longhands. The CSS minifier folds it into `font`, which takes no percentage. */
+
+/* The bands: a label, a line of code as wide as the page, and a canvas that draws it with Cloudy. */
+.band { position: relative; min-height: 0; overflow: hidden; }
+.band[data-band='0'] { --band: var(--orange); --ink: var(--night); --line: var(--night); }
+.band[data-band='1'] { --band: var(--paper); --ink: var(--night); --line: #e0218a; }
+.band[data-band='2'] { --band: var(--blue); --ink: var(--cream); --line: var(--cream); }
+.band[data-band='3'] { --band: var(--lime); --ink: var(--night); --line: #0b3d2e; }
+.band { color: var(--ink); background: var(--band); }
+.band a { position: relative; z-index: 2; display: inline-flex; gap: 0.8rem; padding: 0.4rem var(--edge); font-weight: 450; text-decoration: none; white-space: nowrap; }
+.band a:hover b, .band a:focus-visible b { text-decoration: underline; }
+.band a:focus-visible { outline-offset: -4px; }
+.band b { font-weight: 700; }
+.band .line { position: absolute; inset: 30px 0 0; width: 100%; height: calc(100% - 30px); font-family: Martian, monospace; font-size: 100px; font-weight: 800; font-stretch: 75%; fill: var(--line); }
+.band .drag { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; pointer-events: none; }
+.band:has(.drag:focus-visible)::after { content: ''; position: absolute; inset: 0; z-index: 3; border: 4px solid var(--ink); pointer-events: none; }
+.host { position: absolute; inset: 0; pointer-events: none; }
+.live > .host ~ .line, .live > .host ~ ul .line { visibility: hidden; }
+.live > .host ~ ul .band { background: none; }
+.band:has(.drag) { cursor: ew-resize; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+
+.bands { position: relative; height: calc(100svh - var(--top) - 3.5rem); min-height: 26rem; }
+.bands > ul { position: relative; display: flex; flex-direction: column; height: 100%; }
+.bands .band { flex: 1 1 0; }
+.notice { position: absolute; z-index: 4; right: 1rem; bottom: 1rem; margin: 0; padding: 0.6rem 0.9rem; background: var(--night); color: #fff; font-size: 0.95rem; }
+.notice button { border: 0; padding: 0; background: none; text-decoration: underline; }
+
+.strips .band a { display: flex; }
+.strips .open { height: clamp(9.5rem, 27vh, 17rem); }
+
+@view-transition { navigation: auto; }
+.strips .band[data-band='0'] { view-transition-name: band-0; }
+.strips .band[data-band='1'] { view-transition-name: band-1; }
+.strips .band[data-band='2'] { view-transition-name: band-2; }
+.strips .band[data-band='3'] { view-transition-name: band-3; }
+
+.in-app { display: grid; grid-template-columns: minmax(20rem, 1fr) minmax(0, 1.7fr); background: var(--night); color: #fff; }
+.in-app .words { align-self: center; padding: 3rem var(--edge); font-size: 1.15rem; line-height: 1.55; }
+.in-app h2, .install h2 { margin: 0 0 1rem; font-size: clamp(2rem, 3.6vw, 3.4rem); font-weight: 800; font-stretch: 118%; line-height: 1.02; letter-spacing: -0.02em; text-wrap: balance; }
+.in-app .view { min-height: min(74vh, 42rem); }
+.install { padding: clamp(3rem, 7vw, 6rem) var(--edge); }
+.install .code { max-width: 50rem; }
+.install a { margin-right: 1.4rem; font-weight: 650; }
+
+.view { position: relative; min-height: 26rem; overflow: hidden; background: var(--night); }
+.view.drags { cursor: ew-resize; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+
+/* Text has one column. Examples and the bands use the whole width. */
+.prose { display: grid; grid-template-columns: [full-start] var(--edge) [text-start] minmax(0, 46rem) [text-end] minmax(var(--edge), 1fr) [full-end]; padding: clamp(2rem, 5vw, 4rem) 0 5rem; font-size: 1.0625rem; line-height: 1.62; }
+.prose > * { grid-column: text; min-width: 0; margin: 0 0 1.1rem; }
+.prose h1 { margin: 0 0 1rem; font-size: clamp(2.6rem, 6.4vw, 5rem); font-weight: 800; font-stretch: 118%; line-height: 0.98; letter-spacing: -0.03em; }
+.prose .lead { font-size: 1.35rem; line-height: 1.45; }
+.prose h2 { margin: 3.2rem 0 1rem; font-size: 1.9rem; font-weight: 800; font-stretch: 114%; line-height: 1.1; }
+.prose h3 { margin: 2rem 0 0.7rem; font-size: 1.25rem; font-weight: 750; }
+.prose li { margin: 0.35rem 0; }
+.prose ul, .prose ol { padding-left: 1.2rem; }
+.prose ul { list-style: disc; }
+.prose blockquote { padding: 0.9rem 1.2rem; background: var(--cream); }
+.prose blockquote p, .prose li p { margin: 0; }
+.prose :is(p, li) code { overflow-wrap: anywhere; }
+.prose code { font-family: Martian, monospace; font-size: 0.86em; font-stretch: 80%; }
+/* The head: what the page is about on the left, and ways through it on the right. */
+.prose .head { grid-column: text-start / full-end; display: grid; grid-template-columns: minmax(0, 46rem) minmax(0, 1fr); gap: 1.5rem clamp(2rem, 5vw, 5rem); margin: 0 var(--edge) 1.4rem 0; }
+.head p { margin: 0 0 1rem; }
+.head .side { align-self: end; }
+.facts { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.4rem 1.4rem; }
+.facts button { padding: 0; border: 0; background: none; text-decoration: underline; text-underline-offset: 0.2em; }
+.facts span { font-weight: 700; color: var(--pink); }
+.parts { display: flex; flex-wrap: wrap; gap: 0.2rem 1.3rem; margin-bottom: 1rem; padding-top: 0.8rem; border-top: 2px solid; }
+.parts a { text-decoration: none; font-weight: 600; }
+.parts a:hover { text-decoration: underline; }
+.prose .unreleased { padding: 0.9rem 1.2rem; background: var(--cream); }
+
+.code { position: relative; }
+.code pre { margin: 0; padding: 1.2rem 5rem 1.2rem 1.4rem; overflow-x: auto; background: var(--sheet) !important; font-family: Martian, monospace; font-size: 0.85rem; font-stretch: 80%; line-height: 1.65; tab-size: 2; }
+.code pre code { font-family: inherit; font-size: 1em; }
+.code pre:focus-visible, .table:focus-visible { outline-offset: -3px; }
+.code button { position: absolute; top: 0.6rem; right: 0.6rem; padding: 0.2rem 0.6rem; border: 0; background: var(--night); color: #fff; font-size: 0.85rem; }
+.code mark { padding: 0.1em 0.2em; margin: 0 -0.2em; background: var(--lime); color: var(--night); }
+.table { overflow-x: auto; }
+.table table { border-collapse: collapse; min-width: 34rem; width: 100%; font-size: 0.97rem; line-height: 1.5; }
+.table th, .table td { padding: 0.6rem 1.2rem 0.6rem 0; text-align: left; vertical-align: top; border-bottom: 1px solid #1a0a3c33; }
+.table th { border-bottom: 2px solid; }
+
+.prose .example { grid-column: full; display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); margin: 1.4rem 0 2.6rem; background: var(--sheet); }
+.example .source { display: flex; flex-direction: column; min-width: 0; }
+.example .controls { display: grid; gap: 0.55rem; padding: 1.2rem 1.4rem 0.4rem; font-size: 0.97rem; }
+.example label { display: grid; grid-template-columns: 7rem minmax(0, 1fr) 4rem; gap: 0.9rem; align-items: center; }
+.example input[type='range'] { width: 100%; min-height: 1.5rem; accent-color: var(--blue); }
+.example input[type='checkbox'] { justify-self: start; width: 1.15rem; height: 1.15rem; accent-color: var(--blue); }
+.example select { grid-column: 2 / 4; min-width: 0; padding: 0.3rem; border: 1px solid; background: var(--sheet); }
+.example output { font-family: Martian, monospace; font-size: 0.82rem; font-stretch: 80%; text-align: right; }
+
+footer { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: 2rem; padding: 3rem var(--edge) 4rem; background: var(--night); color: #fff; }
+footer li a { display: inline-block; padding: 0.2rem 0; text-decoration: none; }
+footer li a:hover { text-decoration: underline; }
+
+dialog { width: min(40rem, calc(100vw - 2rem)); max-height: 80vh; margin-top: 10vh; padding: 1.2rem; border: 0; background: var(--sheet); color: var(--night); }
+dialog::backdrop { background: #1a0a3cb3; }
+dialog form { display: flex; gap: 0.8rem; }
+dialog input { flex: 1; min-width: 0; padding: 0.6rem 0.8rem; border: 2px solid; background: none; }
+dialog button { border: 0; background: none; text-decoration: underline; }
+dialog li a { display: block; padding: 0.7rem 0.4rem; text-decoration: none; }
+dialog li a:hover, dialog li a:focus { background: var(--cream); }
+dialog li span { display: block; font-size: 0.95rem; }
+
+@media (max-width: 860px) {
+  .wide { display: none; }
+  .bands .band:not(.open) a span { display: none; }
+  .menu > div { left: 0; right: 0; grid-template-columns: 1fr 1fr; padding-inline: var(--edge); }
+  .in-app, .prose .example, .prose .head { grid-template-columns: minmax(0, 1fr); }
+  .in-app .words { padding-block: 2.6rem 2rem; }
+  .view, .in-app .view { min-height: 22rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  @view-transition { navigation: none; }
+}

@@ -44,7 +44,7 @@ fun BackdropBlur(props: Props) {
         .cloudy(
           sky = sky,
           radius = props.number("radius", 14f, 0f..40f).dp,
-          tint = Color.White.copy(alpha = props.number("tint", 0.45f, 0f..1f)),
+          tint = Color.White.copy(alpha = props.number("tint", 0.55f, 0f..1f)),
           shape = RoundedCornerShape(props.number("corner", 24f, 0f..40f).dp),
           progressive = props.choice(
             "progressive",

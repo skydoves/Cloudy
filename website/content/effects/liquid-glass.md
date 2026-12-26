@@ -7,6 +7,8 @@ order: 3
 status: stable
 ---
 
+::example[LiquidGlass]
+
 `Modifier.liquidGlass` draws a lens over the composable's own content. Move `lensCenter` with the pointer to make it interactive:
 
 ```kotlin

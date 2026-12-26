@@ -1,0 +1,29 @@
+---
+import type { Band } from '../lib/bands';
+
+interface Props {
+  band: Band;
+}
+
+const { band } = Astro.props;
+const [before, after] = band.code.split('{}');
+// The same frame that Band.kt gives the letters: Martian Mono is 0.6 em wide, set to 96.5% of the band.
+const width = band.code.replace('{}', String(band.value)).length * 60;
+const frame = [-(width / 0.965 - width) / 2, -91.6, width / 0.965, 121.3];
+const drawn = after === undefined ? undefined : band.value;
+---
+
+<svg class="line" viewBox={frame.join(' ')} preserveAspectRatio="none" aria-hidden="true">
+  <text>{before}{drawn !== undefined && <tspan data-show={band.key}>{drawn}</tspan>}{after}</text>
+</svg>
+<input
+  class="drag"
+  type="range"
+  min={band.min}
+  max={band.max}
+  step={band.step}
+  value={band.value}
+  aria-label={band.label}
+  data-key={band.key}
+  data-narrow={band.narrow}
+/>
