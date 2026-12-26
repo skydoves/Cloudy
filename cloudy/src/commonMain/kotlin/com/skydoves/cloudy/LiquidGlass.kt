@@ -527,6 +527,55 @@ public expect fun Modifier.liquidGlass(
   enabled: Boolean = true,
 ): Modifier
 
+/**
+ * Accepts the 0.7.x argument names, so that existing sources keep compiling. A call needs at least
+ * one of `refraction`, `curve`, `edge` or `glow` to end up here.
+ *
+ * [refraction] is now `refractionHeight`, [curve] is `refractionAmount` and [glow] is `specular`.
+ * [edge] is now `rimWidth`: it is multiplied by 20 to get pixels, and 0 turns off the whole specular
+ * highlight, as it did before.
+ */
+// Generic only to rank below the current function: when both accept a call, Kotlin prefers the one
+// without type parameters, so a call without old names stays unambiguous.
+@Suppress("DEPRECATION")
+@Deprecated(
+  "The arguments were renamed: refraction to refractionHeight, curve to refractionAmount, " +
+    "glow to specular. Replace edge with rimWidth = edge * 20f; for edge = 0f, also pass " +
+    "specular = LiquidGlassDefaults.NoSpecular.",
+)
+@Composable
+public fun <M : Modifier> M.liquidGlass(
+  lensCenter: Offset,
+  lensSize: Size = LiquidGlassDefaults.LENS_SIZE,
+  cornerRadius: Float = LiquidGlassDefaults.CORNER_RADIUS,
+  refraction: Float = LiquidGlassDefaults.REFRACTION_HEIGHT,
+  curve: Float = LiquidGlassDefaults.REFRACTION_AMOUNT,
+  dispersion: Float = LiquidGlassDefaults.DISPERSION,
+  saturation: Float = LiquidGlassDefaults.SATURATION,
+  contrast: Float = LiquidGlassDefaults.CONTRAST,
+  tint: Color = LiquidGlassDefaults.TINT,
+  edge: Float = 0.2f,
+  light: LiquidGlassLight = LiquidGlassDefaults.Light,
+  glow: LiquidGlassGlow = LiquidGlassDefaults.Glow,
+  enabled: Boolean = true,
+  zoom: Float = LiquidGlassDefaults.ZOOM,
+): Modifier = liquidGlass(
+  lensCenter = lensCenter,
+  lensSize = lensSize,
+  cornerRadius = cornerRadius,
+  refractionHeight = refraction,
+  refractionAmount = curve,
+  dispersion = dispersion,
+  saturation = saturation,
+  contrast = contrast,
+  tint = tint,
+  rimWidth = edgeToRimWidth(edge),
+  light = light,
+  specular = glow.toSpecular(edge),
+  enabled = enabled,
+  zoom = zoom,
+)
+
 /** Pixels per unit of the former `edge` argument, from the stroke Android API < 33 drew for it. */
 private const val RIM_WIDTH_PER_EDGE = 20f
 

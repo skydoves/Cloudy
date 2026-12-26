@@ -18,8 +18,8 @@ package com.skydoves.cloudy
 import androidx.compose.runtime.Immutable
 
 /**
- * Former name of [LiquidGlassSpecular]. Kept so that already compiled callers still link; no current
- * API accepts it.
+ * Former name of [LiquidGlassSpecular]. Only the deprecated `glow` argument of
+ * [Modifier.liquidGlass][liquidGlass] accepts it.
  */
 @Deprecated(
   "Renamed to LiquidGlassSpecular.",

@@ -413,6 +413,8 @@ This separation gives you full access to Cloudy's blur API (`radius`, `onStateCh
 
 ### Customization
 
+> **Not released yet:** `refractionHeight`, `refractionAmount`, `rimWidth` and `specular` arrive in the next version. `1.0.0-alpha01` and earlier use the names in the left column of [Migrating to 1.0](#migrating-to-10).
+
 You can customize the liquid glass effect with various parameters:
 
 ```kotlin
@@ -666,6 +668,8 @@ If you upgrade from 0.7.x, also apply these renames, which first shipped in `1.0
 
 ## Migrating to 1.0
 
+> **Not released yet:** the 1.0 names arrive in the next version. `1.0.0-alpha01` still uses the 0.7.x names.
+
 Lengths are now in `Dp`, so an effect looks the same on every screen density, and `Modifier.liquidGlass` uses the usual graphics terms. `Modifier.sky`, `Modifier.cloudy` and `Modifier.liquidGlass` are no longer `@Composable`, except for the deprecated pixel versions.
 
 ### Lengths in Dp
@@ -677,7 +681,7 @@ Lengths are now in `Dp`, so an effect looks the same on every screen density, an
 | `liquidGlass(lensSize = Size(350f, 350f), cornerRadius = 50f)` | `lensSize = DpSize(130.dp, 130.dp)`, `cornerRadius = 20.dp` | Deprecated |
 | `LiquidGlassDefaults.LENS_SIZE`, `CORNER_RADIUS` | `LensSize`, `CornerRadius` | Deprecated |
 
-The pixel version of `liquidGlass` needs `lensSize`. A call that passes `cornerRadius` or `rimWidth` as a `Float` without `lensSize` does not compile, so convert the value to `Dp`.
+Calls with pixel values still compile, with a deprecation warning. One exception is a call that passes a current argument, such as `rimWidth` or `specular`, together with a pixel `cornerRadius` or `rimWidth` but without `lensSize`. Convert its lengths to `Dp`.
 
 To keep the exact size, convert the pixel value with the density: `with(LocalDensity.current) { 350f.toDp() }`. `lensCenter` is still in pixels, like pointer positions.
 
@@ -699,10 +703,10 @@ The refraction and specular renames do not change the rendering.
 
 | 0.7.x name | 1.0 name | Old name |
 | --- | --- | --- |
-| `refraction` argument | `refractionHeight` | Removed: rename the argument |
-| `curve` argument | `refractionAmount` | Removed: rename the argument |
-| `glow` argument | `specular` | Removed: rename the argument |
-| `edge` argument | `rimWidth` | Removed: multiply the value by 20 for the width in pixels, then convert it to `Dp` |
+| `refraction` argument | `refractionHeight` | Deprecated |
+| `curve` argument | `refractionAmount` | Deprecated |
+| `glow` argument | `specular` | Deprecated |
+| `edge` argument | `rimWidth` | Deprecated: multiply the value by 20 for the width in pixels, then convert it to `Dp` |
 | `LiquidGlassGlow` | `LiquidGlassSpecular` | Deprecated |
 | `LiquidGlassDefaults.REFRACTION`, `CURVE` | `REFRACTION_HEIGHT`, `REFRACTION_AMOUNT` | Deprecated |
 | `LiquidGlassDefaults.EDGE` | `RimWidth` | Deprecated |
@@ -732,6 +736,11 @@ Modifier.liquidGlass(
 - The default is about as wide as before on Android 23–32. On the other platforms the rim is narrower than before (1.5.dp instead of a fixed 12 pixels), which is a slight difference. Pass 12 pixels converted to `Dp` for the previous look.
 - `edge = 0f` also removed the whole highlight. Use `rimWidth = 0.dp` with `specular = LiquidGlassDefaults.NoSpecular` for that.
 - On Android 23–32 the stroke opacity is now fixed at 10%. It used to grow with `edge`.
+
+Calls that use the 0.7.x argument names still compile, with a deprecation warning. `edge` is multiplied by 20 for you, and `edge = 0f` still removes the whole highlight. Two kinds of call need a manual change:
+
+- **`edge` passed by position**, when `glow` is not passed: the value is now read as `rimWidth`, in pixels, and the compiler does not warn. This is the tenth argument, after `tint`. Multiply it by 20, and for 0 also pass `specular = LiquidGlassDefaults.NoSpecular`.
+- **Old and new names in one call**, such as `refraction` with `specular`: this does not compile. Rename all the arguments of the call.
 
 ### Compiled libraries
 
