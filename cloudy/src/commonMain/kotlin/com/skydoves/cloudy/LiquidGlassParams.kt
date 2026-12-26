@@ -33,23 +33,23 @@ internal class LiquidGlassParams(
   val lensCenter: Offset,
   val lensSize: Size,
   val cornerRadius: Float,
-  val refraction: Float,
-  val curve: Float,
+  val refractionHeight: Float,
+  val refractionAmount: Float,
   val dispersion: Float,
   val saturation: Float,
   val contrast: Float,
   val tint: Color,
   val edge: Float,
   val light: LiquidGlassLight,
-  val tuning: GlowTuning,
+  val tuning: SpecularTuning,
   val zoom: Float,
 ) {
   init {
     require(lensSize.width > 0f) { "lensSize.width must be > 0, but was ${lensSize.width}" }
     require(lensSize.height > 0f) { "lensSize.height must be > 0, but was ${lensSize.height}" }
     require(cornerRadius >= 0f) { "cornerRadius must be >= 0, but was $cornerRadius" }
-    require(refraction >= 0f) { "refraction must be >= 0, but was $refraction" }
-    require(curve >= 0f) { "curve must be >= 0, but was $curve" }
+    require(refractionHeight >= 0f) { "refractionHeight must be >= 0, but was $refractionHeight" }
+    require(refractionAmount >= 0f) { "refractionAmount must be >= 0, but was $refractionAmount" }
     require(dispersion >= 0f) { "dispersion must be >= 0, but was $dispersion" }
     require(saturation >= 0f) { "saturation must be >= 0, but was $saturation" }
     require(contrast >= 0f) { "contrast must be >= 0, but was $contrast" }
@@ -75,8 +75,8 @@ internal inline fun LiquidGlassParams.writeUniforms(
   float2("lensSize", lensSize.width, lensSize.height)
   float("cornerRadius", cornerRadius)
   float("zoom", zoom)
-  float("refraction", refraction)
-  float("curve", curve)
+  float("refraction", refractionHeight)
+  float("curve", refractionAmount)
   float("dispersion", dispersion)
   float("saturation", saturation)
   float("contrast", contrast)

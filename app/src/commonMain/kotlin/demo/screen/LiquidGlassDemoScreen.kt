@@ -166,8 +166,8 @@ fun LiquidGlassDemoScreen(onBackClick: () -> Unit) {
             lensCenter = lensCenter,
             lensSize = Size(350f, 350f),
             cornerRadius = cornerRadius,
-            refraction = refraction,
-            curve = curve,
+            refractionHeight = refraction,
+            refractionAmount = curve,
             edge = edge,
             saturation = saturation,
             dispersion = dispersion,
@@ -238,14 +238,14 @@ fun LiquidGlassDemoScreen(onBackClick: () -> Unit) {
       )
 
       ParameterSlider(
-        label = "Refraction",
+        label = "Refraction height",
         value = refraction,
         onValueChange = { refraction = it },
         valueRange = 0f..1f,
       )
 
       ParameterSlider(
-        label = "Curve",
+        label = "Refraction amount",
         value = curve,
         onValueChange = { curve = it },
         valueRange = 0f..1f,
