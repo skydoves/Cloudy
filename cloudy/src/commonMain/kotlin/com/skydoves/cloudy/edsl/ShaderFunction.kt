@@ -101,11 +101,9 @@ public class ShaderFunction5<A, B, C, D, E, R> internal constructor(
  * the body into a user-defined [HelperFunction] named after the property (deduped by [defineHelper]).
  * Subsequent calls just emit another [Call] to the already-declared helper.
  *
- * The captured name is guarded against [MirageReservedNames] at declaration time — a
+ * The captured name is guarded against [MirageReservedNames.RESERVED] at declaration time — a
  * `val mix by shaderFunction` would shadow a builtin and silently miscompile, so it fails loudly with
- * [MirageDiagnosticCode.RESERVED_IDENTIFIER] instead. A name already taken by a uniform or by a helper
- * with a different body fails with the same code, and a helper that calls itself (directly or through
- * another helper) with [MirageDiagnosticCode.FUNCTION_CYCLE]. The declared return type ([returnType]) is
+ * [MirageDiagnosticCode.RESERVED_IDENTIFIER] instead. The declared return type ([returnType]) is
  * cross-checked against the type the traced body actually produced; a mismatch (which Kotlin's generics
  * usually reject at compile time, but this catches when a body's value type is widened) raises
  * [MirageDiagnosticCode.FUNCTION_RETURN_TYPE_MISMATCH].
@@ -117,11 +115,9 @@ public fun <A, R> shaderFunction(
   body: (A) -> R,
 ): PropertyDelegateProvider<Any?, ShaderFunction1<A, R>> = PropertyDelegateProvider { _, property ->
   val name = reservedGuard(property.name)
-  val declaration = Any()
   ShaderFunction1 { a ->
     val node = defineHelper(
       name = name,
-      declaration = declaration,
       params = listOf("p0" to param.shaderType),
       returnType = returns.shaderType,
       args = listOf(param.unwrap(a)),
@@ -142,11 +138,9 @@ public fun <A, B, R> shaderFunction(
 ): PropertyDelegateProvider<Any?, ShaderFunction2<A, B, R>> =
   PropertyDelegateProvider { _, property ->
     val name = reservedGuard(property.name)
-    val declaration = Any()
     ShaderFunction2 { a, b ->
       val node = defineHelper(
         name = name,
-        declaration = declaration,
         params = listOf("p0" to param0.shaderType, "p1" to param1.shaderType),
         returnType = returns.shaderType,
         args = listOf(param0.unwrap(a), param1.unwrap(b)),
@@ -171,11 +165,9 @@ public fun <A, B, C, R> shaderFunction(
 ): PropertyDelegateProvider<Any?, ShaderFunction3<A, B, C, R>> =
   PropertyDelegateProvider { _, property ->
     val name = reservedGuard(property.name)
-    val declaration = Any()
     ShaderFunction3 { a, b, c ->
       val node = defineHelper(
         name = name,
-        declaration = declaration,
         params = listOf(
           "p0" to param0.shaderType,
           "p1" to param1.shaderType,
@@ -207,11 +199,9 @@ public fun <A, B, C, D, R> shaderFunction(
 ): PropertyDelegateProvider<Any?, ShaderFunction4<A, B, C, D, R>> =
   PropertyDelegateProvider { _, property ->
     val name = reservedGuard(property.name)
-    val declaration = Any()
     ShaderFunction4 { a, b, c, d ->
       val node = defineHelper(
         name = name,
-        declaration = declaration,
         params = listOf(
           "p0" to param0.shaderType,
           "p1" to param1.shaderType,
@@ -249,11 +239,9 @@ public fun <A, B, C, D, E, R> shaderFunction(
 ): PropertyDelegateProvider<Any?, ShaderFunction5<A, B, C, D, E, R>> =
   PropertyDelegateProvider { _, property ->
     val name = reservedGuard(property.name)
-    val declaration = Any()
     ShaderFunction5 { a, b, c, d, e ->
       val node = defineHelper(
         name = name,
-        declaration = declaration,
         params = listOf(
           "p0" to param0.shaderType,
           "p1" to param1.shaderType,
@@ -283,12 +271,12 @@ public fun <A, B, C, D, E, R> shaderFunction(
     }
   }
 
-/** Fails with [MirageDiagnosticCode.RESERVED_IDENTIFIER] if [MirageReservedNames] reserves [name]. */
+/** Fails with [MirageDiagnosticCode.RESERVED_IDENTIFIER] if [name] shadows a builtin/preamble/keyword. */
 private fun reservedGuard(name: String): String {
-  if (MirageReservedNames.isReserved(name)) {
+  if (name in MirageReservedNames.RESERVED) {
     throw MirageDiagnosticException(
       MirageDiagnosticCode.RESERVED_IDENTIFIER,
-      "shader function name '$name' is reserved by the shader language or the emitter",
+      "shader function name '$name' shadows a builtin",
       "rename it, e.g. '${name}Fn'",
     )
   }

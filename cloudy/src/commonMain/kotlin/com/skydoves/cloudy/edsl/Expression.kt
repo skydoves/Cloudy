@@ -219,8 +219,9 @@ internal data class LoopStatement(
  * `DropLayer2`), spliced into the emitted source ahead of the kernel/main it's used from.
  *
  * A helper is a real emitted GLSL function, not a macro inline: it has [params] (N of them, each a
- * `name: type`), an ordered [body] of statements building explicit locals, and a [returnExpr]. It is
- * its own scope, so the emitter hoists common subexpressions per helper, separately from the kernel.
+ * `name: type`), an ordered [body] of statements building explicit locals, and a [returnExpr]. The
+ * body's statements already carry their own author-given local names, so the kernel-body hoist (CSE)
+ * does not descend into them — a helper is declared once and called, its internals are its own scope.
  *
  * A single-expression helper (Foil's `foilHash`) is just the degenerate case: empty [body], the whole
  * expression in [returnExpr].

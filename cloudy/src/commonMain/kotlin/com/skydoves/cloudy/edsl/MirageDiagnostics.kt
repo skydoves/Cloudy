@@ -29,8 +29,8 @@ import com.skydoves.cloudy.ExperimentalMirage
 public enum class MirageDiagnosticCode {
   INTRINSIC_OUTSIDE_BODY, // statement-recording intrinsic ran with no open trace
   NESTED_TRACE, // a shader body started while another was tracing
-  RESERVED_IDENTIFIER, // a user helper name is taken by a builtin, a uniform or another helper
-  FUNCTION_CYCLE, // shaderFunction call cycle
+  RESERVED_IDENTIFIER, // a user helper name shadows a builtin/preamble name
+  FUNCTION_CYCLE, // shaderFunction call cycle (not yet raised)
   FUNCTION_RETURN_TYPE_MISMATCH, // declared vs traced return type (not yet raised)
   BRANCH_TYPE_MISMATCH, // branch/When arms produced different types (not yet raised)
   WHEN_WITHOUT_OTHERWISE, // When returned a value not produced by otherwise {} (not yet raised)
