@@ -230,3 +230,14 @@ jobs:
           path: cloudy/build/outputs/connected_android_test_additional_output/**/*.png
           if-no-files-found: warn
           retention-days: 7
+
+      # The captures show that a band drew the wrong thing, not why. AGP writes one device log per test,
+      # and it is gone with the emulator unless it is uploaded here.
+      - name: Upload device logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: device-logcat-api${{ matrix.api-level }}
+          path: cloudy/build/outputs/androidTest-results/connected/**/logcat-*.txt
+          if-no-files-found: warn
+          retention-days: 7
