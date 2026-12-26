@@ -1,0 +1,24 @@
+---
+import { render } from 'astro:content';
+import Page from '../layouts/Page.astro';
+import { allDocs, path } from '../lib/docs';
+import { notice } from '../lib/version.mjs';
+
+export async function getStaticPaths() {
+  return (await allDocs()).map((doc) => ({ params: { slug: doc.id }, props: { doc } }));
+}
+
+const { doc } = Astro.props;
+const { title, summary, symbol, status } = doc.data;
+const { Content } = await render(doc);
+const markdown = path(`${doc.id}.md`);
+---
+
+<Page title={`${title} · Cloudy`} summary={summary} markdown={markdown}>
+  <h1>{title}</h1>
+  <p>{summary}</p>
+  {symbol && <p><code>{symbol}</code>{status === 'experimental' && ' (experimental)'}</p>}
+  {notice && <p>{notice}</p>}
+  <p><a href={markdown}>This page as Markdown</a></p>
+  <Content />
+</Page>

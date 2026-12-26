@@ -1,0 +1,96 @@
+---
+title: Quick start
+summary: Add Cloudy to a project and put a frosted card over a picture.
+section: Start
+order: 1
+---
+
+## Add the dependency
+
+Cloudy is on Maven Central as `com.github.skydoves:cloudy`.
+
+In a Kotlin Multiplatform module, add it to `commonMain` in `build.gradle.kts`:
+
+```kotlin
+kotlin {
+  sourceSets {
+    commonMain.dependencies {
+      implementation("com.github.skydoves:cloudy:{{version}}")
+    }
+  }
+}
+```
+
+In an Android module, add it to `dependencies`:
+
+```kotlin
+dependencies {
+  implementation("com.github.skydoves:cloudy:{{version}}")
+}
+```
+
+With a version catalog, add these lines to `libs.versions.toml`, then use `implementation(libs.cloudy)` in either place:
+
+```toml
+[versions]
+cloudy = "{{version}}"
+
+[libraries]
+cloudy = { module = "com.github.skydoves:cloudy", version.ref = "cloudy" }
+```
+
+## Requirements
+
+| Target | Needs |
+| --- | --- |
+| All | Kotlin 2.4.0 or newer, Compose Multiplatform 1.11.1 or newer |
+| Android | `minSdk` 23, `compileSdk` 35 or newer, Android Gradle Plugin 8.6.0 or newer |
+| iOS | iOS 15 or newer, arm64 |
+| macOS | macOS 12 or newer, Apple silicon |
+| Desktop | JVM 11 or newer |
+| Web | A browser with WebAssembly garbage collection |
+
+## Blur a composable
+
+`Modifier.cloudy()` blurs the content of the composable it is on:
+
+```kotlin
+Box(
+  modifier = Modifier
+    .size(200.dp)
+    .cloudy(radius = 6.dp),
+) {
+  Image(
+    painter = painterResource(Res.drawable.image),
+    contentDescription = null,
+  )
+}
+```
+
+## Blur what is behind it
+
+For a frosted card, mark the background with `Modifier.sky(sky)`, and give the same `sky` to `Modifier.cloudy` on the card:
+
+```kotlin
+val sky = rememberSky()
+
+Box {
+  Image(
+    painter = painterResource(Res.drawable.background),
+    contentDescription = null,
+    modifier = Modifier
+      .fillMaxSize()
+      .sky(sky),
+  )
+
+  Card(
+    modifier = Modifier
+      .align(Alignment.Center)
+      .cloudy(sky = sky, radius = 10.dp),
+  ) {
+    Text("Frosted card")
+  }
+}
+```
+
+Next, read [Which effect?](choose.md) to see all four effects side by side.

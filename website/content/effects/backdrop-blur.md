@@ -1,0 +1,208 @@
+---
+title: Backdrop blur
+symbol: Modifier.cloudy(sky)
+summary: Blur what is behind a composable. Use it for app bars, sheets and cards that look like frosted glass.
+section: Effects
+order: 2
+status: stable
+---
+
+A backdrop blur has three parts:
+
+| API | Role |
+| --- | --- |
+| `rememberSky()` | Creates a `Sky`, which holds the captured background |
+| `Modifier.sky(sky)` | Marks the background to capture |
+| `Modifier.cloudy(sky = sky, …)` | Draws the captured background behind its own content, blurred and clipped to its bounds |
+
+Put `Modifier.sky(sky)` on the background, and `Modifier.cloudy(sky = sky)` on the surface over it:
+
+```kotlin
+val sky = rememberSky()
+
+Box(modifier = Modifier.fillMaxSize()) {
+  // The background to blur
+  LazyVerticalGrid(
+    columns = GridCells.Fixed(2),
+    modifier = Modifier.sky(sky),
+  ) {
+    items(posters) { poster -> GridPosterItem(poster) }
+  }
+
+  // The glass over it
+  Box(
+    modifier = Modifier
+      .fillMaxWidth()
+      .height(56.dp)
+      .cloudy(
+        sky = sky,
+        radius = 8.dp,
+        tint = MaterialTheme.colorScheme.surface.copy(alpha = 0.3f),
+      ),
+  ) {
+    Text("Frosted app bar")
+  }
+}
+```
+
+To blur the composable's *own* content instead, use [Content blur](content-blur.md).
+
+## Shape
+
+The blur fills a rectangle by default. Pass the `shape` of the surface, so that no square corner shows around a round one:
+
+```kotlin
+val barShape = RoundedCornerShape(36.dp)
+
+Row(
+  modifier = Modifier
+    .clip(barShape)
+    .cloudy(sky = sky, radius = 10.dp, shape = barShape)
+    .background(Color.White.copy(alpha = 0.15f)),
+) {
+  // tabs
+}
+```
+
+## Fade the blur out
+
+`progressive` makes the blur weaker across the surface. Use it for the edge of a scrolling list, or for a vignette:
+
+```kotlin
+// Strongest at the top, clear toward the bottom
+Modifier.cloudy(
+  sky = sky,
+  radius = 10.dp,
+  progressive = CloudyProgressive.TopToBottom(),
+)
+```
+
+| Mode | Effect |
+| --- | --- |
+| `CloudyProgressive.None` | The same blur everywhere. The default |
+| `CloudyProgressive.TopToBottom(start, end, easing)` | Fades from the top to the bottom |
+| `CloudyProgressive.BottomToTop(start, end, easing)` | Fades from the bottom to the top |
+| `CloudyProgressive.Edges(fadeDistance, easing)` | Blurs all four edges and leaves the center clear |
+
+Positions go from `0f` at the top to `1f` at the bottom. The blur is full at `start` and gone at `end`:
+
+| Parameter | Default | Allowed |
+| --- | --- | --- |
+| `TopToBottom.start` | `0f` | 0 to 1, less than `end` |
+| `TopToBottom.end` | `0.5f` | 0 to 1 |
+| `BottomToTop.start` | `1f` | 0 to 1, greater than `end` |
+| `BottomToTop.end` | `0.5f` | 0 to 1 |
+| `Edges.fadeDistance` | `0.2f` | 0 to 0.5, as a fraction of the width or height. `0f` blurs nothing |
+| `easing`, in all three | `FastOutSlowInEasing` | Any `Easing` |
+
+```kotlin
+// Full blur down to 20%, clear from 80% down
+CloudyProgressive.TopToBottom(start = 0.2f, end = 0.8f, easing = FastOutSlowInEasing)
+
+// Full blur up to 80%, clear from 20% up
+CloudyProgressive.BottomToTop(start = 0.8f, end = 0.2f, easing = FastOutSlowInEasing)
+
+// Fade over 30% from each edge
+CloudyProgressive.Edges(fadeDistance = 0.3f, easing = LinearEasing)
+```
+
+On Android 11 (API 30) and older, this needs `fallback = BlurFallback.CpuBlur`. A color overlay ignores it.
+
+## Refresh the blur
+
+The blur follows the background while it scrolls or animates. Once the background is still, it draws no more frames. If the background changes in another way, such as an image that finishes loading, call `sky.invalidate()`:
+
+```kotlin
+AsyncImage(
+  model = imageUrl,
+  contentDescription = null,
+  modifier = Modifier.sky(sky),
+  onSuccess = { sky.invalidate() },
+)
+```
+
+`invalidate()` refreshes only for a short time. For a longer change, such as a cross-fade between tabs, pass its duration. Otherwise the blur stops partway:
+
+```kotlin
+LaunchedEffect(selectedTab) {
+  sky.invalidate(durationMillis = 240) // the duration of the cross-fade
+}
+```
+
+## Older Android devices
+
+Android 11 (API 30) and older cannot blur while drawing. By default they show a color over the sharp background, which costs almost nothing, and report `CloudyState.Success.Scrim`. Choose what they show with `fallback`:
+
+```kotlin
+// The tint, or CloudyDefaults.DefaultScrimColor without one. The default
+Modifier.cloudy(sky = sky, tint = tint)
+
+// This color instead of the tint, for example a more opaque one that keeps text readable
+Modifier.cloudy(sky = sky, tint = tint, fallback = BlurFallback.ColorOverlay(Color.White.copy(alpha = 0.8f)))
+
+// A real blur on the CPU, with the tint over it
+Modifier.cloudy(sky = sky, tint = tint, fallback = BlurFallback.CpuBlur)
+```
+
+`CpuBlur` costs more, above all for a large area or radius, and can be a few frames behind a moving background.
+
+## Add a highlight
+
+`light` draws a highlight over the blur, from the same light sources as liquid glass. It is experimental. See [Moving light](liquid-glass.md#moving-light).
+
+```kotlin
+@OptIn(ExperimentalLiquidGlassMotion::class)
+@Composable
+fun GlassBar(sky: Sky) {
+  val light = rememberGyroLightSource()
+
+  Box(
+    modifier = Modifier.cloudy(
+      sky = sky,
+      radius = 8.dp,
+      light = light,
+    ),
+  ) { /* ... */ }
+}
+```
+
+## Parameters
+
+```kotlin
+@Composable
+fun rememberSky(): Sky
+
+fun Modifier.sky(sky: Sky): Modifier
+
+fun Modifier.cloudy(
+  sky: Sky,
+  radius: Dp = CloudyDefaults.BackgroundBlurRadius,
+  progressive: CloudyProgressive = CloudyProgressive.None,
+  tint: Color = Color.Transparent,
+  light: LiquidGlassLight? = null,
+  enabled: Boolean = true,
+  fallback: BlurFallback = BlurFallback.ColorOverlay(),
+  shape: Shape = RectangleShape,
+  onStateChanged: (CloudyState) -> Unit = {},
+): Modifier
+```
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `sky` | required | The `Sky` that holds the captured background |
+| `radius` | `8.dp` (`CloudyDefaults.BackgroundBlurRadius`) | Blur radius. Must not be negative. `0.dp` draws the background sharp, without a color overlay. The CPU blur gets no stronger above about 290 pixels |
+| `progressive` | `CloudyProgressive.None` | Where the blur fades. A color overlay ignores it |
+| `tint` | `Color.Transparent` | Color drawn over the blur, and the color of the default `fallback` |
+| `light` | `null` | Experimental highlight over the blur. A color overlay ignores it. Motion from the gyroscope needs Android 13 (API 33) |
+| `enabled` | `true` | `false` draws only the composable's own content, without the background |
+| `fallback` | `BlurFallback.ColorOverlay()` | What Android 11 (API 30) and older show: a color, or `BlurFallback.CpuBlur` |
+| `shape` | `RectangleShape` | Clips the blurred background |
+| `onStateChanged` | `{}` | Called when the [state](content-blur.md#follow-the-state) changes |
+
+## Platform support
+
+| Platform | Drawn with | Progressive blur |
+| --- | --- | --- |
+| Android 12 (API 31) and newer | `RenderEffect` on the GPU | Yes |
+| Android 6 to 11 (API 23–30) | A color overlay, or the CPU with `BlurFallback.CpuBlur` | With `BlurFallback.CpuBlur` |
+| iOS, macOS, desktop, web | Skia `BlurEffect` on the GPU | Yes |

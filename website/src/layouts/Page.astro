@@ -1,0 +1,52 @@
+---
+import { allDocs, path, sections } from '../lib/docs';
+
+interface Props {
+  title: string;
+  summary: string;
+  markdown?: string;
+}
+
+const { title, summary, markdown } = Astro.props;
+const docs = await allDocs();
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>{title}</title>
+    <meta name="description" content={summary} />
+    <link rel="canonical" href={new URL(Astro.url.pathname, Astro.site)} />
+    <link rel="describedby" type="text/plain" href={path('llms.txt')} />
+    {markdown && <link rel="alternate" type="text/markdown" href={markdown} />}
+  </head>
+  <body>
+    <nav aria-label="Pages">
+      <a href={path('')}>Cloudy</a>
+      {
+        sections.map((section) => (
+          <Fragment>
+            <h2>{section}</h2>
+            <ul>
+              {docs
+                .filter((doc) => doc.data.section === section)
+                .map((doc) => (
+                  <li>
+                    <a
+                      href={path(`${doc.id}/`)}
+                      aria-current={Astro.url.pathname === path(`${doc.id}/`) ? 'page' : undefined}
+                    >
+                      {doc.data.title}
+                    </a>
+                  </li>
+                ))}
+            </ul>
+          </Fragment>
+        ))
+      }
+    </nav>
+    <main><slot /></main>
+  </body>
+</html>

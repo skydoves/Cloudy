@@ -1,0 +1,158 @@
+---
+title: Shader effects
+symbol: Modifier.mirage
+summary: Run shaders over a composable or over its background, bundled ones or your own.
+section: Shaders
+order: 1
+status: experimental
+---
+
+`Modifier.mirage { }` takes a list of shaders and runs them in order. A shader is a piece of GPU code together with the values it reads, which are called uniforms.
+
+## Opt in
+
+`mirage` is experimental. It can change between versions and is not part of the stable binary interface. Every use needs an opt-in:
+
+```kotlin
+@OptIn(ExperimentalMirage::class)
+@Composable
+fun Poster() {
+  Box(
+    modifier = Modifier.mirage {
+      filter(MirageShaders.ThinFilm)
+    },
+  ) {
+    Image(painter = painterResource(Res.drawable.photo), contentDescription = null)
+  }
+}
+```
+
+## Set the values
+
+A block after the shader sets its uniforms:
+
+```kotlin
+Modifier.mirage {
+  filter(MirageShaders.ThinFilm) {
+    // lensCenter is not set, so the lens stays in the center
+    lensSize(Size(520f, 520f))
+    cornerRadius(120f)
+  }
+}
+```
+
+The outer block runs once, and its list of shaders is then fixed. The block of a shader runs again for each draw. State that you read there redraws the effect without a recomposition, and never compiles the shader again.
+
+Shaders in the shape of a lens read `lensCenter` and `lensSize`, in pixels of the content. By default the lens is in the center and covers the whole composable.
+
+## Bundled shaders
+
+| Shader | Kind | Look |
+| --- | --- | --- |
+| `MirageShaders.ThinFilm` | Image filter | Colored rings that follow the edge of the lens, as on a soap bubble |
+| `MirageShaders.Foil` | Overlay | Glare, a flowing rainbow and sparkles. Does not read the content |
+| `MirageShaders.Duotone` | Color filter | Dark parts take one color and light parts another. Has no lens |
+
+For a lit glass edge, use [Liquid glass](../effects/liquid-glass.md). To write a shader, read [Your first shader](first-shader.md).
+
+## Filters and overlays
+
+A `filter` changes the content. An `overlay` draws something new on top. Filters run in the order you declare them. The overlays are then drawn over the result, also in order, wherever they stand in the block:
+
+```kotlin
+@OptIn(ExperimentalMirage::class)
+@Composable
+fun ChainedPoster(center: Offset) {
+  val framing: MirageLensUniforms.() -> Unit = {
+    lensCenter(center)
+    lensSize(Size(350f, 350f))
+    cornerRadius(50f)
+  }
+
+  Box(
+    modifier = Modifier.mirage {
+      filter(MirageShaders.ThinFilm) { framing() }
+      overlay(MirageShaders.Foil, blendMode = BlendMode.Screen) { framing() }
+    },
+  ) { /* ... */ }
+}
+```
+
+## Over the background
+
+Pass a `sky` to run the shaders on what is *behind* the composable, as in a [backdrop blur](../effects/backdrop-blur.md). The composable's own content is drawn on top, unchanged:
+
+```kotlin
+Modifier.mirage(sky = sky) {
+  filter(MirageShaders.Duotone)
+}
+```
+
+## Clock
+
+`clock` drives `mirageTime`, the seconds since the effect appeared. Shaders that move read it, such as `Foil`. All shaders of one `mirage` share one clock.
+
+| Clock | Time |
+| --- | --- |
+| `MirageClock.Auto` | Runs, but only if a shader reads `mirageTime`. The default |
+| `MirageClock.Paused` | Stays at its last value |
+| `MirageClock.Fixed(seconds)` | Is always this value, for screenshot tests |
+
+```kotlin
+Modifier.mirage(clock = MirageClock.Fixed(seconds = 1.5f)) { /* ... */ }
+```
+
+## When a shader cannot run
+
+A shader that the device cannot run is skipped, and the content stays as it is. To draw something else when *no* shader can run, pass a modifier as `fallback`:
+
+```kotlin
+Modifier.mirage(
+  fallback = MirageFallback.Content(Modifier.background(Color.White.copy(alpha = 0.2f))),
+) {
+  filter(MirageShaders.ThinFilm)
+}
+```
+
+`Modifier.mirage(sky = …)` has no `fallback`.
+
+## Signatures
+
+```kotlin
+@ExperimentalMirage
+fun Modifier.mirage(
+  clock: MirageClock = MirageClock.Auto,
+  enabled: Boolean = true,
+  fallback: MirageFallback = MirageFallback.None,
+  pipeline: MirageScope.() -> Unit,
+): Modifier
+
+@ExperimentalMirage
+fun Modifier.mirage(
+  sky: Sky,
+  clock: MirageClock = MirageClock.Auto,
+  enabled: Boolean = true,
+  pipeline: MirageScope.() -> Unit,
+): Modifier
+
+interface MirageScope {
+  fun <P : ShaderUniforms> filter(shader: FilterShader<P>, uniforms: (P.() -> Unit)? = null)
+
+  fun <P : ShaderUniforms> overlay(
+    shader: GeneratorShader<P>,
+    blendMode: BlendMode = BlendMode.SrcOver,
+    uniforms: (P.() -> Unit)? = null,
+  )
+}
+```
+
+`enabled = false` turns every shader off and draws the content unchanged. Compiled shaders are kept for the whole process, so turning them on again does not compile them again.
+
+## Platform support
+
+| Platform | Drawn with | Result |
+| --- | --- | --- |
+| Android 13 (API 33) and newer | `RuntimeShader` (AGSL) | Full effect |
+| Android 10 to 12L (API 29–32) | OpenGL ES 3.0 | Only `Modifier.mirage(sky = …)`, with one filter. No overlays, no raw shaders, and no shaders that read `mirageTime` or a texture other than the content |
+| Android 6 to 9 (API 23–28) | `ColorMatrix` | Only `Duotone` |
+| iOS, macOS, desktop, web | Skia `RuntimeEffect` (SkSL) | Full effect |

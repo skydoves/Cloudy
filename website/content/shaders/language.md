@@ -1,0 +1,131 @@
+---
+title: Shader language
+symbol: MirageShader
+summary: Conditions, loops, functions, source text and errors in a shader.
+section: Shaders
+order: 3
+status: experimental
+---
+
+Read [Your first shader](first-shader.md) before this page.
+
+## Conditions and loops
+
+A Kotlin `if` cannot test a shader value, because the value is known only when the shader runs. Use these instead:
+
+| To | Write |
+| --- | --- |
+| Choose between two values | `select(xy.x lessThan 10f, a, b)`, or `branch(…) { a } Else { b }` when a value is expensive |
+| Choose between more values | `When { … then { a }; otherwise { b } }` |
+| Run statements only for some pixels | `If(…) { … } Else { … }`, which change variables declared with `var c by local(…)` |
+| Repeat statements | `loop(count, maxIterations) { i -> … }`. The index also reads an array uniform: `weights[i]` |
+
+For the same reason:
+
+- Compare with `equalTo`, not with `==`.
+- Use a uniform itself, not its `value`.
+
+Both mistakes throw a `MirageShaderException`. The exception is `==` after the body has put shader values in a set or a map, which goes unnoticed.
+
+## Functions
+
+Use `shaderFunction` for code that the shader calls in more than one place. List the types of the parameters, and then the type of the result:
+
+```kotlin
+val ring by shaderFunction(Float2, Float1, Float1) { p, radius -> abs(length(p) - radius) }
+```
+
+A `shaderFunction` cannot use `xy` or a `local` of the shader. Pass the value as a parameter.
+
+An ordinary Kotlin function also works. One that reads the content takes it as an argument:
+
+```kotlin
+fun shifted(content: ContentScope, xy: Float2): Half4 = content.eval(xy + float2(4f, 0f))
+```
+
+## Scope and effects
+
+- **A value keeps the color it was read with.** After `val old = pixel`, a later `pixel = …` does not change `old`.
+- **`If` and `loop` need an effect.** A block must write to a `local` from outside it, or have a `guard`. Otherwise it throws. An ordinary Kotlin variable does not count, because it ignores the condition.
+- **A value stays in its block and function.**
+
+## Built-in values
+
+| Name | Value |
+| --- | --- |
+| `mirageResolution` | Size of the content, in pixels |
+| `mirageTime` | Seconds from the [clock](mirage.md#clock) |
+| `mirageDensity` | Pixels per `dp` |
+
+They exist in the compiled shader only if it uses them.
+
+## Source text
+
+Each factory also takes the shader as a string, for one that you already have. AGSL, which Android uses, and SkSL, which the other platforms use, are the same text for most shaders. One string is then enough:
+
+```kotlin
+@OptIn(ExperimentalMirage::class)
+class TintVignetteUniforms : ShaderUniforms() {
+  // The name of the property is the name in the shader
+  val tint by uniformColor(Color(0xFF5C6BC0))
+  val amount by uniform(0.4f)
+  val vignette by uniform(0.6f)
+}
+
+@OptIn(ExperimentalMirage::class)
+val TintVignette = MirageShader.imageFilter(
+  name = "tint-vignette",
+  uniformsFactory = ::TintVignetteUniforms,
+  agsl = TINT_VIGNETTE,
+)
+
+private const val TINT_VIGNETTE = """
+half4 main(float2 xy) {
+    half4 src = content.eval(xy);
+    // Mix a flat tint into the content
+    half3 tinted = mix(src.rgb, tint.rgb, half(amount));
+    // Darken toward the edges
+    float2 uv = xy / mirageResolution;
+    float d = distance(uv, float2(0.5));
+    float v = 1.0 - vignette * smoothstep(0.3, 0.75, d);
+    return half4(tinted * half(v), src.a);
+}
+"""
+```
+
+```kotlin
+Modifier.mirage {
+  filter(TintVignette) {
+    tint(Color(0xFF7E57C2))
+    amount(0.5f)
+  }
+}
+```
+
+- The compiler declares the uniforms and the built-in values for you.
+- A `colorFilter` defines `half4 kernel(float2 p, half4 src)` instead of `main`, and reads the content only through `src`. An overlay must not name `content`.
+- `MirageShader.raw` takes your source without any change, so declare the uniforms in it.
+- Derivative functions (`fwidth`, `dFdx`, `dFdy`), preprocessor directives (`#`) and `sk_FragCoord` are rejected, because no runtime shader has them.
+
+To repeat the color of the edge [outside the content](first-shader.md#outside-the-content):
+
+```glsl
+half4 color = content.eval(clamp(p, float2(0.5), mirageResolution - 0.5));
+```
+
+## Errors
+
+A mistake that the library finds throws a `MirageShaderException`, which is an `IllegalArgumentException`. Its `code` tells what is wrong, and its `hint` tells how to fix it.
+
+| Mistake | When it throws |
+| --- | --- |
+| In a Kotlin body | Where you create the shader |
+| A forbidden word in source text, or `content` where there is none | When the shader is compiled for drawing |
+| A syntax error in source text | When the platform compiles it, with the platform's own exception |
+
+A Kotlin body also throws for:
+
+- `==` between two shader values, or the `value` of a uniform
+- a number that is NaN or infinite
+- a `loop` with fewer than 1 or more than 99,999 iterations
+- a `guard` in a shader function that does not return a `Half4`
