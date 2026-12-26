@@ -53,9 +53,12 @@ internal object MirageCompiler {
   fun schemaOf(uniformsFactory: () -> ShaderUniforms): UniformSchema =
     UniformSchema(uniformsFactory().schemaEntries)
 
-  /** Lowers [shader] into a ready-to-run program for [dialect]. */
-  fun compile(shader: MirageShader<*>, dialect: Dialect): CompiledProgram {
-    val schema = schemaOf(shader.uniformsFactory)
+  /** Lowers [shader] into a ready-to-run program for [dialect], declaring the uniforms of [schema]. */
+  fun compile(
+    shader: MirageShader<*>,
+    dialect: Dialect,
+    schema: UniformSchema = schemaOf(shader.uniformsFactory),
+  ): CompiledProgram {
     val category = categoryOf(shader)
     val kernel = kernelOf(shader, dialect)
 
