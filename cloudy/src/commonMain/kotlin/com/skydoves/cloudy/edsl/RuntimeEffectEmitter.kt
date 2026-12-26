@@ -245,6 +245,13 @@ private fun withChildren(node: Expression, transform: (Expression) -> Expression
 
 private fun emitHelpers(helpers: List<HelperFunction>, uniformNames: List<String>): String =
   helpers.joinToString("") { helper ->
+    if (helper.name in uniformNames) {
+      throw MirageDiagnosticException(
+        MirageDiagnosticCode.RESERVED_IDENTIFIER,
+        "shader function name '${helper.name}' is also a uniform of this shader",
+        "rename the shader function or the uniform",
+      )
+    }
     val params = helper.params.joinToString(", ") { (name, type) -> "${typeToken(type)} $name" }
     val signature = "${typeToken(helper.returnType)} ${helper.name}($params)"
     if (helper.body.isEmpty()) {
