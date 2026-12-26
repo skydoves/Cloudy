@@ -24,8 +24,9 @@ import com.skydoves.cloudy.MirageShader
 import com.skydoves.cloudy.ShaderUniforms
 import com.skydoves.cloudy.corpus.KnownDefect.DrawsWrong
 import com.skydoves.cloudy.edsl.Bool
+import com.skydoves.cloudy.edsl.ContentScope
 import com.skydoves.cloudy.edsl.Else
-import com.skydoves.cloudy.edsl.Float1Type
+import com.skydoves.cloudy.edsl.Float1
 import com.skydoves.cloudy.edsl.Float2
 import com.skydoves.cloudy.edsl.Half4
 import com.skydoves.cloudy.edsl.If
@@ -35,6 +36,7 @@ import com.skydoves.cloudy.edsl.and
 import com.skydoves.cloudy.edsl.b
 import com.skydoves.cloudy.edsl.branch
 import com.skydoves.cloudy.edsl.clamp
+import com.skydoves.cloudy.edsl.copy
 import com.skydoves.cloudy.edsl.cos
 import com.skydoves.cloudy.edsl.div
 import com.skydoves.cloudy.edsl.equalTo
@@ -66,7 +68,6 @@ import com.skydoves.cloudy.edsl.plus
 import com.skydoves.cloudy.edsl.pow
 import com.skydoves.cloudy.edsl.r
 import com.skydoves.cloudy.edsl.rgb
-import com.skydoves.cloudy.edsl.sampleContent
 import com.skydoves.cloudy.edsl.select
 import com.skydoves.cloudy.edsl.shaderFunction
 import com.skydoves.cloudy.edsl.times
@@ -102,35 +103,40 @@ private fun traced(
   name: String,
   vararg known: KnownDefect,
   expected: (x: Int, y: Int) -> Rgb,
-  body: TracedUniforms.(xy: Float2) -> Half4,
-) = ShaderCase(name, MirageShader.composite(name, ::TracedUniforms, body), known.toSet(), expected)
+  body: TracedUniforms.(content: ContentScope, xy: Float2) -> Half4,
+) =
+  ShaderCase(name, MirageShader.imageFilter(name, ::TracedUniforms, body), known.toSet(), expected)
 
 /** Shaders built from a Kotlin body, one per feature of the DSL. */
 internal val tracedCases: List<ShaderCase> = listOf(
-  traced("uniforms", expected = { _, _ -> Rgb(0.5f, 0f, 0f) }) {
+  traced("uniforms", expected = { _, _ -> Rgb(0.5f, 0f, 0f) }) { _, _ ->
     half4(tint.rgb * half(gain), half(1f))
   },
   traced(
     "offset uniform",
     expected = { x, y -> sampledContent((x + 0.5f) / 2 + 2f, (y + 0.5f) / 2 + 3f) },
-  ) { xy ->
-    half4(sampleContent(xy * 0.5f + shift).rgb, half(1f))
+  ) { content, xy ->
+    half4(content.eval(xy * 0.5f + shift).rgb, half(1f))
   },
-  traced("arithmetic", expected = { x, y -> Rgb((x + 0.5f) / 32, (y + 0.5f) / 64, 0.25f) }) { xy ->
+  traced("arithmetic", expected = { x, y ->
+    Rgb((x + 0.5f) / 32, (y + 0.5f) / 64, 0.25f)
+  }) { _, xy ->
     val uv = xy / mirageResolution
     half4(half3(float3(uv.x, uv.y * gain, float1(1f) - 0.75f)), half(1f))
   },
-  traced("swizzle", expected = { x, y -> corpusContent(y, x) }) { xy -> sampleContent(xy.yx) },
-  traced("select", expected = { x, _ -> if (x >= 16) RED else BLACK }) { xy ->
+  traced("swizzle", expected = { x, y ->
+    corpusContent(y, x)
+  }) { content, xy -> content.eval(xy.yx) },
+  traced("select", expected = { x, _ -> if (x >= 16) RED else BLACK }) { _, xy ->
     val v = select(xy.x greaterThan 16f, float1(1f), float1(0f))
     half4(half3(float3(v, float1(0f), float1(0f))), half(1f))
   },
-  traced("If", expected = { x, _ -> if (x >= 16) BLUE else RED }) { xy ->
+  traced("If", expected = { x, _ -> if (x >= 16) BLUE else RED }) { _, xy ->
     var c by local(red)
     If(xy.x greaterThan 16f) { c = blue }
     c
   },
-  traced("branch and Else", expected = { x, _ -> if (x >= 16) BLUE else RED }) { xy ->
+  traced("branch and Else", expected = { x, _ -> if (x >= 16) BLUE else RED }) { _, xy ->
     val c = branch(xy.x greaterThan 16f) { half3(0f, 0f, 1f) } Else { half3(1f, 0f, 0f) }
     half4(c, half(1f))
   },
@@ -145,7 +151,7 @@ internal val tracedCases: List<ShaderCase> = listOf(
         BLUE
       }
     },
-  ) { xy ->
+  ) { _, xy ->
     val c = When {
       (xy.x greaterThan 24f) then { half3(1f, 0f, 0f) }
       (xy.x greaterThan 8f) then { half3(0f, 1f, 0f) }
@@ -153,34 +159,42 @@ internal val tracedCases: List<ShaderCase> = listOf(
     }
     half4(c, half(1f))
   },
-  traced("guard", expected = { x, _ -> if (x >= 16) BLUE else RED }) { xy ->
+  traced("guard", expected = { x, _ -> if (x >= 16) BLUE else RED }) { _, xy ->
     guard(xy.x greaterThan 16f) { blue }
     red
   },
-  traced("unroll over a uniform array", expected = { _, _ -> Rgb(0.6f, 0f, 0f) }) {
+  traced("unroll over a uniform array", expected = { _, _ -> Rgb(0.6f, 0f, 0f) }) { _, _ ->
     var sum by local(float1(0f))
     unroll(3) { i -> sum = sum + weights[i] }
     half4(half3(float3(sum, float1(0f), float1(0f))), half(1f))
   },
-  traced("loop with a count", expected = { _, _ -> Rgb(0.6f, 0f, 0f) }) {
+  traced("loop with a count", expected = { _, _ -> Rgb(0.6f, 0f, 0f) }) { _, _ ->
     var sum by local(float1(0f))
     loop(count = float1(3f), maxIterations = 8) { sum = sum + 0.2f }
     half4(half3(float3(sum, float1(0f), float1(0f))), half(1f))
   },
-  traced("shaderFunction", expected = { _, _ -> Rgb(0.25f, 0f, 0f) }) {
-    val halve by shaderFunction(Float1Type, Float1Type) { v -> v * 0.5f }
+  traced("shaderFunction", expected = { _, _ -> Rgb(0.25f, 0f, 0f) }) { _, _ ->
+    val halve by shaderFunction(Float1, Float1) { v -> v * 0.5f }
     half4(half3(float3(halve(halve(float1(1f))), float1(0f), float1(0f))), half(1f))
   },
-  traced("channel write", expected = { x, y -> corpusContent(x, y) * 0.5f }) { xy ->
-    var c by local(sampleContent(xy))
-    c.rgb = c.rgb * half(0.5f)
-    c.a = half(1f)
+  traced("shaderFunction that reads the content", expected = { x, y ->
+    corpusContent(31 - x, y)
+  }) { content, xy ->
+    val mirrored by shaderFunction(Float2, Half4) { p -> content.eval(float2(32f - p.x, p.y)) }
+    mirrored(xy)
+  },
+  traced("copy with another channel", expected = { x, y ->
+    corpusContent(x, y) * 0.5f
+  }) { content, xy ->
+    var c by local(content.eval(xy))
+    c = c.copy(rgb = c.rgb * half(0.5f))
+    c = c.copy(a = half(1f))
     c
   },
-  traced("float3 and int uniforms", expected = { _, _ -> Rgb(0.25f, 0.5f, 0.3f) }) {
+  traced("float3 and int uniforms", expected = { _, _ -> Rgb(0.25f, 0.5f, 0.3f) }) { _, _ ->
     half4(scale.x, scale.y, scale.z * count.toFloat1() / 10f, float1(1f))
   },
-  traced("mirageDensity", expected = { _, _ -> Rgb(0.5f, 0f, 0f) }) {
+  traced("mirageDensity", expected = { _, _ -> Rgb(0.5f, 0f, 0f) }) { _, _ ->
     half4(half3(mirageDensity * float3(0.5f, 0f, 0f)), 1f)
   },
   traced(
@@ -188,15 +202,15 @@ internal val tracedCases: List<ShaderCase> = listOf(
     expected = { x, y ->
       Rgb(0.5f - (x + 0.5f) / 256, 0.5f - (y + 0.5f) / 256, 0.375f)
     },
-  ) { xy ->
+  ) { _, xy ->
     val v = float3(xy / 32f, 1f) / 2f
     half4((1f - v) * float3(0.5f) + v / float1(4f), 1f)
   },
   traced(
     "arithmetic on colors",
     expected = { x, y -> (Rgb(1f, 1f, 1f) + corpusContent(x, y) * -1f) * 0.5f },
-  ) { xy ->
-    val color = sampleContent(xy)
+  ) { content, xy ->
+    val color = content.eval(xy)
     half4((1f - color.rgb) * gain, 1f) * color.a
   },
   traced(
@@ -208,7 +222,7 @@ internal val tracedCases: List<ShaderCase> = listOf(
         if (x == 16 && y != 16) 1f else 0f,
       )
     },
-  ) { xy ->
+  ) { _, xy ->
     val pixel = floor(xy)
     fun one(condition: Bool) = select(condition, float1(1f), float1(0f))
     // Whole numbers on both sides, so that `<` and `<=` give different pictures.
@@ -223,9 +237,9 @@ internal val tracedCases: List<ShaderCase> = listOf(
   traced(
     "constructors and swizzles",
     expected = { x, y -> corpusContent(x, y).let { Rgb(it.b, it.r, it.g) } },
-  ) { xy ->
+  ) { content, xy ->
     val v = float4(1f, 2f, 3f, 4f) * float4(0f) + float4(xy.yx, float2(0f))
-    val color = sampleContent(v.xyz.yx)
+    val color = content.eval(v.xyz.yx)
     half4(color.b, color.r, color.g, half(1f))
   },
   traced(
@@ -237,35 +251,37 @@ internal val tracedCases: List<ShaderCase> = listOf(
         corpusContent(x, y).r.coerceIn(0.25f, 0.5f),
       )
     },
-  ) { xy ->
+  ) { content, xy ->
     half4(
       0.5f + 0.5f * cos(xy.x / 8f),
       pow(xy / 32f, 2f).y,
-      float1(clamp(sampleContent(xy).rgb, 0.25f, 0.5f).r),
+      float1(clamp(content.eval(xy).rgb, 0.25f, 0.5f).r),
       length(float2(0.6f, 0.8f)),
     )
   },
 
   // A value read from a `local` must not follow later writes to it.
-  traced("local copied before a write", DrawsWrong, expected = { _, _ -> RED }) {
+  traced("local copied before a write", DrawsWrong, expected = { _, _ -> RED }) { _, _ ->
     var c by local(red)
     val old = c
     c = blue
     old
   },
-  traced("channels copied before a write", DrawsWrong, expected = { _, _ -> RED }) {
+  traced("channels copied before a write", DrawsWrong, expected = { _, _ -> RED }) { _, _ ->
     var c by local(red)
     val old = c.rgb
     c = blue
     half4(old, half(1f))
   },
-  traced("local copied before a write in an If", DrawsWrong, expected = { _, _ -> RED }) { xy ->
+  traced("local copied before a write in an If", DrawsWrong, expected = { _, _ -> RED }) { _, xy ->
     var c by local(red)
     val old = c
     If(xy.x greaterThan 16f) { c = blue }
     old
   },
-  traced("local copied before a loop that writes it", DrawsWrong, expected = { _, _ -> RED }) {
+  traced("local copied before a loop that writes it", DrawsWrong, expected = { _, _ ->
+    RED
+  }) { _, _ ->
     var c by local(red)
     var result by local(green)
     val old = c
@@ -280,7 +296,7 @@ internal val tracedCases: List<ShaderCase> = listOf(
     "loop count written in the loop",
     DrawsWrong,
     expected = { _, _ -> Rgb(0.8f, 0f, 0f) },
-  ) {
+  ) { _, _ ->
     var n by local(float1(4f))
     var sum by local(float1(0f))
     loop(count = n, maxIterations = 8) {
@@ -293,9 +309,9 @@ internal val tracedCases: List<ShaderCase> = listOf(
     "sample taken before its coordinate moves",
     DrawsWrong,
     expected = { x, y -> corpusContent(x, y) },
-  ) { xy ->
+  ) { content, xy ->
     var p by local(xy)
-    val c = sampleContent(p)
+    val c = content.eval(p)
     p = p + 100f
     half4(c.rgb, half(1f))
   },
@@ -303,7 +319,7 @@ internal val tracedCases: List<ShaderCase> = listOf(
     "write in a guard value",
     DrawsWrong,
     expected = { x, _ -> if (x >= 16) BLUE else RED },
-  ) { xy ->
+  ) { _, xy ->
     var c by local(red)
     guard(xy.x greaterThan 16f) {
       c = blue

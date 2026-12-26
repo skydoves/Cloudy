@@ -74,7 +74,7 @@ private fun handRolledFoilShader(): Shader {
   val source = """
     const float SMOOTH_EDGE_PX = 1.5;
 
-    float boxRoundedSDF(float2 p, float2 halfDim, float r) {
+    float sdRoundedBox(float2 p, float2 halfDim, float r) {
         float2 d = abs(p) - halfDim + float2(r);
         float exterior = length(max(d, 0.0));
         float interior = min(max(d.x, d.y), 0.0);
@@ -85,10 +85,10 @@ private fun handRolledFoilShader(): Shader {
     uniform float2 lensCenter;
     uniform float2 lensSize;
     uniform float cornerRadius;
-    uniform float2 iLight;
+    uniform float2 lightDir;
     uniform float foilBands;
     uniform float foilPhase;
-    uniform float chromaticGain;
+    uniform float thinFilmGain;
     uniform float sparkleDensity;
     uniform float sparkleAmplitude;
 
@@ -101,14 +101,14 @@ private fun handRolledFoilShader(): Shader {
         float r = min(cornerRadius, min(halfDim.x, halfDim.y));
 
         float2 p = xy - lensCenter;
-        float sdf = boxRoundedSDF(p, halfDim, r);
+        float sdf = sdRoundedBox(p, halfDim, r);
 
         if (sdf > SMOOTH_EDGE_PX) {
             return half4(0.0);
         }
 
         float minHalf = min(halfDim.x, halfDim.y);
-        float2 cLightVec = normalize(iLight);
+        float2 cLightVec = normalize(lightDir);
         float2 pNorm = p / minHalf;
         float t = clamp(max(-sdf, 0.0) / max(minHalf, 1.0), 0.0, 1.0);
 
@@ -120,7 +120,7 @@ private fun handRolledFoilShader(): Shader {
         float3 hsv = clamp(
             abs(fract(float3(hueF) + float3(0.0, 2.0 / 3.0, 1.0 / 3.0)) * 6.0 - 3.0) - 1.0,
             0.0, 1.0);
-        float opd = (0.5 + 0.5 * t) * chromaticGain;
+        float opd = (0.5 + 0.5 * t) * thinFilmGain;
         float3 film = 0.5 + 0.5 * cos(6.28318530718 * opd * float3(1.0, 1.18, 1.42));
         float3 rainbow = mix(hsv, film, 0.4);
 
@@ -149,10 +149,10 @@ private fun bindFoilUniforms(builder: RuntimeShaderBuilder): Shader {
   builder.uniform("lensCenter", RASTER / 2f, RASTER / 2f)
   builder.uniform("lensSize", RASTER.toFloat(), RASTER.toFloat())
   builder.uniform("cornerRadius", 8f)
-  builder.uniform("iLight", -1f, -1f)
+  builder.uniform("lightDir", -1f, -1f)
   builder.uniform("foilBands", 5f)
   builder.uniform("foilPhase", 0f)
-  builder.uniform("chromaticGain", 3.6f)
+  builder.uniform("thinFilmGain", 3.6f)
   builder.uniform("sparkleDensity", 16f)
   builder.uniform("sparkleAmplitude", 0.3f)
   return builder.makeShader()

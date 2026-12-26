@@ -238,8 +238,8 @@ fun GettingStartedScreen() {
 
     Text(
       text =
-      "Apply an open shader-effect pipeline through Modifier.mirage { }. It ships thin-film " +
-        "and specular presets, and consumers can author their own shaders with no library " +
+      "Apply an open shader-effect pipeline through Modifier.mirage { }. It ships a few " +
+        "presets, and consumers can author their own shaders with no library " +
         "change. Mirage is experimental — opt in with @OptIn(ExperimentalMirage::class):",
       style = DocsTheme.typography.body,
       color = DocsTheme.colors.onSurfaceVariant,
@@ -254,7 +254,7 @@ fun GettingStartedScreen() {
         fun Poster() {
           Box(
             modifier = Modifier.mirage {
-              filter(MirageShaders.Chromatic) // The lens covers the whole node by default
+              filter(MirageShaders.ThinFilm) // The lens covers the whole node by default
             },
           ) {
             Image(painter = painterResource(Res.drawable.photo), contentDescription = null)

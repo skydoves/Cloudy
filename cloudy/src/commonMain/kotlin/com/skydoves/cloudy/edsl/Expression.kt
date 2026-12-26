@@ -40,7 +40,7 @@ public enum class ShaderType(internal val components: Int, internal val isHalf: 
 }
 
 /**
- * A node in the traced expression tree for a Colorize/Generate/Composite kernel body. Plain classes,
+ * A node in the traced expression tree for a ColorFilter/Generate/ImageFilter kernel body. Plain classes,
  * not value classes: a polymorphic AST boxes on every use as the [Expression] supertype regardless, so
  * a value-class wrapper buys nothing here.
  *
@@ -79,7 +79,7 @@ internal data class UniformIndexRef(val slot: Int, val index: Int) : Expression 
  */
 internal data class StandardUniform(val name: String, override val type: ShaderType) : Expression
 
-/** A kernel argument: `xy` (Composite/Generate) or `src` (Colorize). */
+/** A kernel argument: `xy` (ImageFilter/Generate) or `src` (ColorFilter). */
 internal data class Argument(val name: String, override val type: ShaderType) : Expression
 
 /** A binary operator node (`+ - * /`), GLSL scalar-broadcast semantics. */
@@ -131,7 +131,7 @@ internal data class Select(
 /**
  * A `content.eval(coord)` sample. A dedicated node rather than a [Call] because it is the one construct
  * whose spelling actually differs across dialects — AGSL/SkSL both write `.eval()`, but a future GLSL
- * ES 3.0 emitter would lower this to a `sampleContent()` helper over a `sampler2D`/`texture()`. AGSL/
+ * ES 3.0 emitter would lower this to a helper over a `sampler2D`/`texture()`. AGSL/
  * SkSL emit the same text either way, so [RuntimeEffectEmitter] does not yet need to branch on it — the
  * node exists so a GLSL emitter can, without touching callers.
  */
@@ -167,8 +167,8 @@ internal data class Assign(val name: String, val value: Expression) : Statement
 internal data class DeclareLocal(val name: String, val declaredType: ShaderType) : Statement
 
 /**
- * `<name> = <value>;` — updates a var previously introduced by [Assign] (e.g. Specular's mutable
- * `pixel`, which the `content.eval` fallback and the highlight block both write). The [VarRef] used to
+ * `<name> = <value>;` — updates a var previously introduced by [Assign] (such as a `pixel`
+ * that starts as a content sample and that a highlight block then changes). The [VarRef] used to
  * build [value] and the reassigned [name] refer to the same local; the emitter does not re-declare it.
  */
 internal data class Reassign(val name: String, val value: Expression) : Statement
@@ -180,8 +180,8 @@ internal data class Reassign(val name: String, val value: Expression) : Statemen
 internal data class EarlyReturn(val condition: Expression, val value: Expression) : Statement
 
 /**
- * `if (<condition>) { <body> }` with no `return` — Specular's highlight block, which conditionally
- * computes and folds into `pixel` via a [Reassign] inside [body]. Distinct from [EarlyReturn]: this one
+ * `if (<condition>) { <body> }` with no `return`, such as a highlight block that folds into a
+ * `pixel` via a [Reassign] inside [body]. Distinct from [EarlyReturn]: this one
  * doesn't exit the kernel, its statements just don't run when the guard is false.
  */
 internal data class IfBlock(
@@ -235,8 +235,8 @@ internal class HelperFunction(
 
 /**
  * The completed trace of one kernel: the ordered [statements] leading up to [returnExpr], plus any
- * [helpers] the body called. A Colorize trace typically has no statements (MVP is expression-only); a
- * Composite/Generate trace with an early-return has one [EarlyReturn] statement before the final value.
+ * [helpers] the body called. A ColorFilter trace typically has no statements (MVP is expression-only); a
+ * ImageFilter/Generate trace with an early-return has one [EarlyReturn] statement before the final value.
  */
 internal class ShaderModule(
   val statements: List<Statement>,

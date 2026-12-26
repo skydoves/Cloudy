@@ -51,7 +51,7 @@ internal actual class MirageBackendProgram(val backend: AndroidBackend)
  * - [Agsl] wraps a [RuntimeShader] (API 33+); the original content-bound `RenderEffect` path.
  * - [Gles] runs a translated GLSL ES program on an offscreen FBO (API 29-32); applied by blitting a
  *   read-back [ImageBitmap] rather than a `RenderEffect`.
- * - [ColorGrade] reproduces a Colorize shader with an affine grade (API 23-28); applied by blitting the
+ * - [ColorGrade] reproduces a ColorFilter shader with an affine grade (API 23-28); applied by blitting the
  *   source through a `ColorMatrixColorFilter` (RenderEffect is API 31+, unavailable in this band).
  */
 internal sealed interface AndroidBackend {
@@ -69,7 +69,7 @@ internal sealed interface AndroidBackend {
   /**
    * API 23-28 affine grade. Holds this draw's 4x5 grade values, rebuilt each draw from the current
    * shadow/highlight/amount so a `filter(Duotone){ shadow(Red) }` override is honored (not just the
-   * schema default). Safe as mutable shared state: a Colorize applies synchronously through the chain
+   * schema default). Safe as mutable shared state: a ColorFilter applies synchronously through the chain
    * (bind -> filterApplication -> layer.colorFilter, no suspension), and Compose draw is single-thread,
    * so no two draws interleave a write with a read.
    */
@@ -88,7 +88,7 @@ internal sealed interface AndroidBackend {
  * - [MirageBackendBand.Agsl] : a [RuntimeShader] from the AGSL source.
  * - [MirageBackendBand.Gles] : a translated GLSL ES [GlProgram]; `null` for shaders this band can't
  *   reproduce (see [MirageGlslEs.whyUnsupported]), which then no-op.
- * - [MirageBackendBand.ColorGrade] : a [android.graphics.ColorMatrix] for a reproducible Colorize;
+ * - [MirageBackendBand.ColorGrade] : a [android.graphics.ColorMatrix] for a reproducible ColorFilter;
  *   `null` for any other shader, which then no-ops.
  *
  * A source that fails to compile on 33+ throws from the `RuntimeShader` constructor (surfaced, not
@@ -106,8 +106,8 @@ internal actual fun createBackendProgram(compiled: CompiledProgram): MirageBacke
       )
     }
 
-    // API 23-28: only an affine Colorize (Duotone) is reproducible as a color matrix; any other shader
-    // (lens Composite / Generate) is unsupported and stays a no-op, so the node draws the fallback. The
+    // API 23-28: only an affine ColorFilter (Duotone) is reproducible as a color matrix; any other shader
+    // (lens ImageFilter / Generate) is unsupported and stays a no-op, so the node draws the fallback. The
     // matrix is seeded from schema defaults and rebuilt each draw from the current uniforms (see the sink).
     MirageBackendBand.ColorGrade ->
       if (isColorGradeReproducible(compiled)) {
@@ -137,12 +137,12 @@ internal actual fun createBackendProgram(compiled: CompiledProgram): MirageBacke
   }
 
 /**
- * API 33 and 34 repeat the edge color outside the content, and later versions read transparent. A Colorize
- * shader reads only the pixel it draws, so it needs no change.
+ * API 33 and 34 repeat the edge color outside the content, and later versions read transparent. A color
+ * filter reads only the pixel it draws, so it needs no change.
  */
 private fun agslWithTransparentOutside(compiled: CompiledProgram): String? =
   if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM &&
-    compiled.category == ShaderCategory.Composite
+    compiled.category == ShaderCategory.ImageFilter
   ) {
     withTransparentOutside(compiled.source)
   } else {

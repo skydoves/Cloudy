@@ -54,11 +54,11 @@ internal class MirageContentEdgeTest {
   private class NoUniforms : ShaderUniforms()
 
   /** Reads the content a quarter of its size away in the direction ([x], [y]). */
-  private fun quarterAway(x: Int, y: Int): CompositeShader<*> {
+  private fun quarterAway(x: Int, y: Int): ImageFilterShader<*> {
     val source = "half4 main(float2 xy) { " +
       "half a = content.eval(xy + mirageResolution * 0.25 * float2($x.0, $y.0)).a; " +
       "return a > 0.5 ? half4(1.0, 0.0, 0.0, 1.0) : half4(0.0, 1.0, 0.0, 1.0); }"
-    return MirageShader.composite("edge", ::NoUniforms, agsl = source, sksl = source)
+    return MirageShader.imageFilter("edge", ::NoUniforms, agsl = source, sksl = source)
   }
 
   private fun Modifier.opaqueColumns(vararg quarters: Int) = drawBehind {

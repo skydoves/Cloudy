@@ -60,9 +60,8 @@ public annotation class ExperimentalLiquidGlassMotion
  * @see Modifier.liquidGlass
  */
 @Deprecated(
-  "The open shader-effect mechanism supersedes the loose-float tuning. " +
-    "Use Modifier.liquidGlass(...) for refraction and " +
-    "Modifier.mirage { filter(MirageShaders.Specular) } for the full specular glint instead.",
+  "Use Modifier.liquidGlass(...) with a LiquidGlassSpecular for the highlight. " +
+    "For other shader terms, write a shader for Modifier.mirage.",
   level = DeprecationLevel.WARNING,
 )
 @ExperimentalLiquidGlassMotion

@@ -31,7 +31,7 @@ open class PlateUniforms : ShaderUniforms() {
 }
 
 /** Depth parallax only. */
-val DepthPlate = MirageShader.composite("depthPlate", ::PlateUniforms, DEPTH_KERNEL, DEPTH_KERNEL)
+val DepthPlate = MirageShader.imageFilter("depthPlate", ::PlateUniforms, DEPTH_KERNEL)
 
 private const val DEPTH_KERNEL: String = PLATE_KERNEL + """
 half4 main(float2 xy) {
@@ -48,10 +48,9 @@ class CastleUniforms : PlateUniforms() {
 }
 
 /** Relights the castle from every firework and streaks the same light across the lake. */
-val FireworkLight = MirageShader.composite(
+val FireworkLight = MirageShader.imageFilter(
   "fireworkLight",
   ::CastleUniforms,
-  CASTLE_KERNEL,
   CASTLE_KERNEL,
 )
 
@@ -108,7 +107,7 @@ class FrostUniforms : ShaderUniforms() {
  * Ice on the inside of the window. The incoming layer carries the blurred view in its color and how
  * much of the pane is still frozen in its alpha, so wiping only has to erase alpha.
  */
-val FrostPane = MirageShader.composite("frostPane", ::FrostUniforms, FROST_KERNEL, FROST_KERNEL)
+val FrostPane = MirageShader.imageFilter("frostPane", ::FrostUniforms, FROST_KERNEL)
 
 private const val FROST_KERNEL: String = """
 half4 ice(float2 p) {
@@ -159,7 +158,7 @@ class ReefUniforms : PlateUniforms() {
 }
 
 /** Refracts the reef through touch ripples and paints moving caustics on whatever faces up. */
-val ReefWater = MirageShader.composite("reefWater", ::ReefUniforms, REEF_KERNEL, REEF_KERNEL)
+val ReefWater = MirageShader.imageFilter("reefWater", ::ReefUniforms, REEF_KERNEL)
 
 private const val REEF_KERNEL: String = PLATE_KERNEL + """
 // Sunlight focused by a wavy surface. The surface is a sum of six plane waves. Refraction moves the
@@ -243,10 +242,9 @@ class BubbleUniforms : ShaderUniforms() {
 }
 
 /** The soap film over the refracting bubbles: thin-film bands that drain downward, rim, and window glint. */
-val BubbleFilm = MirageShader.composite(
+val BubbleFilm = MirageShader.imageFilter(
   "bubbleFilm",
   ::BubbleUniforms,
-  BUBBLE_KERNEL,
   BUBBLE_KERNEL,
 )
 
@@ -284,10 +282,9 @@ class TreasureUniforms : PlateUniforms() {
 }
 
 /** Lights the hoard from the flame at the visitor's finger, with shadows marched through the depth map. */
-val FlameLight = MirageShader.composite(
+val FlameLight = MirageShader.imageFilter(
   "flameLight",
   ::TreasureUniforms,
-  TREASURE_KERNEL,
   TREASURE_KERNEL,
 )
 
@@ -347,7 +344,7 @@ class FlameUniforms : ShaderUniforms() {
 }
 
 /** The flame itself, drawn additively over the lit scene. */
-val FlameSprite = MirageShader.generate("flameSprite", ::FlameUniforms, FLAME_KERNEL, FLAME_KERNEL)
+val FlameSprite = MirageShader.generate("flameSprite", ::FlameUniforms, FLAME_KERNEL)
 
 private const val VALUE_NOISE: String = """
 float hash1(float2 p) {
@@ -392,7 +389,7 @@ class GenieUniforms : ShaderUniforms() {
 }
 
 /** Smoke that pours out of the lamp's spout and opens toward the top of the screen. */
-val GenieSmoke = MirageShader.generate("genieSmoke", ::GenieUniforms, GENIE_KERNEL, GENIE_KERNEL)
+val GenieSmoke = MirageShader.generate("genieSmoke", ::GenieUniforms, GENIE_KERNEL)
 
 private const val GENIE_KERNEL: String = VALUE_NOISE + """
 float fbm(float2 p) {

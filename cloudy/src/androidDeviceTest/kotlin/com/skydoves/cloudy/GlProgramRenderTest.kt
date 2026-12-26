@@ -75,7 +75,7 @@ internal class GlProgramRenderTest {
   }
 
   private fun <P : ShaderUniforms> programOf(uniforms: () -> P, kernel: String): GlProgram {
-    val shader = MirageShader.colorize("test", uniforms, agsl = kernel, sksl = kernel)
+    val shader = MirageShader.colorFilter("test", uniforms, agsl = kernel, sksl = kernel)
     val compiled = MirageCompiler.compile(shader, Dialect.GlslEs)
     return GlProgram(compiled.name, glesSourceOf(compiled).fragment)
   }

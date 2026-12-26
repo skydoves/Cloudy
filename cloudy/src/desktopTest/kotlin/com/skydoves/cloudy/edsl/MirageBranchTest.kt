@@ -68,7 +68,7 @@ internal class MirageBranchTest :
     }
 
     test("a When without otherwise fails with WHEN_WITHOUT_OTHERWISE") {
-      val ex = shouldThrow<MirageDiagnosticException> {
+      val ex = shouldThrow<MirageShaderException> {
         MirageShader.generate("noOtherwise", ::EmptyUniforms) { xy ->
           val zone = When {
             (xy.x greaterThan 8f) then { half3(1f, 0f, 0f) }
@@ -82,7 +82,7 @@ internal class MirageBranchTest :
     }
 
     test("branch arms of different types fail with BRANCH_TYPE_MISMATCH") {
-      val ex = shouldThrow<MirageDiagnosticException> {
+      val ex = shouldThrow<MirageShaderException> {
         MirageShader.generate("mismatch", ::EmptyUniforms) { xy ->
           // Arms return different value types (Half3 vs Float3): Kotlin infers T = ShaderValue, and the
           // trace-time arm-type check rejects the disagreement before the result is wrapped.

@@ -33,13 +33,13 @@ import io.kotest.matchers.string.shouldNotContain
 internal class MirageGlslEsTest :
   FunSpec({
 
-    // Translate the real assembled Duotone (Colorize) program the way the GLES backend will.
+    // Translate the real assembled Duotone (color filter) program the way the GLES backend will.
     val duotone = MirageCompiler.compile(MirageShaders.Duotone, Dialect.GlslEs)
     val glslDuotone = MirageGlslEs.translate(duotone.source)
 
-    // And the Chromatic (Composite, lens preamble + free content sampling) program.
-    val chromatic = MirageCompiler.compile(MirageShaders.Chromatic, Dialect.GlslEs)
-    val glslChromatic = MirageGlslEs.translate(chromatic.source)
+    // And the ThinFilm (image filter, lens preamble + free content sampling) program.
+    val thinFilm = MirageCompiler.compile(MirageShaders.ThinFilm, Dialect.GlslEs)
+    val glslThinFilm = MirageGlslEs.translate(thinFilm.source)
 
     test("emits the GLSL ES 3.0 header and highp precision") {
       glslDuotone shouldContain "#version 300 es"
@@ -47,7 +47,7 @@ internal class MirageGlslEsTest :
     }
 
     test("removes every AGSL-only type token") {
-      for (glsl in listOf(glslDuotone, glslChromatic)) {
+      for (glsl in listOf(glslDuotone, glslThinFilm)) {
         // No bare `half`, `half3`, `float2`, ... survive; identifiers that merely contain them are kept.
         Regex("\\bhalf\\d?\\b").containsMatchIn(glsl) shouldBe false
         Regex("\\bfloat[234]\\b").containsMatchIn(glsl) shouldBe false
@@ -56,7 +56,7 @@ internal class MirageGlslEsTest :
 
     test("keeps identifiers that merely contain a type token") {
       // halfDim / floatArray-style names must not be mangled by the word-boundary rewrite.
-      glslChromatic shouldContain "halfDim"
+      glslThinFilm shouldContain "halfDim"
     }
 
     test("wires the content sampler with a pixel->UV helper") {
@@ -68,12 +68,12 @@ internal class MirageGlslEsTest :
     }
 
     test("rewrites the entry point to void main with a flipped fragCoord and out color") {
-      glslChromatic shouldContain "out vec4 _glesFragColor;"
-      glslChromatic shouldContain "void main() {"
+      glslThinFilm shouldContain "out vec4 _glesFragColor;"
+      glslThinFilm shouldContain "void main() {"
       // Y-flip of the fragment coord into the kernel's top-left frame.
-      glslChromatic shouldContain "_glesResolution.y - gl_FragCoord.y"
+      glslThinFilm shouldContain "_glesResolution.y - gl_FragCoord.y"
       // returns became assignments to the out color.
-      glslChromatic shouldContain "_glesFragColor ="
+      glslThinFilm shouldContain "_glesFragColor ="
     }
 
     test("renames what only GLSL ES reserves, everywhere, and nothing that merely contains it") {

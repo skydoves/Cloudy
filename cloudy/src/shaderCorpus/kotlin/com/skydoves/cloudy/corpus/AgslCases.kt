@@ -39,7 +39,7 @@ private fun agsl(
   expected: (x: Int, y: Int) -> Rgb,
 ) = ShaderCase(
   name = name,
-  shader = MirageShader.composite(name, uniforms, agsl = source, sksl = source),
+  shader = MirageShader.imageFilter(name, uniforms, agsl = source, sksl = source),
   known = known.toSet(),
   expected = expected,
 )

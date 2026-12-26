@@ -53,7 +53,7 @@ public fun LiquidGlassLight(direction: Offset): LiquidGlassLight =
  * Specular highlight of the Liquid Glass lens, lit by the `light` source.
  *
  * Exposes the two values a caller usually wants: brightness ([intensity]) and focus ([sharpness]).
- * The remaining shader terms are uniforms of [MirageShaders.Specular].
+ * The remaining shader terms are fixed. For other terms, write a shader for [Modifier.mirage].
  *
  * Intentionally not a `data class`: the internal constructor and hand-written `equals`/
  * `hashCode` let new properties be added without breaking ABI.
@@ -287,8 +287,7 @@ public object LiquidGlassDefaults {
  * frosted glass look.
  *
  * **Refraction-only:** for pure refraction without the specular highlight, pass
- * `specular = LiquidGlassDefaults.NoSpecular`; apply the specular separately and tunably with
- * `Modifier.mirage { filter(MirageShaders.Specular) }`.
+ * `specular = LiquidGlassDefaults.NoSpecular`.
  *
  * ## Platform Behavior
  *
@@ -376,8 +375,7 @@ public object LiquidGlassDefaults {
  *
  * @param specular Brightness ([LiquidGlassSpecular.intensity]) and focus
  *   ([LiquidGlassSpecular.sharpness]) of the specular highlight. Use
- *   [LiquidGlassDefaults.NoSpecular] to remove it. For every shader term, use
- *   `Modifier.mirage { filter(MirageShaders.Specular) }`.
+ *   [LiquidGlassDefaults.NoSpecular] to remove it.
  *   No-op on Android API < 33 (the fallback path has no shader).
  *   Default: [LiquidGlassDefaults.Specular].
  *
@@ -395,7 +393,6 @@ public object LiquidGlassDefaults {
  * @return A [Modifier] with the Liquid Glass effect applied.
  *
  * @see LiquidGlassDefaults
- * @see LiquidGlassShaderSource
  * @see cloudy
  */
 @Composable

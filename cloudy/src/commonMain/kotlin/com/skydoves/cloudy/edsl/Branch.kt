@@ -106,7 +106,7 @@ public fun <T : ShaderValue> When(block: (@MirageWhenDsl WhenScope<T>).() -> T):
     // The block's final expression must be the object otherwise() returned. A block that forgets otherwise
     // ends in some other value (a stray arm), so identity differs — caught here as a trace diagnostic.
     if (result !== scope.otherwiseSentinel) {
-      throw MirageDiagnosticException(
+      throw MirageShaderException(
         MirageDiagnosticCode.WHEN_WITHOUT_OTHERWISE,
         "a When block must end in otherwise { ... }",
         "add a final otherwise { ... } arm supplying the fallthrough value",
@@ -162,7 +162,7 @@ public class WhenScope<T : ShaderValue> internal constructor() {
 
     for ((_, arm) in cases) {
       if (arm.third != type) {
-        throw MirageDiagnosticException(
+        throw MirageShaderException(
           MirageDiagnosticCode.BRANCH_TYPE_MISMATCH,
           "branch/When arms produced different types: ${arm.third.name} vs ${type.name}",
           "make every arm return the same value type",
@@ -186,7 +186,7 @@ public class WhenScope<T : ShaderValue> internal constructor() {
 /** The common [ShaderType] of two arm values, or [MirageDiagnosticCode.BRANCH_TYPE_MISMATCH] if they differ. */
 private fun armType(a: Expression, b: Expression): ShaderType {
   if (a.type != b.type) {
-    throw MirageDiagnosticException(
+    throw MirageShaderException(
       MirageDiagnosticCode.BRANCH_TYPE_MISMATCH,
       "branch/When arms produced different types: ${a.type.name} vs ${b.type.name}",
       "make every arm return the same value type",

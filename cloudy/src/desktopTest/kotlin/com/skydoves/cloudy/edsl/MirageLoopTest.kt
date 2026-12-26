@@ -39,10 +39,10 @@ internal class MirageLoopTest :
   FunSpec({
 
     test("unroll inlines the body n times with no for header") {
-      val kernel = MirageShader.composite("unrollBlur", ::EmptyUniforms) { xy ->
+      val kernel = MirageShader.imageFilter("unrollBlur", ::EmptyUniforms) { content, xy ->
         var acc by local(half4(0f))
         unroll(3) { i ->
-          acc = acc + sampleContent(xy + float2(i.toFloat(), 0f))
+          acc = acc + content.eval(xy + float2(i.toFloat(), 0f))
         }
         acc * half(1f / 3f)
       }.agsl
@@ -53,10 +53,10 @@ internal class MirageLoopTest :
     }
 
     test("loop emits an ES2-safe for with a constant bound and an inner break") {
-      val kernel = MirageShader.composite("dynLoop", ::EmptyUniforms) { xy ->
+      val kernel = MirageShader.imageFilter("dynLoop", ::EmptyUniforms) { content, xy ->
         var acc by local(half4(0f))
         loop(count = float1(4f), maxIterations = 8) { index ->
-          acc = acc + sampleContent(xy + float2(index, float1(0f)))
+          acc = acc + content.eval(xy + float2(index, float1(0f)))
         }
         acc
       }.agsl
@@ -75,10 +75,10 @@ internal class MirageLoopTest :
   })
 
 private fun edslUnrollShader(): Shader {
-  val kernel = MirageShader.composite("unrollBlurRaster", ::EmptyUniforms) { xy ->
+  val kernel = MirageShader.imageFilter("unrollBlurRaster", ::EmptyUniforms) { content, xy ->
     var acc by local(half4(0f))
     unroll(3) { i ->
-      acc = acc + sampleContent(xy + float2(i.toFloat() * 2f, 0f))
+      acc = acc + content.eval(xy + float2(i.toFloat() * 2f, 0f))
     }
     acc * half(1f / 3f)
   }.agsl

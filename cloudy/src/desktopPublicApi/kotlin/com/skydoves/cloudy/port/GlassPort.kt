@@ -19,24 +19,21 @@ package com.skydoves.cloudy.port
 
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import com.skydoves.cloudy.CompositeShader
 import com.skydoves.cloudy.ExperimentalMirage
+import com.skydoves.cloudy.ImageFilterShader
 import com.skydoves.cloudy.MirageShader
 import com.skydoves.cloudy.ShaderUniforms
 import com.skydoves.cloudy.edsl.Else
 import com.skydoves.cloudy.edsl.Float1
-import com.skydoves.cloudy.edsl.Float1Type
 import com.skydoves.cloudy.edsl.Float2
-import com.skydoves.cloudy.edsl.Float2Type
 import com.skydoves.cloudy.edsl.Float3
-import com.skydoves.cloudy.edsl.Float4Type
-import com.skydoves.cloudy.edsl.Half3Type
+import com.skydoves.cloudy.edsl.Float4
+import com.skydoves.cloudy.edsl.Half3
 import com.skydoves.cloudy.edsl.If
 import com.skydoves.cloudy.edsl.a
 import com.skydoves.cloudy.edsl.abs
 import com.skydoves.cloudy.edsl.and
 import com.skydoves.cloudy.edsl.b
-import com.skydoves.cloudy.edsl.boxRoundedSDF
 import com.skydoves.cloudy.edsl.branch
 import com.skydoves.cloudy.edsl.clamp
 import com.skydoves.cloudy.edsl.div
@@ -65,7 +62,7 @@ import com.skydoves.cloudy.edsl.plus
 import com.skydoves.cloudy.edsl.pow
 import com.skydoves.cloudy.edsl.r
 import com.skydoves.cloudy.edsl.rgb
-import com.skydoves.cloudy.edsl.sampleContent
+import com.skydoves.cloudy.edsl.sdRoundedBox
 import com.skydoves.cloudy.edsl.select
 import com.skydoves.cloudy.edsl.shaderFunction
 import com.skydoves.cloudy.edsl.sin
@@ -113,11 +110,11 @@ private fun oneIfPositive(v: Float1) = select(v greaterThanEqual 0f, float1(1f),
 private fun quadrant(p: Float2) = float2(oneIfPositive(p.x), oneIfPositive(p.y))
 
 private val surfaceDirection by shaderFunction(
-  Float2Type,
-  Float2Type,
-  Float1Type,
-  Float1Type,
-  Float2Type,
+  Float2,
+  Float2,
+  Float1,
+  Float1,
+  Float2,
 ) { p, halfDim, r, band ->
   val minHalf = min(halfDim.x, halfDim.y)
   val d = max(abs(p) - halfDim + min(max(r, band), minHalf), 0f)
@@ -125,12 +122,12 @@ private val surfaceDirection by shaderFunction(
 }
 
 private val refractionBend by shaderFunction(
-  Float2Type,
-  Float2Type,
-  Float1Type,
-  Float1Type,
-  Float1Type,
-  Float2Type,
+  Float2,
+  Float2,
+  Float1,
+  Float1,
+  Float1,
+  Float2,
 ) { p, halfDim, r, sdf, band ->
   val curvature = 1f - clamp(-sdf / band, 0f, 1f)
   val rounded = (1f - sqrt(1f - curvature * curvature)) * surfaceDirection(p, halfDim, r, band)
@@ -143,46 +140,46 @@ private val refractionBend by shaderFunction(
 }
 
 private val adjustColor by shaderFunction(
-  Half3Type,
-  Float1Type,
-  Float1Type,
-  Float4Type,
-  Half3Type,
+  Half3,
+  Float1,
+  Float1,
+  Float4,
+  Half3,
 ) { color, saturation, contrast, tint ->
   val vibrant = clamp(mix(half3(luma(color)), color, saturation), 0f, 1f)
   val adjusted = clamp((vibrant - 0.5f) * contrast + 0.5f, 0f, 1f)
   mix(adjusted, half3(tint.xyz), tint.w)
 }
 
-public val Glass: CompositeShader<GlassUniforms> =
-  MirageShader.composite("glass", ::GlassUniforms) { xy ->
+public val Glass: ImageFilterShader<GlassUniforms> =
+  MirageShader.imageFilter("glass", ::GlassUniforms) { content, xy ->
     val halfDim = lensSize * 0.5f
     val minHalf = min(halfDim.x, halfDim.y)
     val r = min(cornerRadius, minHalf)
     val p = xy - lensCenter
-    val sdf = boxRoundedSDF(p, halfDim, r)
-    guard(sdf greaterThan 1.5f) { sampleContent(xy) }
+    val sdf = sdRoundedBox(p, halfDim, r)
+    guard(sdf greaterThan 1.5f) { content.eval(xy) }
 
     fun zoomed(at: Float2) = lensCenter + (at - lensCenter) / zoom
-    fun sdfAt(at: Float2) = boxRoundedSDF(at - lensCenter, halfDim, r)
+    fun sdfAt(at: Float2) = sdRoundedBox(at - lensCenter, halfDim, r)
 
     var at by local(xy)
     If((refraction greaterThan 0f) and (curve greaterThan 0f)) {
       at = xy - curve * minHalf * refractionBend(p, halfDim, r, sdf, minHalf * refraction)
     }
 
-    var pixel by local(sampleContent(zoomed(at)))
+    var pixel by local(content.eval(zoomed(at)))
     If(dispersion greaterThan 0f) {
       val fromCenter = p / halfDim
       val shift = dispersion * fromCenter * fromCenter * fromCenter * minHalf * 0.1f
       val redAt = zoomed(at - shift)
       val blueAt = zoomed(at + shift)
       val center = pixel
-      val red = branch(sdfAt(redAt) lessThanEqual 0f) { sampleContent(redAt) } Else { center }
-      val blue = branch(sdfAt(blueAt) lessThanEqual 0f) { sampleContent(blueAt) } Else { center }
+      val red = branch(sdfAt(redAt) lessThanEqual 0f) { content.eval(redAt) } Else { center }
+      val blue = branch(sdfAt(blueAt) lessThanEqual 0f) { content.eval(blueAt) } Else { center }
       pixel = half4(red.r, center.g, blue.b, center.a)
     }
-    If((zoom equalTo 1f) and (pixel.a lessThanEqual 0f)) { pixel = sampleContent(xy) }
+    If((zoom equalTo 1f) and (pixel.a lessThanEqual 0f)) { pixel = content.eval(xy) }
     pixel = half4(adjustColor(pixel.rgb, saturation, contrast, tint), pixel.a)
 
     If((edge greaterThan 0f) and (specStrength greaterThan 0f)) {
@@ -216,5 +213,5 @@ public val Glass: CompositeShader<GlassUniforms> =
       val highlight = mix(body, rim + back, clamp(specRimMix, 0f, 1f))
       pixel = half4(pixel.rgb + (1f - pixel.rgb) * clamp(highlight, 0f, 1f), pixel.a)
     }
-    mix(sampleContent(xy), pixel, 1f - smoothstep(-0.75f, 0.75f, sdf))
+    mix(content.eval(xy), pixel, 1f - smoothstep(-0.75f, 0.75f, sdf))
   }

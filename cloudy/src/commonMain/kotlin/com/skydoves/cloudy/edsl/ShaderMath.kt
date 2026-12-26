@@ -1560,6 +1560,12 @@ public val Half4.g: Half1 get() = Half1(Swizzle(e, "g", ShaderType.Half1))
 @ExperimentalMirage
 public val Half4.b: Half1 get() = Half1(Swizzle(e, "b", ShaderType.Half1))
 
+@ExperimentalMirage
+public val Half4.a: Half1 get() = Half1(Swizzle(e, "a", ShaderType.Half1))
+
+@ExperimentalMirage
+public val Half4.rgb: Half3 get() = Half3(Swizzle(e, "rgb", ShaderType.Half3))
+
 /** The absolute value. */
 @ExperimentalMirage
 public fun abs(v: Float1): Float1 = Float1(call("abs", ShaderType.Float1, v.e))

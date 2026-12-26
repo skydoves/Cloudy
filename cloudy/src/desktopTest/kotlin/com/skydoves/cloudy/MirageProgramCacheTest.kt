@@ -31,11 +31,11 @@ import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.types.shouldBeSameInstanceAs
 import io.kotest.matchers.types.shouldNotBeSameInstanceAs
 
-/** Reads the `chromaticGain` schema-entry default (a Float) from a chromatic shader's program. */
+/** Reads the `thinFilmGain` schema-entry default (a Float) from a thin-film shader's program. */
 private fun gainDefaultOf(program: CachedProgram): Float =
-  program.compiled.schema.entries.first { it.name == "chromaticGain" }.default as Float
+  program.compiled.schema.entries.first { it.name == "thinFilmGain" }.default as Float
 
-/** Uniforms for the Duotone Colorize shader: two colors plus a blend amount. */
+/** Uniforms for the Duotone color filter shader: two colors plus a blend amount. */
 private class CacheDuotoneUniforms : ShaderUniforms() {
   val shadow by uniformColor(Color(0xFF1B1B3A))
   val highlight by uniformColor(Color(0xFFFFC371))
@@ -57,7 +57,7 @@ internal class MirageProgramCacheTest :
   FunSpec({
 
     test("obtain compiles a backend program on skiko") {
-      val shader = MirageShader.colorize(
+      val shader = MirageShader.colorFilter(
         name = "duotone",
         uniformsFactory = ::CacheDuotoneUniforms,
         agsl = DUOTONE_KERNEL_AGSL,
@@ -75,13 +75,13 @@ internal class MirageProgramCacheTest :
     test("two shaders that lower to the same source share one backend program instance") {
       // Distinct MirageShader objects, structurally equal (same name + sources + category), so they compile
       // to byte-identical source and must hit the same backend cache slot.
-      val first = MirageShader.colorize(
+      val first = MirageShader.colorFilter(
         name = "duotone",
         uniformsFactory = ::CacheDuotoneUniforms,
         agsl = DUOTONE_KERNEL_AGSL,
         sksl = DUOTONE_KERNEL_SKSL,
       )
-      val second = MirageShader.colorize(
+      val second = MirageShader.colorFilter(
         name = "duotone",
         uniformsFactory = ::CacheDuotoneUniforms,
         agsl = DUOTONE_KERNEL_AGSL,
@@ -98,20 +98,23 @@ internal class MirageProgramCacheTest :
       b.shouldNotBeSameInstanceAs(a)
     }
 
-    // OilSlick and Pearl are the same chromatic kernel at different ChromaticUniforms defaults, so they
+    // Saturated and Pale are the same thin-film kernel at different ThinFilmUniforms defaults, so they
     // share one backend but must keep separate schemas: a cache hit must return this shader's own
     // CachedProgram, not the first-compiled one, or every same-source shader would render identically.
     test("same-source shaders keep their own schema defaults over a shared backend") {
-      val oil = MirageProgramCache.obtain(MirageShaders.OilSlick, Dialect.Sksl).shouldNotBeNull()
-      val pearl = MirageProgramCache.obtain(MirageShaders.Pearl, Dialect.Sksl).shouldNotBeNull()
+      val saturated = MirageProgramCache.obtain(
+        ThinFilmLooks.Saturated,
+        Dialect.Sksl,
+      ).shouldNotBeNull()
+      val pale = MirageProgramCache.obtain(ThinFilmLooks.Pale, Dialect.Sksl).shouldNotBeNull()
 
       // Shared expensive artifact: identical generated source -> one backend program.
-      pearl.backend.shouldBeSameInstanceAs(oil.backend)
+      pale.backend.shouldBeSameInstanceAs(saturated.backend)
 
-      // Per-shader schema: the chromaticGain default must differ (OilSlick 5.5 vs Pearl 2.4), proving
+      // Per-shader schema: the thinFilmGain default must differ (Saturated 5.5 vs Pale 2.4), proving
       // this shader's defaults — not the first winner's — reach the binder each draw.
-      gainDefaultOf(oil).shouldBe(5.5f)
-      gainDefaultOf(pearl).shouldBe(2.4f)
+      gainDefaultOf(saturated).shouldBe(5.5f)
+      gainDefaultOf(pale).shouldBe(2.4f)
     }
 
     // Every bundled MirageShaders kernel must compile through the pipeline on the skiko backend
@@ -121,12 +124,7 @@ internal class MirageProgramCacheTest :
     test("every bundled preset shader compiles through the skiko backend") {
       shouldNotThrowAny {
         listOf(
-          MirageShaders.Specular,
-          MirageShaders.Chromatic,
-          MirageShaders.OilSlick,
-          MirageShaders.SoapBubble,
-          MirageShaders.MetallicFoil,
-          MirageShaders.Pearl,
+          MirageShaders.ThinFilm,
           MirageShaders.Foil,
           MirageShaders.Duotone,
         ).forEach { shader ->
