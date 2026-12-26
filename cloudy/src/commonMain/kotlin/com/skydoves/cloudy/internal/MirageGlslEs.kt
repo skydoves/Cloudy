@@ -46,7 +46,7 @@ internal object MirageGlslEs {
   private const val HEADER = "#version 300 es\nprecision highp float;\n"
 
   /** The content sampler + pixel->UV helper. `_glesResolution` is the mirage resolution uniform. */
-  private const val CONTENT_HELPER =
+  internal const val CONTENT_HELPER =
     "uniform sampler2D content;\n" +
       "uniform vec2 _glesResolution;\n" +
       // AGSL content.eval(px) takes pixel coords in the kernel's top-left frame; convert to 0..1 UV.
