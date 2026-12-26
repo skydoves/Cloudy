@@ -675,7 +675,9 @@ If you upgrade from 0.7.x, also apply these renames, which first shipped in `1.0
 | `ColorizeOptic`, `CompositeOptic`, `GenerateOptic` | `ColorizeShader`, `CompositeShader`, `GeneratorShader` |
 | `optic` argument of `filter` and `overlay` | `shader` |
 
-`UniformInt1` retains the scalar suffix and represents a signed integer. `Bool` represents a shader expression; the `Uniform` prefix is reserved for uniform handles. `lensCenter` and `lensSize` retain their names.
+In a shader body, `clamp` of a `Half1` now returns a `Half1` instead of a `Float1`. Write `float1(clamp(v, 0f, 1f))` where a `Float1` is needed.
+
+`UniformInt1` retains the scalar suffix and represents a signed integer. Read it in a body with `toFloat1()`. `Bool` represents a shader expression; the `Uniform` prefix is reserved for uniform handles. `lensCenter` and `lensSize` retain their names.
 
 ## Migrating to 1.0
 
