@@ -70,8 +70,8 @@ fun GyroLightScreen(onBackClick: () -> Unit) {
   var lensCenter by remember { mutableStateOf(Offset.Zero) }
 
   // Glow tuning (the 4 specular knobs exposed via Modifier.liquidGlassTuned).
-  var glowIntensity by remember { mutableFloatStateOf(LiquidGlassDefaults.GLOW_INTENSITY) }
-  var glowSharpness by remember { mutableFloatStateOf(LiquidGlassDefaults.GLOW_SHARPNESS) }
+  var glowIntensity by remember { mutableFloatStateOf(LiquidGlassDefaults.SPECULAR_INTENSITY) }
+  var glowSharpness by remember { mutableFloatStateOf(LiquidGlassDefaults.SPECULAR_SHARPNESS) }
   var glowRimMix by remember { mutableFloatStateOf(0.4f) }
   var glowWidthPx by remember { mutableFloatStateOf(12f) }
 

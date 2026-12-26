@@ -110,7 +110,7 @@ half4 main(float2 xy) {
     // Specular highlight — a moving focal hotspot + a tight Blinn rim glint.
     // 4 terms: focal pool (light pours across the face, dual-axis) + body sheen modeling fill
     //          + tight Blinn rim glint + back-rim fill.
-    // The gate checks specStrength too, so NoGlow (specStrength==0) is ALU 0 + bit-exact off (F).
+    // The gate checks specStrength too, so NoSpecular (specStrength==0) is ALU 0 + bit-exact off (F).
     // specStrength is always set by both bindings, so the gate never blocks a required uniform write.
     // specRimMix:   0 = pure body (focal pool), 1 = pure rim glint (crossfade)
     // specPower:    rim/back lobe sharpness (Blinn)
