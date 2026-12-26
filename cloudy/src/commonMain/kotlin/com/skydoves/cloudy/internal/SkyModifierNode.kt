@@ -1,0 +1,166 @@
+/*
+ * Designed and developed by 2022 skydoves (Jaewoong Eum)
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.skydoves.cloudy.internal
+
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Canvas
+import androidx.compose.ui.graphics.drawscope.ContentDrawScope
+import androidx.compose.ui.graphics.layer.GraphicsLayer
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScrollModifierNode
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.node.DelegatingNode
+import androidx.compose.ui.node.DrawModifierNode
+import androidx.compose.ui.node.GlobalPositionAwareModifierNode
+import androidx.compose.ui.node.ModifierNodeElement
+import androidx.compose.ui.node.invalidateDraw
+import androidx.compose.ui.node.requireGraphicsContext
+import androidx.compose.ui.platform.InspectorInfo
+import androidx.compose.ui.unit.Velocity
+import androidx.compose.ui.unit.toSize
+import com.skydoves.cloudy.Sky
+
+internal data class SkyModifierElement(val sky: Sky) : ModifierNodeElement<SkyModifierNode>() {
+
+  override fun InspectorInfo.inspectableProperties() {
+    name = "sky"
+  }
+
+  override fun create(): SkyModifierNode = SkyModifierNode(sky = sky)
+
+  override fun update(node: SkyModifierNode) {
+    node.updateSky(sky)
+  }
+}
+
+/**
+ * Records the content of `Modifier.sky` into the layer that the overlays of [sky] sample, and keeps the
+ * sky connected to this recorder.
+ */
+internal class SkyModifierNode(private var sky: Sky) :
+  DelegatingNode(),
+  DrawModifierNode,
+  GlobalPositionAwareModifierNode,
+  SkyRecorderNode {
+
+  override val recordedSky: Sky get() = sky
+
+  override var contentCanvas: Canvas? = null
+    private set
+
+  private var graphicsLayer: GraphicsLayer? = null
+
+  // Stable invalidator the frame driver pumps each scroll frame to re-capture the moved backdrop.
+  // Advances contentVersion so the API < 31 bitmap-blur cache (keyed on it) recomputes while scrolling.
+  private val recapture: () -> Unit = {
+    if (isAttached) {
+      sky.incrementContentVersion()
+      invalidateDraw()
+    }
+  }
+
+  // Forward descendant scroll/fling to the frame driver: a scrollable's scroll does not re-invoke
+  // this recorder's draw, so this is the "backdrop moving now" signal that triggers re-capture + re-blur.
+  private val scrollConnection = object : NestedScrollConnection {
+    override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+      sky.frameDriver.onScrollActivity()
+      return Offset.Zero
+    }
+
+    override suspend fun onPreFling(available: Velocity): Velocity {
+      sky.frameDriver.onScrollActivity()
+      return Velocity.Zero
+    }
+
+    override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity {
+      sky.frameDriver.onScrollActivity()
+      return Velocity.Zero
+    }
+  }
+
+  init {
+    delegate(nestedScrollModifierNode(scrollConnection, dispatcher = null))
+  }
+
+  override fun onAttach() {
+    attachToSky()
+  }
+
+  fun updateSky(newSky: Sky) {
+    if (newSky === sky) return
+    detachFromSky()
+    sky = newSky
+    attachToSky()
+    invalidateDraw()
+  }
+
+  private fun attachToSky() {
+    sky.frameDriver.attachRecorder(coroutineScope, recapture)
+    sky.snapshots.attach(coroutineScope, requireGraphicsContext())
+  }
+
+  private fun detachFromSky() {
+    sky.frameDriver.detachRecorder(coroutineScope)
+    sky.snapshots.detach(coroutineScope)
+    sky.backgroundLayer = null
+    if (sky.recorder === this) sky.recorder = null
+  }
+
+  override fun onGloballyPositioned(coordinates: LayoutCoordinates) {
+    sky.sourceBounds = Rect(coordinates.positionInRoot(), coordinates.size.toSize())
+  }
+
+  override fun ContentDrawScope.draw() {
+    val context = requireGraphicsContext()
+    val layer = graphicsLayer ?: context.createGraphicsLayer().also {
+      graphicsLayer = it
+    }
+
+    // `sky.capturing` marks overlays absent from the blur source while recording: otherwise an
+    // overlay's blur layer (which samples this backdrop) is recorded into the backdrop, forming a
+    // cyclic RenderNode graph that overflows the render thread stack (issues/112). It is set inside the
+    // recorded block because API 28 re-runs that block to rasterize the layer: with the flag off, the
+    // overlay would capture again from within its own capture and recurse until the stack overflows.
+    sky.recorder = this@SkyModifierNode
+    contentCanvas = drawContext.canvas
+    val recordedSky = sky
+    layer.record {
+      recordedSky.capturing {
+        recordedSky.captureCanvas = drawContext.canvas
+        this@draw.drawContent()
+      }
+    }
+    with(recordedSky.snapshots) { captureRequested(layer, recordedSky.contentVersion) }
+    recordedSky.requestPendingRedraws()
+
+    // Plain (non-snapshot) field: the overlay re-reads it each draw and the frame driver re-runs the
+    // overlay, so no snapshot observation is needed. A snapshot write here caused an idle redraw loop.
+    sky.backgroundLayer = layer
+
+    drawContent()
+    recordedSky.finishRedraws()
+  }
+
+  override fun onDetach() {
+    detachFromSky()
+    contentCanvas = null
+    graphicsLayer?.let { requireGraphicsContext().releaseGraphicsLayer(it) }
+    graphicsLayer = null
+  }
+}

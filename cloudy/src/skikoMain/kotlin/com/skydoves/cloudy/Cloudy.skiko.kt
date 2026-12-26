@@ -13,20 +13,15 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-@file:OptIn(ExperimentalMirage::class)
-
 package com.skydoves.cloudy
 
 import androidx.annotation.IntRange
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.RectangleShape
 import com.skydoves.cloudy.internal.BlurStrategy
 import com.skydoves.cloudy.internal.EffectElement
-import com.skydoves.cloudy.internal.PostProcess
-import com.skydoves.cloudy.internal.Stage
+import com.skydoves.cloudy.internal.blurEffect
 
 /**
  * Skiko implementation of the foreground [Modifier.cloudy], shared across iOS, macOS, JVM Desktop, and
@@ -45,17 +40,5 @@ public actual fun Modifier.cloudy(
     return this
   }
 
-  val effect = remember { BlurStrategy() }
-  return this.then(
-    EffectElement(
-      effect = effect,
-      sky = null,
-      clock = MirageClock.Paused,
-      enabled = true,
-      stages = listOf(Stage.PlatformFilter(radius, CloudyProgressive.None)),
-      postProcess = PostProcess(RectangleShape, Color.Transparent, null),
-      effectKey = Unit,
-      onStateChanged = onStateChanged,
-    ),
-  )
+  return blurEffect(remember { BlurStrategy() }, radius, onStateChanged)
 }

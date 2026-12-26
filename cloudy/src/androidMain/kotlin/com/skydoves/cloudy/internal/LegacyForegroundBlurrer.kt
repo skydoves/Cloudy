@@ -123,11 +123,7 @@ internal class LegacyForegroundBlurrer(private val blur: BitmapBlur = NativeBlur
     private set
 
   /** Draws the blurred (or interim) content, capturing [recordSource] at scale when it is outdated. */
-  fun ContentDrawScope.draw(
-    node: EffectNode,
-    radius: Int,
-    recordSource: DrawScope.() -> Unit,
-  ) {
+  fun ContentDrawScope.draw(node: EffectNode, radius: Int, recordSource: DrawScope.() -> Unit) {
     this@LegacyForegroundBlurrer.node = node
 
     // Radius change → route through the same debounce + gate as a content change.

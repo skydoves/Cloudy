@@ -42,7 +42,10 @@ internal fun CloudyProgressive.fadeMask(bounds: Rect): Brush? = when (this) {
   is CloudyProgressive.TopToBottom -> verticalMask(fadeStops(start, end, easing), bounds)
 
   // Its fade runs upwards from `start`, but gradient stops have to ascend.
-  is CloudyProgressive.BottomToTop -> verticalMask(fadeStops(start, end, easing).asReversed(), bounds)
+  is CloudyProgressive.BottomToTop -> verticalMask(
+    fadeStops(start, end, easing).asReversed(),
+    bounds,
+  )
 
   is CloudyProgressive.Edges -> {
     val stops = edgeStops(fadeDistance, easing)

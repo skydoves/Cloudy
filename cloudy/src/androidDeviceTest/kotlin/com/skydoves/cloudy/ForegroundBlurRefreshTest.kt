@@ -78,7 +78,9 @@ internal class ForegroundBlurRefreshTest {
     val onStateChanged: (CloudyState) -> Unit = { onState(it, Color.Red) }
     rule.setContent {
       val current = color
-      Box(Modifier.testTag("blur").size(100.dp).cloudy(radius = 10, onStateChanged = onStateChanged)) {
+      Box(
+        Modifier.testTag("blur").size(100.dp).cloudy(radius = 10, onStateChanged = onStateChanged),
+      ) {
         Canvas(Modifier.fillMaxSize()) { drawRect(current) }
       }
     }
