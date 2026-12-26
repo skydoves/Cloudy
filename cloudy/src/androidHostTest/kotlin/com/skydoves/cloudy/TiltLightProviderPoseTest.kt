@@ -52,7 +52,7 @@ internal class TiltLightProviderPoseTest {
     var light = Offset.Unspecified
     val provider = TiltLightProvider(
       registrar = NoOpRegistrar,
-      rotationSource = FakeDisplayRotationSource(rotation),
+      currentRotation = { rotation },
       base = base,
       tiltGain = gain,
       hz = 30,

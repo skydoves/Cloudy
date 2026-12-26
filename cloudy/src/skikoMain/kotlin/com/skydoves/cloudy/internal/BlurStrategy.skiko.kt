@@ -17,12 +17,14 @@
 
 package com.skydoves.cloudy.internal
 
+import androidx.compose.ui.geometry.toRect
 import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.unit.toIntSize
 import com.skydoves.cloudy.CloudyState
 import com.skydoves.cloudy.ExperimentalMirage
 
@@ -37,6 +39,7 @@ import com.skydoves.cloudy.ExperimentalMirage
 internal class BlurStrategy : Effect {
 
   private var blurLayer: GraphicsLayer? = null
+  private val fadeLayer = FadeLayer()
   private var cachedBlurEffect: BlurEffect? = null
   private var cachedBlurRadius: Float = -1f
   private var lastState: CloudyState = CloudyState.Nothing
@@ -74,7 +77,12 @@ internal class BlurStrategy : Effect {
     if (layer.renderEffect != blurEffect) {
       layer.renderEffect = blurEffect
     }
-    drawLayer(layer)
+    val mask = stage?.progressive?.fadeMask(size.toRect())
+    if (mask == null) {
+      drawLayer(layer)
+    } else {
+      with(fadeLayer) { drawFaded(context, mask, size.toIntSize()) { drawLayer(layer) } }
+    }
 
     lastState = CloudyState.Success.Applied
   }
@@ -84,6 +92,7 @@ internal class BlurStrategy : Effect {
   override fun detach(node: EffectNode) {
     blurLayer?.let { node.graphicsContext().releaseGraphicsLayer(it) }
     blurLayer = null
+    fadeLayer.release(node.graphicsContext())
     cachedBlurEffect = null
     cachedBlurRadius = -1f
   }

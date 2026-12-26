@@ -197,6 +197,7 @@ internal fun resetToDefaults(uniforms: ShaderUniforms, schema: UniformSchema) {
       is UniformTexture -> {
         @Suppress("UNCHECKED_CAST")
         handle.value = default as ImageBitmap?
+        handle.tileMode = handle.declaredTileMode
       }
     }
   }

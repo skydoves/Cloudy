@@ -19,12 +19,16 @@ package com.skydoves.cloudy.internal
 
 import android.graphics.Bitmap
 import android.os.Build
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
@@ -65,22 +69,38 @@ internal fun blurScaleForRadius(radius: Int): Float = when {
   else -> 0.25f
 }
 
+/** Blurs the first bitmap into the second, which has the same size, with a radius of at least 1. */
+internal typealias BitmapBlur = (input: Bitmap, output: Bitmap, radius: Int) -> Boolean
+
+private val NativeBlur: BitmapBlur = { input, output, radius ->
+  if (radius <= 25) {
+    RenderScriptToolkit.blur(inputBitmap = input, outputBitmap = output, radius = radius)
+  } else {
+    iterativeBlur(androidBitmap = input, outputBitmap = output, radius = radius)
+  }
+}
+
 /**
- * The API < 31 CPU blurrer for the content-source (null sky) foreground path — the former
- * `CloudyModifierNode` body, extracted intact (record-at-scale PATH A capture, in-flight gate,
- * trailing debounce, empty-capture retry). Algorithm, thresholds, coroutine structure, bitmap
- * lifecycle, and invalidate patterns are 1-byte unchanged; only the seams changed: it reads the
- * graphics context / coroutine scope / invalidate through the [EffectNode] handed to [draw], and it
- * reports its [CloudyState] via [lastState] (relayed by the owning BlurStrategy) instead of the old
- * `onStateChanged` callback.
+ * The API < 31 CPU blurrer for the content-source (null sky) foreground path: records the content at a
+ * reduced scale, blurs the pixels on a background thread, and draws the cached result until the radius
+ * or the content changes. At most one capture is in flight; requests made meanwhile are coalesced.
  *
- * Capture is self-owned (it records the node's own content at scale via [recordSource]); it does not
- * chain through the spine's GraphicsLayer pool because the blur is asynchronous + bitmap-backed.
+ * Capture is self-owned (it records the node's own content at scale via [draw]'s `recordSource`); it
+ * does not chain through the spine's GraphicsLayer pool because the blur is asynchronous + bitmap-backed.
+ *
+ * Drawing the cached result skips the content, so nothing the content reads or redraws reaches the
+ * node. The owner has to report such changes through [onContentDrawn], see [contentProbe].
  */
-internal class LegacyForegroundBlurrer {
+internal class LegacyForegroundBlurrer(private val blur: BitmapBlur = NativeBlur) {
+
+  private var node: EffectNode? = null
 
   private var blurredBitmap: PlatformBitmap? = null
-  private var cachedBlurRadius: Int = -1
+
+  // Radius of the last capture that ran to its end, and its failure if it had one. A failed capture
+  // counts too, or the redraw that reports the error would start the next attempt.
+  private var settledRadius: Int = -1
+  private var failure: CloudyState.Error? = null
 
   private var isProcessing: Boolean = false
   private var queuedRadius: Int = -1
@@ -89,6 +109,9 @@ internal class LegacyForegroundBlurrer {
   private var blurJob: Job? = null
   private var contentMayHaveChanged: Boolean = false
   private var emptyCaptureRetries: Int = 0
+
+  // True while a draw of the content belongs to a capture instead of announcing a change.
+  private var capturingContent: Boolean = false
 
   private var debounceJob: Job? = null
   private var idle: Boolean = true
@@ -99,19 +122,13 @@ internal class LegacyForegroundBlurrer {
   var lastState: CloudyState = CloudyState.Nothing
     private set
 
-  /**
-   * Draws the blurred (or interim) content. [recordSource] is the node's own content (the spine's
-   * content source); this blurrer records it at the capture scale itself. Detects a radius change
-   * and schedules a coalesced capture, exactly as the former node's `updateRadius` did.
-   */
-  fun ContentDrawScope.draw(
-    node: EffectNode,
-    radius: Int,
-    recordSource: androidx.compose.ui.graphics.drawscope.DrawScope.() -> Unit,
-  ) {
-    // Radius change → route through the same debounce + gate (the former updateRadius path).
+  /** Draws the blurred (or interim) content, capturing [recordSource] at scale when it is outdated. */
+  fun ContentDrawScope.draw(node: EffectNode, radius: Int, recordSource: DrawScope.() -> Unit) {
+    this@LegacyForegroundBlurrer.node = node
+
+    // Radius change → route through the same debounce + gate as a content change.
     if (radius != lastSeenRadius) {
-      if (lastSeenRadius != -1 && cachedBlurRadius != radius) {
+      if (lastSeenRadius != -1 && settledRadius != radius) {
         contentMayHaveChanged = true
       }
       lastSeenRadius = radius
@@ -128,11 +145,12 @@ internal class LegacyForegroundBlurrer {
     val validCache = if (cached != null && !cached.bitmap.isRecycled) cached else null
 
     // Fast path: on a pure cache hit do NOT record a throwaway GraphicsLayer. Upscale and return.
-    if (validCache != null && cachedBlurRadius == radius && !contentMayHaveChanged &&
-      !isProcessing
+    val failed = failure
+    if (settledRadius == radius && !contentMayHaveChanged && !isProcessing &&
+      (validCache != null || failed != null)
     ) {
-      drawCachedUpscaled(validCache)
-      lastState = CloudyState.Success.Captured(validCache)
+      if (validCache != null) drawCachedUpscaled(validCache) else drawContent()
+      lastState = failed ?: CloudyState.Success.Captured(validCache!!)
       return
     }
 
@@ -156,12 +174,17 @@ internal class LegacyForegroundBlurrer {
 
     val graphicsContext = node.graphicsContext()
     val graphicsLayer = graphicsContext.createGraphicsLayer()
-    graphicsLayer.record(size = IntSize(captureWidth, captureHeight)) {
-      // pivot = Offset.Zero (origin) so the scaled content fills [0, captureW]x[0, captureH] exactly.
-      scale(captureScale, captureScale, pivot = Offset.Zero) {
-        recordSource()
+    withContentCapture {
+      graphicsLayer.record(size = IntSize(captureWidth, captureHeight)) {
+        // pivot = Offset.Zero (origin) so the scaled content fills [0, captureW]x[0, captureH] exactly.
+        scale(captureScale, captureScale, pivot = Offset.Zero) {
+          recordSource()
+        }
       }
     }
+    // From here on a change is newer than the recording, even while its blur is still running.
+    contentMayHaveChanged = false
+    failure = null
 
     // Show the freshest available content while the (new) blur is being produced.
     if (validCache != null) {
@@ -189,27 +212,14 @@ internal class LegacyForegroundBlurrer {
         } catch (e: CancellationException) {
           throw e
         } catch (e: Exception) {
-          lastState = CloudyState.Error(e)
-          node.invalidate()
+          fail(node, capturedRadius, e)
           return@launch
         }
 
         val blurResult: Bitmap? = withContext(Dispatchers.Default) {
           val output: Bitmap = capturedBitmap.copy(Bitmap.Config.ARGB_8888, true)
           val scaledRadius = (capturedRadius * captureScale).roundToInt().coerceAtLeast(1)
-          val success = if (scaledRadius <= 25) {
-            RenderScriptToolkit.blur(
-              inputBitmap = capturedBitmap,
-              outputBitmap = output,
-              radius = scaledRadius,
-            )
-          } else {
-            iterativeBlur(
-              androidBitmap = capturedBitmap,
-              outputBitmap = output,
-              radius = scaledRadius,
-            )
-          }
+          val success = blur(capturedBitmap, output, scaledRadius)
           if (!success) {
             output.recycle()
             capturedBitmap.recycle()
@@ -232,11 +242,8 @@ internal class LegacyForegroundBlurrer {
             emptyCaptureRetries++
           } else {
             emptyCaptureRetries = 0
-            cachedBlurRadius = capturedRadius
+            settledRadius = capturedRadius
             blurredBitmap = result
-            if (!hasQueuedRequest) {
-              contentMayHaveChanged = false
-            }
             lastState = CloudyState.Success.Captured(result)
             node.invalidate()
           }
@@ -244,25 +251,54 @@ internal class LegacyForegroundBlurrer {
       } catch (e: CancellationException) {
         throw e
       } catch (e: Exception) {
-        lastState = CloudyState.Error(e)
-        node.invalidate()
+        fail(node, capturedRadius, e)
       } catch (e: LinkageError) {
         // The native RenderScript-toolkit lib is missing/unloadable: degrade to Error instead of
         // crashing (a LinkageError is not an Exception, so it would otherwise escape this coroutine).
-        lastState = CloudyState.Error(e)
-        node.invalidate()
+        fail(node, capturedRadius, e)
       } finally {
         graphicsContext.releaseGraphicsLayer(graphicsLayer)
         isProcessing = false
         blurJob = null
         val queuedRerun = hasQueuedRequest &&
-          (queuedRadius != cachedBlurRadius || queuedContentDirty || contentMayHaveChanged)
+          (queuedRadius != settledRadius || queuedContentDirty || contentMayHaveChanged)
         val retryEmpty = emptyCaptureRetries in 1..MAX_EMPTY_CAPTURE_RETRIES
         hasQueuedRequest = false
         if ((queuedRerun || retryEmpty) && node.isAttached) {
           node.invalidate()
         }
       }
+    }
+  }
+
+  private fun fail(node: EffectNode, radius: Int, cause: Throwable) {
+    settledRadius = radius
+    val error = CloudyState.Error(cause)
+    failure = error
+    lastState = error
+    node.invalidate()
+  }
+
+  /** Reports that the content was drawn again, which outdates the cached blur of it. */
+  fun onContentDrawn() {
+    if (capturingContent) return
+    contentMayHaveChanged = true
+    // A real change resets the retry budget: the next transparent capture is a fresh layout race.
+    emptyCaptureRetries = 0
+    val node = node ?: return
+    if (lastSeenRadius <= 0 || !node.isAttached) return
+    // An invalidation made while drawing is lost, so request the capture after this draw pass. It skips
+    // the debounce, which would freeze the blur for as long as the content keeps changing: the content
+    // draws after the node, so a blur that lands before the next change starts no capture of its own.
+    node.coroutineScope.launch(Dispatchers.Main) { requestCapture(node) }
+  }
+
+  private inline fun <T> withContentCapture(block: () -> T): T {
+    capturingContent = true
+    try {
+      return block()
+    } finally {
+      capturingContent = false
     }
   }
 
@@ -303,7 +339,15 @@ internal class LegacyForegroundBlurrer {
   }
 
   private suspend fun captureSmallLayer(layer: GraphicsLayer): Bitmap {
-    var bmp = layer.toImageBitmap().asAndroidBitmap()
+    // API 28 drops the display lists it rasterized and records them again when it needs them, which
+    // draws unchanged content. Rasterizing never suspends there; below it does, and a change of the
+    // content meanwhile is real.
+    val image = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+      withContentCapture { layer.toImageBitmap() }
+    } else {
+      layer.toImageBitmap()
+    }
+    var bmp = image.asAndroidBitmap()
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
       bmp.config == Bitmap.Config.HARDWARE
     ) {
@@ -342,6 +386,22 @@ internal class LegacyForegroundBlurrer {
     blurJob = null
     blurredBitmap?.dispose()
     blurredBitmap = null
+    settledRadius = -1
+    failure = null
+    node = null
     isProcessing = false
   }
 }
+
+/**
+ * Calls [onContentDrawn] whenever the content below this modifier has to be drawn again.
+ *
+ * The content gets a layer of its own because Compose redraws a changed layer even when the draw of its
+ * parent skipped it, and because redraws of the surroundings then stay out of it. Content that sits in
+ * yet another layer (`alpha`, `clip`, a lazy item, ...) redraws without passing here.
+ */
+internal fun contentProbe(onContentDrawn: () -> Unit): Modifier =
+  Modifier.graphicsLayer {}.drawWithContent {
+    onContentDrawn()
+    drawContent()
+  }

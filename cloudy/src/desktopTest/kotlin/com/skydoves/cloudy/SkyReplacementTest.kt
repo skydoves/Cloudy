@@ -18,14 +18,21 @@ package com.skydoves.cloudy
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.unit.dp
+import com.skydoves.cloudy.internal.SkyModifierNode
+import io.kotest.assertions.throwables.shouldNotThrowAny
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.longs.shouldBeGreaterThan
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
+import io.kotest.matchers.shouldBe
+import io.kotest.matchers.types.shouldBeSameInstanceAs
 
 /** Swapping the [Sky] of a live `Modifier.sky` must hand the recorder over completely. */
 internal class SkyReplacementTest :
@@ -39,20 +46,17 @@ internal class SkyReplacementTest :
       }
     }
 
-    // Disabled: the recorder stays registered with the frame driver of the replaced sky.
-    test("invalidate on a replacement sky re-captures the backdrop for several frames")
-      .config(enabled = false) {
-        val replacement = Sky()
-        withSwappableSky(Sky()) { swap ->
-          pump(SETTLE_FRAMES)
-          swap(replacement)
-          pump(SETTLE_FRAMES)
-          capturesAfterInvalidate(replacement).shouldBeGreaterThan(1L)
-        }
+    test("invalidate on a replacement sky re-captures the backdrop for several frames") {
+      val replacement = Sky()
+      withSwappableSky(Sky()) { swap ->
+        pump(SETTLE_FRAMES)
+        swap(replacement)
+        pump(SETTLE_FRAMES)
+        capturesAfterInvalidate(replacement).shouldBeGreaterThan(1L)
       }
+    }
 
-    // Disabled: the recorder never clears the layer it published to the replaced sky.
-    test("a replaced sky drops its background layer").config(enabled = false) {
+    test("a replaced sky drops its background layer") {
       val replaced = Sky()
       val replacement = Sky()
       withSwappableSky(replaced) { swap ->
@@ -63,6 +67,43 @@ internal class SkyReplacementTest :
         replacement.backgroundLayer.shouldNotBeNull()
         replaced.backgroundLayer.shouldBeNull()
       }
+    }
+
+    test("a replacement sky learns the bounds of the recorder") {
+      val replacement = Sky()
+      withSwappableSky(Sky()) { swap ->
+        pump(SETTLE_FRAMES)
+        swap(replacement)
+        pump(SETTLE_FRAMES)
+        replacement.sourceBounds.shouldBe(Rect(0f, 0f, SURFACE.toFloat(), SURFACE.toFloat()))
+      }
+    }
+
+    test("a recorder that moves to another parent and another sky at once is handed over") {
+      val replaced = Sky()
+      val replacement = Sky()
+      var moved by mutableStateOf(false)
+      withScene(
+        content = {
+          val recorder = remember {
+            movableContentOf { sky: Sky -> Box(Modifier.size(CARD_W.dp, CARD_H.dp).sky(sky)) }
+          }
+          if (moved) Box { recorder(replacement) } else recorder(replaced)
+        },
+      ) {
+        pump(SETTLE_FRAMES)
+        moved = true
+        pump(SETTLE_FRAMES)
+        replacement.backgroundLayer.shouldNotBeNull()
+        replaced.backgroundLayer.shouldBeNull()
+      }
+    }
+
+    test("a detached recorder takes a new sky without connecting to it") {
+      val replacement = Sky()
+      val node = SkyModifierNode(Sky())
+      shouldNotThrowAny { node.updateSky(replacement) }
+      node.recordedSky.shouldBeSameInstanceAs(replacement)
     }
   })
 
