@@ -43,6 +43,7 @@ import com.skydoves.cloudy.Sky
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 
 /**
  * Orchestrates a pipeline against a stage-0 source: a null [sky] runs it over the node's own content, a
@@ -382,7 +383,6 @@ internal class EffectNode(
     height: Float,
     recordRaw: DrawScope.() -> Unit,
   ): Boolean {
-    val dialect = currentDialect()
     val density = density()
     val time = resolveTime()
 
@@ -391,7 +391,7 @@ internal class EffectNode(
     var cached: CachedProgram? = null
     for (candidate in stages) {
       if (candidate !is Stage.ProgramFilter) continue
-      val program = MirageProgramCache.obtain(candidate.shader, dialect) ?: continue
+      val program = candidate.program ?: continue
       if (program.backend.filterApplication() is FilterApplication.Blit) {
         stage = candidate
         cached = program
@@ -422,7 +422,17 @@ internal class EffectNode(
         context = graphicsContext(),
         scope = coroutineScope,
         blit = glesBlit,
-        contentVersion = sky.contentVersion,
+        key = GlesBackdropKey(
+          contentVersion = sky.contentVersion,
+          size = IntSize(
+            width.roundToInt().coerceAtLeast(1),
+            height.roundToInt().coerceAtLeast(1),
+          ),
+          offset = offset,
+          density = density,
+          program = blitProgram.backend,
+          uniforms = uniformValues(blitStage.uniforms),
+        ),
         recordRaw = recordRaw,
         recordInput = recordInput,
         captureInput = { sky.snapshots.withoutLayeredOverlays { it.toImageBitmap() } },
