@@ -26,8 +26,6 @@ import com.skydoves.cloudy.internal.MirageGlslEs
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.shouldBe
-import java.io.File
-import java.nio.file.Files
 
 /**
  * Draws the shader corpus with Skia, and compiles its GLSL ES translation with the reference compiler,
@@ -37,8 +35,6 @@ internal class ShaderCorpusTest :
   FunSpec({
 
     val corpus = agslCases + edgeCases + tracedCases
-    val glslang = findGlslang()
-    val skipGlslang = glslang == null && System.getenv("CI") == null
 
     test("every case has its own name") {
       corpus.groupBy { it.name }.filterValues { it.size > 1 }.keys.shouldBeEmpty()
@@ -49,9 +45,9 @@ internal class ShaderCorpusTest :
     }
 
     test("the GLSL ES translation of every case compiles, unless it is a known defect")
-      .config(enabled = !skipGlslang) {
+      .config(enabled = Glslang.isUsable) {
         val surprises = corpus.mapNotNull { case ->
-          val error = glslangError(checkNotNull(glslang) { "install glslang-tools" }, case.shader)
+          val error = translationError(case.shader)
           val known = KnownDefect.GlesDoesNotCompile in case.known
           when {
             known && error == null -> "${case.name}: compiles now, remove the mark"
@@ -62,9 +58,9 @@ internal class ShaderCorpusTest :
         surprises.shouldBeEmpty()
       }
 
-    test("the GLSL ES translation of every preset compiles").config(enabled = !skipGlslang) {
+    test("the GLSL ES translation of every preset compiles").config(enabled = Glslang.isUsable) {
       for (preset in PRESETS) {
-        glslangError(checkNotNull(glslang) { "install glslang-tools" }, preset) shouldBe null
+        translationError(preset) shouldBe null
       }
     }
   })
@@ -75,24 +71,5 @@ private val PRESETS: List<FilterShader<*>> = listOf(
   MirageShaders.Duotone,
 )
 
-private fun findGlslang(): File? = System.getenv("PATH").orEmpty().split(File.pathSeparator)
-  .map { File(it, "glslangValidator") }
-  .firstOrNull { it.canExecute() }
-
-/** The first error of compiling [shader] as GLSL ES 3.00, or `null` when it compiles. */
-private fun glslangError(glslang: File, shader: FilterShader<*>): String? {
-  val source = MirageGlslEs.translate(MirageCompiler.compile(shader, Dialect.GlslEs).source)
-  val file = Files.createTempFile("corpus", ".frag").toFile()
-  try {
-    file.writeText(source)
-    val process = ProcessBuilder(glslang.path, file.path).redirectErrorStream(true).start()
-    val output = process.inputStream.bufferedReader().readText()
-    return if (process.waitFor() == 0) {
-      null
-    } else {
-      output.lineSequence().firstOrNull { it.startsWith("ERROR") } ?: output
-    }
-  } finally {
-    file.delete()
-  }
-}
+private fun translationError(shader: FilterShader<*>): String? =
+  Glslang.errorOf(MirageGlslEs.translate(MirageCompiler.compile(shader, Dialect.GlslEs).source))

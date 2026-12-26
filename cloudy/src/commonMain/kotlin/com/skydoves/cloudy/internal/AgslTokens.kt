@@ -1,0 +1,168 @@
+/*
+ * Designed and developed by 2022 skydoves (Jaewoong Eum)
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.skydoves.cloudy.internal
+
+/** The source uses [construct], which the GLSL ES translation does not know. [line] counts from 1. */
+internal class UnsupportedAgslException(val construct: String, val line: Int) :
+  IllegalArgumentException("line $line: $construct")
+
+/** One token of an AGSL source. Whitespace and comments have none: they are the gaps in between. */
+internal class AgslToken(val kind: Kind, val text: String, val start: Int, val line: Int) {
+  enum class Kind { Name, Integer, Real, Symbol, End }
+
+  val end: Int get() = start + text.length
+}
+
+/** Splits [source] into tokens, closed by one [AgslToken.Kind.End]. */
+internal fun tokenizeAgsl(source: String): List<AgslToken> = AgslScanner(source).run()
+
+private class AgslScanner(private val source: String) {
+  private val tokens = ArrayList<AgslToken>()
+  private var at = 0
+  private var line = 1
+
+  fun run(): List<AgslToken> {
+    while (true) {
+      skipGap()
+      if (at >= source.length) break
+      val c = source[at]
+      when {
+        isNamePart(c) && !c.isDigit() -> take(AgslToken.Kind.Name, nameEnd(at))
+
+        // A swizzle may start with a constant, as in `.0r1`.
+        c.isDigit() && followsMemberDot() -> take(AgslToken.Kind.Name, nameEnd(at))
+
+        c.isDigit() || (c == '.' && source.getOrElse(at + 1) { ' ' }.isDigit() && !endsValue()) ->
+          takeNumber()
+
+        else -> takeSymbol()
+      }
+    }
+    tokens += AgslToken(AgslToken.Kind.End, "", source.length, line)
+    return tokens
+  }
+
+  private fun skipGap() {
+    while (at < source.length) {
+      when {
+        source[at].isWhitespace() -> advance(at + 1)
+
+        source.startsWith("//", at) -> advance(source.indexOrEnd("\n", at))
+
+        source.startsWith(
+          "/*",
+          at,
+        ) -> advance(minOf(source.indexOrEnd("*/", at + 2) + 2, source.length))
+
+        else -> return
+      }
+    }
+  }
+
+  private fun advance(end: Int) {
+    for (i in at until end) if (source[i] == '\n') line++
+    at = end
+  }
+
+  private fun take(kind: AgslToken.Kind, end: Int) {
+    tokens += AgslToken(kind, source.substring(at, end), at, line)
+    at = end
+  }
+
+  private fun takeNumber() {
+    if (source.startsWith("0x", at, ignoreCase = true)) {
+      return take(AgslToken.Kind.Integer, nameEnd(at))
+    }
+    var end = digitsEnd(at)
+    val whole = end
+    if (source.startsWith(".", end)) end = digitsEnd(end + 1)
+    if (source.startsWith("e", end, ignoreCase = true)) {
+      val sign = source.getOrElse(end + 1) { ' ' }
+      end = digitsEnd(if (sign == '+' || sign == '-') end + 2 else end + 1)
+    }
+    take(if (end == whole) AgslToken.Kind.Integer else AgslToken.Kind.Real, end)
+  }
+
+  private fun digitsEnd(start: Int): Int {
+    var end = start
+    while (end < source.length && source[end] in '0'..'9') end++
+    return end
+  }
+
+  private fun takeSymbol() {
+    val symbol = LONG_SYMBOLS.firstOrNull { source.startsWith(it, at) }
+    take(AgslToken.Kind.Symbol, at + (symbol?.length ?: 1))
+  }
+
+  private fun nameEnd(start: Int): Int {
+    var end = start
+    while (end < source.length && isNamePart(source[end])) end++
+    return end
+  }
+
+  private fun followsMemberDot() =
+    tokens.lastOrNull()?.let { it.text == "." && it.end == at } == true
+
+  /** Whether the previous token closes a value, so that a `.` right after it reads a member. */
+  private fun endsValue() = tokens.lastOrNull()?.let {
+    it.end == at && (it.kind == AgslToken.Kind.Name || it.text == ")" || it.text == "]")
+  } == true
+
+  private fun isNamePart(c: Char) = c in 'a'..'z' || c in 'A'..'Z' || c in '0'..'9' || c == '_'
+}
+
+private fun String.indexOrEnd(text: String, from: Int): Int =
+  indexOf(text, from).let { if (it < 0) length else it }
+
+private val LONG_SYMBOLS =
+  listOf("<=", ">=", "==", "!=", "&&", "||", "^^", "+=", "-=", "*=", "/=", "++", "--")
+
+/**
+ * Rewrites single tokens of a source and leaves everything between them alone, so comments and line numbers
+ * survive.
+ */
+internal class AgslTokenEdits(private val source: String, private val tokens: List<AgslToken>) {
+  private val before = HashMap<Int, String>()
+  private val after = HashMap<Int, String>()
+  private val replaced = HashMap<Int, String>()
+
+  fun replace(token: Int, text: String) {
+    replaced[token] = text
+  }
+
+  fun remove(tokens: IntRange) {
+    for (token in tokens) replace(token, "")
+  }
+
+  fun insertAfter(token: Int, text: String) {
+    after[token] = after[token].orEmpty() + text
+  }
+
+  /** Puts [open] and [close] around [tokens]. An enclosing range must be wrapped after an inner one. */
+  fun wrap(tokens: IntRange, open: String, close: String) {
+    before[tokens.first] = open + before[tokens.first].orEmpty()
+    insertAfter(tokens.last, close)
+  }
+
+  fun apply(): String = buildString {
+    var copied = 0
+    tokens.forEachIndexed { i, token ->
+      append(source, copied, token.start)
+      append(before[i].orEmpty()).append(replaced[i] ?: token.text).append(after[i].orEmpty())
+      copied = token.end
+    }
+  }
+}
