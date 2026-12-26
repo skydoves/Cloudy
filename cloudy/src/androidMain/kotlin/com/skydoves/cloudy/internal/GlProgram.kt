@@ -113,8 +113,8 @@ internal class GlProgram(private val fragmentSource: String) {
       GLUtils.texImage2D(GLES30.GL_TEXTURE_2D, 0, content, 0)
       return
     }
-    // What Compose captures from API 28 on. It has no CPU pixels, and GLUtils uploads an empty texture
-    // for it instead of failing.
+    // What Compose captures from API 28 on. It has no CPU pixels, and on API 30-32 GLUtils uploads an
+    // empty texture for it instead of failing.
     val software = checkNotNull(content.copy(Bitmap.Config.ARGB_8888, false)) { "readback failed" }
     GLUtils.texImage2D(GLES30.GL_TEXTURE_2D, 0, software, 0)
     software.recycle()
