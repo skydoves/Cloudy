@@ -15,86 +15,12 @@
  */
 package demo
 
-/**
- * Navigation routes for the Cloudy demo app.
- */
+import demo.world.World
+
+/** Where the visitor is: looking at the shelf of globes, or inside one of them. */
 sealed interface Route {
 
-  /**
-   * The menu home screen with demo scenario selection.
-   */
-  data object MenuHome : Route
+  data object Shelf : Route
 
-  /**
-   * The grid list screen showing Disney images in a 2-column grid with blur.
-   */
-  data object GridList : Route
-
-  /**
-   * The radius selection list screen with Disney thumbnails.
-   */
-  data object RadiusItems : Route
-
-  /**
-   * The blur detail screen for a specific radius with animated blur effect.
-   *
-   * @param radius The blur radius to demonstrate.
-   */
-  data class RadiusDetail(val radius: Int) : Route
-
-  /**
-   * The grid screen with a blurred app bar overlay.
-   */
-  data object BlurAppBarGrid : Route
-
-  /**
-   * The interactive slider screen for real-time blur radius adjustment.
-   */
-  data object InteractiveSlider : Route
-
-  /**
-   * The progressive blur demo screen showcasing different progressive blur types.
-   */
-  data object ProgressiveBlur : Route
-
-  /**
-   * The liquid glass demo screen showcasing the interactive glass lens effect.
-   */
-  data object LiquidGlass : Route
-
-  /**
-   * Reproduction of issue #112: backdrop blur (`Modifier.cloudy(sky)`) on a bottom navigation
-   * bar over a scrolling list, with `Modifier.sky` on the outer container.
-   */
-  data object Issue112BottomNav : Route
-
-  /**
-   * The gyro lighting test screen — isolates the tilt-driven specular highlight.
-   */
-  data object GyroLight : Route
-
-  /**
-   * The transform lighting test screen — the target's own 3D rotation drives the specular
-   * highlight (deterministic, sensor-free; runs on Desktop and Web).
-   */
-  data object TransformLight : Route
-
-  /**
-   * The blur lighting test screen — a moving liquid-glass specular pool rides the blurred
-   * backdrop of a cloudy(sky=…) surface (deterministic, sensor-free).
-   */
-  data object BlurLight : Route
-
-  /**
-   * The open shader-effect test screen — applies a shader pipeline from [com.skydoves.cloudy.MirageShaders]
-   * to a poster with a single `Modifier.mirage { }` block and toggles between the specular / chromatic
-   * looks.
-   */
-  data object Mirage : Route
-
-  /**
-   * The backdrop mirage test screen — a card grades the `Sky` backdrop behind it via
-   * `Modifier.mirage(sky = …) { filter(…) }`, the mirage counterpart of `Modifier.cloudy(sky)`.
-   */
-  data object MirageSky : Route
+  data class Inside(val world: World) : Route
 }

@@ -47,7 +47,6 @@ import androidx.test.filters.SdkSuppress
 import androidx.test.platform.app.InstrumentationRegistry
 import com.skydoves.cloudy.internal.duotoneMatrix
 import org.junit.Assert.assertTrue
-import org.junit.Assume.assumeFalse
 import org.junit.Rule
 import org.junit.Test
 import java.io.File
@@ -162,13 +161,8 @@ internal class MirageBandScreenshotTest {
    * Case 1: a duotone mirage card graded against the pure-Kotlin [duotoneMatrix] oracle (the matrix
    * applied to the device's own raw backdrop capture).
    *
-   * The capture must match the oracle within [DUOTONE_TOL] on API 33+ and [DUOTONE_TOL_BELOW_33] up to
-   * API 29: a Y-flip, wrong sampler, wrong matrix, or dead grade blows far past that.
-   *
-   * API 30-32 cannot be held to the oracle yet. Compose captures a hardware bitmap, which
-   * `GLUtils.texImage2D` uploads as an empty texture there (API 29 reads its pixels), so the grade lands
-   * on a blank input. Until that is fixed those versions assert only that the capture moved away from
-   * the raw backdrop.
+   * The capture must match the oracle within [DUOTONE_TOL] on API 33+ and [DUOTONE_TOL_BELOW_33]
+   * below: a Y-flip, wrong sampler, wrong matrix, or dead grade blows far past that.
    */
   @Test
   fun mirageDuotoneMatchesOracle() {
@@ -176,13 +170,9 @@ internal class MirageBandScreenshotTest {
     assertDuotoneMatchesOracle("duotone", shadow, highlight, amount)
   }
 
-  /**
-   * The caller's colors must reach the grade: every value here differs from the schema default. Only the
-   * oracle can tell, so API 30-32 skip this until they can be held to it.
-   */
+  /** The caller's colors must reach the grade: every value here differs from the schema default. */
   @Test
   fun mirageDuotoneMatchesOracleForCustomColors() {
-    assumeFalse("API 30-32 miss the oracle", Build.VERSION.SDK_INT in 30..32)
     assertDuotoneMatchesOracle("duotone_custom", ComposeColor.Red, ComposeColor.Green, 0.8f)
   }
 
@@ -211,20 +201,11 @@ internal class MirageBandScreenshotTest {
       "MirageBandDuotone",
       "api${Build.VERSION.SDK_INT} $case oracle MAD=$oracleMad moved=$gradeDelta",
     )
-    if (Build.VERSION.SDK_INT in 30..32) {
-      // Known to miss the oracle (see mirageDuotoneMatchesOracle); assert only that something landed.
-      assertTrue(
-        "GLES duotone did not visibly grade the backdrop: moved $gradeDelta from raw " +
-          "(needs > $DUOTONE_MIN_GRADE_DELTA); oracle MAD=$oracleMad",
-        gradeDelta > DUOTONE_MIN_GRADE_DELTA,
-      )
-    } else {
-      val tolerance = if (Build.VERSION.SDK_INT >= 33) DUOTONE_TOL else DUOTONE_TOL_BELOW_33
-      assertTrue(
-        "Duotone capture diverged from the duotoneMatrix oracle: MAD=$oracleMad (TOL=$tolerance)",
-        oracleMad < tolerance,
-      )
-    }
+    val tolerance = if (Build.VERSION.SDK_INT >= 33) DUOTONE_TOL else DUOTONE_TOL_BELOW_33
+    assertTrue(
+      "Duotone capture diverged from the duotoneMatrix oracle: MAD=$oracleMad (TOL=$tolerance)",
+      oracleMad < tolerance,
+    )
   }
 
   /**
@@ -463,13 +444,9 @@ internal class MirageBandScreenshotTest {
     // a real capture, while a real grade regression (Y-flip, wrong matrix) blows far past it.
     const val DUOTONE_TOL = 8.0
 
-    // Oracle bound up to API 29: only rounding and the card's antialiased corners differ (measured
-    // 0.7-1.4 on API 27, 28 and 29).
+    // Oracle bound below API 33: only rounding and the card's antialiased corners differ (measured
+    // 0.7-1.4 on API 27 to 30).
     const val DUOTONE_TOL_BELOW_33 = 2.0
-
-    // API 30-32: the grade misses the oracle for now, so only assert that it visibly moved the backdrop.
-    // A passthrough or a failed blit leaves it ~0; the emulator measures ~35.
-    const val DUOTONE_MIN_GRADE_DELTA = 10.0
 
     // A real chromatic transform moves pixels well past this; a passthrough leaves MAD ~0.
     const val CHROMATIC_MIN_DELTA = 1.0
