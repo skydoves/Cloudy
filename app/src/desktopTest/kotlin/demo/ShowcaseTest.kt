@@ -101,6 +101,13 @@ class ShowcaseTest {
     }
 
   @Test
+  fun theLoupeMagnifiesWhereItIsDragged() =
+    compare(World.Treasure, "treasure_loupe", atLeast = 0.03f, rows = 70..100) {
+      drag(Offset(419f, 769f), Offset(150f, 769f), steps = 8)
+      advance(0.3f)
+    }
+
+  @Test
   fun theRecipeCardOpens() = compare(World.Reef, "recipe", atLeast = 0.02f) {
     tap(Offset(496f, 38f))
     advance(1.2f)
