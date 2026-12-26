@@ -116,7 +116,7 @@ private fun Stage.Program.resolveProgram(): CachedProgram? =
   MirageProgramCache.obtain(shader, currentDialect(), UniformSchema(uniforms.schemaEntries))
 
 private fun Stage.Program.resolveProgramInPlace(): CachedProgram? =
-  program?.takeIf { it.backend.filterApplication() !is FilterApplication.Blit }
+  program?.takeUnless { it.backend.isBlit }
 
 /**
  * Builds the immutable stage list for a pipeline by running the caller's `pipeline` block once. Each

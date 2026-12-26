@@ -52,6 +52,28 @@ internal class MirageSkyFallbackRasterTest :
       cardMeanAbsDiff(card, renderScene { StripedBackdrop() }).shouldBeLessThan(1.0)
     }
 
+    // Checking whether a pipeline draws must not build the effect of a filter for an overlay.
+    for (fallback in listOf(
+      MirageFallback.Solid(Color.Green),
+      MirageFallback.Content(Modifier.background(Color.Green)),
+    )) {
+      test("a pipeline of only an overlay draws with $fallback") {
+        fun card(fallback: MirageFallback) = renderScene {
+          BackdropScene { sky -> Card(Modifier.mirage(sky, fallback = fallback) { overlay(Fill) }) }
+        }
+        cardMeanAbsDiff(card(fallback), card(MirageFallback.None)).shouldBeLessThan(1.0)
+        cardMeanAbsDiff(card(fallback), filled).shouldBeGreaterThan(1.0)
+      }
+
+      test("a pipeline of only an overlay draws over content with $fallback") {
+        fun card(fallback: MirageFallback) = renderScene {
+          BackdropScene { Card(Modifier.mirage(fallback = fallback) { overlay(Fill) }) }
+        }
+        cardMeanAbsDiff(card(fallback), card(MirageFallback.None)).shouldBeLessThan(1.0)
+        cardMeanAbsDiff(card(fallback), filled).shouldBeGreaterThan(1.0)
+      }
+    }
+
     test("a disabled effect shows no fallback") {
       val card = renderScene {
         MirageCard(MirageFallback.Solid(Color.Green), recording = false, enabled = false)
@@ -78,3 +100,9 @@ private fun MirageCard(
     },
   )
 }
+
+private const val RED = "half4 main(float2 xy) { return half4(1.0, 0.0, 0.0, 1.0); }"
+
+private class OverlayOnlyUniforms : ShaderUniforms()
+
+private val Fill = MirageShader.generate("fill", ::OverlayOnlyUniforms, agsl = RED, sksl = RED)

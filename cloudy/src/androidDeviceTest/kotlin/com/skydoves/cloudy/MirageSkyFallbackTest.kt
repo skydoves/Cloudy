@@ -117,6 +117,20 @@ internal class MirageSkyFallbackTest {
     awaitEffect(Color.Red)
   }
 
+  /** An overlay has no content to bind, so checking whether it draws must not build a filter effect. */
+  @Test
+  @SdkSuppress(minSdkVersion = 33)
+  fun anOverlayDrawsWithAFallback() {
+    rule.setContent {
+      val sky = rememberSky()
+      Box(Modifier.testTag("root").size(200.dp).sky(sky)) {
+        Box(Modifier.fillMaxSize().background(Color.Red))
+        Box(Modifier.size(100.dp).mirage(sky = sky, fallback = solid) { overlay(FILL) })
+      }
+    }
+    assertCard(Color.Blue)
+  }
+
   @Test
   @SdkSuppress(minSdkVersion = 29, maxSdkVersion = 32)
   fun solidHidesTheBackdropAfterAChangeOfSize() {
@@ -242,5 +256,8 @@ internal class MirageSkyFallbackTest {
 
     /** Translates to GLSL ES, but no driver compiles it. */
     val REFUSED = hide("refused", "return half4(notDeclared(p), 0.0, 0.0, 1.0);")
+
+    const val BLUE = "half4 main(float2 p) { return half4(0.0, 0.0, 1.0, 1.0); }"
+    val FILL = MirageShader.generate("fill", ::NoUniforms, agsl = BLUE, sksl = BLUE)
   }
 }

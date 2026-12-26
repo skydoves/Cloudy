@@ -117,6 +117,12 @@ internal sealed interface FilterApplication {
 internal expect fun MirageBackendProgram.filterApplication(): FilterApplication
 
 /**
+ * Whether [filterApplication] is a [FilterApplication.Blit]. Asking [filterApplication] itself builds an
+ * effect, which throws for the program of an overlay: it has no `content` to bind.
+ */
+internal expect val MirageBackendProgram.isBlit: Boolean
+
+/**
  * Prepares an [FilterApplication.Blit]-style transform for the GLES backend with this draw's uniforms
  * bound into a **fresh** per-draw recording (no shared mutable state — the process-wide GLES program is
  * used by many nodes / overlapping frames, so a shared record would race). Returns `null` for any

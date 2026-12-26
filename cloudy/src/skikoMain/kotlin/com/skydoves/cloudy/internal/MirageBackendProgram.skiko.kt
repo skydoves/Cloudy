@@ -104,6 +104,8 @@ internal actual fun MirageBackendProgram.uniformSink(): UniformSink = SkikoUnifo
 internal actual fun MirageBackendProgram.filterApplication(): FilterApplication =
   FilterApplication.Effect(asContentRenderEffect())
 
+internal actual val MirageBackendProgram.isBlit: Boolean get() = false
+
 /** Skiko has no GLES blit path — every shader runs as a RenderEffect. */
 internal actual fun MirageBackendProgram.prepareGlesBlit(
   cached: CachedProgram,

@@ -415,7 +415,7 @@ internal class EffectNode(
     for (candidate in stages) {
       if (candidate !is Stage.ProgramFilter) continue
       val program = candidate.program ?: continue
-      if (program.backend.filterApplication() is FilterApplication.Blit) {
+      if (program.backend.isBlit) {
         stage = candidate
         cached = program
         break
