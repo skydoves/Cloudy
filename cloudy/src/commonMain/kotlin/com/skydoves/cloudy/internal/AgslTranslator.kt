@@ -20,13 +20,18 @@ import com.skydoves.cloudy.internal.AgslToken.Kind
 /** A translated shader: [body] is the source's own code, and [helpers] are the functions it now needs. */
 internal class GlslEsTranslation(val helpers: String, val body: String) {
 
-  /** The whole fragment shader. */
-  fun fragmentShader(): String = "#version 300 es\nprecision highp float;\nprecision highp int;\n" +
-    MirageGlslEs.CONTENT_HELPER + "out vec4 _glesFragColor;\n" + helpers + body +
-    // AGSL counts rows from the top, and gl_FragCoord from the bottom.
-    "\nvoid main() {\n" +
-    "  vec2 xy = vec2(gl_FragCoord.x, _glesResolution.y - gl_FragCoord.y);\n" +
-    "  _glesFragColor = $ENTRY_POINT(xy);\n}\n"
+  /**
+   * The whole fragment shader. A compile error counts lines from the one after the first
+   * [linesBeforeKernel] of the source.
+   */
+  fun fragmentShader(linesBeforeKernel: Int = 0): String =
+    "#version 300 es\nprecision highp float;\nprecision highp int;\n" +
+      MirageGlslEs.CONTENT_HELPER + "out vec4 _glesFragColor;\n" + helpers +
+      countLinesAfter(linesBeforeKernel, body) +
+      // AGSL counts rows from the top, and gl_FragCoord from the bottom.
+      "\nvoid main() {\n" +
+      "  vec2 xy = vec2(gl_FragCoord.x, _glesResolution.y - gl_FragCoord.y);\n" +
+      "  _glesFragColor = $ENTRY_POINT(xy);\n}\n"
 }
 
 /**
