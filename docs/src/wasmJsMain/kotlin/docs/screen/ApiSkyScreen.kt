@@ -329,7 +329,11 @@ private fun BackgroundBlurParameterTable() {
     ParamRow("sky", "required", "Sky state holder from rememberSky()")
     ParamRow("radius", "8.dp", "Blur radius. CPU blur on Android 30- caps it at 100 pixels")
     ParamRow("progressive", "None", "Progressive blur configuration. Ignored by a color overlay")
-    ParamRow("tint", "Transparent", "Color over the blurred background, and of the default fallback")
+    ParamRow(
+      "tint",
+      "Transparent",
+      "Color over the blurred background, and of the default fallback",
+    )
     ParamRow(
       "light",
       "null",

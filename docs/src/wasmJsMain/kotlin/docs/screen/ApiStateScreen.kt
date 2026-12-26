@@ -125,7 +125,8 @@ fun ApiStateScreen() {
       name = "CloudyState.Success.Scrim",
       description = "The backdrop was drawn sharp under a color instead of blurred. " +
         "See BlurFallback.ColorOverlay for which color that is.",
-      when_ = "Modifier.cloudy(sky = ...) on Android 30- with BlurFallback.ColorOverlay() (default). " +
+      when_ =
+      "Modifier.cloudy(sky = ...) on Android 30- with BlurFallback.ColorOverlay() (default). " +
         "Self blur never reports it.",
     )
 
