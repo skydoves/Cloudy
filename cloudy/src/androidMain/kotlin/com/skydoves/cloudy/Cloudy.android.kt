@@ -16,18 +16,18 @@
 package com.skydoves.cloudy
 
 import android.os.Build
-import androidx.annotation.IntRange
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalInspectionMode
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Dp
 import com.skydoves.cloudy.internal.BlurStrategy
 import com.skydoves.cloudy.internal.EffectElement
 import com.skydoves.cloudy.internal.blurEffect
 import com.skydoves.cloudy.internal.contentProbe
+import com.skydoves.cloudy.internal.requireBlurRadius
 
 /**
  * Android implementation of the foreground [Modifier.cloudy] on the unified [EffectElement] spine.
@@ -37,18 +37,18 @@ import com.skydoves.cloudy.internal.contentProbe
  */
 @Composable
 public actual fun Modifier.cloudy(
-  @IntRange(from = 0) radius: Int,
+  radius: Dp,
   enabled: Boolean,
   onStateChanged: (CloudyState) -> Unit,
 ): Modifier {
-  require(radius >= 0) { "Blur radius must be non-negative, but was $radius" }
+  requireBlurRadius(radius)
 
   if (!enabled) {
     return this
   }
 
   if (LocalInspectionMode.current) {
-    return this.blur(radius = radius.dp)
+    return this.blur(radius)
   }
 
   // Foreground always has a CPU path below API 31, so cpuBlurEnabled is fixed true (no scrim tier). The

@@ -114,7 +114,7 @@ internal class SkyDownscaledCaptureTest {
           // Below API 31 the default is a scrim that ignores the radius, so there is no blur to compare.
           .cloudy(
             sky = sky,
-            radius = radiusState,
+            radius = radiusState.pxToDp(),
             cpuBlurEnabled = true,
             onStateChanged = { blurState = it },
           ),

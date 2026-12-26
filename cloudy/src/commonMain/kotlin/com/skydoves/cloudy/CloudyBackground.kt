@@ -20,6 +20,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
 
 /**
  * Captures the content of this composable to a [GraphicsLayer] for background blur.
@@ -38,7 +40,7 @@ import androidx.compose.ui.graphics.Shape
  *   Image(painter = backgroundPainter, modifier = Modifier.fillMaxSize())
  *
  *   // This child blurs the captured background
- *   Card(modifier = Modifier.cloudy(sky = sky, radius = 20)) {
+ *   Card(modifier = Modifier.cloudy(sky = sky, radius = 8.dp)) {
  *     Text("Glass Card")
  *   }
  * }
@@ -86,7 +88,7 @@ public expect fun Modifier.sky(sky: Sky): Modifier
  *   // Basic backdrop blur
  *   Card(
  *     modifier = Modifier
- *       .cloudy(sky = sky, radius = 20)
+ *       .cloudy(sky = sky, radius = 8.dp)
  *   ) {
  *     Text("Glass Card")
  *   }
@@ -96,7 +98,7 @@ public expect fun Modifier.sky(sky: Sky): Modifier
  *     modifier = Modifier
  *       .cloudy(
  *         sky = sky,
- *         radius = 25,
+ *         radius = 10.dp,
  *         progressive = CloudyProgressive.TopToBottom(),
  *         tint = Color.White.copy(alpha = 0.1f),
  *       )
@@ -105,11 +107,11 @@ public expect fun Modifier.sky(sky: Sky): Modifier
  * ```
  *
  * @param sky The [Sky] state holder containing the captured background content.
- * @param radius The blur radius in pixels. Must be non-negative. 0 draws the backdrop without a blur or scrim.
- *               The radius is passed through to the platform blur (RenderEffect on API 31+,
+ * @param radius The blur radius. Must be non-negative. `0.dp` draws the backdrop without a blur or scrim.
+ *               It is converted to pixels and passed to the platform blur (RenderEffect on API 31+,
  *               Skia BlurEffect on Skiko targets), which converts it to a Gaussian sigma
  *               internally (HWUI uses `sigma = 0.57735 * radius + 0.5`).
- *               The CPU blur on Android 30 and below does not blur more above 100.
+ *               The CPU blur on Android 30 and below does not blur more above 100 pixels.
  * @param progressive The progressive blur configuration. Use [CloudyProgressive.None]
  *                    for uniform blur, or [CloudyProgressive.TopToBottom]/[CloudyProgressive.BottomToTop]
  *                    for gradient blur effects. Defaults to [CloudyProgressive.None].
@@ -138,7 +140,7 @@ public expect fun Modifier.sky(sky: Sky): Modifier
 @Composable
 public expect fun Modifier.cloudy(
   sky: Sky,
-  radius: Int = CloudyDefaults.BACKGROUND_RADIUS,
+  radius: Dp = CloudyDefaults.BackgroundBlurRadius,
   progressive: CloudyProgressive = CloudyProgressive.None,
   tint: Color = Color.Transparent,
   light: LiquidGlassLight? = null,
@@ -147,3 +149,37 @@ public expect fun Modifier.cloudy(
   shape: Shape = RectangleShape,
   onStateChanged: (CloudyState) -> Unit = {},
 ): Modifier
+
+/** [cloudy] with a radius in pixels, which blurs less the denser the screen is. */
+@Deprecated(
+  "Pass the radius in Dp. The replacement keeps the pixel radius; " +
+    "for the same blur on every screen pass a Dp value, such as 8.dp.",
+  ReplaceWith(
+    "cloudy(sky, with(LocalDensity.current) { radius.toDp() }, progressive, tint, light, " +
+      "enabled, cpuBlurEnabled, shape, onStateChanged)",
+    "androidx.compose.ui.platform.LocalDensity",
+  ),
+)
+@Composable
+public fun Modifier.cloudy(
+  sky: Sky,
+  // Required: with a default here too, a call without a radius would match both overloads.
+  radius: Int,
+  progressive: CloudyProgressive = CloudyProgressive.None,
+  tint: Color = Color.Transparent,
+  light: LiquidGlassLight? = null,
+  enabled: Boolean = true,
+  cpuBlurEnabled: Boolean = CloudyDefaults.CPP_BLUR_ENABLED,
+  shape: Shape = RectangleShape,
+  onStateChanged: (CloudyState) -> Unit = {},
+): Modifier = cloudy(
+  sky = sky,
+  radius = with(LocalDensity.current) { radius.toDp() },
+  progressive = progressive,
+  tint = tint,
+  light = light,
+  enabled = enabled,
+  cpuBlurEnabled = cpuBlurEnabled,
+  shape = shape,
+  onStateChanged = onStateChanged,
+)

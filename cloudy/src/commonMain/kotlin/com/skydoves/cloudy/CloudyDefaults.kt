@@ -16,18 +16,27 @@
 package com.skydoves.cloudy
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 
 /**
  * Default values and constants for Cloudy blur effects.
  */
 public object CloudyDefaults {
 
+  /** Default radius of the blur of a composable's own content. */
+  public val ContentBlurRadius: Dp = 4.dp
+
   /**
-   * Default blur radius for background blur effects.
+   * Default radius of the blur of the background.
    *
    * This value provides a moderate blur suitable for glassmorphism effects
    * without excessive performance overhead.
    */
+  public val BackgroundBlurRadius: Dp = 8.dp
+
+  /** The default radius of the background blur when it was measured in pixels. */
+  @Deprecated("Use the Dp value instead.", ReplaceWith("BackgroundBlurRadius"))
   public const val BACKGROUND_RADIUS: Int = 20
 
   /**

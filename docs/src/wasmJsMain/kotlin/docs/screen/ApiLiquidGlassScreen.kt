@@ -156,7 +156,7 @@ fun ApiLiquidGlassScreen() {
                 change.consume()
               }
             }
-            .cloudy(radius = 15) // Optional: combine with Cloudy blur
+            .cloudy(radius = 6.dp) // Optional: combine with Cloudy blur
             .liquidGlass(
               lensCenter = lensCenter,
               lensSize = Size(350f, 350f),

@@ -47,7 +47,7 @@ import com.skydoves.cloudy.internal.SkySnapshotCache
  *   Card(
  *     modifier = Modifier
  *       .align(Alignment.Center)
- *       .cloudy(sky = sky, radius = 25)
+ *       .cloudy(sky = sky, radius = 10.dp)
  *   ) {
  *     Text("Frosted Glass Card")
  *   }
@@ -191,7 +191,7 @@ public class Sky internal constructor() {
    *     onSuccess = { sky.invalidate() } // Re-capture when image loads
    *   )
    *
-   *   Card(modifier = Modifier.cloudy(sky = sky, radius = 20)) {
+   *   Card(modifier = Modifier.cloudy(sky = sky, radius = 8.dp)) {
    *     Text("Glass Card")
    *   }
    * }
@@ -230,7 +230,7 @@ public class Sky internal constructor() {
  *
  *   Box(modifier = Modifier.sky(sky)) {
  *     BackgroundImage()
- *     GlassCard(modifier = Modifier.cloudy(sky = sky, radius = 20))
+ *     GlassCard(modifier = Modifier.cloudy(sky = sky, radius = 8.dp))
  *   }
  * }
  * ```

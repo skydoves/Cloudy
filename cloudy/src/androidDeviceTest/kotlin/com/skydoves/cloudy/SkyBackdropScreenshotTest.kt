@@ -137,7 +137,7 @@ internal class SkyBackdropScreenshotTest {
           // Below API 31 the default is a scrim that ignores the radius, so there is no blur to compare.
           .cloudy(
             sky = sky,
-            radius = radiusState,
+            radius = radiusState.pxToDp(),
             tint = tintState,
             enabled = enabledState,
             cpuBlurEnabled = cpuBlurState,
