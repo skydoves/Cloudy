@@ -618,8 +618,7 @@ public fun mix(a: Half1, b: Half1, t: Half1): Half1 =
 
 /**
  * `foilHash(c)` — a bounded-input hash so `sin()` never blows up at scale, declared as a top-level
- * helper function ahead of `main` (the same shape [com.skydoves.cloudy.internal.MirageKernels]'
- * hand-written Foil kernel uses). Registers the function on the active trace the first time it is
+ * helper function ahead of `main`. Registers the function on the active trace the first time it is
  * called and returns the call node, so the body just writes `foilHash(cell)`.
  */
 @ExperimentalMirage
