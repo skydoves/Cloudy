@@ -64,6 +64,7 @@ internal class UniformSchema(val entries: List<UniformEntry>)
 /**
  * A front-end kernel compiled into a full, ready-to-run shader program for one [Dialect].
  *
+ * @property name The name of the shader, for messages.
  * @property source The complete shader source (preamble + generated uniform declarations + kernel).
  * @property schema The uniform layout the binder writes each draw.
  * @property usesContent Whether the kernel samples the attached content (false for pure generators).
@@ -74,8 +75,10 @@ internal class UniformSchema(val entries: List<UniformEntry>)
  * @property isRaw Whether the shader is a raw escape-hatch ([com.skydoves.cloudy.MirageShader.raw]) whose
  *   source is authored verbatim. The GLSL ES backend cannot mechanically translate a raw AGSL body
  *   (it has no known assembled structure), so a raw shader is declined on that band.
+ * @property linesBeforeKernel How many lines of [source] come before the first line of the shader's own.
  */
 internal class CompiledProgram(
+  val name: String,
   val source: String,
   val schema: UniformSchema,
   val usesContent: Boolean,
@@ -84,4 +87,5 @@ internal class CompiledProgram(
   val usesDensity: Boolean,
   val category: ShaderCategory,
   val isRaw: Boolean = false,
+  val linesBeforeKernel: Int = 0,
 )

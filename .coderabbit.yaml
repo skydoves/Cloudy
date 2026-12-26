@@ -176,7 +176,8 @@ reviews:
     # ===== Tests =====
     - path: "cloudy/src/{commonTest,androidHostTest,androidDeviceTest,iosTest,desktopTest}/**"
       instructions: >-
-        commonTest/iosTest use Kotest; androidHostTest uses JUnit4 + Robolectric + Mockito;
+        iosTest uses kotlin.test, because the Kotest runner is JVM-only;
+        commonTest uses kotlin.test for tests that must also run on Native, and Kotest otherwise; androidHostTest uses JUnit4 + Robolectric + Mockito;
         desktopTest runs on JUnit5 (useJUnitPlatform). wasmJs has no test task. androidDeviceTest
         runs on an emulator (CI runs only its capture tests) and may read real GPU output; gate each
         test there to the API levels its code path supports. All other tests must be deterministic and must NOT

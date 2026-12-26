@@ -177,6 +177,7 @@ public sealed class MirageShader<P : ShaderUniforms> protected constructor(
             body(XY_ARGUMENT)
           },
           uniformNames(uniformsFactory),
+          declaresContent = true,
         )
       return composite(name, uniformsFactory, agsl = kernel, sksl = kernel)
     }
@@ -197,6 +198,7 @@ public sealed class MirageShader<P : ShaderUniforms> protected constructor(
             body(XY_ARGUMENT)
           },
           uniformNames(uniformsFactory),
+          declaresContent = false,
         )
       return generate(name, uniformsFactory, agsl = kernel, sksl = kernel)
     }

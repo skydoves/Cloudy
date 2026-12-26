@@ -83,6 +83,7 @@ internal object MirageCompiler {
     // so it always samples content. Emit it verbatim: no preamble, no generated declarations, no wrap.
     if (isRaw(shader)) {
       return CompiledProgram(
+        name = shader.name,
         source = kernel,
         schema = schema,
         usesContent = true,
@@ -97,8 +98,7 @@ internal object MirageCompiler {
     lintCode(code, category)
 
     val usesContent = category != ShaderCategory.Generate
-    val source = assemble(
-      kernel,
+    val declarations = declarationsOf(
       schema,
       category,
       dialect,
@@ -109,13 +109,15 @@ internal object MirageCompiler {
     )
 
     return CompiledProgram(
-      source = source,
+      name = shader.name,
+      source = declarations + bodyOf(kernel, category),
       schema = schema,
       usesContent = usesContent,
       usesResolution = usesResolution,
       usesTime = usesTime,
       usesDensity = usesDensity,
       category = category,
+      linesBeforeKernel = declarations.count { it == '\n' },
     )
   }
 
@@ -226,8 +228,8 @@ internal object MirageCompiler {
     }
   }
 
-  private fun assemble(
-    kernel: String,
+  /** Everything that the source needs before the kernel. It ends with a line break. */
+  private fun declarationsOf(
     schema: UniformSchema,
     category: ShaderCategory,
     dialect: Dialect,
@@ -256,16 +258,12 @@ internal object MirageCompiler {
     if (usesContent) appendLine("uniform shader content;")
 
     append('\n')
-
-    // Colorize authors only `kernel(p, src)`; codegen adds the content-sampling main. Composite /
-    // Generate author the full `main`, spliced as-is.
-    append(kernel)
-    if (category == ShaderCategory.Colorize) {
-      append('\n')
-      append(COLORIZE_MAIN_WRAPPER)
-      append('\n')
-    }
   }
+
+  // Colorize authors only `kernel(p, src)`; codegen adds the content-sampling main. Composite /
+  // Generate author the full `main`, spliced as-is.
+  private fun bodyOf(kernel: String, category: ShaderCategory): String =
+    if (category == ShaderCategory.Colorize) "$kernel\n$COLORIZE_MAIN_WRAPPER\n" else kernel
 
   /**
    * Maps a schema entry to its shader declaration. isColor takes precedence (a color is a float4 with

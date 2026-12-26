@@ -37,16 +37,21 @@ internal fun emitColorizeKernel(module: ShaderModule, uniformNames: List<String>
 /**
  * Prints a [ShaderModule] to a Composite/Generate `main(float2 xy)` body — the shape both categories
  * splice into the preamble verbatim (MirageCompiler.kt's `assemble`), content sampling included in the
- * traced expressions rather than synthesized by a wrapper (unlike Colorize).
+ * traced expressions rather than synthesized by a wrapper (unlike Colorize). The compiler declares the
+ * `content` sampler for every Composite, sampled or not; [declaresContent] says so.
  */
-internal fun emitCompositeOrGenerateMain(module: ShaderModule, uniformNames: List<String>): String =
-  hoistAll(module).let { hoisted ->
-    checkNames(hoisted, uniformNames, args = setOf("xy"), globals = PREAMBLE_NAMES)
-    emitHelpers(hoisted.helpers, uniformNames) +
-      "half4 main(float2 xy) {\n" +
-      emitBody(hoisted, uniformNames, indent = "    ") +
-      "}"
-  }
+internal fun emitCompositeOrGenerateMain(
+  module: ShaderModule,
+  uniformNames: List<String>,
+  declaresContent: Boolean,
+): String = hoistAll(module).let { hoisted ->
+  val globals = if (declaresContent) PREAMBLE_NAMES + "content" else PREAMBLE_NAMES
+  checkNames(hoisted, uniformNames, args = setOf("xy"), globals = globals)
+  emitHelpers(hoisted.helpers, uniformNames) +
+    "half4 main(float2 xy) {\n" +
+    emitBody(hoisted, uniformNames, indent = "    ") +
+    "}"
+}
 
 /** What the compiler declares around a Colorize kernel, whose content-sampling `main` it appends. */
 private val COLORIZE_NAMES: Set<String> = setOf("kernel", "content")

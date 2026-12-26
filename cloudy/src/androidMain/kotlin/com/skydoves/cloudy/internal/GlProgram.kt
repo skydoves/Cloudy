@@ -31,17 +31,22 @@ import java.nio.ByteOrder
  * program id, the fullscreen-quad VBO, and the content texture; created lazily on first render (the GL
  * thread is the only place GL objects may be made) and reused across frames.
  *
- * The fragment shader is [MirageGlslEs.translate]'s output; the vertex shader is a trivial fullscreen
+ * The fragment shader is [glesSourceOf]'s output; the vertex shader is a trivial fullscreen
  * quad. Content is uploaded as a normal 2D texture (NOT via `glEGLImageTargetTexture2DOES`, which has
  * no Java binding — that omission is exactly why the GLES backend uploads a `Bitmap` instead of
  * sharing the layer's HardwareBuffer).
  */
-internal class GlProgram(private val fragmentSource: String) {
+internal class GlProgram(private val name: String, private val fragmentSource: String) {
 
   private var program = 0
   private var quadVbo = 0
   private var contentTex = 0
   private var initialized = false
+
+  /** Whether the driver refused the shader. It would refuse it for every later frame as well. */
+  @Volatile
+  var isRefused = false
+    private set
 
   /** GL type of each active uniform. Only the GL thread touches it. */
   private val uniformTypes = HashMap<String, Int>()
@@ -67,6 +72,7 @@ internal class GlProgram(private val fragmentSource: String) {
    * [uniformSink], replayed on the GL thread.
    */
   suspend fun render(content: Bitmap, writes: List<(Int) -> Unit>): Bitmap? {
+    if (isRefused) return null
     val w = content.width
     val h = content.height
     return GlEnv.render(w, h) {
@@ -88,7 +94,12 @@ internal class GlProgram(private val fragmentSource: String) {
 
   private fun ensureInitialized() {
     if (initialized) return
-    program = link(VERTEX_SOURCE, fragmentSource)
+    program = try {
+      link(VERTEX_SOURCE, fragmentSource)
+    } catch (e: ShaderRefusedException) {
+      isRefused = true
+      throw IllegalStateException("The shader '$name' has no effect on this device", e)
+    }
     readUniformTypes()
     quadVbo = createQuad()
     contentTex = createTexture()
@@ -178,6 +189,7 @@ internal class GlProgram(private val fragmentSource: String) {
       var vs = 0
       var fs = 0
       val program = GLES30.glCreateProgram()
+      check(program != 0) { "no program: 0x${Integer.toHexString(GLES30.glGetError())}" }
       var linked = false
       try {
         vs = compile(GLES30.GL_VERTEX_SHADER, vertexSource)
@@ -185,10 +197,10 @@ internal class GlProgram(private val fragmentSource: String) {
         GLES30.glAttachShader(program, vs)
         GLES30.glAttachShader(program, fs)
         GLES30.glLinkProgram(program)
-        val status = IntArray(1)
-        GLES30.glGetProgramiv(program, GLES30.GL_LINK_STATUS, status, 0)
-        linked = status[0] != 0
-        check(linked) { "program link failed: ${GLES30.glGetProgramInfoLog(program)}" }
+        linked = isAccepted { GLES30.glGetProgramiv(program, GLES30.GL_LINK_STATUS, it, 0) }
+        if (!linked) {
+          throw ShaderRefusedException("link failed: ${GLES30.glGetProgramInfoLog(program)}")
+        }
         return program
       } finally {
         // A linked program keeps the compiled binaries, so the shaders go either way. GL ignores a 0.
@@ -200,26 +212,36 @@ internal class GlProgram(private val fragmentSource: String) {
 
     fun compile(type: Int, source: String): Int {
       val shader = GLES30.glCreateShader(type)
+      check(shader != 0) { "no shader: 0x${Integer.toHexString(GLES30.glGetError())}" }
       GLES30.glShaderSource(shader, source)
       GLES30.glCompileShader(shader)
-      val status = IntArray(1)
-      GLES30.glGetShaderiv(shader, GLES20.GL_COMPILE_STATUS, status, 0)
-      if (status[0] == 0) {
+      if (!isAccepted { GLES30.glGetShaderiv(shader, GLES20.GL_COMPILE_STATUS, it, 0) }) {
         val log = GLES30.glGetShaderInfoLog(shader)
         GLES30.glDeleteShader(shader)
-        error("shader compile failed: $log\n--- source ---\n$source")
+        throw ShaderRefusedException("compile failed: $log\n--- source ---\n$source")
       }
       return shader
     }
+
+    /** What [query] says about a shader or program. A lost context answers nothing, which is no refusal. */
+    private inline fun isAccepted(query: (IntArray) -> Unit): Boolean {
+      val status = intArrayOf(-1)
+      query(status)
+      check(status[0] != -1) { "no status: 0x${Integer.toHexString(GLES30.glGetError())}" }
+      return status[0] != 0
+    }
   }
 }
+
+/** The driver cannot compile or link a shader, which no retry changes. */
+private class ShaderRefusedException(message: String) : IllegalStateException(message)
 
 /**
  * [UniformSink] that *records* each write as a closure over the program id; [GlProgram.render] replays
  * them on the GL thread (where uniform locations resolve and `glUniform*` is legal). Keys by name like
  * the AGSL/skiko sinks. A `layout(color)` uniform arrives as sRGB float4 (the translator dropped the
  * color layout), matching how skiko converts colors by hand. A shader with a texture
- * child other than `content` never gets here ([MirageGlslEs.supports]).
+ * child other than `content` never gets here ([MirageGlslEs.whyUnsupported]).
  */
 private class GlRecordingSink(
   private val out: MutableList<(Int) -> Unit>,

@@ -87,7 +87,7 @@ public class ShaderFunction4<A, B, C, D, R> internal constructor(
 
 /**
  * The 5-parameter arity of [ShaderFunction1]; see its docs for the delegate contract. This is the widest
- * arity, enough to author RainyWindow's `drops(uv, t, l0, l1, l2)`-style helpers.
+ * arity, enough for a position, a time and three weights.
  */
 @ExperimentalMirage
 public class ShaderFunction5<A, B, C, D, E, R> internal constructor(
@@ -235,7 +235,7 @@ public fun <A, B, C, D, R> shaderFunction(
 
 /**
  * The 5-parameter arity of the 1-param [shaderFunction] overload; same tracing contract. The widest arity,
- * enough to author a RainyWindow `drops(uv, t, l0, l1, l2)`-style helper.
+ * enough for a position, a time and three weights.
  */
 @ExperimentalMirage
 public fun <A, B, C, D, E, R> shaderFunction(

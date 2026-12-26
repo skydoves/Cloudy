@@ -71,6 +71,12 @@ internal class MirageUniformNameTest :
       } shouldBe emptyList()
       rejection { colorize("kernel") } shouldBe MirageDiagnosticCode.RESERVED_IDENTIFIER
       rejection { colorize("content") } shouldBe MirageDiagnosticCode.RESERVED_IDENTIFIER
+      // A composite gets the sampler even when its body never reads the content.
+      rejection {
+        MirageShader.composite("uniform-content", { NamedUniforms("content") }) {
+          half4(half3(float3(value)), half(1f))
+        }
+      } shouldBe MirageDiagnosticCode.RESERVED_IDENTIFIER
     }
 
     test("names that do not collide in this shader keep rendering the uniform's value") {
