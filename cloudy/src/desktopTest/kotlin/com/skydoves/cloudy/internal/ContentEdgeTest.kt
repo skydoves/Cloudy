@@ -32,6 +32,7 @@ import org.jetbrains.skia.Bitmap
 import org.jetbrains.skia.FilterTileMode
 import org.jetbrains.skia.IRect
 import org.jetbrains.skia.Paint
+import org.jetbrains.skia.RuntimeEffect
 import org.jetbrains.skia.RuntimeShaderBuilder
 import org.jetbrains.skia.SamplingMode
 import org.jetbrains.skia.Surface
@@ -78,6 +79,23 @@ internal class ContentEdgeTest :
         "uniform float a, b; // content.eval\nuniform shader content;\n" +
         "half4 main(float2 xy) {\n  half4 contents = _mirageReadContent\n(xy);\n" +
         "  return contents + _mirageReadContent(_mirageReadContent(xy).rg);\n}\n"
+    }
+
+    test("another content before the declaration is left alone") {
+      listOf(
+        "half4 tint(half4 content) { half a = 1.0; return content * a; }",
+        "half one() { half content = 1.0; return content; }",
+        "struct S { float content; };",
+        "uniform float a; float twice(float content) { return content * 2.0; }",
+      ).forEach { before ->
+        val main = "half4 main(float2 xy) { return "
+        val source = "$before uniform shader content; $main content.eval(xy); }"
+        val changed = withTransparentOutside(source)!!
+        changed.startsWith("$before uniform shader content; uniform float2 $CONTENT_SIZE;") shouldBe
+          true
+        changed.endsWith("$main _mirageReadContent(xy); }") shouldBe true
+        RuntimeEffect.makeForShader(changed).close()
+      }
     }
 
     test("a source that does not read the content stays the same") {

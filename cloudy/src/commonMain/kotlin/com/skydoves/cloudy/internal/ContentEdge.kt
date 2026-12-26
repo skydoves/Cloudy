@@ -34,7 +34,11 @@ internal fun withTransparentOutside(source: String): String? {
     return null // The platform explains the mistake.
   }
   fun isContentAt(i: Int) = tokens[i].text == "content"
-  val declaration = (1..tokens.lastIndex).firstOrNull { isContentAt(it) } ?: return null
+
+  // A parameter, a variable or a struct member before the declaration may have the same name.
+  fun isDeclaredAt(i: Int) = isContentAt(i) &&
+    (i downTo 0).asSequence().map { tokens[it].text }.takeWhile { it !in ";{}" }.contains("uniform")
+  val declaration = tokens.indices.firstOrNull { isDeclaredAt(it) } ?: return null
   val declarationEnd =
     (declaration..tokens.lastIndex).firstOrNull { tokens[it].text == ";" } ?: return null
   val reads = (declarationEnd..tokens.lastIndex - 2).filter {
