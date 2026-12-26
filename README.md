@@ -341,7 +341,7 @@ LaunchedEffect(selectedTab) {
 | Parameter | Default | Description |
 |-----------|---------|-------------|
 | `sky` | – | The `Sky` holding the captured background (required). |
-| `radius` | `20` (`CloudyDefaults.BACKGROUND_RADIUS`) | Blur radius in pixels. Must be non-negative. `0` draws the backdrop without a blur or scrim. |
+| `radius` | `20` (`CloudyDefaults.BACKGROUND_RADIUS`) | Blur radius in pixels. Must be non-negative. `0` draws the backdrop without a blur or scrim. The CPU blur on Android 30 and below does not blur more above 100. |
 | `progressive` | `CloudyProgressive.None` | Gradient blur configuration. |
 | `tint` | `Color.Transparent` | Optional color blended over the blurred backdrop. |
 | `light` | `null` | Optional experimental `LiquidGlassLight`; when non-null, a moving specular highlight is drawn over the blurred backdrop. `null` leaves the blur unchanged. Requires Android API 33+ for the shader highlight (no-op below). |
