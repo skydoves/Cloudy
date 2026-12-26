@@ -43,7 +43,7 @@ public actual fun Modifier.sky(sky: Sky): Modifier = this.then(SkyModifierElemen
 
 /**
  * Android implementation of [Modifier.cloudy] for background blur, on the unified [EffectElement]
- * spine. API 31+ runs a GPU RenderEffect; API < 31 with [cpuBlurEnabled] runs the CPU legacy blur;
+ * spine. API 31+ runs a GPU RenderEffect; API < 31 with [BlurFallback.Blur] runs the CPU legacy blur;
  * otherwise a scrim — all routed through BlurStrategy's
  * [BlurTier][com.skydoves.cloudy.internal.BlurTier].
  */
@@ -55,7 +55,7 @@ public actual fun Modifier.cloudy(
   tint: Color,
   light: LiquidGlassLight?,
   enabled: Boolean,
-  cpuBlurEnabled: Boolean,
+  fallback: BlurFallback,
   shape: Shape,
   onStateChanged: (CloudyState) -> Unit,
 ): Modifier {
@@ -65,8 +65,8 @@ public actual fun Modifier.cloudy(
     return this
   }
 
-  LaunchedEffect(cpuBlurEnabled) {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S && cpuBlurEnabled) {
+  LaunchedEffect(fallback) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S && fallback == BlurFallback.Blur) {
       Log.w(
         TAG,
         "cloudy(sky) on API ${Build.VERSION.SDK_INT} uses CPU-based blur. " +
@@ -75,10 +75,10 @@ public actual fun Modifier.cloudy(
     }
   }
 
-  // A cpuBlurEnabled / scrim-tint change must recreate the effect (they are its constructor state);
+  // A fallback / scrim-tint change must recreate the effect (they are its constructor state);
   // the effectKey below makes such a change an element-inequality that adopts a fresh effect.
   val effect =
-    remember(cpuBlurEnabled, tint) { BlurStrategy(cpuBlurEnabled = cpuBlurEnabled, tint = tint) }
+    remember(fallback, tint) { BlurStrategy(fallback, tint) }
   return blurEffect(
     effect = effect,
     radius = radius,
@@ -86,9 +86,9 @@ public actual fun Modifier.cloudy(
     sky = sky,
     progressive = progressive,
     postProcess = PostProcess(shape, tint, light),
-    effectKey = BlurStrategyKey(cpuBlurEnabled, tint),
+    effectKey = BlurStrategyKey(fallback, tint),
   )
 }
 
 /** Value key for the backdrop [BlurStrategy]: a change here recreates the effect via the element. */
-private data class BlurStrategyKey(val cpuBlurEnabled: Boolean, val tint: Color)
+private data class BlurStrategyKey(val fallback: BlurFallback, val tint: Color)

@@ -27,6 +27,7 @@ import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
+import com.skydoves.cloudy.BlurFallback
 import com.skydoves.cloudy.CloudyDefaults
 import com.skydoves.cloudy.CloudyState
 import com.skydoves.cloudy.ExperimentalMirage
@@ -39,19 +40,19 @@ import androidx.compose.ui.graphics.RenderEffect as ComposeRenderEffect
  *
  *  - [BlurTier.Gpu] (API 31+): a single reusable [GraphicsLayer] + a [RenderEffect] cached on the
  *    radius — the former `drawWithRenderEffect` (bg) and `CloudyRenderEffectStrategy` (fg), unified.
- *  - [BlurTier.Cpu] (API < 31 + [cpuBlurEnabled]): delegates to the extracted legacy CPU blurrers,
+ *  - [BlurTier.Cpu] (API < 31 + [BlurFallback.Blur]): delegates to the extracted legacy CPU blurrers,
  *    which self-capture and run asynchronously; the spine's layer pool is bypassed.
- *  - [BlurTier.Scrim] (API < 31, no cpuBlurEnabled, backdrop only): a scrim, via
+ *  - [BlurTier.Scrim] (API < 31 + [BlurFallback.Scrim], backdrop only): a scrim, via
  *    [shouldDrawContentBehind] + [drawScrim].
  *
  * A backdrop with radius 0 is drawn as is on every tier, with neither a CPU blur nor a scrim.
  *
  * Radius/progressive are read from the node's [Stage.PlatformFilter] at draw time so a radius change
  * re-keys the cached effect on the cheap update path. [tint] is the scrim color for the Scrim path
- * only (the Gpu/Cpu tint is the node's [PostProcess]); [cpuBlurEnabled] is fixed `true` for the
+ * only (the Gpu/Cpu tint is the node's [PostProcess]); [fallback] is always [BlurFallback.Blur] for the
  * foreground (fg has no Scrim tier — it always has a CPU path below API 31).
  */
-internal class BlurStrategy(private val cpuBlurEnabled: Boolean, private val tint: Color) :
+internal class BlurStrategy(private val fallback: BlurFallback, private val tint: Color) :
   Effect {
 
   // Gpu cache (draw-time radius key).
@@ -78,7 +79,7 @@ internal class BlurStrategy(private val cpuBlurEnabled: Boolean, private val tin
       drawBackdropClear(node, sky, stage)
       return
     }
-    when (BlurTier.resolve(Build.VERSION.SDK_INT >= Build.VERSION_CODES.S, cpuBlurEnabled)) {
+    when (BlurTier.resolve(Build.VERSION.SDK_INT >= Build.VERSION_CODES.S, fallback)) {
       BlurTier.Gpu -> drawGpu(node, stage, recordSource)
       BlurTier.Cpu -> drawCpu(node, stage, recordSource)
       BlurTier.Scrim -> Unit // handled by the node via shouldDrawContentBehind + drawScrim
@@ -177,7 +178,7 @@ internal class BlurStrategy(private val cpuBlurEnabled: Boolean, private val tin
   fun onContentDrawn() = legacyForeground.onContentDrawn()
 
   override fun shouldDrawContentBehind(node: EffectNode): Boolean =
-    BlurTier.resolve(Build.VERSION.SDK_INT >= Build.VERSION_CODES.S, cpuBlurEnabled) ==
+    BlurTier.resolve(Build.VERSION.SDK_INT >= Build.VERSION_CODES.S, fallback) ==
       BlurTier.Scrim && (stageOf(node)?.let(node::radiusPx) ?: 0) > 0
 
   override fun ContentDrawScope.drawScrim(node: EffectNode, recordSource: DrawScope.() -> Unit) {

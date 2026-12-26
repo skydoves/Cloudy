@@ -61,7 +61,7 @@ import kotlin.math.abs
  *
  * The card sits over a high-frequency striped backdrop. Each capture reads the composed pixels of the
  * card region; assertions compare captures against each other, not against a stored image:
- *  - radius-0 is the raw backdrop on every API level, whether or not the CPU blur is enabled.
+ *  - radius-0 is the raw backdrop on every API level, with either fallback.
  *  - radius-20 softens the backdrop (less stripe contrast than radius-0) and is deterministic.
  *  - tint at radius 0 changes the composed result.
  *
@@ -90,7 +90,7 @@ internal class SkyBackdropScreenshotTest {
   private var radiusState by mutableStateOf(0)
   private var tintState by mutableStateOf(Color.Transparent)
   private var enabledState by mutableStateOf(true)
-  private var cpuBlurState by mutableStateOf(true)
+  private var fallbackState by mutableStateOf(BlurFallback.Blur)
   private var contentSet = false
 
   // Written on the main thread, read on the test thread.
@@ -140,7 +140,7 @@ internal class SkyBackdropScreenshotTest {
             radius = radiusState.pxToDp(),
             tint = tintState,
             enabled = enabledState,
-            cpuBlurEnabled = cpuBlurState,
+            fallback = fallbackState,
             onStateChanged = { blurState = it },
           ),
       )
@@ -264,11 +264,11 @@ internal class SkyBackdropScreenshotTest {
     enabledState = false
     val raw = captureCard(radius = 0, tint = Color.Transparent)
     enabledState = true
-    for (cpuBlur in listOf(true, false)) {
-      cpuBlurState = cpuBlur
+    for (fallback in BlurFallback.entries) {
+      fallbackState = fallback
       val passthrough = captureCard(radius = 0, tint = Color.Transparent)
       assertTrue(
-        "radius 0 must not alter the backdrop (cpuBlurEnabled=$cpuBlur)",
+        "radius 0 must not alter the backdrop (fallback=$fallback)",
         meanAbsDiff(raw, passthrough) < 1.0,
       )
     }
@@ -277,7 +277,7 @@ internal class SkyBackdropScreenshotTest {
   @Test
   fun backdrop_withoutCpuBlur_changesOnlyAboveRadiusZero() {
     // Below API 31 the change is the scrim, on API 31+ it is the GPU blur.
-    cpuBlurState = false
+    fallbackState = BlurFallback.Scrim
     val zero = captureCard(radius = 0, tint = Color.Transparent)
     val twenty = captureCard(radius = 20, tint = Color.Transparent)
     assertTrue("radius 20 must differ from radius 0", meanAbsDiff(zero, twenty) > 1.0)

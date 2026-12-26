@@ -314,7 +314,7 @@ Modifier.cloudy(
 | `CloudyProgressive.BottomToTop(start, end, easing)` | Blur fades from bottom → top |
 | `CloudyProgressive.Edges(fadeDistance, easing)` | Blur at all four edges, clear in the center |
 
-> Progressive blur fades the blurred layer out over the sharp content beneath it on Android 31+, and on Android 30 and below when `cpuBlurEnabled = true`.
+> Progressive blur fades the blurred layer out over the sharp content beneath it on Android 31+, and on Android 30 and below with `fallback = BlurFallback.Blur`.
 
 ### Refreshing the Blur
 
@@ -346,7 +346,7 @@ LaunchedEffect(selectedTab) {
 | `tint` | `Color.Transparent` | Optional color blended over the blurred backdrop. |
 | `light` | `null` | Optional experimental `LiquidGlassLight`; when non-null, a moving specular highlight is drawn over the blurred backdrop. `null` leaves the blur unchanged. Requires Android API 33+ for the shader highlight (no-op below). |
 | `enabled` | `true` | When `false`, the effect is disabled (renders nothing). |
-| `cpuBlurEnabled` | `false` (`CloudyDefaults.CPP_BLUR_ENABLED`) | Enable CPU blur on Android 30-; otherwise a scrim is shown. |
+| `fallback` | `BlurFallback.Scrim` | What to show on Android 30-: `Scrim`, or `Blur`, which costs more. |
 | `shape` | `RectangleShape` | Shape the blurred backdrop is clipped to. |
 | `onStateChanged` | `{}` | Callback for `CloudyState` changes. |
 
@@ -355,10 +355,10 @@ LaunchedEffect(selectedTab) {
 | Platform | API Level | Implementation | Progressive Blur |
 |----------|-----------|----------------|------------------|
 | Android | 31+ | RenderEffect | Supported |
-| Android | 30- | Bitmap + CPU (if `cpuBlurEnabled`) or scrim | Supported with `cpuBlurEnabled` |
+| Android | 30- | Scrim, or bitmap + CPU with `BlurFallback.Blur` | Supported with `BlurFallback.Blur` |
 | iOS / macOS / Desktop / WASM | – | Skia BlurEffect | Supported |
 
-> On Android 30 and below, CPU blur is disabled by default and a semi-transparent scrim (`CloudyState.Success.Scrim`) is shown instead, following a performance-first approach. Set `cpuBlurEnabled = true` to force CPU blur on those devices.
+> On Android 30 and below, the default is a semi-transparent scrim (`CloudyState.Success.Scrim`) instead of a blur, following a performance-first approach. Pass `fallback = BlurFallback.Blur` to blur on those devices.
 
 ## Liquid Glass
 

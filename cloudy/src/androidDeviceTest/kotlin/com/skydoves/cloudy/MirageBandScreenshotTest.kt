@@ -148,10 +148,10 @@ internal class MirageBandScreenshotTest {
 
     CardEffect.Chromatic -> Modifier.mirage(sky = sky) { filter(MirageShaders.Chromatic) }
 
-    // cpuBlurEnabled = true so API < 31 runs the real legacy CPU blur (not the scrim fallback); on
+    // fallback = BlurFallback.Blur so API < 31 runs the real legacy CPU blur (not the scrim fallback); on
     // 31+ RenderEffect is used and this flag is a no-op, so every band captures an actual blur.
     is CardEffect.Blur ->
-      Modifier.cloudy(sky = sky, radius = effect.radius.pxToDp(), cpuBlurEnabled = true)
+      Modifier.cloudy(sky = sky, radius = effect.radius.pxToDp(), fallback = BlurFallback.Blur)
   }
 
   /**
@@ -230,7 +230,7 @@ internal class MirageBandScreenshotTest {
   /**
    * Case 3: a blur card must *soften* the backdrop — high-frequency stripe contrast drops while overall
    * brightness is preserved. Self-referential (blurred vs sharp on the same device), so it needs no
-   * golden. With `cpuBlurEnabled = true` (set in the fixture) every band runs a real blur: RenderEffect
+   * golden. With `fallback = BlurFallback.Blur` (set in the fixture) every band runs a real blur: RenderEffect
    * on 31+, legacy CPU blur on 29-30.
    *
    * The oracle is luminance-normalized (contrast / mean luminance) rather than absolute contrast: a

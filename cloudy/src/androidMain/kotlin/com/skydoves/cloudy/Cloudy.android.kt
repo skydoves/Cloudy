@@ -51,9 +51,9 @@ public actual fun Modifier.cloudy(
     return this.blur(radius)
   }
 
-  // Foreground always has a CPU path below API 31, so cpuBlurEnabled is fixed true (no scrim tier). The
+  // Foreground always has a CPU path below API 31, so the fallback is always a blur (no scrim tier). The
   // effect carries no config that varies, so it is stable across radius changes (radius rides stages).
-  val effect = remember { BlurStrategy(cpuBlurEnabled = true, tint = Color.Transparent) }
+  val effect = remember { BlurStrategy(BlurFallback.Blur, tint = Color.Transparent) }
   val blurred = blurEffect(effect, radius, onStateChanged)
   if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) return blurred
   // The CPU blur draws a cached bitmap, so it has to be told when the content below it changes.

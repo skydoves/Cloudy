@@ -15,14 +15,16 @@
  */
 package com.skydoves.cloudy.internal
 
+import com.skydoves.cloudy.BlurFallback
+
 /**
  * How a blur renders on Android, resolved per draw. Replaces the old when-3-branch/strategy-factory
  * dispatch (API 31+ RenderEffect, API < 31 CPU legacy, else scrim). Skiko has no tier — it is always
  * the RenderEffect (Gpu) path.
  *
  *  - [Gpu]:   GPU RenderEffect (API 31+).
- *  - [Cpu]:   CPU legacy blur (API < 31 with cpuBlurEnabled).
- *  - [Scrim]: scrim fallback (API < 31 without cpuBlurEnabled).
+ *  - [Cpu]:   CPU legacy blur (API < 31 with [BlurFallback.Blur]).
+ *  - [Scrim]: scrim fallback (API < 31 with [BlurFallback.Scrim]).
  */
 internal enum class BlurTier {
   Gpu,
@@ -31,9 +33,9 @@ internal enum class BlurTier {
   ;
 
   companion object {
-    fun resolve(isApi31Plus: Boolean, cpuBlurEnabled: Boolean): BlurTier = when {
+    fun resolve(isApi31Plus: Boolean, fallback: BlurFallback): BlurTier = when {
       isApi31Plus -> Gpu
-      cpuBlurEnabled -> Cpu
+      fallback == BlurFallback.Blur -> Cpu
       else -> Scrim
     }
   }

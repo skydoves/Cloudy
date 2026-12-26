@@ -1,9 +1,17 @@
+public final class com/skydoves/cloudy/BlurFallback : java/lang/Enum {
+	public static final field Blur Lcom/skydoves/cloudy/BlurFallback;
+	public static final field Scrim Lcom/skydoves/cloudy/BlurFallback;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcom/skydoves/cloudy/BlurFallback;
+	public static fun values ()[Lcom/skydoves/cloudy/BlurFallback;
+}
+
 public final class com/skydoves/cloudy/CloudyBackgroundKt {
 	public static final fun cloudy-Hzv_svQ (Landroidx/compose/ui/Modifier;Lcom/skydoves/cloudy/Sky;ILcom/skydoves/cloudy/CloudyProgressive;JLcom/skydoves/cloudy/LiquidGlassLight;ZZLandroidx/compose/ui/graphics/Shape;Lkotlin/jvm/functions/Function1;Landroidx/compose/runtime/Composer;II)Landroidx/compose/ui/Modifier;
 }
 
 public final class com/skydoves/cloudy/CloudyBackground_skikoKt {
-	public static final fun cloudy-uaz4sy8 (Landroidx/compose/ui/Modifier;Lcom/skydoves/cloudy/Sky;FLcom/skydoves/cloudy/CloudyProgressive;JLcom/skydoves/cloudy/LiquidGlassLight;ZZLandroidx/compose/ui/graphics/Shape;Lkotlin/jvm/functions/Function1;Landroidx/compose/runtime/Composer;II)Landroidx/compose/ui/Modifier;
+	public static final fun cloudy-uaz4sy8 (Landroidx/compose/ui/Modifier;Lcom/skydoves/cloudy/Sky;FLcom/skydoves/cloudy/CloudyProgressive;JLcom/skydoves/cloudy/LiquidGlassLight;ZLcom/skydoves/cloudy/BlurFallback;Landroidx/compose/ui/graphics/Shape;Lkotlin/jvm/functions/Function1;Landroidx/compose/runtime/Composer;II)Landroidx/compose/ui/Modifier;
 	public static final fun sky (Landroidx/compose/ui/Modifier;Lcom/skydoves/cloudy/Sky;Landroidx/compose/runtime/Composer;I)Landroidx/compose/ui/Modifier;
 }
 

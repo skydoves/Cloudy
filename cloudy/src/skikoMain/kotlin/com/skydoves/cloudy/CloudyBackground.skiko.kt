@@ -39,7 +39,7 @@ public actual fun Modifier.sky(sky: Sky): Modifier = this.then(SkyModifierElemen
 
 /**
  * Skiko implementation of [Modifier.cloudy] for background blur, on the unified [EffectElement]
- * spine. Skia's `BlurEffect` is always available, so this is always the Gpu path; [cpuBlurEnabled]
+ * spine. Skia's `BlurEffect` is always available, so this is always the Gpu path; [fallback]
  * is ignored (kept for API parity with Android). This implementation is shared across iOS, macOS, JVM
  * Desktop, and WASM platforms.
  */
@@ -51,7 +51,7 @@ public actual fun Modifier.cloudy(
   tint: Color,
   light: LiquidGlassLight?,
   enabled: Boolean,
-  @Suppress("UNUSED_PARAMETER") cpuBlurEnabled: Boolean,
+  @Suppress("UNUSED_PARAMETER") fallback: BlurFallback,
   shape: Shape,
   onStateChanged: (CloudyState) -> Unit,
 ): Modifier {

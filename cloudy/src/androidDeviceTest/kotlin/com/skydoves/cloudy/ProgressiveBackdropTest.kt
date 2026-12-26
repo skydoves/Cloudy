@@ -134,7 +134,7 @@ internal class ProgressiveBackdropTest {
             radius = 25.pxToDp(),
             // Keeps the blur opaque until the end of the fade.
             progressive = CloudyProgressive.Edges(easing = { if (it < 1f) 0f else 1f }),
-            cpuBlurEnabled = true,
+            fallback = BlurFallback.Blur,
             onStateChanged = { state = it },
           ),
         )
@@ -167,7 +167,7 @@ internal class ProgressiveBackdropTest {
             sky = sky,
             radius = 20.pxToDp(),
             progressive = CloudyProgressive.Edges(fadeDistance = 0.5f),
-            cpuBlurEnabled = true,
+            fallback = BlurFallback.Blur,
             onStateChanged = { state = it },
           ),
         )

@@ -102,7 +102,7 @@ internal class BackdropRadiusSwitchTest {
       Canvas(Modifier.fillMaxSize()) { drawRect(backdrop) }
       Box(
         Modifier.size(200.dp)
-          .cloudy(sky = sky, radius = radius.pxToDp(), tint = tint, cpuBlurEnabled = true),
+          .cloudy(sky = sky, radius = radius.pxToDp(), tint = tint, fallback = BlurFallback.Blur),
       )
     }
   }

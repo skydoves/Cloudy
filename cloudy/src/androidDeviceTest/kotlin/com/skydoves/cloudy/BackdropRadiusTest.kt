@@ -61,7 +61,7 @@ internal class BackdropRadiusTest {
           Modifier.fillMaxSize().cloudy(
             sky = sky,
             radius = current.pxToDp(),
-            cpuBlurEnabled = true,
+            fallback = BlurFallback.Blur,
             onStateChanged = { if (it is CloudyState.Success) blurredRadius = current },
           ),
         )

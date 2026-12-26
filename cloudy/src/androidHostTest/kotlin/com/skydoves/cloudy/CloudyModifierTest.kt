@@ -46,11 +46,14 @@ internal class CloudyModifierTest {
   fun `disabled returns the receiver`() = assertDisabledCloudyReturnsReceiver()
 
   @Test
-  fun `blur tier prefers the GPU and uses the scrim only without CPU blur`() {
-    assertEquals(BlurTier.Gpu, BlurTier.resolve(isApi31Plus = true, cpuBlurEnabled = true))
-    assertEquals(BlurTier.Gpu, BlurTier.resolve(isApi31Plus = true, cpuBlurEnabled = false))
-    assertEquals(BlurTier.Cpu, BlurTier.resolve(isApi31Plus = false, cpuBlurEnabled = true))
-    assertEquals(BlurTier.Scrim, BlurTier.resolve(isApi31Plus = false, cpuBlurEnabled = false))
+  fun `blur tier prefers the GPU and uses the scrim only with the scrim fallback`() {
+    assertEquals(BlurTier.Gpu, BlurTier.resolve(isApi31Plus = true, fallback = BlurFallback.Blur))
+    assertEquals(BlurTier.Gpu, BlurTier.resolve(isApi31Plus = true, fallback = BlurFallback.Scrim))
+    assertEquals(BlurTier.Cpu, BlurTier.resolve(isApi31Plus = false, fallback = BlurFallback.Blur))
+    assertEquals(
+      BlurTier.Scrim,
+      BlurTier.resolve(isApi31Plus = false, fallback = BlurFallback.Scrim),
+    )
   }
 
   @Test
@@ -91,7 +94,7 @@ internal class CloudyModifierTest {
             .cloudy(
               sky = sky,
               radius = 10.dp,
-              cpuBlurEnabled = false,
+              fallback = BlurFallback.Scrim,
               onStateChanged = states::add,
             ),
         )
