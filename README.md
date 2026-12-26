@@ -1,6 +1,8 @@
 <p align="center">
-  <img src="screenshots/cloudy_logo.png" width="280" height="305" alt="cloudy_logo" />
-  <img src="screenshots/cloudy_logo_dark.png" width="280" height="305" alt="cloudy_logo_dark" />
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="screenshots/logo_dark.svg" />
+    <img src="screenshots/logo_light.svg" width="360" alt="Cloudy logo" />
+  </picture>
 </p>
 <h1 align="center">Cloudy</h1></br>
 
@@ -352,7 +354,7 @@ LaunchedEffect(selectedTab) {
 | Parameter | Default | Description |
 |-----------|---------|-------------|
 | `sky` | – | The `Sky` holding the captured background (required). |
-| `radius` | `20` (`CloudyDefaults.BACKGROUND_RADIUS`) | Blur radius in pixels. Must be non-negative. `0` draws the backdrop without a blur or scrim. CPU blur on Android 30- caps it at 25. |
+| `radius` | `20` (`CloudyDefaults.BACKGROUND_RADIUS`) | Blur radius in pixels. Must be non-negative. `0` draws the backdrop without a blur or scrim. The CPU blur on Android 30 and below does not blur more above 100. |
 | `progressive` | `CloudyProgressive.None` | Gradient blur configuration. |
 | `tint` | `Color.Transparent` | Optional color blended over the blurred backdrop. Also the scrim color on Android 30-. |
 | `light` | `null` | Optional experimental `LiquidGlassLight`; when non-null, a moving specular highlight is drawn over the blurred backdrop. `null` leaves the blur unchanged. The scrim fallback ignores it, and gyro-driven motion needs Android API 33+. |

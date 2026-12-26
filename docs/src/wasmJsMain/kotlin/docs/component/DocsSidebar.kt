@@ -54,7 +54,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import cloudydemo.docs.generated.resources.Res
-import cloudydemo.docs.generated.resources.cloudy_transparent
+import cloudydemo.docs.generated.resources.logo_mark_small
 import docs.navigation.DocsRoute
 import docs.theme.DocsTheme
 import org.jetbrains.compose.resources.painterResource
@@ -221,7 +221,7 @@ private fun SidebarHeader(onNavigate: (DocsRoute) -> Unit) {
     verticalAlignment = Alignment.CenterVertically,
   ) {
     Image(
-      painter = painterResource(Res.drawable.cloudy_transparent),
+      painter = painterResource(Res.drawable.logo_mark_small),
       contentDescription = "Cloudy",
       modifier = Modifier.size(32.dp),
     )
