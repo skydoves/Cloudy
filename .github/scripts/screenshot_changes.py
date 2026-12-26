@@ -22,8 +22,8 @@ TOLERANCE = 2
 MAX_IMAGE_ROWS = 60
 MAX_IMAGE_BYTES = 5_000_000
 
-DEVICE_FILE = re.compile(r"band_api(\d{2})_([A-Za-z0-9_]+)_actual\.png")
-GROUP = re.compile(r"API \d{2}|JVM")
+DEVICE_FILE = re.compile(r"band_api([0-9]{2})_([A-Za-z0-9_]+)_actual\.png")
+GROUP = re.compile(r"API [0-9]{2}|JVM")
 CASE = re.compile(r"[A-Za-z0-9_]{1,80}")
 SHA = re.compile(r"[0-9a-f]{40}")
 IMAGES = {"changed": ("main", "pr", "diff"), "new": ("pr",), "missing": ("main",)}
@@ -136,7 +136,9 @@ def checked(report):
 
 
 def is_png(path):
-    if path.is_symlink() or not path.is_file() or path.stat().st_size > MAX_IMAGE_BYTES:
+    if path.parent.is_symlink() or path.is_symlink() or not path.is_file():
+        return False
+    if path.stat().st_size > MAX_IMAGE_BYTES:
         return False
     with path.open("rb") as file:
         return file.read(8) == b"\x89PNG\r\n\x1a\n"

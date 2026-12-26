@@ -24,10 +24,49 @@ on:
 permissions: {}
 
 jobs:
-  comment:
-    name: Post screenshot diff comment
+  # The artifact is the pull request's to write, so it is opened here, where there is no checkout and no
+  # write token.
+  pull-request:
+    name: Resolve the pull request
     # Only react to pull_request-triggered runs (not pushes to main).
     if: github.event.workflow_run.event == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read           # download artifacts from the triggering run
+      pull-requests: read     # look up the head commit of the pull request
+    outputs:
+      number: ${{ steps.pr.outputs.number }}
+    steps:
+      - name: Download PR number artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: pr
+          path: ${{ runner.temp }}/pr
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+
+      # The number only counts when that pull request is at the commit the run tested. This also skips
+      # runs that a newer push has replaced.
+      - id: pr
+        name: Read PR number
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          number="$(cat "$RUNNER_TEMP/pr/NR")"
+          [[ "$number" =~ ^[0-9]{1,9}$ ]] || { echo "::error::The PR number is not an integer"; exit 1; }
+          head="$(gh api "repos/$GITHUB_REPOSITORY/pulls/$number" --jq .head.sha)"
+          if [[ "$head" == "$HEAD_SHA" ]]; then
+            echo "number=$number" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Pull request $number is not at $HEAD_SHA, so it gets no comment"
+          fi
+
+  comment:
+    name: Post screenshot diff comment
+    needs: pull-request
+    if: needs.pull-request.outputs.number != ''
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -35,25 +74,6 @@ jobs:
       contents: write         # push diff images to the companion_* orphan branch
       pull-requests: write    # create / update the PR comment
     steps:
-      # --- Resolve the PR number from the artifact the compare job uploaded ---
-      - name: Download PR number artifact
-        uses: actions/download-artifact@v4
-        with:
-          name: pr
-          run-id: ${{ github.event.workflow_run.id }}
-          github-token: ${{ github.token }}
-
-      - id: pr
-        name: Read PR number
-        shell: bash
-        # NR is written by OUR compare workflow from github.event.number (an integer), so its
-        # content is trusted-origin, not fork-controlled. Guard with a regex anyway (cheap) so a
-        # non-integer can never flow into downstream ${{ steps.pr.outputs.number }} uses.
-        run: |
-          number="$(cat NR)"
-          [[ "$number" =~ ^[0-9]+$ ]] || { echo "PR number not an integer: $number" >&2; exit 1; }
-          echo "number=$number" >> "$GITHUB_OUTPUT"
-
       # The default branch, so the script that checks the report is never the pull request's version.
       - name: Checkout default branch
         uses: actions/checkout@v6.0.1
@@ -74,7 +94,7 @@ jobs:
           SUCCEEDED: ${{ github.event.workflow_run.conclusion == 'success' }}
           # A folder per run: GitHub caches images by URL and would keep showing the previous ones.
           IMAGES: images/${{ github.event.workflow_run.id }}-${{ github.event.workflow_run.run_attempt }}
-          BRANCH_NAME: companion_pr-${{ steps.pr.outputs.number }}
+          BRANCH_NAME: companion_pr-${{ needs.pull-request.outputs.number }}
           REPO_URL: ${{ github.server_url }}/${{ github.repository }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.event.workflow_run.id }}
         run: |
@@ -87,9 +107,9 @@ jobs:
 
       - name: Push the images to the companion branch
         env:
-          # Keyed by PR number (integer-guarded above), not head_branch -- two fork PRs can share a
+          # Keyed by PR number (checked above), not head_branch -- two fork PRs can share a
           # branch name and would otherwise overwrite each other's images.
-          BRANCH_NAME: companion_pr-${{ steps.pr.outputs.number }}
+          BRANCH_NAME: companion_pr-${{ needs.pull-request.outputs.number }}
         run: |
           [[ -d "$RUNNER_TEMP/publish" ]] || exit 0
           git checkout --orphan "$BRANCH_NAME"
@@ -106,7 +126,7 @@ jobs:
         uses: peter-evans/find-comment@v3
         id: fc
         with:
-          issue-number: ${{ steps.pr.outputs.number }}
+          issue-number: ${{ needs.pull-request.outputs.number }}
           comment-author: 'github-actions[bot]'
           body-includes: '<!-- roborazzi-screenshot-diff -->'
 
@@ -114,7 +134,7 @@ jobs:
         uses: peter-evans/create-or-update-comment@v4
         with:
           comment-id: ${{ steps.fc.outputs.comment-id }}
-          issue-number: ${{ steps.pr.outputs.number }}
+          issue-number: ${{ needs.pull-request.outputs.number }}
           edit-mode: replace
           body-path: ${{ runner.temp }}/comment.md
 

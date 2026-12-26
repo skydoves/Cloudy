@@ -141,6 +141,13 @@ class ScreenshotChangesTest(unittest.TestCase):
         self.assertIn("not available", self.render(report))
         self.assertFalse((self.dir / "publish/api30-blur-pr.png").exists())
 
+    def test_a_linked_image_folder_is_not_published(self):
+        self.capture("pull", 30, "blur", "blue")
+        report = json.loads(json.dumps(self.report()))
+        (self.dir / "out/images").rename(self.dir / "elsewhere")
+        (self.dir / "out/images").symlink_to(self.dir / "elsewhere")
+        self.assertIn("not available", self.render(report))
+
 
 if __name__ == "__main__":
     unittest.main()
