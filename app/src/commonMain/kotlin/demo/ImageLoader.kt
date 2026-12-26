@@ -15,16 +15,15 @@
  */
 package demo
 
-import androidx.activity.compose.BackHandler
-import androidx.compose.runtime.Composable
+import coil3.ImageLoader
+import coil3.SingletonImageLoader
+import coil3.network.ktor3.KtorNetworkFetcherFactory
 
-/**
- * Enables platform back-button handling in a Compose UI on Android.
- *
- * @param enabled Whether back handling is active.
- * @param onBack Callback invoked when the back action occurs.
- */
-@Composable
-actual fun PlatformBackHandler(enabled: Boolean, onBack: () -> Unit) {
-  BackHandler(enabled = enabled, onBack = onBack)
+/** Installs the singleton image loader that fetches posters over Ktor. */
+internal fun installImageLoader() {
+  SingletonImageLoader.setSafe { context ->
+    ImageLoader.Builder(context)
+      .components { add(KtorNetworkFetcherFactory()) }
+      .build()
+  }
 }

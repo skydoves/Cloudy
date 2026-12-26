@@ -15,11 +15,8 @@
  */
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.window.ComposeViewport
-import coil3.ImageLoader
-import coil3.PlatformContext
-import coil3.SingletonImageLoader
-import coil3.network.ktor3.KtorNetworkFetcherFactory
 import demo.CloudyDemoApp
+import demo.installImageLoader
 import kotlinx.browser.document
 
 /**
@@ -27,13 +24,7 @@ import kotlinx.browser.document
  */
 @OptIn(ExperimentalComposeUiApi::class)
 fun main() {
-  SingletonImageLoader.setSafe {
-    ImageLoader.Builder(PlatformContext.INSTANCE)
-      .components {
-        add(KtorNetworkFetcherFactory())
-      }
-      .build()
-  }
+  installImageLoader()
 
   val body = document.body ?: return
   ComposeViewport(body) {
