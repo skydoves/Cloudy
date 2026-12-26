@@ -28,6 +28,8 @@ import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import org.jetbrains.skia.RuntimeEffect
+import org.jetbrains.skia.RuntimeShaderBuilder
+import org.jetbrains.skia.Shader
 import kotlin.reflect.KProperty
 
 private const val RASTER = 32
@@ -194,6 +196,30 @@ internal class MirageShaderFunctionTest :
         MirageShader.generate("kotlinRecursion", ::EmptyUniforms) { xy -> gray(loopBack(xy.x)) }
       }
     }
+
+    test("a helper body hoists repeated subexpressions and renders the same pixels") {
+      val source = compiled(
+        MirageShader.generate("helperCse", ::EmptyUniforms) { xy ->
+          val shade by shaderFunction(Float2Type, Float1Type) { p ->
+            val d = length(p * 0.05f)
+            fract(d) * 0.5f + fract(d * d) * 0.25f
+          }
+          gray(shade(xy))
+        },
+      )
+      Regex("length\\(").findAll(source.substringAfter("float shade(")).count() shouldBe 1
+
+      val inlined = """
+        float shade(float2 p0) {
+            return fract(length(p0 * 0.05)) * 0.5
+                + fract(length(p0 * 0.05) * length(p0 * 0.05)) * 0.25;
+        }
+        half4 main(float2 xy) { return half4(half3(shade(xy)), 1.0); }
+      """.trimIndent()
+      rasterize(shaderOf(source), RASTER).contentEquals(
+        rasterize(shaderOf(inlined), RASTER),
+      ) shouldBe true
+    }
   })
 
 private class RingUniforms : ShaderUniforms() {
@@ -223,3 +249,6 @@ private fun gray(v: Float1): Half4 = half4(half3(float3(v, v, v)), half(1f))
 
 private fun compiled(shader: MirageShader<*>): String =
   MirageCompiler.compile(shader, Dialect.Sksl).source
+
+private fun shaderOf(source: String): Shader =
+  RuntimeShaderBuilder(RuntimeEffect.makeForShader(source)).makeShader()

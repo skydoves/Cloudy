@@ -252,13 +252,14 @@ private fun emitHelpers(helpers: List<HelperFunction>, uniformNames: List<String
         "rename the shader function or the uniform",
       )
     }
+    val hoisted = hoist(ShaderModule(helper.body, helper.returnExpr))
     val params = helper.params.joinToString(", ") { (name, type) -> "${typeToken(type)} $name" }
     val signature = "${typeToken(helper.returnType)} ${helper.name}($params)"
-    if (helper.body.isEmpty()) {
-      "$signature { return ${emit(helper.returnExpr, uniformNames)}; }\n"
+    if (hoisted.statements.isEmpty()) {
+      "$signature { return ${emit(hoisted.returnExpr, uniformNames)}; }\n"
     } else {
-      val body = helper.body.joinToString("") { emitStatement(it, uniformNames, "    ") }
-      "$signature {\n" + body + "    return ${emit(helper.returnExpr, uniformNames)};\n}\n"
+      val body = hoisted.statements.joinToString("") { emitStatement(it, uniformNames, "    ") }
+      "$signature {\n" + body + "    return ${emit(hoisted.returnExpr, uniformNames)};\n}\n"
     }
   }
 
