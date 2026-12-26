@@ -19,24 +19,13 @@ package demo.screen
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -48,19 +37,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.skydoves.cloudy.cloudy
 import com.skydoves.cloudy.rememberSky
 import com.skydoves.cloudy.rememberTransformLightSource
 import com.skydoves.cloudy.sky
-import com.skydoves.landscapist.ImageOptions
-import com.skydoves.landscapist.coil3.CoilImage
-import demo.component.CollapsingAppBarScaffold
-import demo.component.MaxWidthContainer
+import demo.component.DemoCard
+import demo.component.DemoDescription
+import demo.component.LabeledSlider
+import demo.component.PosterImage
+import demo.component.ScrollingDemoScreen
+import demo.component.SectionLabel
 import demo.model.MockUtil
 import demo.theme.Dimens
 import kotlin.math.abs
@@ -79,7 +66,6 @@ import kotlin.math.roundToInt
  *
  * @param onBackClick Callback when the back button is pressed.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BlurLightScreen(onBackClick: () -> Unit) {
   // A deterministically dark, high-contrast backdrop (Coco — Land of the Dead) so the warm specular
@@ -104,170 +90,99 @@ fun BlurLightScreen(onBackClick: () -> Unit) {
     gain = gain,
   )
 
-  CollapsingAppBarScaffold(
+  ScrollingDemoScreen(
     title = "Blur Lighting",
     onBackClick = onBackClick,
-  ) { paddingValues, _ ->
-    MaxWidthContainer(modifier = Modifier.padding(paddingValues)) {
-      Column(
+  ) {
+    DemoDescription(
+      text = "Drag the glass card — or use the sliders. A liquid-glass specular pool " +
+        "rides the blurred backdrop and sweeps with the light direction (no gyroscope). " +
+        "Lower the radius to 0 and the highlight fades with the blur, since there is no " +
+        "blurred backdrop to light.",
+    )
+
+    // Hero: the sky-captured background sits BEHIND the cloudy child within the same Box, so the
+    // child has real content to blur. The child is drag-rotatable; the same rx/ry feed the light.
+    Box(
+      modifier = Modifier
+        .fillMaxWidth()
+        .height(360.dp)
+        .clip(RoundedCornerShape(Dimens.itemSpacing)),
+      contentAlignment = Alignment.Center,
+    ) {
+      // Background image captured by sky — the content the glass card blurs.
+      PosterImage(
+        poster = poster,
         modifier = Modifier
-          .fillMaxSize()
-          .verticalScroll(rememberScrollState())
-          .padding(Dimens.contentPadding),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-      ) {
-        Text(
-          text = "Drag the glass card — or use the sliders. A liquid-glass specular pool " +
-            "rides the blurred backdrop and sweeps with the light direction (no gyroscope). " +
-            "Lower the radius to 0 and the highlight fades with the blur, since there is no " +
-            "blurred backdrop to light.",
-          fontSize = 14.sp,
-          color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
-          textAlign = TextAlign.Center,
-        )
+          .matchParentSize()
+          .sky(sky),
+      )
 
-        // Hero: the sky-captured background sits BEHIND the cloudy child within the same Box, so the
-        // child has real content to blur. The child is drag-rotatable; the same rx/ry feed the light.
-        Box(
-          modifier = Modifier
-            .fillMaxWidth()
-            .height(360.dp)
-            .clip(RoundedCornerShape(Dimens.itemSpacing)),
-          contentAlignment = Alignment.Center,
-        ) {
-          // Background image captured by sky — the content the glass card blurs.
-          CoilImage(
-            modifier = Modifier
-              .matchParentSize()
-              .sky(sky),
-            imageModel = { poster.image },
-            imageOptions = ImageOptions(contentScale = ContentScale.Crop),
-          )
-
-          // Centered glass card: blurred backdrop + moving specular highlight appear inside this.
-          Box(
-            modifier = Modifier
-              .align(Alignment.Center)
-              .fillMaxWidth(0.7f)
-              .aspectRatio(1f)
-              .clip(RoundedCornerShape(Dimens.itemSpacing))
-              .pointerInput(Unit) {
-                detectDragGestures { _, dragAmount ->
-                  // Horizontal drag yaws (rotationY), vertical drag pitches (rotationX). Clamp to a
-                  // readable range so the highlight stays on the card.
-                  rotationY = (rotationY + dragAmount.x * 0.3f).coerceIn(-60f, 60f)
-                  rotationX = (rotationX - dragAmount.y * 0.3f).coerceIn(-60f, 60f)
-                }
-              }
-              .cloudy(
-                sky = sky,
-                radius = radius,
-                light = light,
-              ),
-          )
-        }
-
-        Card(
-          modifier = Modifier.fillMaxWidth(),
-          elevation = CardDefaults.cardElevation(defaultElevation = Dimens.cardElevation),
-          shape = RoundedCornerShape(Dimens.cardCornerRadius),
-          colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        ) {
-          Column(modifier = Modifier.padding(Dimens.contentPadding)) {
-            SectionLabel("Light direction (degrees)")
-            LabeledSlider(
-              label = "rotationX (pitch) — sweeps the pool up/down",
-              value = rotationX,
-              onValueChange = { rotationX = it },
-              valueRange = -60f..60f,
-            )
-            LabeledSlider(
-              label = "rotationY (yaw) — sweeps the pool left/right",
-              value = rotationY,
-              onValueChange = { rotationY = it },
-              valueRange = -60f..60f,
-            )
-
-            SectionLabel("Light")
-            LabeledSlider(
-              label = "Gain (sweep strength)",
-              value = gain,
-              onValueChange = { gain = it },
-              valueRange = 0.2f..3f,
-            )
-
-            SectionLabel("Backdrop blur")
-            IntSlider(
-              label = "radius (0 = no blurred backdrop, no highlight)",
-              value = radius,
-              onValueChange = { radius = it },
-              valueRange = 0f..25f,
-            )
-
-            Spacer(modifier = Modifier.height(8.dp))
-            Button(
-              modifier = Modifier.fillMaxWidth(),
-              enabled = abs(rotationX) > 0.001f || abs(rotationY) > 0.001f,
-              onClick = {
-                rotationX = 0f
-                rotationY = 0f
-              },
-            ) {
-              Text("Reset to flat")
+      // Centered glass card: blurred backdrop + moving specular highlight appear inside this.
+      Box(
+        modifier = Modifier
+          .align(Alignment.Center)
+          .fillMaxWidth(0.7f)
+          .aspectRatio(1f)
+          .clip(RoundedCornerShape(Dimens.itemSpacing))
+          .pointerInput(Unit) {
+            detectDragGestures { _, dragAmount ->
+              // Horizontal drag yaws (rotationY), vertical drag pitches (rotationX). Clamp to a
+              // readable range so the highlight stays on the card.
+              rotationY = (rotationY + dragAmount.x * 0.3f).coerceIn(-60f, 60f)
+              rotationX = (rotationX - dragAmount.y * 0.3f).coerceIn(-60f, 60f)
             }
           }
-        }
+          .cloudy(
+            sky = sky,
+            radius = radius,
+            light = light,
+          ),
+      )
+    }
+
+    DemoCard {
+      SectionLabel("Light direction (degrees)")
+      LabeledSlider(
+        label = "rotationX (pitch) — sweeps the pool up/down",
+        value = rotationX,
+        onValueChange = { rotationX = it },
+        valueRange = -60f..60f,
+      )
+      LabeledSlider(
+        label = "rotationY (yaw) — sweeps the pool left/right",
+        value = rotationY,
+        onValueChange = { rotationY = it },
+        valueRange = -60f..60f,
+      )
+
+      SectionLabel("Light")
+      LabeledSlider(
+        label = "Gain (sweep strength)",
+        value = gain,
+        onValueChange = { gain = it },
+        valueRange = 0.2f..3f,
+      )
+
+      SectionLabel("Backdrop blur")
+      LabeledSlider(
+        label = "radius (0 = no blurred backdrop, no highlight) — $radius",
+        value = radius.toFloat(),
+        onValueChange = { radius = it.roundToInt() },
+        valueRange = 0f..25f,
+      )
+
+      Spacer(modifier = Modifier.height(8.dp))
+      Button(
+        modifier = Modifier.fillMaxWidth(),
+        enabled = abs(rotationX) > 0.001f || abs(rotationY) > 0.001f,
+        onClick = {
+          rotationX = 0f
+          rotationY = 0f
+        },
+      ) {
+        Text("Reset to flat")
       }
     }
-  }
-}
-
-@Composable
-private fun SectionLabel(text: String) {
-  Spacer(modifier = Modifier.height(8.dp))
-  Text(
-    text = text,
-    fontSize = 14.sp,
-    fontWeight = FontWeight.Bold,
-    color = MaterialTheme.colorScheme.onSurface,
-  )
-}
-
-@Composable
-private fun LabeledSlider(
-  label: String,
-  value: Float,
-  onValueChange: (Float) -> Unit,
-  valueRange: ClosedFloatingPointRange<Float>,
-) {
-  Column(modifier = Modifier.fillMaxWidth()) {
-    Text(
-      text = label,
-      fontSize = 13.sp,
-      color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f),
-    )
-    Slider(value = value, onValueChange = onValueChange, valueRange = valueRange)
-  }
-}
-
-@Composable
-private fun IntSlider(
-  label: String,
-  value: Int,
-  onValueChange: (Int) -> Unit,
-  valueRange: ClosedFloatingPointRange<Float>,
-) {
-  Column(modifier = Modifier.fillMaxWidth()) {
-    Text(
-      text = "$label — $value",
-      fontSize = 13.sp,
-      color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f),
-    )
-    Slider(
-      value = value.toFloat(),
-      onValueChange = { onValueChange(it.roundToInt()) },
-      valueRange = valueRange,
-    )
   }
 }

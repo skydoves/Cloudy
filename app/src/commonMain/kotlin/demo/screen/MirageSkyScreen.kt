@@ -17,15 +17,12 @@
 
 package demo.screen
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -35,13 +32,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -62,7 +55,10 @@ import com.skydoves.cloudy.mirage
 import com.skydoves.cloudy.rememberSky
 import com.skydoves.cloudy.sky
 import demo.component.CollapsingAppBarScaffold
-import demo.component.MaxWidthContainer
+import demo.component.ColorRow
+import demo.component.ControlLabel
+import demo.component.DemoCard
+import demo.component.ToggleRow
 import demo.theme.Dimens
 
 /**
@@ -81,7 +77,7 @@ import demo.theme.Dimens
  *
  * @param onBackClick Callback when the back button is pressed.
  */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun MirageSkyScreen(onBackClick: () -> Unit) {
   val sky = rememberSky()
@@ -103,75 +99,72 @@ fun MirageSkyScreen(onBackClick: () -> Unit) {
   CollapsingAppBarScaffold(
     title = "Mirage (sky backdrop)",
     onBackClick = onBackClick,
-  ) { paddingValues, _ ->
-    MaxWidthContainer(modifier = Modifier.padding(paddingValues)) {
-      Column(modifier = Modifier.fillMaxSize().padding(Dimens.contentPadding)) {
-        // Stage: the sky backdrop (a scrolling, high-contrast list) with the graded card floating over
-        // it. Fixed height so it never overlaps the controls below — the card's region is always clear.
-        Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
-          LazyColumn(
-            state = listState,
-            modifier = Modifier.fillMaxSize().sky(sky),
-            verticalArrangement = Arrangement.spacedBy(Dimens.itemSpacing),
-          ) {
-            items(BACKDROP_ITEM_COUNT, key = { it }) { index -> BackdropRow(index) }
-          }
-
-          // The card samples the backdrop region directly behind it and runs the picked shader over it.
-          // A visible border marks the graded region against the raw backdrop around it; the label names
-          // the recipe. Transparent fill so only the graded backdrop shows through.
-          Box(
-            modifier = Modifier
-              .align(Alignment.Center)
-              .fillMaxWidth()
-              .height(180.dp)
-              .clip(RoundedCornerShape(Dimens.cardCornerRadius))
-              .mirage(sky = sky, enabled = effectEnabled) {
-                with(pick) {
-                  declare(
-                    toneShadow,
-                    toneHighlight,
-                    toneAmount,
-                    chromaticControls,
-                    specularControls,
-                  )
-                }
-              }
-              .border(
-                width = 2.dp,
-                color = Color.White,
-                shape = RoundedCornerShape(Dimens.cardCornerRadius),
-              ),
-            contentAlignment = Alignment.TopStart,
-          ) {
-            Text(
-              text = if (effectEnabled) "mirage(sky) { filter(${pick.label}) }" else "effect off",
-              modifier = Modifier.padding(12.dp),
-              color = Color.White,
-              fontSize = 13.sp,
-              fontWeight = FontWeight.Bold,
-            )
-          }
+  ) {
+    Column(modifier = Modifier.fillMaxSize().padding(Dimens.contentPadding)) {
+      // Stage: the sky backdrop (a scrolling, high-contrast list) with the graded card floating over
+      // it. Fixed height so it never overlaps the controls below — the card's region is always clear.
+      Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
+        LazyColumn(
+          state = listState,
+          modifier = Modifier.fillMaxSize().sky(sky),
+          verticalArrangement = Arrangement.spacedBy(Dimens.itemSpacing),
+        ) {
+          items(BACKDROP_ITEM_COUNT, key = { it }) { index -> ColorRow(index, height = 64.dp) }
         }
 
-        Spacer(modifier = Modifier.height(Dimens.contentPadding))
-
-        ControlsCard(
-          modifier = Modifier,
-          pick = pick,
-          onPick = { pick = it },
-          effectEnabled = effectEnabled,
-          onEffectEnabledChange = { effectEnabled = it },
-          duotone = duotone,
-          onDuotoneChange = { duotone = it },
-          amount = amount,
-          onAmountChange = { amount = it },
-          chromatic = chromatic,
-          onChromaticChange = { chromatic = it },
-          specular = specular,
-          onSpecularChange = { specular = it },
-        )
+        // The card samples the backdrop region directly behind it and runs the picked shader over it.
+        // A visible border marks the graded region against the raw backdrop around it; the label names
+        // the recipe. Transparent fill so only the graded backdrop shows through.
+        Box(
+          modifier = Modifier
+            .align(Alignment.Center)
+            .fillMaxWidth()
+            .height(180.dp)
+            .clip(RoundedCornerShape(Dimens.cardCornerRadius))
+            .mirage(sky = sky, enabled = effectEnabled) {
+              with(pick) {
+                declare(
+                  toneShadow,
+                  toneHighlight,
+                  toneAmount,
+                  chromaticControls,
+                  specularControls,
+                )
+              }
+            }
+            .border(
+              width = 2.dp,
+              color = Color.White,
+              shape = RoundedCornerShape(Dimens.cardCornerRadius),
+            ),
+          contentAlignment = Alignment.TopStart,
+        ) {
+          Text(
+            text = if (effectEnabled) "mirage(sky) { filter(${pick.label}) }" else "effect off",
+            modifier = Modifier.padding(12.dp),
+            color = Color.White,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Bold,
+          )
+        }
       }
+
+      Spacer(modifier = Modifier.height(Dimens.contentPadding))
+
+      ControlsCard(
+        pick = pick,
+        onPick = { pick = it },
+        effectEnabled = effectEnabled,
+        onEffectEnabledChange = { effectEnabled = it },
+        duotone = duotone,
+        onDuotoneChange = { duotone = it },
+        amount = amount,
+        onAmountChange = { amount = it },
+        chromatic = chromatic,
+        onChromaticChange = { chromatic = it },
+        specular = specular,
+        onSpecularChange = { specular = it },
+      )
     }
   }
 }
@@ -288,7 +281,6 @@ private enum class DuotonePreset(val label: String, val shadow: Color, val highl
 
 @Composable
 private fun ControlsCard(
-  modifier: Modifier,
   pick: BackdropPick,
   onPick: (BackdropPick) -> Unit,
   effectEnabled: Boolean,
@@ -302,158 +294,107 @@ private fun ControlsCard(
   specular: SpecularControls,
   onSpecularChange: (SpecularControls) -> Unit,
 ) {
-  Card(
-    modifier = modifier.fillMaxWidth(),
-    elevation = CardDefaults.cardElevation(defaultElevation = Dimens.cardElevation),
-    shape = RoundedCornerShape(Dimens.cardCornerRadius),
-    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-  ) {
-    Column(modifier = Modifier.padding(Dimens.contentPadding)) {
-      Text(
-        text = "Modifier.mirage(sky) { filter(${pick.label}) } grades the list behind the card.",
-        fontSize = 13.sp,
-        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
-        textAlign = TextAlign.Center,
-        modifier = Modifier.fillMaxWidth(),
-      )
-      Spacer(modifier = Modifier.height(12.dp))
+  DemoCard {
+    Text(
+      text = "Modifier.mirage(sky) { filter(${pick.label}) } grades the list behind the card.",
+      fontSize = 13.sp,
+      color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
+      textAlign = TextAlign.Center,
+      modifier = Modifier.fillMaxWidth(),
+    )
+    Spacer(modifier = Modifier.height(12.dp))
 
-      SectionLabel("MirageShader")
+    ControlLabel("MirageShader")
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+      BACKDROP_PICKS.forEach { entry ->
+        FilterChip(
+          selected = pick == entry,
+          onClick = { onPick(entry) },
+          label = { Text(entry.label) },
+        )
+      }
+    }
+
+    if (pick == BackdropPick.Duotone) {
+      Spacer(modifier = Modifier.height(12.dp))
+      ControlLabel("Tone")
       FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        BACKDROP_PICKS.forEach { entry ->
+        DuotonePreset.entries.forEach { preset ->
           FilterChip(
-            selected = pick == entry,
-            onClick = { onPick(entry) },
-            label = { Text(entry.label) },
+            selected = duotone == preset,
+            onClick = { onDuotoneChange(preset) },
+            label = { Text(preset.label) },
           )
         }
       }
 
-      if (pick == BackdropPick.Duotone) {
-        Spacer(modifier = Modifier.height(12.dp))
-        SectionLabel("Tone")
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-          DuotonePreset.entries.forEach { preset ->
-            FilterChip(
-              selected = duotone == preset,
-              onClick = { onDuotoneChange(preset) },
-              label = { Text(preset.label) },
-            )
-          }
-        }
-
-        Spacer(modifier = Modifier.height(12.dp))
-        SectionLabel("Amount")
-        Slider(value = amount, onValueChange = onAmountChange, valueRange = 0f..1f)
-      }
-
-      if (pick == BackdropPick.Chromatic) {
-        Spacer(modifier = Modifier.height(12.dp))
-        SectionLabel("Intensity ${chromatic.intensity.asLabel()}")
-        Slider(
-          value = chromatic.intensity,
-          onValueChange = { onChromaticChange(chromatic.copy(intensity = it)) },
-          valueRange = 0f..1f,
-        )
-
-        // 0 = uniform film over the whole card, 1 = rainbow confined to the light pool.
-        SectionLabel("Pool follow ${chromatic.modulate.asLabel()}")
-        Slider(
-          value = chromatic.modulate,
-          onValueChange = { onChromaticChange(chromatic.copy(modulate = it)) },
-          valueRange = 0f..1f,
-        )
-
-        // Pool radius as a fraction of the lens' half-min dimension; past ~1.5 the pool spans a
-        // wide card whose short side would otherwise confine it to a small patch.
-        SectionLabel("Pool size ${chromatic.poolFrac.asLabel()}")
-        Slider(
-          value = chromatic.poolFrac,
-          onValueChange = { onChromaticChange(chromatic.copy(poolFrac = it)) },
-          valueRange = 0.3f..2.5f,
-        )
-      }
-
-      if (pick == BackdropPick.Specular) {
-        Spacer(modifier = Modifier.height(12.dp))
-        SectionLabel("Strength ${specular.strength.asLabel()}")
-        Slider(
-          value = specular.strength,
-          onValueChange = { onSpecularChange(specular.copy(strength = it)) },
-          valueRange = 0f..1f,
-        )
-
-        // 0 = face terms only (moving pool + body sheen), 1 = the thin rim glint only — isolates
-        // which term is on screen when judging the effect.
-        SectionLabel("Rim mix ${specular.rimMix.asLabel()}")
-        Slider(
-          value = specular.rimMix,
-          onValueChange = { onSpecularChange(specular.copy(rimMix = it)) },
-          valueRange = 0f..1f,
-        )
-
-        // Pool radius as a fraction of the lens' half-min dimension; past ~1.5 the pool spans a
-        // wide card whose short side would otherwise confine it to a small patch.
-        SectionLabel("Pool size ${specular.poolFrac.asLabel()}")
-        Slider(
-          value = specular.poolFrac,
-          onValueChange = { onSpecularChange(specular.copy(poolFrac = it)) },
-          valueRange = 0.3f..2.5f,
-        )
-      }
-
-      Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(
-          text = "Effect enabled",
-          modifier = Modifier.weight(1f),
-          fontSize = 15.sp,
-          color = MaterialTheme.colorScheme.onSurface,
-        )
-        Switch(checked = effectEnabled, onCheckedChange = onEffectEnabledChange)
-      }
+      Spacer(modifier = Modifier.height(12.dp))
+      ControlLabel("Amount")
+      Slider(value = amount, onValueChange = onAmountChange, valueRange = 0f..1f)
     }
+
+    if (pick == BackdropPick.Chromatic) {
+      Spacer(modifier = Modifier.height(12.dp))
+      ControlLabel("Intensity ${chromatic.intensity.asLabel()}")
+      Slider(
+        value = chromatic.intensity,
+        onValueChange = { onChromaticChange(chromatic.copy(intensity = it)) },
+        valueRange = 0f..1f,
+      )
+
+      // 0 = uniform film over the whole card, 1 = rainbow confined to the light pool.
+      ControlLabel("Pool follow ${chromatic.modulate.asLabel()}")
+      Slider(
+        value = chromatic.modulate,
+        onValueChange = { onChromaticChange(chromatic.copy(modulate = it)) },
+        valueRange = 0f..1f,
+      )
+
+      // Pool radius as a fraction of the lens' half-min dimension; past ~1.5 the pool spans a
+      // wide card whose short side would otherwise confine it to a small patch.
+      ControlLabel("Pool size ${chromatic.poolFrac.asLabel()}")
+      Slider(
+        value = chromatic.poolFrac,
+        onValueChange = { onChromaticChange(chromatic.copy(poolFrac = it)) },
+        valueRange = 0.3f..2.5f,
+      )
+    }
+
+    if (pick == BackdropPick.Specular) {
+      Spacer(modifier = Modifier.height(12.dp))
+      ControlLabel("Strength ${specular.strength.asLabel()}")
+      Slider(
+        value = specular.strength,
+        onValueChange = { onSpecularChange(specular.copy(strength = it)) },
+        valueRange = 0f..1f,
+      )
+
+      // 0 = face terms only (moving pool + body sheen), 1 = the thin rim glint only — isolates
+      // which term is on screen when judging the effect.
+      ControlLabel("Rim mix ${specular.rimMix.asLabel()}")
+      Slider(
+        value = specular.rimMix,
+        onValueChange = { onSpecularChange(specular.copy(rimMix = it)) },
+        valueRange = 0f..1f,
+      )
+
+      // Pool radius as a fraction of the lens' half-min dimension; past ~1.5 the pool spans a
+      // wide card whose short side would otherwise confine it to a small patch.
+      ControlLabel("Pool size ${specular.poolFrac.asLabel()}")
+      Slider(
+        value = specular.poolFrac,
+        onValueChange = { onSpecularChange(specular.copy(poolFrac = it)) },
+        valueRange = 0.3f..2.5f,
+      )
+    }
+
+    ToggleRow(
+      label = "Effect enabled",
+      checked = effectEnabled,
+      onCheckedChange = onEffectEnabledChange,
+    )
   }
 }
 
 /** Two-decimal slider value label; KMP-safe (no JVM String.format in commonMain). */
 private fun Float.asLabel(): String = ((this * 100).toInt() / 100f).toString()
-
-@Composable
-private fun SectionLabel(text: String) {
-  Text(
-    text = text,
-    fontSize = 13.sp,
-    fontWeight = FontWeight.Bold,
-    color = MaterialTheme.colorScheme.onSurface,
-  )
-}
-
-@Composable
-private fun BackdropRow(index: Int) {
-  // Alternating high-contrast bands give the grade an obvious luminance range to remap.
-  val colors = remember {
-    listOf(
-      Color(0xFF1565C0),
-      Color(0xFFC62828),
-      Color(0xFF2E7D32),
-      Color(0xFF6A1B9A),
-      Color(0xFFEF6C00),
-    )
-  }
-  Box(
-    modifier = Modifier
-      .fillMaxWidth()
-      .height(64.dp)
-      .clip(RoundedCornerShape(12.dp))
-      .background(colors[index % colors.size]),
-    contentAlignment = Alignment.CenterStart,
-  ) {
-    Text(
-      text = "Item #$index",
-      modifier = Modifier.padding(start = 16.dp),
-      color = Color.White,
-      fontSize = 16.sp,
-      fontWeight = FontWeight.SemiBold,
-    )
-  }
-}

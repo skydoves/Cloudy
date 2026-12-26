@@ -23,41 +23,28 @@ package demo.screen
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.skydoves.cloudy.ChromaticUniforms
@@ -65,13 +52,15 @@ import com.skydoves.cloudy.CompositeShader
 import com.skydoves.cloudy.MirageLensUniforms
 import com.skydoves.cloudy.MirageScope
 import com.skydoves.cloudy.MirageShaders
-import com.skydoves.cloudy.SpecularUniforms
 import com.skydoves.cloudy.mirage
 import com.skydoves.cloudy.rememberGyroLightSource
-import com.skydoves.landscapist.ImageOptions
 import com.skydoves.landscapist.coil3.CoilImage
-import demo.component.CollapsingAppBarScaffold
-import demo.component.MaxWidthContainer
+import demo.component.ControlLabel
+import demo.component.DemoCard
+import demo.component.DemoDescription
+import demo.component.PosterImage
+import demo.component.ScrollingDemoScreen
+import demo.component.ToggleRow
 import demo.model.MockUtil
 import demo.shader.DropletMap
 import demo.shader.DropletRainShader
@@ -168,7 +157,7 @@ private val BASE_PICKS: List<MiragePick> = listOf(
  * `iLight` stays at its default direction — the motion holder's direction is not part of the public
  * surface yet.
  */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun MirageScreen(onBackClick: () -> Unit) {
   // The droplet map is a one-shot offline bake; remember it so it survives recompositions and is
@@ -206,129 +195,85 @@ fun MirageScreen(onBackClick: () -> Unit) {
     }
   }
 
-  CollapsingAppBarScaffold(
+  ScrollingDemoScreen(
     title = "Mirage (pipeline)",
     onBackClick = onBackClick,
-  ) { paddingValues, _ ->
-    MaxWidthContainer(modifier = Modifier.padding(paddingValues)) {
-      Column(
-        modifier = Modifier
-          .fillMaxSize()
-          .verticalScroll(rememberScrollState())
-          .padding(Dimens.contentPadding),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-      ) {
-        Text(
-          text =
-          "One Modifier.mirage { } block applies an open shader pipeline to any content. Pick a " +
-            "look, drag Strength, toggle full-bleed, or chain Foil over a refracting Oil Slick. " +
-            "Android 13+ / Skia.",
-          fontSize = 14.sp,
-          color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
-          textAlign = TextAlign.Center,
-        )
+  ) {
+    DemoDescription(
+      text =
+      "One Modifier.mirage { } block applies an open shader pipeline to any content. Pick a " +
+        "look, drag Strength, toggle full-bleed, or chain Foil over a refracting Oil Slick. " +
+        "Android 13+ / Skia.",
+    )
 
-        PaneLabel(
-          if (chained) {
-            "mirage { filter(OilSlick); overlay(Foil) } — overlay over refraction"
-          } else {
-            "mirage { filter(${pick.label}) }"
-          },
-        )
+    PaneLabel(
+      if (chained) {
+        "mirage { filter(OilSlick); overlay(Foil) } — overlay over refraction"
+      } else {
+        "mirage { filter(${pick.label}) }"
+      },
+    )
 
-        PosterPane(
-          onSized = { size ->
-            paneSize = size
-            lensCenter = Offset(size.width / 2f, size.height / 2f)
-          },
-        ) { paneModifier ->
-          if (chained) {
-            paneModifier.mirage {
-              filter(MirageShaders.OilSlick) { lensFraming() }
-              overlay(MirageShaders.Foil) { lensFraming() }
-            }
-          } else {
-            paneModifier.mirage {
-              with(pick) { declare(lensFraming, strength) }
-            }
-          }
+    PosterPane(
+      onSized = { size ->
+        paneSize = size
+        lensCenter = Offset(size.width / 2f, size.height / 2f)
+      },
+    ) { paneModifier ->
+      if (chained) {
+        paneModifier.mirage {
+          filter(MirageShaders.OilSlick) { lensFraming() }
+          overlay(MirageShaders.Foil) { lensFraming() }
         }
-
-        Card(
-          modifier = Modifier.fillMaxWidth(),
-          elevation = CardDefaults.cardElevation(defaultElevation = Dimens.cardElevation),
-          shape = RoundedCornerShape(Dimens.cardCornerRadius),
-          colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        ) {
-          Column(modifier = Modifier.padding(Dimens.contentPadding)) {
-            Text(
-              text = "Recipe",
-              fontSize = 13.sp,
-              fontWeight = FontWeight.Bold,
-              color = MaterialTheme.colorScheme.onSurface,
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-              picks.forEach { entry ->
-                FilterChip(
-                  selected = !chained && pick == entry,
-                  onClick = {
-                    pick = entry
-                    chained = false
-                  },
-                  label = { Text(entry.label) },
-                )
-              }
-            }
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            Text(
-              text = "Strength",
-              fontSize = 13.sp,
-              fontWeight = FontWeight.Bold,
-              color = MaterialTheme.colorScheme.onSurface,
-            )
-            Slider(value = strength, onValueChange = { strength = it }, valueRange = 0f..1f)
-
-            ToggleRow(
-              label = "Full-bleed lens",
-              checked = fullBleed,
-              onCheckedChange = { fullBleed = it },
-            )
-            ToggleRow(
-              label = "Chain Foil over Oil Slick",
-              checked = chained,
-              onCheckedChange = { chained = it },
-            )
-            ToggleRow(
-              label = "Gyro lighting",
-              checked = gyroEnabled,
-              onCheckedChange = { gyroEnabled = it },
-            )
-          }
+      } else {
+        paneModifier.mirage {
+          with(pick) { declare(lensFraming, strength) }
         }
       }
+    }
+
+    DemoCard {
+      ControlLabel("Recipe")
+      Spacer(modifier = Modifier.height(8.dp))
+      FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        picks.forEach { entry ->
+          FilterChip(
+            selected = !chained && pick == entry,
+            onClick = {
+              pick = entry
+              chained = false
+            },
+            label = { Text(entry.label) },
+          )
+        }
+      }
+
+      Spacer(modifier = Modifier.height(12.dp))
+
+      ControlLabel("Strength")
+      Slider(value = strength, onValueChange = { strength = it }, valueRange = 0f..1f)
+
+      ToggleRow(
+        label = "Full-bleed lens",
+        checked = fullBleed,
+        onCheckedChange = { fullBleed = it },
+      )
+      ToggleRow(
+        label = "Chain Foil over Oil Slick",
+        checked = chained,
+        onCheckedChange = { chained = it },
+      )
+      ToggleRow(
+        label = "Gyro lighting",
+        checked = gyroEnabled,
+        onCheckedChange = { gyroEnabled = it },
+      )
     }
   }
 }
 
 private val LENS = Size(520f, 520f)
 private const val CORNER = 120f
-
-@Composable
-private fun ToggleRow(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
-  Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-    Text(
-      text = label,
-      modifier = Modifier.weight(1f),
-      fontSize = 15.sp,
-      color = MaterialTheme.colorScheme.onSurface,
-    )
-    Switch(checked = checked, onCheckedChange = onCheckedChange)
-  }
-}
 
 @Composable
 private fun PaneLabel(text: String) {
@@ -343,7 +288,7 @@ private fun PaneLabel(text: String) {
 
 /**
  * A poster pane that reports its size (for lens seeding and full-bleed framing) and applies the
- * caller-supplied effect modifier over a [CoilImage]. The effect modifier is built lazily from
+ * caller-supplied effect modifier over a [PosterImage]. The effect modifier is built lazily from
  * [effect] so the lens read happens inside the caller's modifier chain.
  */
 @Composable
@@ -357,10 +302,6 @@ private fun PosterPane(onSized: (Size) -> Unit, effect: @Composable (Modifier) -
     .onSizeChanged { onSized(Size(it.width.toFloat(), it.height.toFloat())) }
 
   Box(modifier = effect(base)) {
-    CoilImage(
-      modifier = Modifier.fillMaxSize(),
-      imageModel = { poster.image },
-      imageOptions = ImageOptions(contentScale = ContentScale.Crop),
-    )
+    PosterImage(poster)
   }
 }

@@ -51,107 +51,47 @@ import demo.theme.PosterTheme
 fun CloudyDemoApp() {
   PosterTheme {
     val backStack = remember { mutableStateListOf<Route>(Route.MenuHome) }
+    val onBack: () -> Unit = { backStack.removeLastOrNull() }
 
     NavDisplay(
       backStack = backStack,
-      onBack = { backStack.removeLastOrNull() },
+      onBack = onBack,
       entryProvider = { route ->
-        when (route) {
-          is Route.MenuHome -> NavEntry(route) {
-            MenuHomeScreen(
-              onGridListClick = { backStack.add(Route.GridList) },
-              onRadiusItemsClick = { backStack.add(Route.RadiusItems) },
-              onBlurAppBarGridClick = { backStack.add(Route.BlurAppBarGrid) },
-              onInteractiveSliderClick = { backStack.add(Route.InteractiveSlider) },
-              onProgressiveBlurClick = { backStack.add(Route.ProgressiveBlur) },
-              onLiquidGlassClick = { backStack.add(Route.LiquidGlass) },
-              onIssue112Click = { backStack.add(Route.Issue112BottomNav) },
-              onGyroLightClick = { backStack.add(Route.GyroLight) },
-              onTransformLightClick = { backStack.add(Route.TransformLight) },
-              onBlurLightClick = { backStack.add(Route.BlurLight) },
-              onMirageClick = { backStack.add(Route.Mirage) },
-              onMirageSkyClick = { backStack.add(Route.MirageSky) },
-            )
-          }
+        NavEntry(route) {
+          when (route) {
+            Route.MenuHome -> MenuHomeScreen(onNavigate = { backStack.add(it) })
 
-          is Route.GridList -> NavEntry(route) {
-            GridListScreen(
-              onBackClick = { backStack.removeLastOrNull() },
-            )
-          }
-
-          is Route.RadiusItems -> NavEntry(route) {
-            RadiusItemsScreen(
+            Route.RadiusItems -> RadiusItemsScreen(
               onRadiusSelected = { radius -> backStack.add(Route.RadiusDetail(radius)) },
-              onBackClick = { backStack.removeLastOrNull() },
+              onBackClick = onBack,
             )
-          }
 
-          is Route.RadiusDetail -> NavEntry(route) {
-            RadiusDetailScreen(
+            is Route.RadiusDetail -> RadiusDetailScreen(
               radius = route.radius,
-              onBackClick = { backStack.removeLastOrNull() },
+              onBackClick = onBack,
             )
-          }
 
-          is Route.BlurAppBarGrid -> NavEntry(route) {
-            BlurAppBarGridScreen(
-              onBackClick = { backStack.removeLastOrNull() },
-            )
-          }
+            Route.GridList -> GridListScreen(onBackClick = onBack)
 
-          is Route.InteractiveSlider -> NavEntry(route) {
-            InteractiveSliderScreen(
-              onBackClick = { backStack.removeLastOrNull() },
-            )
-          }
+            Route.BlurAppBarGrid -> BlurAppBarGridScreen(onBackClick = onBack)
 
-          is Route.ProgressiveBlur -> NavEntry(route) {
-            ProgressiveBlurDemoScreen(
-              onBackClick = { backStack.removeLastOrNull() },
-            )
-          }
+            Route.InteractiveSlider -> InteractiveSliderScreen(onBackClick = onBack)
 
-          is Route.LiquidGlass -> NavEntry(route) {
-            LiquidGlassDemoScreen(
-              onBackClick = { backStack.removeLastOrNull() },
-            )
-          }
+            Route.ProgressiveBlur -> ProgressiveBlurDemoScreen(onBackClick = onBack)
 
-          is Route.Issue112BottomNav -> NavEntry(route) {
-            Issue112BottomNavScreen(
-              onBackClick = { backStack.removeLastOrNull() },
-            )
-          }
+            Route.LiquidGlass -> LiquidGlassDemoScreen(onBackClick = onBack)
 
-          is Route.GyroLight -> NavEntry(route) {
-            GyroLightScreen(
-              onBackClick = { backStack.removeLastOrNull() },
-            )
-          }
+            Route.Issue112BottomNav -> Issue112BottomNavScreen(onBackClick = onBack)
 
-          is Route.TransformLight -> NavEntry(route) {
-            TransformLightScreen(
-              onBackClick = { backStack.removeLastOrNull() },
-            )
-          }
+            Route.GyroLight -> GyroLightScreen(onBackClick = onBack)
 
-          is Route.BlurLight -> NavEntry(route) {
-            BlurLightScreen(
-              onBackClick = { backStack.removeLastOrNull() },
-            )
-          }
+            Route.TransformLight -> TransformLightScreen(onBackClick = onBack)
 
-          is Route.Mirage -> NavEntry(route) {
-            MirageScreen(
-              onBackClick = { backStack.removeLastOrNull() },
-            )
-          }
+            Route.BlurLight -> BlurLightScreen(onBackClick = onBack)
 
-          is Route.MirageSky -> NavEntry(route) {
-            MirageSkyScreen(
-              onBackClick = { backStack.removeLastOrNull() },
-            )
+            Route.Mirage -> MirageScreen(onBackClick = onBack)
+
+            Route.MirageSky -> MirageSkyScreen(onBackClick = onBack)
           }
         }
       },
