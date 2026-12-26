@@ -259,7 +259,7 @@ public object LiquidGlassDefaults {
  *         lensCenter = change.position
  *       }
  *     }
- *     .cloudy(radius = 15) // Use Cloudy for blur
+ *     .cloudy(radius = 6.dp) // Use Cloudy for blur
  *     .liquidGlass(
  *       lensCenter = lensCenter,
  *       lensSize = Size(350f, 350f),
