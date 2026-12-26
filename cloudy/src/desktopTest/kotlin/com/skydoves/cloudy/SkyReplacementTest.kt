@@ -21,11 +21,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.unit.dp
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.longs.shouldBeGreaterThan
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
+import io.kotest.matchers.shouldBe
 
 /** Swapping the [Sky] of a live `Modifier.sky` must hand the recorder over completely. */
 internal class SkyReplacementTest :
@@ -40,14 +42,14 @@ internal class SkyReplacementTest :
     }
 
     test("invalidate on a replacement sky re-captures the backdrop for several frames") {
-        val replacement = Sky()
-        withSwappableSky(Sky()) { swap ->
-          pump(SETTLE_FRAMES)
-          swap(replacement)
-          pump(SETTLE_FRAMES)
-          capturesAfterInvalidate(replacement).shouldBeGreaterThan(1L)
-        }
+      val replacement = Sky()
+      withSwappableSky(Sky()) { swap ->
+        pump(SETTLE_FRAMES)
+        swap(replacement)
+        pump(SETTLE_FRAMES)
+        capturesAfterInvalidate(replacement).shouldBeGreaterThan(1L)
       }
+    }
 
     test("a replaced sky drops its background layer") {
       val replaced = Sky()
@@ -59,6 +61,16 @@ internal class SkyReplacementTest :
         pump(SETTLE_FRAMES)
         replacement.backgroundLayer.shouldNotBeNull()
         replaced.backgroundLayer.shouldBeNull()
+      }
+    }
+
+    test("a replacement sky learns the bounds of the recorder") {
+      val replacement = Sky()
+      withSwappableSky(Sky()) { swap ->
+        pump(SETTLE_FRAMES)
+        swap(replacement)
+        pump(SETTLE_FRAMES)
+        replacement.sourceBounds.shouldBe(Rect(0f, 0f, SURFACE.toFloat(), SURFACE.toFloat()))
       }
     }
   })
