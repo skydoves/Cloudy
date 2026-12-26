@@ -63,6 +63,15 @@ internal class GlProgramRenderTest {
     val _fragColor by uniform(0f)
   }
 
+  /** A keyword, a reserved word and a built-in function of GLSL ES, and a name the translation adds. */
+  @Suppress("ktlint:standard:backing-property-naming")
+  private class GlslWordUniforms : ShaderUniforms() {
+    val filter by uniform(0f)
+    val smooth by uniform(0f)
+    val texture by uniform3(FloatArray(3))
+    val _glesResolution by uniform(0f)
+  }
+
   private fun <P : ShaderUniforms> programOf(uniforms: () -> P, kernel: String): GlProgram {
     val shader = MirageShader.colorize("test", uniforms, agsl = kernel, sksl = kernel)
     return GlProgram(MirageGlslEs.translate(MirageCompiler.compile(shader, Dialect.GlslEs).source))
@@ -154,6 +163,21 @@ internal class GlProgramRenderTest {
       float("_fragColor", 1f)
     }
     assertPixel("plain names", Color.MAGENTA, out)
+  }
+
+  @Test
+  fun bindsUniformsNamedLikeGlslEsWords() {
+    val program = programOf(
+      ::GlslWordUniforms,
+      "half4 kernel(float2 p, half4 src) { return half4(filter, smooth, texture[0], _glesResolution); }",
+    )
+    val out = program.renderBlocking {
+      float("filter", 1f)
+      float("smooth", 0f)
+      floatArray("texture", floatArrayOf(1f, 0f, 0f))
+      float("_glesResolution", 1f)
+    }
+    assertPixel("GLSL ES words", Color.MAGENTA, out)
   }
 
   @Test
