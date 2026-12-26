@@ -82,7 +82,7 @@ public:
  * wrapping into range.
  */
 static bool canBlur(const BitmapGuard &src, const BitmapGuard &dst, int64_t cropX, int64_t cropY,
-                    int radius) {
+                    int64_t cropWidth, int64_t cropHeight, int64_t reduce, float radius) {
     if (!src.isValid() || !dst.isValid()) {
         return false;
     }
@@ -90,15 +90,24 @@ static bool canBlur(const BitmapGuard &src, const BitmapGuard &dst, int64_t crop
         ALOGE("The source and destination must not share pixels");
         return false;
     }
-    if (radius < 1 || radius > 25) {
-        ALOGE("The radius should be between 1 and 25. %d provided", radius);
+    // Written so that NaN fails too.
+    if (!(radius >= 1 && radius <= 25)) {
+        ALOGE("The radius should be between 1 and 25. %f provided", radius);
         return false;
     }
-    if (cropX < 0 || cropY < 0 || cropX + dst.width() > src.width() ||
-        cropY + dst.height() > src.height()) {
-        ALOGE("The region (%lld, %lld) %dx%d exceeds the %dx%d source",
-              static_cast<long long>(cropX), static_cast<long long>(cropY), dst.width(),
-              dst.height(), src.width(), src.height());
+    if (cropX < 0 || cropY < 0 || cropWidth < 1 || cropHeight < 1 ||
+        cropX + cropWidth > src.width() || cropY + cropHeight > src.height()) {
+        ALOGE("The region (%lld, %lld) %lldx%lld exceeds the %dx%d source",
+              static_cast<long long>(cropX), static_cast<long long>(cropY),
+              static_cast<long long>(cropWidth), static_cast<long long>(cropHeight), src.width(),
+              src.height());
+        return false;
+    }
+    if (reduce < 1 || dst.width() != (cropWidth + reduce - 1) / reduce ||
+        dst.height() != (cropHeight + reduce - 1) / reduce) {
+        ALOGE("The output is %dx%d but the input is %lldx%lld, reduced by %lld", dst.width(),
+              dst.height(), static_cast<long long>(cropWidth), static_cast<long long>(cropHeight),
+              static_cast<long long>(reduce));
         return false;
     }
     return true;
@@ -117,12 +126,7 @@ Java_com_skydoves_cloudy_internals_render_RenderScriptToolkit_nativeBlurBitmap(
     RenderScriptToolkit *toolkit = reinterpret_cast<RenderScriptToolkit *>(native_handle);
     BitmapGuard input{env, input_bitmap};
     BitmapGuard output{env, output_bitmap};
-    if (!canBlur(input, output, 0, 0, radius)) {
-        return JNI_FALSE;
-    }
-    if (input.width() != output.width() || input.height() != output.height()) {
-        ALOGE("The output is %dx%d but the input is %dx%d", output.width(), output.height(),
-              input.width(), input.height());
+    if (!canBlur(input, output, 0, 0, input.width(), input.height(), 1, radius)) {
         return JNI_FALSE;
     }
 
@@ -134,19 +138,19 @@ extern "C" JNIEXPORT jboolean JNICALL
 Java_com_skydoves_cloudy_internals_render_RenderScriptToolkit_nativeBackgroundBlur(
         JNIEnv *env, jobject /*thiz*/, jlong native_handle,
         jobject src_bitmap, jobject dst_bitmap,
-        jint cropX, jint cropY,
-        jint radius) {
+        jint cropX, jint cropY, jint cropWidth, jint cropHeight, jint reduce,
+        jfloat radius) {
     RenderScriptToolkit *toolkit = reinterpret_cast<RenderScriptToolkit *>(native_handle);
     BitmapGuard src{env, src_bitmap};
     BitmapGuard dst{env, dst_bitmap};
 
-    if (!canBlur(src, dst, cropX, cropY, radius)) {
+    if (!canBlur(src, dst, cropX, cropY, cropWidth, cropHeight, reduce, radius)) {
         return JNI_FALSE;
     }
 
-    if (!toolkit->backgroundBlur(src.get(), dst.get(), src.width(), cropX, cropY, dst.width(),
-                                 dst.height(), radius)) {
-        ALOGE("No memory to crop a %dx%d region", dst.width(), dst.height());
+    if (!toolkit->backgroundBlur(src.get(), dst.get(), src.width(), cropX, cropY, cropWidth,
+                                 cropHeight, radius, reduce)) {
+        ALOGE("No memory to crop a %dx%d region", cropWidth, cropHeight);
         return JNI_FALSE;
     }
     return JNI_TRUE;

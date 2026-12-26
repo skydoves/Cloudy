@@ -19,6 +19,8 @@ import android.graphics.Bitmap
 import android.graphics.Color
 import androidx.benchmark.junit4.BenchmarkRule
 import androidx.benchmark.junit4.measureRepeated
+import com.skydoves.cloudy.internal.backdropNativeRadius
+import com.skydoves.cloudy.internal.backdropReduction
 import com.skydoves.cloudy.internals.render.RenderScriptToolkit
 import org.junit.Rule
 import org.junit.Test
@@ -43,11 +45,16 @@ internal class BackgroundBlurBenchmark(private val case: Case) {
 
   private lateinit var src: Bitmap
   private lateinit var dst: Bitmap
+  private val reduction = backdropReduction(case.radius)
 
   private fun setUp() {
     src = gradientBitmap(case.srcW, case.srcH)
-    // dst must be exactly the crop size (backgroundBlur writes only the cropped region).
-    dst = Bitmap.createBitmap(case.cropW, case.cropH, Bitmap.Config.ARGB_8888)
+    // dst must be exactly the reduced crop size (backgroundBlur writes only the cropped region).
+    dst = Bitmap.createBitmap(
+      (case.cropW + reduction - 1) / reduction,
+      (case.cropH + reduction - 1) / reduction,
+      Bitmap.Config.ARGB_8888,
+    )
   }
 
   @Test
@@ -59,14 +66,17 @@ internal class BackgroundBlurBenchmark(private val case: Case) {
         dstBitmap = dst,
         cropX = case.cropX,
         cropY = case.cropY,
-        radius = case.radius,
+        radius = backdropNativeRadius(case.radius),
+        cropWidth = case.cropW,
+        cropHeight = case.cropH,
+        reduce = reduction,
       )
     }
   }
 
   /**
    * One benchmark case. [srcW]/[srcH] is the shared capture, already 1/4 of the screen; [cropW]/[cropH]
-   * (== dst) is the blurred region.
+   * is the blurred region. [radius] is in screen pixels.
    */
   data class Case(
     val name: String,
@@ -103,14 +113,14 @@ internal class BackgroundBlurBenchmark(private val case: Case) {
     @JvmStatic
     @Parameterized.Parameters(name = "{0}")
     fun cases(): List<Case> = listOf(
-      // Capture radii of 6, 15 and 25 are radii of 25, 60 and 100 on screen.
-      Case("phone_270x200_r6", 270, 600, 0, 200, 270, 200, 6),
-      Case("phone_270x200_r15", 270, 600, 0, 200, 270, 200, 15),
       Case("phone_270x200_r25", 270, 600, 0, 200, 270, 200, 25),
-      Case("tablet_500x375_r6", 640, 400, 70, 12, 500, 375, 6),
-      Case("bigcard_270x480_r6", 270, 480, 0, 0, 270, 480, 6),
-      Case("bigcard_270x480_r15", 270, 480, 0, 0, 270, 480, 15),
+      Case("phone_270x200_r60", 270, 600, 0, 200, 270, 200, 60),
+      Case("phone_270x200_r100", 270, 600, 0, 200, 270, 200, 100),
+      Case("tablet_500x375_r25", 640, 400, 70, 12, 500, 375, 25),
       Case("bigcard_270x480_r25", 270, 480, 0, 0, 270, 480, 25),
+      Case("bigcard_270x480_r60", 270, 480, 0, 0, 270, 480, 60),
+      Case("bigcard_270x480_r100", 270, 480, 0, 0, 270, 480, 100),
+      Case("bigcard_270x480_r200", 270, 480, 0, 0, 270, 480, 200),
     )
   }
 }
