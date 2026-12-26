@@ -144,7 +144,10 @@ Java_com_skydoves_cloudy_internals_render_RenderScriptToolkit_nativeBackgroundBl
         return JNI_FALSE;
     }
 
-    toolkit->backgroundBlur(src.get(), dst.get(), src.width(), cropX, cropY, dst.width(),
-                            dst.height(), radius);
+    if (!toolkit->backgroundBlur(src.get(), dst.get(), src.width(), cropX, cropY, dst.width(),
+                                 dst.height(), radius)) {
+        ALOGE("No memory to crop a %dx%d region", dst.width(), dst.height());
+        return JNI_FALSE;
+    }
     return JNI_TRUE;
 }

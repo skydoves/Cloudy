@@ -20,7 +20,6 @@
 #include <cstdint>
 #include <memory>
 #include <mutex>
-#include <vector>
 
 namespace renderscript {
 
@@ -47,7 +46,8 @@ class RenderScriptToolkit {
 
     /** The cropped input of backgroundBlur, kept between calls to avoid reallocating it. */
     std::mutex cropMutex;
-    std::vector<uint8_t> cropBuffer;
+    std::unique_ptr<uint8_t[]> cropBuffer;
+    size_t cropBufferSize = 0;
 
 public:
     /**
@@ -97,8 +97,9 @@ public:
      * @param cropWidth Width of the region to blur.
      * @param cropHeight Height of the region to blur.
      * @param radius The blur radius (1-25).
+     * @return false if there is no memory for the cropped region; dst is left untouched.
      */
-    void backgroundBlur(const uint8_t *_Nonnull src, uint8_t *_Nonnull dst, size_t srcWidth,
+    bool backgroundBlur(const uint8_t *_Nonnull src, uint8_t *_Nonnull dst, size_t srcWidth,
                         size_t cropX, size_t cropY, size_t cropWidth, size_t cropHeight,
                         int radius);
 };

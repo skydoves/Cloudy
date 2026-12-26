@@ -239,7 +239,7 @@ internal fun sameDefaults(a: ShaderUniforms, b: ShaderUniforms): Boolean {
     val xHandle = a.handles[i]
     val yHandle = b.handles[i]
     if (xHandle is UniformTexture && yHandle is UniformTexture &&
-      xHandle.tileMode != yHandle.tileMode
+      xHandle.declaredTileMode != yHandle.declaredTileMode
     ) {
       return false
     }

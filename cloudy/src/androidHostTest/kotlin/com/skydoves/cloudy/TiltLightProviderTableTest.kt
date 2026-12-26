@@ -65,7 +65,7 @@ internal class TiltLightProviderTableTest {
     var emitted: Offset? = null
     val provider = TiltLightProvider(
       registrar = ListenerRegistrar(),
-      rotationSource = FakeDisplayRotationSource(rotation),
+      currentRotation = { rotation },
       base = Offset(-1f, -1f),
       tiltGain = 1.2f,
       hz = hz,

@@ -57,26 +57,6 @@ internal class DisplayRotationTest {
   }
 
   @Test
-  @Config(sdk = [Build.VERSION_CODES.M, Build.VERSION_CODES.UPSIDE_DOWN_CAKE])
-  fun `reports only its own display and only until stopped`() {
-    val other = ShadowDisplayManager.addDisplay("w400dp-h800dp")
-    val source = RealDisplayRotationSource(activity, Handler(Looper.getMainLooper()))
-    var changes = 0
-    source.start { changes++ }
-
-    rotate(other, Surface.ROTATION_180)
-    assertEquals(0, changes)
-
-    rotate(0, Surface.ROTATION_180)
-    assertEquals(1, changes)
-    assertEquals(Surface.ROTATION_180, source.current)
-
-    source.stop()
-    rotate(0, Surface.ROTATION_0)
-    assertEquals(1, changes)
-  }
-
-  @Test
   @Config(sdk = [Build.VERSION_CODES.UPSIDE_DOWN_CAKE])
   fun `the light follows a half-turn of the display`() {
     val sensors = shadowOf(activity.getSystemService(Context.SENSOR_SERVICE) as SensorManager)

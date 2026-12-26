@@ -21,14 +21,12 @@ import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
-import android.hardware.display.DisplayManager
 import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.Looper
 import android.provider.Settings
 import android.view.Display
-import android.view.Surface
 import android.view.WindowManager
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -80,7 +78,7 @@ internal actual fun rememberTiltSource(
     val mainHandler = Handler(Looper.getMainLooper())
     TiltLightProvider(
       registrar = RealSensorRegistrar(sensorManager, hz),
-      rotationSource = RealDisplayRotationSource(context, mainHandler),
+      currentRotation = displayRotationReader(context),
       base = base,
       tiltGain = tiltGain,
       hz = hz,
@@ -212,51 +210,20 @@ private class RealSensorRegistrar(private val sensorManager: SensorManager, hz: 
   }
 }
 
-/** Rotation of the display showing the light, as `Surface.ROTATION_*`. Confined to the main thread. */
-internal interface DisplayRotationSource {
-  val current: Int
-
-  /** Calls [onChange] whenever the rotation may have changed, until [stop]. */
-  fun start(onChange: () -> Unit)
-
-  fun stop()
-}
-
 /**
- * Production [DisplayRotationSource] over [DisplayManager]. A display listener also reports rotations
- * that never reach the activity: a half-turn changes no configuration, so it triggers neither a
- * recreation nor `onConfigurationChanged`.
+ * Reads the rotation of the display showing [context], as `Surface.ROTATION_*`.
+ *
+ * Read it again for every sensor event. A half-turn reaches neither `onConfigurationChanged` nor a
+ * recreation, and since API 33 [Display.getRotation] returns the rotation in the activity's own
+ * configuration, which can still be the old one when a `DisplayListener` is called.
+ *
+ * Safe on the sensor thread: [Display.getRotation] takes the display's own lock.
  */
-internal class RealDisplayRotationSource(context: Context, private val mainHandler: Handler) :
-  DisplayRotationSource,
-  DisplayManager.DisplayListener {
-  private val displayManager =
-    context.getSystemService(Context.DISPLAY_SERVICE) as DisplayManager
-  private val windowManager = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
-  private var onChange: (() -> Unit)? = null
+private fun displayRotationReader(context: Context): () -> Int {
+  val windowManager = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
 
   @Suppress("DEPRECATION") // context.display is API 30+; defaultDisplay works at minSdk 23
-  private val display: Display get() = windowManager.defaultDisplay
-
-  override val current: Int get() = display.rotation
-
-  override fun start(onChange: () -> Unit) {
-    this.onChange = onChange
-    displayManager.registerDisplayListener(this, mainHandler)
-  }
-
-  override fun stop() {
-    displayManager.unregisterDisplayListener(this)
-    onChange = null
-  }
-
-  override fun onDisplayChanged(displayId: Int) {
-    if (displayId == display.displayId) onChange?.invoke()
-  }
-
-  override fun onDisplayAdded(displayId: Int) = Unit
-
-  override fun onDisplayRemoved(displayId: Int) = Unit
+  return { windowManager.defaultDisplay.rotation }
 }
 
 /**
@@ -270,7 +237,7 @@ internal class RealDisplayRotationSource(context: Context, private val mainHandl
  */
 internal class TiltLightProvider(
   private val registrar: SensorRegistrar,
-  private val rotationSource: DisplayRotationSource,
+  private val currentRotation: () -> Int,
   private val base: Offset,
   private val tiltGain: Float,
   hz: Int,
@@ -280,11 +247,6 @@ internal class TiltLightProvider(
 
   // Confined to the main thread.
   private var started = false
-
-  // Display rotation cached on the main thread (Display access is a main-thread contract); read on
-  // the sensor thread as a plain @Volatile int. Refreshed in start() and on every display change.
-  @Volatile
-  private var displayRotation = Surface.ROTATION_0
 
   // Confined to the sensor HandlerThread (touched only in onSensorChanged).
   private val smoother = TiltLightSmoother(base, hz)
@@ -304,8 +266,6 @@ internal class TiltLightProvider(
     if (started) return
     started = true
     generation++ // invalidate any in-flight post from a prior registration
-    rotationSource.start { displayRotation = rotationSource.current }
-    displayRotation = rotationSource.current
     registrar.register(this)
   }
 
@@ -314,7 +274,6 @@ internal class TiltLightProvider(
     started = false
     generation++ // invalidate any in-flight mainHandler posts (stale emissions)
     registrar.unregister(this)
-    rotationSource.stop()
   }
 
   fun shutdown() {
@@ -362,9 +321,8 @@ internal class TiltLightProvider(
 
   /**
    * Rotates in-plane gravity (device axes) into screen-space, accounting for display rotation.
-   * Reads the [displayRotation] cached on the main thread (never touches Display from this sensor
-   * thread).
+   * `Surface.ROTATION_*` count quarter turns.
    */
   private fun remapGravityToScreen(gx: Float, gy: Float): Offset =
-    deviceToScreen(gx, gy, quarterTurns = displayRotation) // Surface.ROTATION_* count quarter turns
+    deviceToScreen(gx, gy, quarterTurns = currentRotation())
 }

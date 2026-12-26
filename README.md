@@ -312,7 +312,7 @@ Modifier.cloudy(
 | `CloudyProgressive.None` | Uniform blur (default) |
 | `CloudyProgressive.TopToBottom(start, end, easing)` | Blur fades from top → bottom |
 | `CloudyProgressive.BottomToTop(start, end, easing)` | Blur fades from bottom → top |
-| `CloudyProgressive.Edges(fadeDistance, easing)` | Blur at the edges, clear in the center (vignette) |
+| `CloudyProgressive.Edges(fadeDistance, easing)` | Blur at all four edges, clear in the center |
 
 > Progressive blur fades the blurred layer out over the sharp content beneath it on Android 31+, and on Android 30 and below when `cpuBlurEnabled = true`.
 
@@ -341,7 +341,7 @@ LaunchedEffect(selectedTab) {
 | Parameter | Default | Description |
 |-----------|---------|-------------|
 | `sky` | – | The `Sky` holding the captured background (required). |
-| `radius` | `20` (`CloudyDefaults.BACKGROUND_RADIUS`) | Blur radius in pixels. Must be non-negative. |
+| `radius` | `20` (`CloudyDefaults.BACKGROUND_RADIUS`) | Blur radius in pixels. Must be non-negative. `0` draws the backdrop without a blur or scrim. |
 | `progressive` | `CloudyProgressive.None` | Gradient blur configuration. |
 | `tint` | `Color.Transparent` | Optional color blended over the blurred backdrop. |
 | `light` | `null` | Optional experimental `LiquidGlassLight`; when non-null, a moving specular highlight is drawn over the blurred backdrop. `null` leaves the blur unchanged. Requires Android API 33+ for the shader highlight (no-op below). |

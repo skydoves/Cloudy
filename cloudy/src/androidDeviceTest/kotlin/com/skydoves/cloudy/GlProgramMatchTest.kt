@@ -62,7 +62,7 @@ import androidx.compose.ui.graphics.Color as ComposeColor
  *   lens kernel compiled and ran through GL.
  */
 @RunWith(AndroidJUnit4::class)
-@SdkSuppress(minSdkVersion = 29)
+@SdkSuppress(minSdkVersion = 29) // GlEnv reads frames back through API 29 calls
 public class GlProgramMatchTest {
 
   @Test
@@ -125,13 +125,13 @@ public class GlProgramMatchTest {
    * on refracted (sub-pixel) coords is where any real divergence shows up.
    */
   @Test
-  @SdkSuppress(minSdkVersion = 33)
+  @SdkSuppress(minSdkVersion = 33) // the reference is a RuntimeShader
   public fun chromaticGlMatchesAgslReference() {
     assertLensShaderMatches(MirageShaders.Chromatic)
   }
 
   @Test
-  @SdkSuppress(minSdkVersion = 33)
+  @SdkSuppress(minSdkVersion = 33) // the reference is a RuntimeShader
   public fun specularGlMatchesAgslReference() {
     assertLensShaderMatches(MirageShaders.Specular)
   }

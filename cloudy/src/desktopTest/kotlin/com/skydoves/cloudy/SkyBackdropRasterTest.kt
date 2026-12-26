@@ -87,6 +87,17 @@ internal class SkyBackdropRasterTest :
       }
     }
 
+    test("a layer between the sky and the overlay supports shapes in dp") {
+      // A dp corner makes the shape read the density while the overlay's layer records.
+      val shape = RoundedCornerShape(32.dp)
+      val inline = renderScene { CloudyCard(radius = 20, shape = shape) }
+      val layered = renderScene(frames = 6) { LayeredCard(layers = 1, shape = shape) }
+      val rectangle = renderScene(frames = 6) { LayeredCard(layers = 1) }
+      cardMeanAbsDiff(layered, inline).shouldBeLessThan(6.0)
+      // The corners show the sharp backdrop, so the shape did clip.
+      cardMeanAbsDiff(layered, rectangle).shouldBeGreaterThan(1.0)
+    }
+
     test("an overlay inside a layer does not sample its own tint") {
       val early =
         renderScene(frames = 6) { LayeredCard(layers = 1, tint = Color.Red.copy(alpha = 0.3f)) }
@@ -223,18 +234,22 @@ private fun CloudyCard(
 
 /** The blurred card below [layers] layers. [refresh] keeps re-capturing the sky. */
 @Composable
-private fun LayeredCard(layers: Int, tint: Color = Color.Transparent, refresh: Boolean = false) =
-  BackdropScene { sky ->
-    if (refresh) LaunchedEffect(sky) { sky.invalidate(durationMillis = 10_000) }
-    Box(if (layers > 1) Modifier.graphicsLayer { alpha = 0.999f } else Modifier) {
-      Box(
-        modifier = Modifier
-          .clip(RectangleShape)
-          .size(CARD_W.dp, CARD_H.dp)
-          .cloudy(sky = sky, radius = 20, tint = tint),
-      )
-    }
+private fun LayeredCard(
+  layers: Int,
+  tint: Color = Color.Transparent,
+  shape: Shape = RectangleShape,
+  refresh: Boolean = false,
+) = BackdropScene { sky ->
+  if (refresh) LaunchedEffect(sky) { sky.invalidate(durationMillis = 10_000) }
+  Box(if (layers > 1) Modifier.graphicsLayer { alpha = 0.999f } else Modifier) {
+    Box(
+      modifier = Modifier
+        .clip(RectangleShape)
+        .size(CARD_W.dp, CARD_H.dp)
+        .cloudy(sky = sky, radius = 20, tint = tint, shape = shape),
+    )
   }
+}
 
 @Composable
 private fun MirageCard(enabled: Boolean) = BackdropScene { sky ->

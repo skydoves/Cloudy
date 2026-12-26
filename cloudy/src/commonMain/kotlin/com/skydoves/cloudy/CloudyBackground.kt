@@ -105,7 +105,7 @@ public expect fun Modifier.sky(sky: Sky): Modifier
  * ```
  *
  * @param sky The [Sky] state holder containing the captured background content.
- * @param radius The blur radius in pixels. Must be non-negative.
+ * @param radius The blur radius in pixels. Must be non-negative. 0 draws the backdrop without a blur or scrim.
  *               The radius is passed through to the platform blur (RenderEffect on API 31+,
  *               Skia BlurEffect on Skiko targets), which converts it to a Gaussian sigma
  *               internally (HWUI uses `sigma = 0.57735 * radius + 0.5`).
