@@ -7,9 +7,9 @@ object Configuration {
   const val majorVersion = 1
   const val minorVersion = 0
   const val patchVersion = 0
-  const val preRelease = "-alpha01"
+  const val preRelease = "-alpha02"
   const val versionName = "$majorVersion.$minorVersion.$patchVersion$preRelease"
-  const val versionCode = 19
+  const val versionCode = 20
   const val snapshotVersionName = "$majorVersion.$minorVersion.$patchVersion$preRelease-SNAPSHOT"
   const val artifactGroup = "com.github.skydoves"
 }
