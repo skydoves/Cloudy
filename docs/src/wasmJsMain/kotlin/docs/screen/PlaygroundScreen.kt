@@ -312,7 +312,7 @@ private fun LiquidGlassDemo() {
 
           // Refraction Slider
           Text(
-            text = "Refraction: ${refraction.format()}",
+            text = "Refraction height: ${refraction.format()}",
             style = DocsTheme.typography.bodySmall,
             color = DocsTheme.colors.onSurface,
           )
@@ -330,7 +330,7 @@ private fun LiquidGlassDemo() {
 
           // Curve Slider
           Text(
-            text = "Curve: ${curve.format()}",
+            text = "Refraction amount: ${curve.format()}",
             style = DocsTheme.typography.bodySmall,
             color = DocsTheme.colors.onSurface,
           )
@@ -436,8 +436,8 @@ private fun LiquidGlassDemo() {
               lensCenter = lensCenter,
               lensSize = Size(200f, 200f),
               cornerRadius = cornerRadius,
-              refraction = refraction,
-              curve = curve,
+              refractionHeight = refraction,
+              refractionAmount = curve,
               dispersion = dispersion,
               edge = edge,
               saturation = saturation,
@@ -486,11 +486,11 @@ private fun LiquidGlassDemo() {
         if (cornerRadius != LiquidGlassDefaults.CORNER_RADIUS) {
           append("      cornerRadius = ${cornerRadius.toInt()}f,\n")
         }
-        if (refraction != LiquidGlassDefaults.REFRACTION) {
-          append("      refraction = ${refraction.format()}f,\n")
+        if (refraction != LiquidGlassDefaults.REFRACTION_HEIGHT) {
+          append("      refractionHeight = ${refraction.format()}f,\n")
         }
-        if (curve != LiquidGlassDefaults.CURVE) {
-          append("      curve = ${curve.format()}f,\n")
+        if (curve != LiquidGlassDefaults.REFRACTION_AMOUNT) {
+          append("      refractionAmount = ${curve.format()}f,\n")
         }
         if (dispersion != LiquidGlassDefaults.DISPERSION) {
           append("      dispersion = ${dispersion.format()}f,\n")

@@ -47,6 +47,7 @@ Cloudy ships four independent effects you can mix and match on any composable �
   - [Motion-driven light sources](#motion-driven-light-sources)
   - [Authoring your own Mirage shader](#authoring-your-own-mirage-shader)
   - [Mirage naming migration](#mirage-naming-migration)
+  - [Migrating to 1.0](#migrating-to-10)
   - [Blur effect with network images](#blur-effect-with-network-images)
 - [Acknowledgements](#acknowledgements)
 - [License](#license)
@@ -419,8 +420,8 @@ You can customize the liquid glass effect with various parameters:
   lensCenter = lensCenter,
   lensSize = Size(350f, 350f),  // Size of the glass lens
   cornerRadius = 50f,           // Rounded corners
-  refraction = 0.25f,           // Distortion amount
-  curve = 0.25f,                // Lens curvature strength
+  refractionHeight = 0.25f,     // Width of the refracting band along the edge
+  refractionAmount = 0.25f,     // Displacement at the edge
   dispersion = 0.0f,            // Chromatic dispersion (RGB separation)
   saturation = 1.0f,            // Color saturation
   contrast = 1.0f,              // Light/dark contrast
@@ -436,15 +437,15 @@ You can customize the liquid glass effect with various parameters:
 | `lensCenter` | - | Center position of the glass lens (required) | Yes |
 | `lensSize` | 350x350 | Size of the lens in pixels | Yes |
 | `cornerRadius` | 50f | Corner radius for rounded rectangle shape | Yes |
-| `refraction` | 0.25f | Controls how much background distorts through lens | No (requires API 33+) |
-| `curve` | 0.25f | Controls how strongly lens curves at center vs edges | No (requires API 33+) |
+| `refractionHeight` | 0.25f | Width of the band along the lens edge that refracts, as a fraction of half the lens's shorter side. `0` turns refraction off, `1` reaches the center | No (requires API 33+) |
+| `refractionAmount` | 0.25f | How far content is displaced at the lens edge, as a fraction of half the lens's shorter side. Falls to 0 across `refractionHeight` | No (requires API 33+) |
 | `dispersion` | 0.0f | Chromatic dispersion/aberration intensity | No (requires API 33+) |
 | `saturation` | 1.0f | Color saturation (1.0 = normal) | Approximation |
 | `contrast` | 1.0f | Light/dark contrast (1.0 = normal) | Approximation |
 | `tint` | Transparent | Optional color tint overlay | Yes |
 | `edge` | 0.2f | Edge lighting width (0 = none) | Yes (as stroke) |
 | `light` | Fixed | Specular light source (see [Motion-driven light sources](#motion-driven-light-sources)) | No (requires API 33+) |
-| `glow` | `LiquidGlassDefaults.Glow` | Perceptual glint tuning: brightness (`intensity`) and focus (`sharpness`). Use `LiquidGlassDefaults.NoGlow` to remove the glint | No (requires API 33+) |
+| `specular` | `LiquidGlassDefaults.Specular` | Specular highlight: brightness (`intensity`) and focus (`sharpness`, the specular exponent). Use `LiquidGlassDefaults.NoSpecular` to remove it | No (requires API 33+) |
 | `enabled` | true | Enable/disable the effect | Yes |
 | `zoom` | `0f` (auto) | Lens-centered magnification: auto is 1.03x on Android 23–32, 1x elsewhere; positive finite values override it | Yes |
 
@@ -601,9 +602,9 @@ fun TiltCard() {
 
 The rotations are read as lambdas (deferred reads) so per-frame updates invalidate the draw without recomposing the modifier, matching the gyro source's behavior.
 
-### Glint tuning
+### Specular tuning
 
-The `glow` parameter tunes the specular glint with two perceptual knobs: `intensity` (brightness) and `sharpness` (focus). Build one with the `LiquidGlassGlow(intensity = …, sharpness = …)` factory, or use `LiquidGlassDefaults.NoGlow` to switch the glint off. The full set of shader tunables — `glowRimMix` and `glowWidthPx`, alongside `glowIntensity` / `glowSharpness` — lives on the experimental `Modifier.liquidGlassTuned` overload, intended for live experimentation rather than the committed API surface.
+The `specular` parameter tunes the highlight with two values: `intensity` (brightness) and `sharpness` (focus). Build one with the `LiquidGlassSpecular(intensity = …, sharpness = …)` factory, or use `LiquidGlassDefaults.NoSpecular` to switch the highlight off. The full set of shader tunables — `glowRimMix` and `glowWidthPx`, alongside `glowIntensity` / `glowSharpness` — lives on the experimental `Modifier.liquidGlassTuned` overload, intended for live experimentation rather than the committed API surface.
 
 ## Authoring your own Mirage shader
 
@@ -662,6 +663,40 @@ If you upgrade from 0.7.x, also apply these renames, which first shipped in `1.0
 | `optic` argument of `filter` and `overlay` | `shader` |
 
 `UniformInt1` retains the scalar suffix and represents a signed integer. `Bool` represents a shader expression; the `Uniform` prefix is reserved for uniform handles. `lensCenter` and `lensSize` retain their names.
+
+## Migrating to 1.0
+
+`Modifier.liquidGlass` and `LiquidGlassDefaults` now use the usual graphics terms. The rendering and the default values are the same.
+
+| 0.7.x name | 1.0 name | Old name |
+| --- | --- | --- |
+| `refraction` argument | `refractionHeight` | Removed: rename the argument |
+| `curve` argument | `refractionAmount` | Removed: rename the argument |
+| `glow` argument | `specular` | Removed: rename the argument |
+| `LiquidGlassGlow` | `LiquidGlassSpecular` | Deprecated |
+| `LiquidGlassDefaults.REFRACTION`, `CURVE` | `REFRACTION_HEIGHT`, `REFRACTION_AMOUNT` | Deprecated |
+| `LiquidGlassDefaults.Glow`, `NoGlow` | `Specular`, `NoSpecular` | Deprecated |
+| `LiquidGlassDefaults.GLOW_INTENSITY`, `GLOW_SHARPNESS` | `SPECULAR_INTENSITY`, `SPECULAR_SHARPNESS` | Deprecated |
+
+```kotlin
+// 0.7.x
+Modifier.liquidGlass(
+  lensCenter = center,
+  refraction = 0.3f,
+  curve = 0.2f,
+  glow = LiquidGlassGlow(intensity = 0.5f),
+)
+
+// 1.0
+Modifier.liquidGlass(
+  lensCenter = center,
+  refractionHeight = 0.3f,
+  refractionAmount = 0.2f,
+  specular = LiquidGlassSpecular(intensity = 0.5f),
+)
+```
+
+Libraries already compiled against 0.7.x keep working without a rebuild. The uniforms in `LiquidGlassShaderSource` keep their names (`refraction`, `curve`, `specStrength`, `specPower`).
 
 ## Blur effect with network images
 
