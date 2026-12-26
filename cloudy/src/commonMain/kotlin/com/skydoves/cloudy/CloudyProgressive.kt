@@ -24,15 +24,16 @@ import androidx.compose.runtime.Stable
  * Configuration for progressive (gradient) blur effects.
  *
  * Progressive blur varies the blur intensity based on position within the composable,
- * creating effects like scroll edge fades, vignettes, or directional blurs.
+ * creating effects like scroll edge fades, vignettes, or directional blurs. The blur keeps its
+ * radius and fades out to the sharp backdrop.
  *
  * ## Platform Support
  *
  * | Platform | API Level | Progressive Blur Support |
  * |----------|-----------|-------------------------|
- * | Android | 33+ | Full (AGSL shader) |
- * | Android | 32- | Falls back to uniform blur with warning |
- * | iOS/macOS/Desktop/WASM | - | Full (Skia shader) |
+ * | Android | 31+ | Full |
+ * | Android | 30- | Full with `cpuBlurEnabled = true`, otherwise ignored by the scrim |
+ * | iOS/macOS/Desktop/WASM | - | Full |
  *
  * ## Usage
  *
@@ -46,7 +47,7 @@ import androidx.compose.runtime.Stable
  * // Bottom fades to clear (for bottom scroll edge)
  * Modifier.cloudy(sky = sky, progressive = CloudyProgressive.BottomToTop())
  *
- * // Vignette effect (blur at edges, clear in center)
+ * // Vignette effect (blur at all four edges, clear in center)
  * Modifier.cloudy(sky = sky, progressive = CloudyProgressive.Edges())
  * ```
  *
@@ -147,7 +148,8 @@ public sealed interface CloudyProgressive {
    * Blur intensity at edges, clear in center.
    *
    * Creates a vignette-like effect where all edges of the composable
-   * are blurred and the center is clear.
+   * are blurred and the center is clear. Horizontal and vertical fades are
+   * measured on their own axis.
    *
    * ## Example
    *
@@ -160,8 +162,10 @@ public sealed interface CloudyProgressive {
    * ```
    *
    * @property fadeDistance Normalized distance from each edge where blur
-   *                        transitions from full to zero. Must be in range 0..0.5
-   *                        (0.5 means edges meet in the center).
+   *                        transitions from full to zero, as a fraction of the width
+   *                        for the left and right edges and of the height for the top
+   *                        and bottom ones. Must be in range 0..0.5 (0.5 means edges
+   *                        meet in the center, 0 leaves nothing blurred).
    * @property easing Easing function for the blur transition.
    *                  Defaults to [FastOutSlowInEasing].
    * @throws IllegalArgumentException if [fadeDistance] is out of range.

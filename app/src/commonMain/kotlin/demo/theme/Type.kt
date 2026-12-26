@@ -22,7 +22,7 @@ import androidx.compose.ui.unit.sp
 
 // A proper type scale: real weights, line heights and letter spacing instead
 // of everything being FontWeight.Normal at three sizes.
-private val PosterTypography: Typography = Typography(
+internal val PosterTypography: Typography = Typography(
   headlineLarge = TextStyle(
     fontWeight = FontWeight.Bold,
     fontSize = 30.sp,
@@ -66,7 +66,3 @@ private val PosterTypography: Typography = Typography(
     letterSpacing = 0.8.sp,
   ),
 )
-
-internal val LightTypography: Typography = PosterTypography
-
-internal val DarkTypography: Typography = PosterTypography

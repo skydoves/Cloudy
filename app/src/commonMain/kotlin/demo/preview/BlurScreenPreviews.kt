@@ -15,22 +15,17 @@
  */
 package demo.preview
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
-import cloudydemo.app.generated.resources.Res
-import cloudydemo.app.generated.resources.poster
 import demo.screen.BlurPreviewCard
 import demo.screen.BlurSliderCard
 import demo.screen.RadiusDetailCardLayout
 import demo.screen.RadiusItemLayout
 import demo.theme.PosterTheme
-import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.ui.tooling.preview.Preview
 
 @Preview
@@ -41,14 +36,7 @@ private fun RadiusItemPreview() {
       RadiusItemLayout(
         radius = 15,
         onClick = {},
-      ) { modifier ->
-        Image(
-          painter = painterResource(Res.drawable.poster),
-          contentDescription = null,
-          modifier = modifier,
-          contentScale = ContentScale.Crop,
-        )
-      }
+      ) { PreviewPoster(it) }
     }
   }
 }
@@ -61,14 +49,7 @@ private fun RadiusItemNoBlurPreview() {
       RadiusItemLayout(
         radius = 0,
         onClick = {},
-      ) { modifier ->
-        Image(
-          painter = painterResource(Res.drawable.poster),
-          contentDescription = null,
-          modifier = modifier,
-          contentScale = ContentScale.Crop,
-        )
-      }
+      ) { PreviewPoster(it) }
     }
   }
 }
@@ -78,14 +59,7 @@ private fun RadiusItemNoBlurPreview() {
 private fun BlurPreviewCardPreview() {
   PosterTheme {
     Box(modifier = Modifier.padding(16.dp)) {
-      BlurPreviewCard(radius = 20) { modifier ->
-        Image(
-          painter = painterResource(Res.drawable.poster),
-          contentDescription = null,
-          modifier = modifier,
-          contentScale = ContentScale.Crop,
-        )
-      }
+      BlurPreviewCard(radius = 20) { PreviewPoster(it) }
     }
   }
 }
@@ -116,14 +90,7 @@ private fun RadiusDetailCardStaticPreview() {
         title = "Static Blur",
         radius = 25,
         animated = false,
-      ) { modifier ->
-        Image(
-          painter = painterResource(Res.drawable.poster),
-          contentDescription = null,
-          modifier = modifier,
-          contentScale = ContentScale.Crop,
-        )
-      }
+      ) { PreviewPoster(it) }
     }
   }
 }
@@ -137,14 +104,7 @@ private fun RadiusDetailCardAnimatedPreview() {
         title = "Animated Blur (0 -> 25)",
         radius = 25,
         animated = true,
-      ) { modifier ->
-        Image(
-          painter = painterResource(Res.drawable.poster),
-          contentDescription = null,
-          modifier = modifier,
-          contentScale = ContentScale.Crop,
-        )
-      }
+      ) { PreviewPoster(it) }
     }
   }
 }
@@ -154,14 +114,7 @@ private fun RadiusDetailCardAnimatedPreview() {
 private fun BlurPreviewCardDarkPreview() {
   PosterTheme(darkTheme = true) {
     Box(modifier = Modifier.padding(16.dp)) {
-      BlurPreviewCard(radius = 15) { modifier ->
-        Image(
-          painter = painterResource(Res.drawable.poster),
-          contentDescription = null,
-          modifier = modifier,
-          contentScale = ContentScale.Crop,
-        )
-      }
+      BlurPreviewCard(radius = 15) { PreviewPoster(it) }
     }
   }
 }

@@ -52,35 +52,34 @@ internal class GyroMathTest :
         gravityToLight(0f, 0f, base, 1.2f).shouldBe(base.let { normalizeOr(it, it) })
       }
 
-      test("tilt sign: positive in-plane gravity x shifts the light negative on x") {
-        // base normalized is (-0.707, -0.707); -gx/9.81 with gx>0 is negative.
+      test("tilt sign: lowering the left edge (gx>0) shifts the light toward screen-right") {
         val base = Offset(-1f, -1f)
         val flat = gravityToLight(0f, 0f, base, 1.2f)
         val tilted = gravityToLight(5f, 0f, base, 1.2f)
-        (tilted.x < flat.x).shouldBe(true)
+        (tilted.x > flat.x).shouldBe(true)
       }
     }
 
-    context("projectGravityPortrait (iOS, G units)") {
+    context("projectGravity (iOS, G units)") {
       test("flat device returns the base direction unchanged") {
         val base = Offset(-1f, -1f)
-        projectGravityPortrait(0f, 0f, base, 1.2f).shouldBe(base.let { normalizeOr(it, it) })
+        projectGravity(0f, 0f, base, 1.2f).shouldBe(base.let { normalizeOr(it, it) })
       }
 
       test("G-unit gravity is not divided, so sweep is ~10x stronger than the m/s² helper") {
         val base = Offset(-1f, -1f)
-        val ios = projectGravityPortrait(0.5f, 0f, base, 1.2f)
+        val ios = projectGravity(0.5f, 0f, base, 1.2f)
         val android = gravityToLight(0.5f, 0f, base, 1.2f)
         val iosDelta = abs(ios.x - normalizeOr(base, base).x)
         val androidDelta = abs(android.x - normalizeOr(base, base).x)
         (iosDelta > androidDelta * 5f).shouldBe(true)
       }
 
-      test("tilt sign: lowering the right edge (gx>0) shifts the light toward screen-right") {
+      test("tilt sign: lowering the right edge (gx>0) shifts the light toward screen-left") {
         val base = Offset(-1f, -1f)
-        val flat = projectGravityPortrait(0f, 0f, base, 1.2f)
-        val tilted = projectGravityPortrait(0.5f, 0f, base, 1.2f)
-        (tilted.x > flat.x).shouldBe(true)
+        val flat = projectGravity(0f, 0f, base, 1.2f)
+        val tilted = projectGravity(0.5f, 0f, base, 1.2f)
+        (tilted.x < flat.x).shouldBe(true)
       }
     }
 
@@ -94,54 +93,6 @@ internal class GyroMathTest :
       test("falls back when the offset is ~zero") {
         val fallback = Offset(-1f, -1f)
         normalizeOr(Offset(0f, 0f), fallback).shouldBe(fallback)
-      }
-    }
-
-    context("shouldRunSensor truth table") {
-      test("runs only when enabled, motion allowed, sensor present, shader path active") {
-        shouldRunSensor(
-          enabled = true,
-          reduceMotion = false,
-          hasSensor = true,
-          shaderPathActive = true,
-        )
-          .shouldBe(true)
-      }
-      test("reduce motion disables it") {
-        shouldRunSensor(
-          enabled = true,
-          reduceMotion = true,
-          hasSensor = true,
-          shaderPathActive = true,
-        )
-          .shouldBe(false)
-      }
-      test("disabled disables it") {
-        shouldRunSensor(
-          enabled = false,
-          reduceMotion = false,
-          hasSensor = true,
-          shaderPathActive = true,
-        )
-          .shouldBe(false)
-      }
-      test("no sensor disables it") {
-        shouldRunSensor(
-          enabled = true,
-          reduceMotion = false,
-          hasSensor = false,
-          shaderPathActive = true,
-        )
-          .shouldBe(false)
-      }
-      test("inactive shader path disables it") {
-        shouldRunSensor(
-          enabled = true,
-          reduceMotion = false,
-          hasSensor = true,
-          shaderPathActive = false,
-        )
-          .shouldBe(false)
       }
     }
   })

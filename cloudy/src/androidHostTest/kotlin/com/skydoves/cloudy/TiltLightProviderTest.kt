@@ -23,6 +23,7 @@ import android.os.Looper
 import android.view.Surface
 import androidx.compose.ui.geometry.Offset
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -63,16 +64,20 @@ internal class TiltLightProviderTest {
     }
   }
 
-  private fun newProvider(registrar: SensorRegistrar, out: (Offset) -> Unit): TiltLightProvider =
-    TiltLightProvider(
-      registrar = registrar,
-      currentRotation = { Surface.ROTATION_0 },
-      base = base,
-      tiltGain = 1.2f,
-      hz = 30,
-      mainHandler = Handler(Looper.getMainLooper()),
-      onLight = out,
-    )
+  private fun newProvider(
+    registrar: SensorRegistrar,
+    rotation: DisplayRotationSource = FakeDisplayRotationSource(),
+    hz: Int = 30,
+    out: (Offset) -> Unit,
+  ): TiltLightProvider = TiltLightProvider(
+    registrar = registrar,
+    rotationSource = rotation,
+    base = base,
+    tiltGain = 1.2f,
+    hz = hz,
+    mainHandler = Handler(Looper.getMainLooper()),
+    onLight = out,
+  )
 
   private fun gravitySensor(): Sensor = ShadowSensor.newInstance(Sensor.TYPE_GRAVITY)
 
@@ -153,5 +158,61 @@ internal class TiltLightProviderTest {
     // Sanity: the same event that is dropped post-stop DOES reach `out` while started, so the
     // post-stop assertion is meaningful (the drop is the guard, not a suppressed emission).
     assertTrue("expected a tilted emission distinct from base, was $out", out != base)
+  }
+
+  @Test
+  fun `a rotation while the device is still converges to the new direction`() {
+    val registrar = FakeSensorRegistrar()
+    val rotation = FakeDisplayRotationSource(Surface.ROTATION_90)
+    var out: Offset = base
+    val provider = newProvider(registrar, rotation, hz = 1_000_000_000) { out = it }
+
+    // Held with the right edge up, which is the top of content drawn at ROTATION_90.
+    fun settle() = repeat(200) {
+      registrar.listener!!.onSensorChanged(tiltEvent(gx = 9.81f, gy = 0f))
+      idleMain()
+    }
+    fun assertSettled(pose: TiltPose) {
+      val expected = normalizeOr(pose.light(base, 1.2f), base)
+      assertEquals("$pose x", expected.x, out.x, 0.02f)
+      assertEquals("$pose y", expected.y, out.y, 0.02f)
+    }
+
+    provider.start()
+    settle()
+    assertSettled(TiltPose.Upright)
+
+    rotation.rotateTo(Surface.ROTATION_270)
+    settle()
+    assertSettled(TiltPose.UpsideDown)
+    assertEquals(1, registrar.registerCount)
+  }
+
+  @Test
+  fun `rotation is observed exactly while the sensor is registered`() {
+    val rotation = FakeDisplayRotationSource()
+    val provider = newProvider(FakeSensorRegistrar(), rotation) {}
+
+    provider.start()
+    provider.start()
+    assertEquals(1, rotation.startCount)
+    assertTrue(rotation.observed)
+
+    provider.stop()
+    assertFalse(rotation.observed)
+
+    provider.start()
+    provider.shutdown()
+    provider.shutdown()
+    assertFalse(rotation.observed)
+    assertEquals(2, rotation.startCount)
+    assertEquals(2, rotation.stopCount)
+  }
+
+  @Test
+  fun `no sensor means rotation is not observed`() {
+    val rotation = FakeDisplayRotationSource()
+    newProvider(FakeSensorRegistrar(hasSensor = false), rotation) {}.start()
+    assertEquals(0, rotation.startCount)
   }
 }

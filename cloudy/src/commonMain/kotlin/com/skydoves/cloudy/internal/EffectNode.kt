@@ -34,6 +34,7 @@ import androidx.compose.ui.node.currentValueOf
 import androidx.compose.ui.node.invalidateDraw
 import androidx.compose.ui.node.requireGraphicsContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntSize
 import com.skydoves.cloudy.CloudyState
 import com.skydoves.cloudy.ExperimentalMirage
@@ -193,22 +194,13 @@ internal class EffectNode(
   }
 
   /**
-   * Warm the cache for every program stage (so usesTime is known and the draw loop enters with
-   * programs ready), then start the frame loop when the clock is Auto and some stage is time-driven.
-   * Only [Stage.ProgramFilter]/[Stage.Overlay] touch [MirageProgramCache]; [Stage.PlatformFilter]
-   * (blur) has no program to warm.
+   * Resolve every program stage (so usesTime is known and the draw loop enters with programs ready),
+   * then start the frame loop when the clock is Auto and some stage is time-driven.
    */
   private fun warmAndSchedule() {
-    val dialect = currentDialect()
     var usesTime = false
     for (stage in stages) {
-      val shader = when (stage) {
-        is Stage.ProgramFilter -> stage.shader
-        is Stage.Overlay -> stage.shader
-        is Stage.PlatformFilter -> continue
-      }
-      val cached = MirageProgramCache.obtain(shader, dialect) ?: continue
-      if (cached.compiled.usesTime) usesTime = true
+      if (stage is Stage.Program && stage.program?.compiled?.usesTime == true) usesTime = true
     }
     pipelineUsesTime = usesTime
     startNanos = -1L
@@ -247,7 +239,12 @@ internal class EffectNode(
     val placement = sky?.placementOf(this@EffectNode, drawContext.canvas)
     if (sky != null && placement == OverlayPlacement.Layered) {
       val overlay = overlayLayer(sky)
-      overlay.record { this@draw.drawEffect() }
+      // While recording, this scope's density is the scope itself, so reading it would never return.
+      val drawDensity = Density(density, fontScale)
+      overlay.record {
+        this@draw.drawContext.density = drawDensity
+        this@draw.drawEffect()
+      }
       drawLayer(overlay)
     } else {
       releaseOverlayLayer()

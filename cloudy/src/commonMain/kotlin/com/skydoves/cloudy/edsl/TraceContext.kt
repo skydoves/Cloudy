@@ -43,11 +43,51 @@ internal class TraceContext {
 
   fun freshName(): String = "_v${nextVarId++}"
 
+  /** The declarations already checked against each helper name; see [defineHelper]. */
+  private val declarations = mutableMapOf<String, MutableList<Any>>()
+
+  /** Helpers whose bodies are being traced right now, outermost first. */
+  private val openHelpers = mutableListOf<Pair<String, Any>>()
+
   fun addHelper(helper: HelperFunction) {
     if (helpers.none { it.name == helper.name }) helpers += helper
   }
 
-  fun hasHelper(name: String): Boolean = helpers.any { it.name == name }
+  /**
+   * Registers the helper [name] the first time [declaration] is seen. Another declaration of a taken
+   * name is traced too and must match the registered helper: a Kotlin function that declares its helper
+   * locally re-declares it on every call, which is fine, but a different body would silently be dropped.
+   */
+  fun declareHelper(name: String, declaration: Any, traceBody: () -> HelperFunction) {
+    val known = declarations.getOrPut(name) { mutableListOf() }
+    if (declaration in known) return
+
+    val open = openHelpers.indexOfFirst { it.first == name }
+    if (open >= 0) {
+      if (openHelpers[open].second != declaration) throw duplicateHelper(name)
+      val cycle = openHelpers.drop(open).map { it.first } + name
+      throw MirageDiagnosticException(
+        MirageDiagnosticCode.FUNCTION_CYCLE,
+        "shader functions call each other in a cycle: ${cycle.joinToString(" -> ")}",
+        "shaders cannot recurse; use loop or unroll instead",
+      )
+    }
+
+    openHelpers += name to declaration
+    val helper = traceBody()
+    openHelpers.removeAt(openHelpers.lastIndex)
+
+    val registered = helpers.find { it.name == name }
+    if (registered != null && registered.shape() != helper.shape()) throw duplicateHelper(name)
+    addHelper(helper)
+    known += declaration
+  }
+
+  private fun duplicateHelper(name: String) = MirageDiagnosticException(
+    MirageDiagnosticCode.RESERVED_IDENTIFIER,
+    "shader function name '$name' is already used by a different shader function",
+    "give each shader function in one shader its own name",
+  )
 
   /**
    * Traces a multi-statement helper body once, returning the statements it recorded and its returned
@@ -236,15 +276,26 @@ public class LocalFloat1 internal constructor(private val name: String) {
   }
 }
 
+private val TRACE_LOCAL = Regex("_v[0-9]+")
+
+/** The helper's content with its locals renumbered from zero, so two traces of one body compare equal. */
+private fun HelperFunction.shape(): String {
+  val locals = mutableMapOf<String, String>()
+  return "$params $returnType $body $returnExpr".replace(TRACE_LOCAL) { match ->
+    locals.getOrPut(match.value) { "_v${locals.size}" }
+  }
+}
+
 /**
- * Registers an N-param, statement-body helper function once (deduped by [name]) and returns the
+ * Registers an N-param, statement-body helper function once per [declaration] and returns the
  * [Expression] a call to it produces. The library-facing counterpart to [foilHash]'s single-expression
  * registration: [traceBody] runs against fresh [Argument] handles the caller builds for [params],
  * declaring mutable [local]s and calling other helpers as needed, and returns the helper's final
  * expression; everything it records under [TraceContext.traceHelper] becomes the helper's own body.
  *
  * The caller passes the [args] the call site supplies and the [returnType]; a `internal fun N13(...)`
- * wrapper in the kernel file wraps the returned node in its value type.
+ * wrapper in the kernel file wraps the returned node in its value type. Such a wrapper builds a new
+ * [traceBody] per call and owns its [name], so the name itself identifies the [declaration].
  */
 @ExperimentalMirage
 internal fun defineHelper(
@@ -252,12 +303,13 @@ internal fun defineHelper(
   params: List<Pair<String, ShaderType>>,
   returnType: ShaderType,
   args: List<Expression>,
+  declaration: Any = name,
   traceBody: () -> Expression,
 ): Expression {
   val trace = activeTrace()
-  if (!trace.hasHelper(name)) {
+  trace.declareHelper(name, declaration) {
     val (statements, returnExpr) = trace.traceHelper(traceBody)
-    trace.addHelper(HelperFunction(name, params, returnType, statements, returnExpr))
+    HelperFunction(name, params, returnType, statements, returnExpr)
   }
   return Call(name, args, returnType)
 }

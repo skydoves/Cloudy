@@ -17,9 +17,9 @@ package demo.component
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -28,11 +28,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import demo.theme.Dimens
 import demo.theme.rememberSkyBackgroundBrush
 
 /**
@@ -44,23 +44,21 @@ import demo.theme.rememberSkyBackgroundBrush
  *
  * @param title The title to display in the app bar.
  * @param onBackClick Optional callback for back navigation. If null, no back button is shown.
- * @param modifier Modifier to apply to the scaffold.
- * @param content The content to display below the app bar.
+ * @param content The content to display below the app bar, limited to [Dimens.maxContentWidth].
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun CollapsingAppBarScaffold(
   title: String,
   onBackClick: (() -> Unit)? = null,
-  modifier: Modifier = Modifier,
-  content: @Composable (PaddingValues, TopAppBarScrollBehavior) -> Unit,
+  content: @Composable () -> Unit,
 ) {
   val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
   val skyBrush = rememberSkyBackgroundBrush()
 
   Box(modifier = Modifier.fillMaxSize().background(skyBrush)) {
     Scaffold(
-      modifier = modifier
+      modifier = Modifier
         .windowInsetsPadding(WindowInsets.safeDrawing)
         .nestedScroll(scrollBehavior.nestedScrollConnection),
       topBar = {
@@ -91,7 +89,7 @@ internal fun CollapsingAppBarScaffold(
       },
       containerColor = Color.Transparent,
     ) { paddingValues ->
-      content(paddingValues, scrollBehavior)
+      MaxWidthContainer(modifier = Modifier.padding(paddingValues), content = content)
     }
   }
 }

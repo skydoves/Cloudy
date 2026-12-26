@@ -15,6 +15,15 @@
  */
 package com.skydoves.cloudy
 
+import android.content.ComponentName
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Rect
+import android.os.Handler
+import android.os.Looper
+import android.view.PixelCopy
+import android.view.ViewGroup.LayoutParams
+import androidx.activity.ComponentActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
@@ -22,13 +31,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.unit.dp
+import androidx.test.core.app.ActivityScenario
+import androidx.test.core.app.ApplicationProvider
 import com.dropbox.differ.SimpleImageComparator
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.captureRoboImage
-import java.awt.image.BufferedImage
-import java.io.File
-import javax.imageio.ImageIO
+import org.robolectric.Shadows.shadowOf
 
 /**
  * Root-relative directory (under the `androidHostTest` assets source set) where Roborazzi
@@ -124,22 +134,55 @@ internal fun captureCloudyGolden(goldenName: String, content: @Composable () -> 
   }
 }
 
-/** Absolute golden [File] for [goldenName] under the recorded screenshots directory. */
-internal fun goldenFile(goldenName: String): File = File("$SCREENSHOT_DIR/$goldenName")
+/**
+ * Renders [content] inside a [ScreenshotSurface] and returns its pixels. Unlike [captureCloudyGolden],
+ * which does nothing outside the Roborazzi record/verify tasks, this always renders.
+ *
+ * Copies the window with [PixelCopy] itself because Compose's `captureToImage()` waits for a redraw
+ * that never arrives on Robolectric's paused looper.
+ */
+internal fun render(content: @Composable () -> Unit): Bitmap {
+  val context = ApplicationProvider.getApplicationContext<Context>()
+  // This module ships no test manifest that declares the activity.
+  shadowOf(context.packageManager)
+    .addActivityIfNotPresent(ComponentName(context, ComponentActivity::class.java))
+  return ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
+    lateinit var bitmap: Bitmap
+    var copyResult: Int? = null
+    scenario.onActivity { activity ->
+      // Its shadow would tint the top rows and keep a blank render from having a single color.
+      activity.actionBar?.hide()
+      val view = ComposeView(activity).apply {
+        setContent { ScreenshotSurface(content = content) }
+      }
+      activity.setContentView(
+        view,
+        LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT),
+      )
+      shadowOf(Looper.getMainLooper()).idle()
 
-/** Decodes a recorded golden PNG into a [BufferedImage] for pixel-level gate assertions. */
-internal fun readGolden(goldenName: String): BufferedImage {
-  val file = goldenFile(goldenName)
-  require(file.exists()) { "Golden not found (record first): ${file.absolutePath}" }
-  return requireNotNull(ImageIO.read(file)) { "Failed to decode golden PNG: ${file.absolutePath}" }
+      val (left, top) = IntArray(2).also(view::getLocationInWindow)
+      bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+      PixelCopy.request(
+        activity.window,
+        Rect(left, top, left + view.width, top + view.height),
+        bitmap,
+        { copyResult = it },
+        Handler(Looper.getMainLooper()),
+      )
+      shadowOf(Looper.getMainLooper()).idle()
+    }
+    check(copyResult == PixelCopy.SUCCESS) { "PixelCopy failed: $copyResult" }
+    bitmap
+  }
 }
 
 /** Number of distinct ARGB colors in [image], capped at [cap] for cheap blank detection. */
-internal fun distinctColors(image: BufferedImage, cap: Int = 2): Int {
+internal fun distinctColors(image: Bitmap, cap: Int = 2): Int {
   val seen = HashSet<Int>()
   for (y in 0 until image.height) {
     for (x in 0 until image.width) {
-      seen.add(image.getRGB(x, y))
+      seen.add(image.getPixel(x, y))
       if (seen.size >= cap) return seen.size
     }
   }
@@ -150,7 +193,7 @@ internal fun distinctColors(image: BufferedImage, cap: Int = 2): Int {
  * Fraction of pixels whose per-channel ARGB value differs by more than [channelEps] between
  * [a] and [b]. Both images must share dimensions.
  */
-internal fun pixelDiffRatio(a: BufferedImage, b: BufferedImage, channelEps: Int = 5): Float {
+internal fun pixelDiffRatio(a: Bitmap, b: Bitmap, channelEps: Int = 5): Float {
   require(a.width == b.width && a.height == b.height) {
     "image size mismatch: ${a.width}x${a.height} vs ${b.width}x${b.height}"
   }
@@ -158,8 +201,8 @@ internal fun pixelDiffRatio(a: BufferedImage, b: BufferedImage, channelEps: Int 
   val total = a.width * a.height
   for (y in 0 until a.height) {
     for (x in 0 until a.width) {
-      val pa = a.getRGB(x, y)
-      val pb = b.getRGB(x, y)
+      val pa = a.getPixel(x, y)
+      val pb = b.getPixel(x, y)
       if (channelsDiffer(pa, pb, channelEps)) diff++
     }
   }
