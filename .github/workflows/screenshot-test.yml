@@ -51,6 +51,15 @@ jobs:
       - name: Make Gradle executable
         run: chmod +x ./gradlew
 
+      # Robolectric downloads its Android jars from Maven Central while the tests run, and a refused download
+      # fails every test class. The build job on main saves the copy (android.yml).
+      - name: Restore Robolectric jars
+        uses: actions/cache/restore@v6.1.0
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ hashFiles('gradle/libs.versions.toml') }}
+          restore-keys: robolectric-
+
       # Verifies recorded goldens under cloudy/src/androidHostTest/assets/screenshots/.
       # Pure JVM (Robolectric native graphics) -- no emulator. Regenerate goldens locally with
       # ./gradlew :cloudy:recordRoborazziAndroidHostTest when an intentional UI change lands.

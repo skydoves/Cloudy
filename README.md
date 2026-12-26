@@ -47,6 +47,7 @@ Cloudy ships four independent effects you can mix and match on any composable �
   - [Motion-driven light sources](#motion-driven-light-sources)
   - [Authoring your own Mirage shader](#authoring-your-own-mirage-shader)
   - [Mirage naming migration](#mirage-naming-migration)
+  - [Migrating to 1.0](#migrating-to-10)
   - [Blur effect with network images](#blur-effect-with-network-images)
 - [Acknowledgements](#acknowledgements)
 - [License](#license)
@@ -412,6 +413,8 @@ This separation gives you full access to Cloudy's blur API (`radius`, `onStateCh
 
 ### Customization
 
+> **Not released yet:** `refractionHeight`, `refractionAmount`, `rimWidth` and `specular` arrive in the next version. `1.0.0-alpha01` and earlier use the names in the left column of [Migrating to 1.0](#migrating-to-10).
+
 You can customize the liquid glass effect with various parameters:
 
 ```kotlin
@@ -419,13 +422,13 @@ You can customize the liquid glass effect with various parameters:
   lensCenter = lensCenter,
   lensSize = Size(350f, 350f),  // Size of the glass lens
   cornerRadius = 50f,           // Rounded corners
-  refraction = 0.25f,           // Distortion amount
-  curve = 0.25f,                // Lens curvature strength
+  refractionHeight = 0.25f,     // Width of the refracting band along the edge
+  refractionAmount = 0.25f,     // Displacement at the edge
   dispersion = 0.0f,            // Chromatic dispersion (RGB separation)
   saturation = 1.0f,            // Color saturation
   contrast = 1.0f,              // Light/dark contrast
   tint = Color.Transparent,     // Optional color tint
-  edge = 0.2f,                  // Edge lighting width
+  rimWidth = 4f,                // Width of the lit rim in pixels
 )
 ```
 
@@ -436,19 +439,19 @@ You can customize the liquid glass effect with various parameters:
 | `lensCenter` | - | Center position of the glass lens (required) | Yes |
 | `lensSize` | 350x350 | Size of the lens in pixels | Yes |
 | `cornerRadius` | 50f | Corner radius for rounded rectangle shape | Yes |
-| `refraction` | 0.25f | Controls how much background distorts through lens | No (requires API 33+) |
-| `curve` | 0.25f | Controls how strongly lens curves at center vs edges | No (requires API 33+) |
+| `refractionHeight` | 0.25f | Width of the band along the lens edge that refracts, as a fraction of half the lens's shorter side. `0` turns refraction off, `1` reaches the center | No (requires API 33+) |
+| `refractionAmount` | 0.25f | How far content is displaced at the lens edge, as a fraction of half the lens's shorter side. Falls to 0 across `refractionHeight` | No (requires API 33+) |
 | `dispersion` | 0.0f | Chromatic dispersion/aberration intensity | No (requires API 33+) |
 | `saturation` | 1.0f | Color saturation (1.0 = normal) | Approximation |
 | `contrast` | 1.0f | Light/dark contrast (1.0 = normal) | Approximation |
 | `tint` | Transparent | Optional color tint overlay | Yes |
-| `edge` | 0.2f | Edge lighting width (0 = none) | Yes (as stroke) |
+| `rimWidth` | 4f | Width of the lit rim along the lens edge, in pixels. `0` draws no rim. With the shader the rim fades out inward over this width, and `specular` sets its brightness | Yes (as a stroke of this width) |
 | `light` | Fixed | Specular light source (see [Motion-driven light sources](#motion-driven-light-sources)) | No (requires API 33+) |
-| `glow` | `LiquidGlassDefaults.Glow` | Perceptual glint tuning: brightness (`intensity`) and focus (`sharpness`). Use `LiquidGlassDefaults.NoGlow` to remove the glint | No (requires API 33+) |
+| `specular` | `LiquidGlassDefaults.Specular` | Specular highlight: brightness (`intensity`) and focus (`sharpness`, the specular exponent). Use `LiquidGlassDefaults.NoSpecular` to remove it | No (requires API 33+) |
 | `enabled` | true | Enable/disable the effect | Yes |
 | `zoom` | `0f` (auto) | Lens-centered magnification: auto is 1.03x on Android 23–32, 1x elsewhere; positive finite values override it | Yes |
 
-> **Note:** On Android 32 and below, the lens refraction effect is not available since it requires `RuntimeShader` (API 33+). The fallback magnifies the content inside the lens by 1.03x and adds tint, edge lighting, and approximate color adjustments. Pass `zoom = 1f` to keep the previous unscaled fallback appearance. For blur effects, use `Modifier.cloudy()` separately.
+> **Note:** On Android 32 and below, the lens refraction effect is not available since it requires `RuntimeShader` (API 33+). The fallback magnifies the content inside the lens by 1.03x and adds tint, rim lighting, and approximate color adjustments. Pass `zoom = 1f` to keep the previous unscaled fallback appearance. For blur effects, use `Modifier.cloudy()` separately.
 
 `zoom` scales the content seen inside the lens around `lensCenter`; it does not scale the lens outline or lighting. Values below 1 zoom out and may expose transparent pixels outside the content bounds. Like the other lens effects, it transforms the modifier's own content, so keep foreground labels and controls in a separate layer if they should stay unscaled.
 
@@ -459,7 +462,7 @@ You can customize the liquid glass effect with various parameters:
 | Platform | Implementation | Features |
 |----------|----------------|----------|
 | Android 33+ | RuntimeShader (AGSL) | Full effect |
-| Android 23–32 | Fallback | Zoom + tint + edge + shape (no lens refraction) |
+| Android 23–32 | Fallback | Zoom + tint + rim + shape (no lens refraction) |
 | iOS | Skia RuntimeEffect | Full effect |
 | macOS | Skia RuntimeEffect | Full effect |
 | Desktop (JVM) | Skia RuntimeEffect | Full effect |
@@ -601,9 +604,9 @@ fun TiltCard() {
 
 The rotations are read as lambdas (deferred reads) so per-frame updates invalidate the draw without recomposing the modifier, matching the gyro source's behavior.
 
-### Glint tuning
+### Specular tuning
 
-The `glow` parameter tunes the specular glint with two perceptual knobs: `intensity` (brightness) and `sharpness` (focus). Build one with the `LiquidGlassGlow(intensity = …, sharpness = …)` factory, or use `LiquidGlassDefaults.NoGlow` to switch the glint off. The full set of shader tunables — `glowRimMix` and `glowWidthPx`, alongside `glowIntensity` / `glowSharpness` — lives on the experimental `Modifier.liquidGlassTuned` overload, intended for live experimentation rather than the committed API surface.
+The `specular` parameter tunes the highlight with two values: `intensity` (brightness) and `sharpness` (focus). Build one with the `LiquidGlassSpecular(intensity = …, sharpness = …)` factory, or use `LiquidGlassDefaults.NoSpecular` to switch the highlight off. The full set of shader tunables — `glowRimMix` and `glowWidthPx`, alongside `glowIntensity` / `glowSharpness` — lives on the experimental `Modifier.liquidGlassTuned` overload, intended for live experimentation rather than the committed API surface.
 
 ## Authoring your own Mirage shader
 
@@ -662,6 +665,55 @@ If you upgrade from 0.7.x, also apply these renames, which first shipped in `1.0
 | `optic` argument of `filter` and `overlay` | `shader` |
 
 `UniformInt1` retains the scalar suffix and represents a signed integer. `Bool` represents a shader expression; the `Uniform` prefix is reserved for uniform handles. `lensCenter` and `lensSize` retain their names.
+
+## Migrating to 1.0
+
+> **Not released yet:** the 1.0 names arrive in the next version. `1.0.0-alpha01` still uses the 0.7.x names.
+
+`Modifier.liquidGlass` and `LiquidGlassDefaults` now use the usual graphics terms. The refraction and specular renames do not change the rendering.
+
+| 0.7.x name | 1.0 name | Old name |
+| --- | --- | --- |
+| `refraction` argument | `refractionHeight` | Deprecated |
+| `curve` argument | `refractionAmount` | Deprecated |
+| `glow` argument | `specular` | Deprecated |
+| `edge` argument | `rimWidth`, in pixels | Deprecated: multiply the value by 20 |
+| `LiquidGlassGlow` | `LiquidGlassSpecular` | Deprecated |
+| `LiquidGlassDefaults.REFRACTION`, `CURVE` | `REFRACTION_HEIGHT`, `REFRACTION_AMOUNT` | Deprecated |
+| `LiquidGlassDefaults.EDGE` | `RIM_WIDTH`, in pixels | Deprecated |
+| `LiquidGlassDefaults.Glow`, `NoGlow` | `Specular`, `NoSpecular` | Deprecated |
+| `LiquidGlassDefaults.GLOW_INTENSITY`, `GLOW_SHARPNESS` | `SPECULAR_INTENSITY`, `SPECULAR_SHARPNESS` | Deprecated |
+
+```kotlin
+// 0.7.x
+Modifier.liquidGlass(
+  lensCenter = center,
+  refraction = 0.3f,
+  curve = 0.2f,
+  glow = LiquidGlassGlow(intensity = 0.5f),
+)
+
+// 1.0
+Modifier.liquidGlass(
+  lensCenter = center,
+  refractionHeight = 0.3f,
+  refractionAmount = 0.2f,
+  specular = LiquidGlassSpecular(intensity = 0.5f),
+)
+```
+
+`edge` was only an on/off switch on every platform with a shader. `rimWidth` is a real width everywhere:
+
+- The default looks the same on Android 23–32. On the other platforms the rim is narrower than before (4 pixels instead of a fixed 12), which is a slight difference. Pass `rimWidth = 12f` for the previous look.
+- `edge = 0f` also removed the whole highlight. Use `rimWidth = 0f` with `specular = LiquidGlassDefaults.NoSpecular` for that.
+- On Android 23–32 the stroke opacity is now fixed at 10%. It used to grow with `edge`.
+
+Calls that use the 0.7.x argument names still compile, with a deprecation warning. `edge` is multiplied by 20 for you, and `edge = 0f` still removes the whole highlight. Two kinds of call need a manual change:
+
+- **`edge` passed by position**, when `glow` is not passed: the value is now read as `rimWidth`, in pixels, and the compiler does not warn. This is the tenth argument, after `tint`. Multiply it by 20, and for 0 also pass `specular = LiquidGlassDefaults.NoSpecular`.
+- **Old and new names in one call**, such as `refraction` with `specular`: this does not compile. Rename all the arguments of the call.
+
+Libraries already compiled against 0.7.x keep working without a rebuild. The uniforms in `LiquidGlassShaderSource` keep their names (`refraction`, `curve`, `specStrength`, `specPower`).
 
 ## Blur effect with network images
 

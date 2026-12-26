@@ -23,38 +23,51 @@ package com.skydoves.cloudy.internal
  * - `half`/`halfN` are not GLSL types -> `float`/`vecN` (AGSL runs everything at fp16 for the shader's
  *   convenience; GLES gets highp float, so results can diverge slightly from the 33+ fp16 path).
  * - `floatN` -> `vecN`, `float2/3/4` etc. (AGSL spells vectors `floatN`; GLSL spells them `vecN`).
- * - `uniform shader content;` -> `uniform sampler2D content;` plus a `sampleContent()` helper, because
- *   AGSL's `content.eval(px)` samples in *pixel* space while a GLSL `texture()` samples in 0..1 UV.
+ * - `uniform shader content;` -> `uniform sampler2D content;` plus a `_glesSampleContent()` helper,
+ *   because AGSL's `content.eval(px)` samples in *pixel* space while a GLSL `texture()` samples in 0..1 UV.
  * - `layout(color) uniform float4 x;` -> `uniform vec4 x;` (GLES has no color-layout; the uniform sink
  *   already writes sRGB float4 for GLES, matching skiko).
- * - the AGSL entry `half4 main(float2 xy) { ... return C; }` -> GLSL `void main() { ... _fragColor = C; }`
- *   with a `fragCoord` local and an `out vec4 _fragColor;`.
+ * - the AGSL entry `half4 main(float2 xy) { ... return C; }` -> GLSL
+ *   `void main() { ... _glesFragColor = C; }` with a `fragCoord` local and an `out vec4 _glesFragColor;`.
+ * - names this adds start with `_gles`, so they stay clear of the shader's own uniforms: the DSL accepts
+ *   any uniform name Skia does.
  *
  * ## The one load-bearing trap: Y-flip
  * `gl_FragCoord`'s origin is bottom-left; every mirage kernel assumes a top-left origin (Compose /
- * Skia / AGSL convention). So `fragCoord.y` is flipped to `uResolution.y - gl_FragCoord.y`, and the
+ * Skia / AGSL convention). So `fragCoord.y` is flipped to `_glesResolution.y - gl_FragCoord.y`, and the
  * content sampler's V is derived from that same flipped fragCoord, keeping content and geometry in one
  * consistent top-left frame. Get this wrong and the whole effect renders upside down.
  *
- * A raw shader ([FilterShader.skipLint]) owns its full source and cannot be mechanically translated, so
- * it is declined upstream (its GlslEs program is never built).
+ * Not every program can be translated, see [supports].
  */
 internal object MirageGlslEs {
 
   private const val HEADER = "#version 300 es\nprecision highp float;\n"
 
-  /** The content sampler + pixel->UV helper. `uResolution` is the standard mirage resolution uniform. */
+  /** The content sampler + pixel->UV helper. `_glesResolution` is the mirage resolution uniform. */
   private const val CONTENT_HELPER =
     "uniform sampler2D content;\n" +
-      "uniform vec2 uResolution;\n" +
+      "uniform vec2 _glesResolution;\n" +
       // AGSL content.eval(px) takes pixel coords in the kernel's top-left frame; convert to 0..1 UV.
       // `px` is already the Y-flipped fragCoord (top-left), and GLUtils.texImage2D uploads the bitmap
       // so texture V grows top->bottom, so a direct uv (no extra V flip) keeps content aligned with the
       // kernel frame and the readback. (Verified against the ColorMatrix reference by GlProgramMatchTest.)
-      "vec4 sampleContent(vec2 px) {\n" +
-      "  vec2 uv = px / uResolution;\n" +
+      "vec4 _glesSampleContent(vec2 px) {\n" +
+      "  vec2 uv = px / _glesResolution;\n" +
       "  return texture(content, uv);\n" +
       "}\n"
+
+  /**
+   * Whether the GLES band can run [compiled]. Declined:
+   * - a raw shader, which owns its full source and has no known structure to translate;
+   * - a time-driven one, because this band does not animate;
+   * - a Generate overlay, which is a ShaderBrush rather than a filter;
+   * - one with a texture child: only the content has a sampler and a pixel-space `eval` here.
+   */
+  fun supports(compiled: CompiledProgram): Boolean = !compiled.isRaw &&
+    !compiled.usesTime &&
+    compiled.category != ShaderCategory.Generate &&
+    compiled.schema.entries.none { it.isTexture }
 
   /**
    * Translates [agslSource] (the compiler's assembled AGSL for a non-raw content-filtering shader) to a
@@ -70,31 +83,31 @@ internal object MirageGlslEs {
     s = s.replace("uniform shader content;", "")
     //    `layout(color) uniform float4 NAME;` -> `uniform vec4 NAME;`
     s = LAYOUT_COLOR_RE.replace(s) { "uniform vec4 ${it.groupValues[1]};" }
-    //    The standard resolution uniform is provided by CONTENT_HELPER's `uResolution`; the kernel
+    //    The standard resolution uniform is provided by CONTENT_HELPER's `_glesResolution`; the kernel
     //    names it `mirageResolution`, so alias rather than double-declare.
     s = s.replace("uniform float2 mirageResolution;", "")
 
-    // 2. content.eval(EXPR) -> sampleContent(EXPR). Do this before the type-token pass so the rename is
-    //    on the AGSL spelling.
-    s = s.replace("content.eval(", "sampleContent(")
+    // 2. content.eval(EXPR) -> _glesSampleContent(EXPR). Do this before the type-token pass so the
+    //    rename is on the AGSL spelling.
+    s = s.replace("content.eval(", "_glesSampleContent(")
 
     // 3. Mechanical type-token rewrites: half*/float2..4 -> float/vec*. Word-boundary matched so a
     //    substring like `halfDim` (an identifier) is never touched.
     s = rewriteTypeTokens(s)
 
     // 4. Entry point: `vec4 main(vec2 xy) { BODY }` (after step 3 half4->vec4, float2->vec2) becomes
-    //    `void main(){ vec2 xy = <flipped fragCoord>; BODY-with-returns-as-_fragColor }`.
+    //    `void main(){ vec2 xy = <flipped fragCoord>; BODY-with-returns-as-_glesFragColor }`.
     s = rewriteEntryPoint(s)
 
-    // 5. Alias mirageResolution to the helper's uResolution (kernels read `mirageResolution`).
+    // 5. Alias mirageResolution to the helper's _glesResolution (kernels read `mirageResolution`).
     val resolutionAlias =
-      if (s.contains("mirageResolution")) "#define mirageResolution uResolution\n" else ""
+      if (s.contains("mirageResolution")) "#define mirageResolution _glesResolution\n" else ""
 
     return buildString {
       append(HEADER)
       append(CONTENT_HELPER)
       append(resolutionAlias)
-      append("out vec4 _fragColor;\n")
+      append("out vec4 _glesFragColor;\n")
       append(s)
     }
   }
@@ -128,9 +141,9 @@ internal object MirageGlslEs {
   /**
    * Rewrites the AGSL entry point into a GLSL `void main()`. AGSL's `main(float2 xy)` receives the
    * fragment coord as an argument and *returns* the color; GLSL's `main` takes no args and writes
-   * `gl_FragColor` (here `_fragColor`). So:
+   * `gl_FragColor` (here `_glesFragColor`). So:
    *   - bind `xy` to the Y-flipped `gl_FragCoord` (top-left origin, matching kernel geometry),
-   *   - turn the function body's `return EXPR;` into `_fragColor = EXPR; return;`.
+   *   - turn the function body's `return EXPR;` into `_glesFragColor = EXPR; return;`.
    *
    * Only the entry function's returns are rewritten — helper functions above it keep their `return`s.
    * The entry is the last function in the assembled source (the wrapper / author main is appended
@@ -148,14 +161,14 @@ internal object MirageGlslEs {
     val newEntry = buildString {
       append("void main() {\n")
       // Y-flip: gl_FragCoord is bottom-left; kernels assume top-left.
-      append("  vec2 $argName = vec2(gl_FragCoord.x, uResolution.y - gl_FragCoord.y);\n")
+      append("  vec2 $argName = vec2(gl_FragCoord.x, _glesResolution.y - gl_FragCoord.y);\n")
       append(rewriteReturns(body))
     }
     return head + newEntry
   }
 
   /**
-   * Replaces every `return EXPR;` in the entry body with `{ _fragColor = EXPR; return; }`. A tiny
+   * Replaces every `return EXPR;` in the entry body with `{ _glesFragColor = EXPR; return; }`. A tiny
    * scanner that finds `return`, captures up to the matching `;` (respecting nested parens/braces so a
    * `return foo(a; ...)`-like case—which shader syntax never produces—still would not misfire), and
    * rewrites it. Comments were already stripped from the analysis copy upstream, but the emitted source
@@ -189,7 +202,7 @@ internal object MirageGlslEs {
         break
       }
       val expr = body.substring(afterIdx, semi).trim()
-      append("{ _fragColor = $expr; return; }")
+      append("{ _glesFragColor = $expr; return; }")
       i = semi + 1
     }
   }

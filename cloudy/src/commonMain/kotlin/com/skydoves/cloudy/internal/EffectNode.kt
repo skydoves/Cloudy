@@ -383,7 +383,6 @@ internal class EffectNode(
     height: Float,
     recordRaw: DrawScope.() -> Unit,
   ): Boolean {
-    val dialect = currentDialect()
     val density = density()
     val time = resolveTime()
 
@@ -392,7 +391,7 @@ internal class EffectNode(
     var cached: CachedProgram? = null
     for (candidate in stages) {
       if (candidate !is Stage.ProgramFilter) continue
-      val program = MirageProgramCache.obtain(candidate.shader, dialect) ?: continue
+      val program = candidate.program ?: continue
       if (program.backend.filterApplication() is FilterApplication.Blit) {
         stage = candidate
         cached = program
@@ -423,7 +422,17 @@ internal class EffectNode(
         context = graphicsContext(),
         scope = coroutineScope,
         blit = glesBlit,
-        contentVersion = sky.contentVersion,
+        key = GlesBackdropKey(
+          contentVersion = sky.contentVersion,
+          size = IntSize(
+            width.roundToInt().coerceAtLeast(1),
+            height.roundToInt().coerceAtLeast(1),
+          ),
+          offset = offset,
+          density = density,
+          program = blitProgram.backend,
+          uniforms = uniformValues(blitStage.uniforms),
+        ),
         recordRaw = recordRaw,
         recordInput = recordInput,
         captureInput = { sky.snapshots.withoutLayeredOverlays { it.toImageBitmap() } },

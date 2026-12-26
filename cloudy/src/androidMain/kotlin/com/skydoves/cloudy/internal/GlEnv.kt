@@ -19,6 +19,7 @@ import android.graphics.Bitmap
 import android.graphics.ColorSpace
 import android.graphics.PixelFormat
 import android.hardware.HardwareBuffer
+import android.media.Image
 import android.media.ImageReader
 import android.opengl.EGL14
 import android.opengl.EGLConfig
@@ -28,12 +29,15 @@ import android.opengl.EGLSurface
 import android.opengl.GLES30
 import android.os.Handler
 import android.os.HandlerThread
+import android.util.Log
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.async
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.Executors
 
@@ -58,6 +62,9 @@ import java.util.concurrent.Executors
  */
 internal object GlEnv {
 
+  private const val TAG = "MirageGles"
+  private const val TIMEOUT_MS = 2_000L
+
   private val glDispatcher =
     Executors.newSingleThreadExecutor { r -> Thread(r, "mirage-gl") }.asCoroutineDispatcher()
 
@@ -65,6 +72,10 @@ internal object GlEnv {
   // caller can abandon a render without cancelling the GL job — a GL/EGL call in native code cannot be
   // interrupted anyway. SupervisorJob so one render's failure never tears the scope down for the next.
   private val glScope = CoroutineScope(glDispatcher + SupervisorJob())
+
+  // renderOnGlThread gives up the GL thread while it waits for its frame. Without this, a second render
+  // would start there and swap into, or close, the reader the first one is waiting on.
+  private val renderMutex = Mutex()
 
   // The listener bridge runs on its own looper, not the GL thread: while a render suspends on
   // awaitImage the GL thread is released back to glDispatcher, and the listener's resume() re-dispatches
@@ -104,30 +115,36 @@ internal object GlEnv {
   suspend fun render(width: Int, height: Int, block: () -> Unit): Bitmap? {
     if (width <= 0 || height <= 0) return null
     // Run the GL work in glScope (glDispatcher pins it to the single GL thread for EGL affinity), then
-    // await it under a timeout from the *caller's* context. The timeout bounds the caller only:
-    // Deferred.await() cancels promptly at 2s (caller gets null) WITHOUT cancelling the GL job, because
-    // a GL/EGL/glFinish call hung in the driver cannot be interrupted from Kotlin. The abandoned job
-    // keeps running on the GL thread; whatever frame it eventually swaps is cleaned up by the next
-    // render's entry drain(). If the driver wedges permanently the GL thread stays pinned and later
-    // renders also time out to null — a degradation back to the band's original no-op, not a new hang.
+    // await it under a timeout from the *caller's* context. Deferred.await() returns promptly at 2s
+    // (caller gets null) even if the GL job hangs in the driver, which cannot be interrupted from
+    // Kotlin. Cancelling the abandoned job drops it if it is still queued, or frees [renderMutex] if it
+    // waits for a frame that never comes; a frame it already swapped is cleaned up by the next render's
+    // entry drain(). If the driver wedges permanently the GL thread stays pinned and later renders also
+    // time out to null — a degradation back to the band's original no-op, not a new hang.
     val deferred = glScope.async {
       try {
-        renderOnGlThread(width, height, block)
+        renderMutex.withLock { renderOnGlThread(width, height, block) }
       } catch (e: CancellationException) {
-        // Never reached by the caller's timeout (that cancels the awaiter, not this job); rethrow so a
-        // real scope cancellation is not masked as a degraded frame.
         throw e
       } catch (e: RuntimeException) {
+        Log.w(TAG, "GLES render of ${width}x$height failed", e)
         // GL / EGL failure (lost context, unsupported format, a failed `check()`): degrade to no-op.
         // This frame passes through; the band's original no-op is preserved, so it is not a regression.
         // Narrow to RuntimeException so an Error (e.g. OOM) still propagates and is never masked.
         null
       }
     }
-    return withTimeoutOrNull(2_000) { deferred.await() }
+    var finished = false
+    try {
+      val bitmap = withTimeoutOrNull(TIMEOUT_MS) { deferred.await().also { finished = true } }
+      if (!finished) Log.w(TAG, "GLES render of ${width}x$height timed out after $TIMEOUT_MS ms")
+      return bitmap
+    } finally {
+      deferred.cancel()
+    }
   }
 
-  private suspend fun renderOnGlThread(width: Int, height: Int, block: () -> Unit): Bitmap? {
+  private suspend fun renderOnGlThread(width: Int, height: Int, block: () -> Unit): Bitmap {
     ensureContext()
     val t = ensureTarget(width, height)
 
@@ -146,37 +163,39 @@ internal object GlEnv {
     val ready = CompletableDeferred<Unit>()
     t.reader.setOnImageAvailableListener({ ready.complete(Unit) }, readerHandler)
 
-    check(EGL14.eglMakeCurrent(display, t.surface, t.surface, context)) {
-      "eglMakeCurrent failed: 0x${Integer.toHexString(EGL14.eglGetError())}"
-    }
-
-    GLES30.glViewport(0, 0, width, height)
-    block()
-    GLES30.glFinish() // glFinish before swap is the sync that makes the frame readable.
-    check(EGL14.eglSwapBuffers(display, t.surface)) {
-      "eglSwapBuffers failed: 0x${Integer.toHexString(EGL14.eglGetError())}"
-    }
-
     try {
-      ready.await()
-      val image = t.reader.acquireLatestImage() ?: return null
-      return try {
-        val hb = image.hardwareBuffer ?: return null
-        // wrapHardwareBuffer yields a HARDWARE bitmap sharing the buffer (zero-copy). It stays valid only
-        // while the buffer/image live; the caller copies to a software bitmap before we close them.
-        val wrapped =
-          Bitmap.wrapHardwareBuffer(hb, ColorSpace.get(ColorSpace.Named.SRGB)) ?: return null
-        val copy = wrapped.copy(Bitmap.Config.ARGB_8888, false)
-        wrapped.recycle()
-        hb.close()
-        copy
-      } finally {
-        image.close()
+      check(EGL14.eglMakeCurrent(display, t.surface, t.surface, context)) {
+        "eglMakeCurrent failed: 0x${Integer.toHexString(EGL14.eglGetError())}"
       }
+
+      GLES30.glViewport(0, 0, width, height)
+      block()
+      GLES30.glFinish() // glFinish before swap is the sync that makes the frame readable.
+      check(EGL14.eglSwapBuffers(display, t.surface)) {
+        "eglSwapBuffers failed: 0x${Integer.toHexString(EGL14.eglGetError())}"
+      }
+
+      ready.await()
+      return checkNotNull(t.reader.acquireLatestImage()) { "no image" }.use(::readBack)
     } finally {
       // Detach on every exit (success, timeout-cancel, GL failure) so a later frame never fires this
       // reader's listener for the wrong render; drain (next render) is the only leftover consumer.
       t.reader.setOnImageAvailableListener(null, null)
+    }
+  }
+
+  /** Copies [image] out, because the wrapped bitmap shares its buffer and is only valid while it is open. */
+  private fun readBack(image: Image): Bitmap {
+    val source = checkNotNull(image.hardwareBuffer) { "image has no hardware buffer" }
+    return source.use { buffer ->
+      val wrapped = checkNotNull(
+        Bitmap.wrapHardwareBuffer(buffer, ColorSpace.get(ColorSpace.Named.SRGB)),
+      ) { "hardware buffer cannot be wrapped" }
+      try {
+        checkNotNull(wrapped.copy(Bitmap.Config.ARGB_8888, false)) { "frame cannot be copied" }
+      } finally {
+        wrapped.recycle()
+      }
     }
   }
 
@@ -195,10 +214,15 @@ internal object GlEnv {
 
   private fun ensureContext() {
     if (context != EGL14.EGL_NO_CONTEXT) return
-    display = EGL14.eglGetDisplay(EGL14.EGL_DEFAULT_DISPLAY)
-    check(display != EGL14.EGL_NO_DISPLAY) { "no EGL display" }
-    val version = IntArray(2)
-    check(EGL14.eglInitialize(display, version, 0, version, 1)) { "eglInitialize failed" }
+    // Kept when a later step fails: the display is shared with the app's own renderer and Android counts
+    // each eglInitialize, so a retry must not add another one.
+    if (display == EGL14.EGL_NO_DISPLAY) {
+      val default = EGL14.eglGetDisplay(EGL14.EGL_DEFAULT_DISPLAY)
+      check(default != EGL14.EGL_NO_DISPLAY) { "no EGL display" }
+      val version = IntArray(2)
+      check(EGL14.eglInitialize(default, version, 0, version, 1)) { "eglInitialize failed" }
+      display = default
+    }
 
     val configAttribs = intArrayOf(
       EGL14.EGL_RENDERABLE_TYPE, EGL14.EGL_OPENGL_ES2_BIT, // ES3 contexts advertise ES2_BIT here
@@ -228,17 +252,24 @@ internal object GlEnv {
     val existing = target
     if (existing != null && existing.width == width && existing.height == height) return existing
 
+    // Forget the old target first: if the new one cannot be created, its size must not find a closed one.
+    target = null
     existing?.let { releaseTarget(it) }
     val t = Target(width, height)
-    t.surface = EGL14.eglCreateWindowSurface(
-      display,
-      config,
-      t.reader.surface,
-      intArrayOf(EGL14.EGL_NONE),
-      0,
-    )
-    check(t.surface != EGL14.EGL_NO_SURFACE) {
-      "eglCreateWindowSurface failed: 0x${Integer.toHexString(EGL14.eglGetError())}"
+    try {
+      t.surface = EGL14.eglCreateWindowSurface(
+        display,
+        config,
+        t.reader.surface,
+        intArrayOf(EGL14.EGL_NONE),
+        0,
+      )
+      check(t.surface != EGL14.EGL_NO_SURFACE) {
+        "eglCreateWindowSurface failed: 0x${Integer.toHexString(EGL14.eglGetError())}"
+      }
+    } catch (e: RuntimeException) {
+      releaseTarget(t)
+      throw e
     }
     target = t
     return t
