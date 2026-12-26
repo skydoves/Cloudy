@@ -183,11 +183,12 @@ internal class GlProgramRenderTest {
   /** Counts the shaders and programs alive in the shared context. */
   private fun liveShaderObjects(): Int {
     var count = 0
-    runBlocking {
+    val probe = runBlocking {
       GlEnv.render(1, 1) {
         count = (1..MAX_GL_NAME).count { GLES30.glIsShader(it) || GLES30.glIsProgram(it) }
       }
     }
+    assertNotNull("the counting render failed", probe)
     return count
   }
 
