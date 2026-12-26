@@ -22,7 +22,7 @@ class Check {
   @Test
   fun keepsTheLook() {
     val expected = render {
-      Checkers(Modifier.mirage { filter(MirageShaders.Chromatic) { cornerRadius(0f) } })
+      Checkers(Modifier.mirage { filter(MirageShaders.ThinFilm) { cornerRadius(0f) } })
     }
     val difference = maxDifference(picture, expected, 0 until SIDE, 0 until 205)
     assertTrue(difference <= 2f, "difference $difference")

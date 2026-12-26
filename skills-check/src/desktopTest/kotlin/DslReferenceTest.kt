@@ -38,69 +38,73 @@ class DslReferenceTest {
     }
   }
 
-  private class Function(
-    val receiver: String?,
-    val name: String,
-    val parameters: List<String>,
-    val result: String,
-  )
+  /** The overloads of one name, as lists of parameter types with the receiver first. */
+  private class Operation(val name: String, val overloads: List<Pair<List<String>, String>>) {
+    val shape = overloads.toSet()
+  }
 
   private fun operations(): String {
     val comment = Regex("(?s)/\\*.*?\\*/|//[^\n]*")
-    val source = listOf("ShaderValues.kt", "TraceContext.kt").joinToString("\n") {
+    val source = listOf("ShaderValues.kt", "ShaderMath.kt", "TraceContext.kt").joinToString("\n") {
       root.resolve("cloudy/src/commonMain/kotlin/com/skydoves/cloudy/edsl/$it").readText()
     }.replace(comment, "")
 
     val receiver = "(?:(\\w+)\\.)?"
-    val signature = "(?m)^public (operator |infix )?fun $receiver(\\w+)\\(([^)]*)\\)(?:: (\\w+))?"
-    val functions = Regex(signature).findAll(source)
-      .map { match ->
-        val (_, receiver, name, parameters, result) = match.destructured
+    val signature =
+      "(?m)^public (?:operator |infix )?fun $receiver(\\w+)\\(([^)]*)\\)(?:: (\\w+))?"
+    // Only the control functions take a lambda and return nothing; the page explains them.
+    val operations = Regex(signature).findAll(source).map { it.destructured }
+      .filter { (_, _, _, result) -> result.isNotEmpty() && result != "ShaderLocal" }
+      .groupBy({ (_, name) -> name }) { (receiver, _, parameters, result) ->
         val types = parameters.split(",").filter { it.isNotBlank() }
-          .map { it.substringAfter(":").trim() }
-        match.groupValues[1].isNotEmpty() to
-          Function(receiver.ifEmpty { null }, name, types, result)
+          .map { it.substringAfter(":").substringBefore("=").trim() }
+        listOfNotNull(receiver.ifEmpty { null }) + types to result
       }
-      .toList()
-    val lines = mutableListOf<String>()
+      .map { (name, overloads) -> Operation(symbols[name] ?: name, overloads) }
 
-    for ((name, group) in functions.filter { it.first }.map { it.second }.groupBy { it.name }) {
-      val symbol = symbols[name] ?: name
-      lines += group.joinToString(", ", prefix = "$symbol: ") { f ->
-        val operand = f.parameters.singleOrNull()
-        if (operand == null) "$symbol${f.receiver}" else "${f.receiver} $symbol $operand"
-      }
+    val lines = operations.groupBy { it.shape }.values.map { same ->
+      same.joinToString { it.name } + ": " + describe(same.first().overloads)
     }
     val properties = Regex("(?m)^public va[lr] (?:(\\w+)\\.)?(\\w+): (\\w+)").findAll(source)
-      .map { it.destructured }
-    for ((receiver, group) in properties.toList().groupBy { it.component1() }) {
-      val global = receiver.isEmpty()
-      lines += group.joinToString(
-        ", ",
-        prefix = if (global) "" else "$receiver: ",
-      ) { (_, name, type) ->
-        if (global) "$name: $type" else ".$name: $type"
-      }
-    }
-    // Only the control functions take a lambda; the page explains them.
-    val named = functions.filter { !it.first && it.second.result.isNotEmpty() }.map { it.second }
-    for ((name, group) in named.groupBy { it.name }) {
-      lines += group.groupBy { it.result }.entries.joinToString("; ") { (result, overloads) ->
-        overloads.joinToString(" | ") { f ->
-          "${f.receiver?.let { "$it." }.orEmpty()}$name(${f.parameters.joinToString()})"
-        } + if (name == "local") "" else ": $result"
-      }
-    }
-    return lines.joinToString("\n", postfix = "\n")
+      .map { it.destructured }.toList()
+    val swizzles = properties.filter { it.component1().isNotEmpty() }.groupBy { it.component1() }
+      .map { (type, group) -> "$type: " + group.joinToString(" ") { ".${it.component2()}" } }
+    val globals = properties.filter { it.component1().isEmpty() }
+      .joinToString { (_, name, type) -> "$name: $type" }
+    return (lines + swizzles + globals).joinToString("\n", postfix = "\n")
   }
 
-  private val symbols =
-    mapOf(
-      "plus" to "+",
-      "minus" to "-",
-      "times" to "*",
-      "div" to "/",
-      "unaryMinus" to "-",
-      "get" to "[]",
-    )
+  /** Lists the overloads, with `T` for the type of the result where several types work alike. */
+  private fun describe(overloads: List<Pair<List<String>, String>>): String {
+    val shown = if (overloads.size <= MANY) overloads else first(overloads)
+    val alike = shown.groupBy { (types, result) ->
+      types.joinToString(prefix = "(", postfix = ")") { if (it == result) "T" else it }
+    }
+    val described = alike.entries.joinToString(" | ") { (pattern, group) ->
+      if (group.size > 1 && "T" in pattern) {
+        "$pattern -> T for ${group.joinToString { it.second }}"
+      } else {
+        group.joinToString(" | ") { (types, result) -> "(${types.joinToString()}) -> $result" }
+      }
+    }
+    return if (shown.size == overloads.size) described else "$described, and mixes with numbers"
+  }
+
+  /** One overload for each result. Those that take a Compose color are listed apart. */
+  private fun first(overloads: List<Pair<List<String>, String>>) =
+    overloads.distinctBy { (types, result) -> result to ("Color" in types) }
+
+  private val symbols = mapOf(
+    "plus" to "+",
+    "minus" to "-",
+    "times" to "*",
+    "div" to "/",
+    "unaryMinus" to "unary -",
+    "not" to "!",
+    "get" to "[]",
+  )
+
+  private companion object {
+    const val MANY = 12
+  }
 }

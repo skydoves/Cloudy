@@ -13,6 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+@file:OptIn(ExperimentalMirage::class)
+
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
@@ -21,9 +23,18 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import com.skydoves.cloudy.ExperimentalMirage
+import com.skydoves.cloudy.MirageShader
+import com.skydoves.cloudy.ShaderUniforms
+import com.skydoves.cloudy.edsl.Else
+import com.skydoves.cloudy.edsl.Float1
+import com.skydoves.cloudy.edsl.branch
+import com.skydoves.cloudy.edsl.greaterThan
+import com.skydoves.cloudy.edsl.half4
+import com.skydoves.cloudy.edsl.x
 import snippets.FrostedNavigation
 import snippets.GlassLoupe
-import snippets.PearlCover
+import snippets.ThinFilmCover
 import snippets.renderPng
 import snippets.spotlight
 import java.awt.image.BufferedImage
@@ -31,9 +42,15 @@ import java.io.File
 import javax.imageio.ImageIO
 import kotlin.math.abs
 import kotlin.test.Test
+import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
 private const val SIDE = 400
+
+private class TwoGains : ShaderUniforms() {
+  val first by uniform(1f)
+  val second by uniform(2f)
+}
 
 /** Draws the examples of the skill, with the skill's own recipe, and checks that each effect is visible. */
 class SkillExamplesTest {
@@ -55,8 +72,8 @@ class SkillExamplesTest {
   }
 
   @Test
-  fun pearlCoverChangesTheCover() {
-    val picture = render { PearlCover(cover = { Stripes() }) }
+  fun thinFilmCoverChangesTheCover() {
+    val picture = render { ThinFilmCover(cover = { Stripes() }) }
     assertTrue(difference(picture, plain, 0 until SIDE) > 40)
   }
 
@@ -65,6 +82,20 @@ class SkillExamplesTest {
     val picture = render { Stripes(Modifier.spotlight({ Offset(200f, 200f) }, { 100f })) }
     assertTrue(difference(picture, plain, 190..210, 150..250) <= 1)
     assertTrue(difference(picture, plain, 0..40) > 150)
+  }
+
+  /** When the first part fails, the library no longer needs the type: remove the advice from the skill. */
+  @Test
+  fun branchOfUniformsNeedsItsType() {
+    assertFailsWith<ClassCastException> {
+      MirageShader.generate("untyped", ::TwoGains) { xy ->
+        val gain = branch(xy.x greaterThan 1f) { first } Else { second }
+        half4(gain)
+      }
+    }
+    MirageShader.generate("typed", ::TwoGains) { xy ->
+      half4(branch<Float1>(xy.x greaterThan 1f) { first } Else { second })
+    }
   }
 
   private fun render(content: @Composable () -> Unit): BufferedImage {

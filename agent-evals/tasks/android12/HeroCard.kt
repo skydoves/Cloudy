@@ -22,7 +22,7 @@ fun HeroCard(
       modifier = Modifier
         .fillMaxSize()
         .mirage {
-          filter(MirageShaders.Chromatic) { cornerRadius(0f) }
+          filter(MirageShaders.ThinFilm) { cornerRadius(0f) }
         },
     ) {
       image()

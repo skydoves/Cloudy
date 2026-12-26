@@ -31,7 +31,7 @@ half4 main(float2 xy) {
 }
 """
 
-private val Expected = MirageShader.composite("expectedReeds", ::ExpectedUniforms, agsl = EXPECTED, sksl = EXPECTED)
+private val Expected = MirageShader.imageFilter("expectedReeds", ::ExpectedUniforms, agsl = EXPECTED, sksl = EXPECTED)
 
 class Check {
   private fun Modifier.expected(reed: Float, bend: Float) = mirage {

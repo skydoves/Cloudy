@@ -19,7 +19,7 @@ lists them. Keep to those of the installed version unless the task is to upgrade
 | A glass lens that bends a composable's own content | `Modifier.liquidGlass(lensCenter = ...)` |
 | A shader over a composable's own content | `Modifier.mirage { filter(...) }` |
 | A shader over what is behind a composable | `Modifier.sky(sky)` on the background, `Modifier.mirage(sky = sky) { filter(...) }` on the surface |
-| Your own shader | `MirageShader.composite` with a Kotlin body: read [references/shader-dsl.md](references/shader-dsl.md) first |
+| Your own shader | `MirageShader.imageFilter` or `colorFilter` with a Kotlin body: read [references/shader-dsl.md](references/shader-dsl.md) first |
 
 Everything is in the package `com.skydoves.cloudy`, except the shader DSL in `com.skydoves.cloudy.edsl`. Mirage needs
 `@OptIn(ExperimentalMirage::class)`.
@@ -125,7 +125,8 @@ fun GlassLoupe(map: @Composable () -> Unit, label: @Composable () -> Unit) {
 }
 ```
 
-A bundled shader on the background, which is the form that also works on Android 10-12L:
+A bundled shader on the background, which is the form that also works on Android 10-12L. The bundled shaders are
+`ThinFilm` (iridescence), `Duotone` and the overlay `Foil`:
 
 ```kotlin
 @file:OptIn(ExperimentalMirage::class)
@@ -140,11 +141,11 @@ import com.skydoves.cloudy.rememberSky
 import com.skydoves.cloudy.sky
 
 @Composable
-fun PearlCover(cover: @Composable () -> Unit) {
+fun ThinFilmCover(cover: @Composable () -> Unit) {
   val sky = rememberSky()
   Box {
     Box(Modifier.sky(sky)) { cover() }
-    Box(Modifier.matchParentSize().mirage(sky = sky) { filter(MirageShaders.Pearl) { cornerRadius(0f) } })
+    Box(Modifier.matchParentSize().mirage(sky = sky) { filter(MirageShaders.ThinFilm) { cornerRadius(0f) } })
   }
 }
 ```

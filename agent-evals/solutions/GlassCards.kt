@@ -8,7 +8,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import com.skydoves.cloudy.CompositeShader
+import com.skydoves.cloudy.ImageFilterShader
 import com.skydoves.cloudy.ExperimentalMirage
 import com.skydoves.cloudy.LiquidGlassDefaults
 import com.skydoves.cloudy.LiquidGlassSpecular
@@ -65,7 +65,7 @@ half4 main(float2 xy) {
 }
 """
 
-val Fade: CompositeShader<FadeParams> = MirageShader.composite(
+val Fade: ImageFilterShader<FadeParams> = MirageShader.imageFilter(
   name = "fade",
   uniformsFactory = ::FadeParams,
   agsl = FADE,

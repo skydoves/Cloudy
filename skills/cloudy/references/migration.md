@@ -39,17 +39,54 @@ that stays on an older version, use that version's column.
 | 0.7.x | 1.0.0-alpha01 | Current |
 |---|---|---|
 | `Optic`, `FilterOptic` | `MirageShader`, `FilterShader` | same as alpha01 |
-| `ColorizeOptic`, `CompositeOptic`, `GenerateOptic` | `ColorizeShader`, `CompositeShader`, `GeneratorShader` | same as alpha01 |
-| `MirageOptics` | `MirageShaders` | same as alpha01 |
+| `Optic.composite`, `CompositeOptic` | `MirageShader.composite`, `CompositeShader` | `MirageShader.imageFilter`, `ImageFilterShader` |
+| `Optic.colorize`, `ColorizeOptic` | `MirageShader.colorize`, `ColorizeShader` | `MirageShader.colorFilter`, `ColorFilterShader` |
+| `Optic.generate`, `GenerateOptic` | `MirageShader.generate`, `GeneratorShader` | same as alpha01 |
 | `filter(optic = ...)`, `overlay(optic = ...)` | `shader = ...` | same as alpha01 |
 | `mirage(plan = ...)` | `pipeline = ...` | same as alpha01 |
-| `MirageParams` | `MirageParams` | `ShaderUniforms` |
-| `DuotoneParams`, `SpecularParams`, ... | `DuotoneParams`, ... | `DuotoneUniforms`, `SpecularUniforms`, ... |
-| `paramsFactory = ...`, `params = { }` | `paramsFactory`, `params` | `uniformsFactory`, `uniforms` |
+| `MirageParams`, `DuotoneParams`, ... | same as 0.7.x | `ShaderUniforms`, `DuotoneUniforms`, ... |
+| `paramsFactory = ...`, `params = { }` | same as 0.7.x | `uniformsFactory`, `uniforms` |
 | `UFloat`, `UOffset`, `USize`, `UInt1`, `UVec3`, `UVec4`, `UFloatArray`, `UColor`, `UTexture` | same as 0.7.x | `UniformFloat`, `UniformOffset`, `UniformSize`, `UniformInt1`, ... |
-| no shader DSL | `com.skydoves.cloudy.edsl`, with `UBool` | `com.skydoves.cloudy.edsl`, with `Bool` |
+| `iLight` uniform | same as 0.7.x | `lightDir` |
 
-These names have no deprecated aliases, so the compiler finds all of them.
+These names have no deprecated aliases, so the compiler finds all of them. `sksl` now defaults to `agsl`: leave it out when
+both are the same text.
+
+### Bundled shaders
+
+| 0.7.x `MirageOptics`, alpha01 `MirageShaders` | Current `MirageShaders` |
+|---|---|
+| `Duotone`, `Foil` | same |
+| `Chromatic` | `ThinFilm`, which looks the same. Its uniforms `chromatic...` are now `thinFilm...`, also in `Foil` |
+| `OilSlick`, `SoapBubble`, `MetallicFoil`, `Pearl` | `ThinFilm` with the uniforms below |
+| `Specular` | removed: `Modifier.liquidGlass` with a `LiquidGlassSpecular` |
+| `RainyWindow` | removed, without a replacement |
+
+| Look | `thinFilmGain` | `thinFilmKRGB` | `thinFilmFloor` | `thinFilmWashout` | `thinFilmModulate` | `thinFilmRimBoost` |
+|---|---|---|---|---|---|---|
+| `OilSlick` | 5.5 | 1, 1.30, 1.72 | 0.05 | 0.07 | 0.75 | 0 |
+| `SoapBubble` | 1.7 | 1, 1.11, 1.26 | 0.22 | 0.50 | 0.22 | 0 |
+| `MetallicFoil` | 3.6 | 1, 1.26, 1.62 | 0.03 | 0.05 | 0.82 | 0.45 |
+| `Pearl` | 2.4 | 1, 1.07, 1.18 | 0.46 | 0.58 | 0.20 | 0.45 |
+
+`thinFilmKRGB` takes four numbers, the last one 0: `thinFilmKRGB(1f, 1.30f, 1.72f, 0f)`.
+
+### Kotlin shader bodies, new in alpha01
+
+| 1.0.0-alpha01 | Current |
+|---|---|
+| `{ xy -> sampleContent(xy) }` | `{ content, xy -> content.eval(xy) }` |
+| `color.rgb = x`, `color.a = x` | `color = color.copy(rgb = x)`, `color.copy(a = x)` |
+| `Float1Type`, `Half4Type`, ... | `Float1`, `Half4`, ... |
+| `LocalFloat1`, `LocalHalf4`, ... | `ShaderLocal` |
+| `UBool` | `Bool` |
+| `boxRoundedSDF` | `sdRoundedBox` |
+| `signSelect(v)` | `select(v greaterThanEqual 0f, float1(1f), float1(-1f))` |
+| `processColor`, `lensNormalDirection`, `foilHash` | removed: write the code in a `shaderFunction` |
+
+**Two changes compile and draw something else.** After `val old = pixel`, writing to `pixel` no longer changes `old`. And
+on Android 10-14, `content.eval` outside of the content is now transparent instead of the color of the edge; to keep the
+old picture, limit the position as in [shader-dsl.md](shader-dsl.md).
 
 ## Before 0.3
 

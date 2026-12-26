@@ -26,7 +26,7 @@ fun HeroCard(
       modifier = Modifier
         .fillMaxSize()
         .mirage(sky = sky) {
-          filter(MirageShaders.Chromatic) { cornerRadius(0f) }
+          filter(MirageShaders.ThinFilm) { cornerRadius(0f) }
         },
     )
     Box(modifier = Modifier.align(Alignment.BottomStart)) { title() }

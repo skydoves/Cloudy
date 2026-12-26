@@ -14,7 +14,6 @@ import com.skydoves.cloudy.edsl.div
 import com.skydoves.cloudy.edsl.mirageResolution
 import com.skydoves.cloudy.edsl.rgb
 import com.skydoves.cloudy.edsl.a
-import com.skydoves.cloudy.edsl.sampleContent
 import com.skydoves.cloudy.edsl.smoothstep
 import com.skydoves.cloudy.edsl.times
 import com.skydoves.cloudy.mirage
@@ -23,8 +22,8 @@ class VignetteUniforms : ShaderUniforms() {
   val strength by uniform(0.6f)
 }
 
-private val Vignette = MirageShader.composite("vignette", ::VignetteUniforms) { xy ->
-  val src = sampleContent(xy)
+private val Vignette = MirageShader.imageFilter("vignette", ::VignetteUniforms) { content, xy ->
+  val src = content.eval(xy)
   val d = length(xy / mirageResolution - float2(0.5f, 0.5f))
   half4(src.rgb * (1f - strength * smoothstep(0.3f, 0.75f, d)), src.a)
 }

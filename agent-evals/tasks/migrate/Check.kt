@@ -69,7 +69,7 @@ class Check {
 
   @Test
   fun faded() {
-    val fade = MirageShader.composite("reference", ::ReferenceFade, REFERENCE, REFERENCE)
+    val fade = MirageShader.imageFilter("reference", ::ReferenceFade, REFERENCE, REFERENCE)
     same({ FadedDuotone(0.3f) { Checkers() } }, {
       Modifier.mirage {
         filter(MirageShaders.Duotone)

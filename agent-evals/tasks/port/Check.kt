@@ -36,7 +36,7 @@ half4 main(float2 xy) {
 """
 
 class Check {
-  private val reference = MirageShader.composite("reference", ::ReferenceUniforms, REFERENCE, REFERENCE)
+  private val reference = MirageShader.imageFilter("reference", ::ReferenceUniforms, REFERENCE, REFERENCE)
 
   private fun reference(at: Offset, amount: Float) = render {
     Checkers(Modifier.mirage { filter(reference) { center(at); amount(amount) } })

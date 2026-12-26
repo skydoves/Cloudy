@@ -15,11 +15,11 @@ class GlitchUniforms : ShaderUniforms() {
   val amount by uniform(1f)
 }
 
-private val Glitch = MirageShader.composite("glitch", ::GlitchUniforms) { xy ->
-  val ring by shaderFunction(Float2Type, Float1Type, Float1Type) { p, r -> abs(length(p) - r) }
-  val left = sampleContent(xy - float2(6f, 0f))
-  val here = sampleContent(xy)
-  val right = sampleContent(xy + float2(6f, 0f))
+private val Glitch = MirageShader.imageFilter("glitch", ::GlitchUniforms) { content, xy ->
+  val ring by shaderFunction(Float2, Float1, Float1) { p, r -> abs(length(p) - r) }
+  val left = content.eval(xy - float2(6f, 0f))
+  val here = content.eval(xy)
+  val right = content.eval(xy + float2(6f, 0f))
   val split = left.rgb * half3(1f, 0f, 0f) + here.rgb * half3(0f, 1f, 0f) + right.rgb * half3(0f, 0f, 1f)
   val before by local(half4(split, here.a))
   var color by local(before)

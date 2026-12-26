@@ -14,11 +14,11 @@ class ReededUniforms : ShaderUniforms() {
   val bend by uniform(0f)
 }
 
-private val Reeded = MirageShader.composite("reeded", ::ReededUniforms) { xy ->
+private val Reeded = MirageShader.imageFilter("reeded", ::ReededUniforms) { content, xy ->
   val u by local(fract(xy.x / reed) * 2f - 1f)
   val x by local(clamp(xy.x + bend * u * u * u, float1(0.5f), mirageResolution.x - 0.5f))
   val y = List(5) { clamp(xy.y + (it * 2f - 4f), float1(0.5f), mirageResolution.y - 0.5f) }
-  val sum = y.map { sampleContent(float2(x, it)).rgb }.reduce { a, b -> a + b }
+  val sum = y.map { content.eval(float2(x, it)).rgb }.reduce { a, b -> a + b }
   val shade = select(abs(u) greaterThan 0.9f, float1(0.7f), float1(1f))
   half4(sum * (shade * 0.2f), half(1f))
 }
