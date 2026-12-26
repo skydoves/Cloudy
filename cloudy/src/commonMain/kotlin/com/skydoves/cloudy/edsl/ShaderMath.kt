@@ -626,51 +626,51 @@ public infix fun Half1.greaterThanEqual(o: Half1): Bool = Bool(Comparison(">=", 
 @ExperimentalMirage
 public infix fun Half1.greaterThanEqual(o: Float): Bool = Bool(Comparison(">=", e, lit(o)))
 
-/** Compares in the shader. Kotlin's `==` compares the two expressions instead. */
+/** Compares in the shader. Do not use Kotlin's `==` in a shader body. */
 @ExperimentalMirage
 public infix fun Float1.equalTo(o: Float1): Bool = Bool(Comparison("==", e, o.e))
 
-/** Compares in the shader. Kotlin's `==` compares the two expressions instead. */
+/** Compares in the shader. Do not use Kotlin's `==` in a shader body. */
 @ExperimentalMirage
 public infix fun Float1.equalTo(o: Half1): Bool = Bool(Comparison("==", e, o.e))
 
-/** Compares in the shader. Kotlin's `==` compares the two expressions instead. */
+/** Compares in the shader. Do not use Kotlin's `==` in a shader body. */
 @ExperimentalMirage
 public infix fun Float1.equalTo(o: Float): Bool = Bool(Comparison("==", e, lit(o)))
 
-/** Compares in the shader. Kotlin's `==` compares the two expressions instead. */
+/** Compares in the shader. Do not use Kotlin's `==` in a shader body. */
 @ExperimentalMirage
 public infix fun Half1.equalTo(o: Float1): Bool = Bool(Comparison("==", e, o.e))
 
-/** Compares in the shader. Kotlin's `==` compares the two expressions instead. */
+/** Compares in the shader. Do not use Kotlin's `==` in a shader body. */
 @ExperimentalMirage
 public infix fun Half1.equalTo(o: Half1): Bool = Bool(Comparison("==", e, o.e))
 
-/** Compares in the shader. Kotlin's `==` compares the two expressions instead. */
+/** Compares in the shader. Do not use Kotlin's `==` in a shader body. */
 @ExperimentalMirage
 public infix fun Half1.equalTo(o: Float): Bool = Bool(Comparison("==", e, lit(o)))
 
-/** Compares in the shader. Kotlin's `!=` compares the two expressions instead. */
+/** Compares in the shader. Kotlin's `!=` throws in a shader body. */
 @ExperimentalMirage
 public infix fun Float1.notEqualTo(o: Float1): Bool = Bool(Comparison("!=", e, o.e))
 
-/** Compares in the shader. Kotlin's `!=` compares the two expressions instead. */
+/** Compares in the shader. Kotlin's `!=` throws in a shader body. */
 @ExperimentalMirage
 public infix fun Float1.notEqualTo(o: Half1): Bool = Bool(Comparison("!=", e, o.e))
 
-/** Compares in the shader. Kotlin's `!=` compares the two expressions instead. */
+/** Compares in the shader. Kotlin's `!=` throws in a shader body. */
 @ExperimentalMirage
 public infix fun Float1.notEqualTo(o: Float): Bool = Bool(Comparison("!=", e, lit(o)))
 
-/** Compares in the shader. Kotlin's `!=` compares the two expressions instead. */
+/** Compares in the shader. Kotlin's `!=` throws in a shader body. */
 @ExperimentalMirage
 public infix fun Half1.notEqualTo(o: Float1): Bool = Bool(Comparison("!=", e, o.e))
 
-/** Compares in the shader. Kotlin's `!=` compares the two expressions instead. */
+/** Compares in the shader. Kotlin's `!=` throws in a shader body. */
 @ExperimentalMirage
 public infix fun Half1.notEqualTo(o: Half1): Bool = Bool(Comparison("!=", e, o.e))
 
-/** Compares in the shader. Kotlin's `!=` compares the two expressions instead. */
+/** Compares in the shader. Kotlin's `!=` throws in a shader body. */
 @ExperimentalMirage
 public infix fun Half1.notEqualTo(o: Float): Bool = Bool(Comparison("!=", e, lit(o)))
 

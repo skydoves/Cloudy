@@ -79,7 +79,17 @@ internal class LocalReaders {
 
 /** A literal scalar constant, e.g. `0.5`, `SMOOTH_EDGE_PX`'s value inlined at each use. */
 internal data class Literal(val value: Float, override val type: ShaderType = ShaderType.Float1) :
-  ExpressionNode()
+  ExpressionNode() {
+  init {
+    if (!value.isFinite()) {
+      throw MirageShaderException(
+        MirageDiagnosticCode.NON_FINITE_LITERAL,
+        "a shader cannot contain the number $value",
+        "check the Kotlin calculation that gives this number",
+      )
+    }
+  }
+}
 
 /** A reference to a [com.skydoves.cloudy.ShaderUniforms] uniform handle, by declaration slot. */
 internal data class UniformRef(val slot: Int, override val type: ShaderType) : ExpressionNode()
@@ -115,7 +125,7 @@ internal data class Argument(
 ) : ExpressionNode()
 
 /** The function that a trace is recording: a shader body, or the shader function [name]. */
-internal class TracedFunction(val name: String?)
+internal class TracedFunction(val name: String?, val returnType: ShaderType)
 
 /** A binary operator node (`+ - * /`), GLSL scalar-broadcast semantics. */
 internal data class Binary(

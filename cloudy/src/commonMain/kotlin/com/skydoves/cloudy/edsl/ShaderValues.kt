@@ -179,14 +179,65 @@ public interface Bool : ShaderValue {
 
 // Concrete leaves. `internal`, so a value interface can only ever be a handle or one of these — the
 // companion `invoke`s above are the sole way to wrap a traced node.
-internal class Float1Node(override val e: Expression) : Float1
-internal class Float2Node(override val e: Expression) : Float2
-internal class Float3Node(override val e: Expression) : Float3
-internal class Float4Node(override val e: Expression) : Float4
-internal class Half1Node(override val e: Expression) : Half1
-internal class Half3Node(override val e: Expression) : Half3
-internal class Half4Node(override val e: Expression) : Half4
-internal class BoolNode(override val e: Expression) : Bool
+internal abstract class ShaderNode : ShaderValue {
+  final override fun equals(other: Any?): Boolean = isSameObject(other)
+
+  final override fun hashCode(): Int = super.hashCode().also { noteHashed() }
+
+  final override fun toString(): String = description()
+}
+
+/**
+ * The `equals` of every shader value. Two values are equal only when they are the same object, and a shader
+ * body that compares others is mistaken: `if (a == b)` would keep one of the two paths for every pixel.
+ */
+internal fun ShaderValue.isSameObject(other: Any?): Boolean {
+  if (this === other) return true
+  if (other is ShaderValue && currentTrace?.hasHashedValues == false) {
+    throw MirageShaderException(
+      MirageDiagnosticCode.KOTLIN_EQUALS_IN_BODY,
+      "a shader body compares two shader values with '==' or '!='",
+      "use equalTo or notEqualTo with select, If, branch or When",
+    )
+  }
+  return false
+}
+
+/**
+ * Every `hashCode` calls this. A set or a map asks for the hash first and may then compare two different
+ * values, which looks like `==` in the body, so [isSameObject] no longer complains.
+ */
+internal fun noteHashed() {
+  currentTrace?.hasHashedValues = true
+}
+
+/** The `toString` of every shader value. The default one asks for the hash, which [noteHashed] must not see. */
+internal fun ShaderValue.description(): String = "a ${e.type.name} of a shader"
+
+internal class Float1Node(override val e: Expression) :
+  ShaderNode(),
+  Float1
+internal class Float2Node(override val e: Expression) :
+  ShaderNode(),
+  Float2
+internal class Float3Node(override val e: Expression) :
+  ShaderNode(),
+  Float3
+internal class Float4Node(override val e: Expression) :
+  ShaderNode(),
+  Float4
+internal class Half1Node(override val e: Expression) :
+  ShaderNode(),
+  Half1
+internal class Half3Node(override val e: Expression) :
+  ShaderNode(),
+  Half3
+internal class Half4Node(override val e: Expression) :
+  ShaderNode(),
+  Half4
+internal class BoolNode(override val e: Expression) :
+  ShaderNode(),
+  Bool
 
 /** This color with another [rgb] or [a], for changing a part of a `local`: `pixel = pixel.copy(a = x)`. */
 @ExperimentalMirage

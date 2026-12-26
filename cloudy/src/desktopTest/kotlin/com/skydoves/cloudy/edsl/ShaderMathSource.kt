@@ -162,12 +162,12 @@ private fun comparisons(): List<Function> = buildList {
     Triple(
       "equalTo",
       "==",
-      "Compares in the shader. Kotlin's `==` compares the two expressions instead.",
+      "Compares in the shader. Do not use Kotlin's `==` in a shader body.",
     ),
     Triple(
       "notEqualTo",
       "!=",
-      "Compares in the shader. Kotlin's `!=` compares the two expressions instead.",
+      "Compares in the shader. Kotlin's `!=` throws in a shader body.",
     ),
   )
   for ((name, symbol, doc) in names) {
