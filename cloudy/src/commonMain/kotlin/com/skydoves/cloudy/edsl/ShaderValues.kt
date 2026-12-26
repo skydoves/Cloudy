@@ -67,8 +67,7 @@ public interface ShaderValue {
  * Wraps [node] in the leaf value type matching [type] — the inverse of reading `.e`, keyed on the node's
  * own [ShaderType]. Lets a generic consumer ([branch]/[When]) hand back a `VarRef(_temp)` as a value of
  * the type the arms produced without knowing which leaf it is; the returned leaf implements the arms'
- * common interface `T`, so the consumer's `as T` cast holds. [ShaderType.Bool] has no value leaf (a
- * [Bool] is only ever built by a comparison), so it is not a valid branch-arm result type.
+ * common interface `T`, so the consumer's `as T` cast holds.
  */
 internal fun wrapNode(type: ShaderType, node: Expression): ShaderValue = when (type) {
   ShaderType.Float1 -> Float1(node)
@@ -78,7 +77,7 @@ internal fun wrapNode(type: ShaderType, node: Expression): ShaderValue = when (t
   ShaderType.Half1 -> Half1(node)
   ShaderType.Half3 -> Half3(node)
   ShaderType.Half4 -> Half4(node)
-  ShaderType.Bool -> error("a branch/When arm cannot produce a bool value")
+  ShaderType.Bool -> Bool(node)
 }
 
 @ExperimentalMirage
@@ -251,6 +250,46 @@ public fun Half4.copy(rgb: Half3 = this.rgb, a: Half1 = this.a): Half4 = half4(r
 public fun select(condition: Bool, ifTrue: Float1, ifFalse: Float1): Float1 =
   Float1(Select(condition.e, ifTrue.e, ifFalse.e, ShaderType.Float1))
 
+/** See [select] over [Float1]. */
+@ExperimentalMirage
+public fun select(condition: Bool, ifTrue: Float, ifFalse: Float): Float1 =
+  select(condition, float1(ifTrue), float1(ifFalse))
+
+/** See [select] over [Float1]. */
+@ExperimentalMirage
+public fun select(condition: Bool, ifTrue: Float2, ifFalse: Float2): Float2 =
+  Float2(Select(condition.e, ifTrue.e, ifFalse.e, ShaderType.Float2))
+
+/** See [select] over [Float1]. */
+@ExperimentalMirage
+public fun select(condition: Bool, ifTrue: Float3, ifFalse: Float3): Float3 =
+  Float3(Select(condition.e, ifTrue.e, ifFalse.e, ShaderType.Float3))
+
+/** See [select] over [Float1]. */
+@ExperimentalMirage
+public fun select(condition: Bool, ifTrue: Float4, ifFalse: Float4): Float4 =
+  Float4(Select(condition.e, ifTrue.e, ifFalse.e, ShaderType.Float4))
+
+/** See [select] over [Float1]. */
+@ExperimentalMirage
+public fun select(condition: Bool, ifTrue: Half1, ifFalse: Half1): Half1 =
+  Half1(Select(condition.e, ifTrue.e, ifFalse.e, ShaderType.Half1))
+
+/** See [select] over [Float1]. */
+@ExperimentalMirage
+public fun select(condition: Bool, ifTrue: Half3, ifFalse: Half3): Half3 =
+  Half3(Select(condition.e, ifTrue.e, ifFalse.e, ShaderType.Half3))
+
+/** See [select] over [Float1]. */
+@ExperimentalMirage
+public fun select(condition: Bool, ifTrue: Half4, ifFalse: Half4): Half4 =
+  Half4(Select(condition.e, ifTrue.e, ifFalse.e, ShaderType.Half4))
+
+/** See [select] over [Float1]. */
+@ExperimentalMirage
+public fun select(condition: Bool, ifTrue: Bool, ifFalse: Bool): Bool =
+  Bool(Select(condition.e, ifTrue.e, ifFalse.e, ShaderType.Bool))
+
 /**
  * The signed distance from [p] to the edge of a box with rounded corners: negative inside, positive
  * outside. The box is centered at the origin, reaches [halfDim] to each side and has corners of radius
@@ -354,12 +393,28 @@ public fun UniformInt1.toFloat1(): Float1 =
  * `<array>[index]` — reads one element of a `float[N]` uniform as a [Float1] (`weights[3]`). The index
  * is a Kotlin `Int`, so it is baked into the source as a constant — the array-access shape AGSL/SkSL's
  * ES2-restricted profile always accepts. Pair with [unroll] to walk all elements (its trace-time `Int`
- * index makes every subscript constant). A *dynamic* subscript ([loop]'s [Float1] index) is deliberately
- * unsupported: ES2 constant-index-expression rules make it dialect-dependent, so a kernel that needs one
- * stays a raw-string kernel. Bounds are checked against the declared [UniformFloatArray.size] at trace time.
+ * index makes every subscript constant), or with [loop], whose [LoopIndex] works here as well. Any other
+ * [Float1] cannot be an index: ES2 makes that dialect-dependent, so a kernel that needs one stays a source
+ * string. Bounds are checked against the declared [UniformFloatArray.size] at trace time.
  */
 @ExperimentalMirage
 public operator fun UniformFloatArray.get(index: Int): Float1 {
   require(index in 0 until size) { "index $index out of bounds for float[$size]" }
   return Float1(UniformIndexRef(slot, index))
+}
+
+/**
+ * `<array>[index]` at the index of a [loop]: `loop(count, weights.size) { i -> sum = sum + weights[i] }`. The
+ * `maxIterations` of the loop cannot be larger than the [UniformFloatArray.size].
+ */
+@ExperimentalMirage
+public operator fun UniformFloatArray.get(index: LoopIndex): Float1 {
+  if (index.maxIterations > size) {
+    throw MirageShaderException(
+      MirageDiagnosticCode.INVALID_LOOP_BOUND,
+      "a loop of up to ${index.maxIterations} iterations reads an array uniform of $size elements",
+      "pass $size or less as maxIterations",
+    )
+  }
+  return Float1(UniformLoopIndexRef(slot, index.e))
 }

@@ -18,6 +18,7 @@
 package com.skydoves.cloudy.edsl
 
 import com.skydoves.cloudy.ExperimentalMirage
+import com.skydoves.cloudy.UniformFloatArray
 import kotlin.reflect.KProperty
 
 /**
@@ -56,6 +57,9 @@ internal class TraceContext {
   fun owns(variable: TracedVariable): Boolean = variables[variable.name] === variable
 
   fun labelOf(name: String): String = variables[name]?.label ?: "a value"
+
+  /** Where the statements of the innermost open block start in [statements]. */
+  private var blockStart = 0
 
   /** Reads [variable] here: later writes do not change the returned value. */
   fun read(variable: TracedVariable, type: ShaderType): Expression {
@@ -131,7 +135,13 @@ internal class TraceContext {
     try {
       return block()
     } catch (e: Throwable) {
-      recorded.forEachIndexed { i, list -> list.subList(sizes[i], list.size).clear() }
+      recorded.forEachIndexed { i, list ->
+        if (list.size >
+          sizes[i]
+        ) {
+          list.subList(sizes[i], list.size).clear()
+        }
+      }
       throw e
     }
   }
@@ -155,7 +165,13 @@ internal class TraceContext {
    */
   fun <R> traceHelper(block: () -> R): Pair<List<Statement>, R> = rollingBackOnFailure {
     val start = statements.size
-    val result = block()
+    val enclosingStart = blockStart
+    blockStart = start
+    val result = try {
+      block()
+    } finally {
+      blockStart = enclosingStart
+    }
     val recorded = statements.subList(start, statements.size)
     val body = recorded.toList()
     recorded.clear()
@@ -167,13 +183,26 @@ internal class TraceContext {
    * see the class KDoc for why this in-place splice, not a child scope, is what keeps a nested
    * reassignment landing inside the emitted `if`.
    */
-  fun ifBlock(condition: Expression, block: () -> Unit) {
-    statements += IfBlock(condition, splice("If", block))
+  fun ifBlock(condition: Expression, block: () -> Unit): IfBlock =
+    IfBlock(condition, splice("If", block)).also { statements += it }
+
+  /** Gives [ifBlock], the statement recorded last, a block for the other case. */
+  fun elseBlock(ifBlock: IfBlock, block: () -> Unit) {
+    if (statements.size == blockStart || statements.last() !== ifBlock) {
+      throw MirageShaderException(
+        MirageDiagnosticCode.MISPLACED_ELSE,
+        "'Else' does not directly follow its 'If'",
+        "write it right after the block, as in 'If(condition) { ... } Else { ... }'",
+      )
+    }
+    // Without the If when the block fails, because only the two together say what the body means.
+    statements.removeAt(statements.lastIndex)
+    statements += ifBlock.copy(elseBody = splice("Else", block))
   }
 
   /**
    * Records a bounded [LoopStatement]: runs [block] **once** at trace time (the surface [loop] passes it
-   * a `float(_i)` index expression, not a live counter — the body is emitted, not unrolled) and folds the
+   * a `float` index expression, not a live counter — the body is emitted, not unrolled) and folds the
    * statements it appended into the loop body, mirroring [ifBlock]'s in-place splice.
    */
   fun loop(count: Expression, maxIterations: Int, indexName: String, block: () -> Unit) {
@@ -300,10 +329,26 @@ public fun guard(condition: Bool, value: () -> Half4) {
  * end the shader with a [guard]; otherwise it fails with [MirageDiagnosticCode.EMPTY_BLOCK]. An
  * assignment to an ordinary Kotlin variable is not part of the shader: it takes effect whatever the
  * condition is. A block that does both cannot be detected.
+ *
+ * `If(condition) { ... } Else { ... }` runs the second block where [condition] is false. Use [branch] or
+ * [select] when the two cases only choose a value.
  */
 @ExperimentalMirage
-public fun If(condition: Bool, block: () -> Unit) {
-  activeTrace().ifBlock(condition.e, block)
+public fun If(condition: Bool, block: () -> Unit): IfStatement {
+  val trace = activeTrace()
+  return IfStatement(trace, trace.ifBlock(condition.e, block))
+}
+
+/** An [If] that may still get its [Else]. */
+@ExperimentalMirage
+public class IfStatement internal constructor(
+  private val trace: TraceContext,
+  private val statement: IfBlock,
+) {
+  /** Runs [block] where the condition of the [If] is false. It follows the same rules as the first block. */
+  public infix fun Else(block: () -> Unit) {
+    trace.elseBlock(statement, block)
+  }
 }
 
 /**
@@ -324,6 +369,28 @@ public fun local(initial: Float2): ShaderLocal<Float2> = declareLocal(initial, F
 /** See [local] over [Half4]. */
 @ExperimentalMirage
 public fun local(initial: Float1): ShaderLocal<Float1> = declareLocal(initial, Float1)
+
+/** See [local] over [Half4]. */
+@ExperimentalMirage
+public fun local(initial: Float3): ShaderLocal<Float3> = declareLocal(initial, Float3)
+
+/** See [local] over [Half4]. */
+@ExperimentalMirage
+public fun local(initial: Float4): ShaderLocal<Float4> = declareLocal(initial, Float4)
+
+/** See [local] over [Half4]. */
+@ExperimentalMirage
+public fun local(initial: Half1): ShaderLocal<Half1> = declareLocal(initial, Half1)
+
+/** See [local] over [Half4]. */
+@ExperimentalMirage
+public fun local(initial: Half3): ShaderLocal<Half3> = declareLocal(initial, Half3)
+
+/** See [local] over [Half4]. */
+@ExperimentalMirage
+public fun local(initial: Bool): ShaderLocal<Bool> = declareLocal(initial, BoolType)
+
+private object BoolType : ShaderValueType<Bool>(ShaderType.Bool, { BoolNode(it) }, { it.e })
 
 private fun <T : ShaderValue> declareLocal(initial: T, type: ShaderValueType<T>): ShaderLocal<T> {
   val trace = activeTrace()
@@ -420,16 +487,18 @@ public fun unroll(times: Int, body: (Int) -> Unit) {
 /**
  * ES2-safe dynamic-bound loop: emits a real GLSL `for` whose header bound is the Kotlin `Int`
  * [maxIterations] (constant, so ES2's loop rules hold), with an inner `if (index >= count) break` for the
- * dynamic [count]. [body] runs **once** at trace time against a `float(_i)` index expression — its
+ * dynamic [count]. [body] runs **once** at trace time against an index expression — its
  * recorded statements become the loop body (not unrolled). Use for a variable sample count with a fixed
  * ceiling (SDF marching, adaptive blur); use [unroll] when the count is a compile-time constant.
+ *
+ * The index is a [Float1] that also reads an element of a [UniformFloatArray], as in `weights[index]`.
  *
  * [count] is the value before the loop, even when [body] writes to a [local] that it was read from. The
  * body has to write to a [local] or have a [guard], as for [If]. [maxIterations] is at least 1 and below
  * 100,000.
  */
 @ExperimentalMirage
-public fun loop(count: Float1, maxIterations: Int, body: (index: Float1) -> Unit) {
+public fun loop(count: Float1, maxIterations: Int, body: (index: LoopIndex) -> Unit) {
   val trace = activeTrace()
   if (maxIterations !in 1..MAX_LOOP_ITERATIONS) {
     throw invalidBound(
@@ -439,8 +508,22 @@ public fun loop(count: Float1, maxIterations: Int, body: (index: Float1) -> Unit
   }
   val index = trace.newVariable("the index of a loop")
   trace.loop(count.e, maxIterations, index.name) {
-    body(Float1(trace.read(index, ShaderType.Float1)))
+    body(LoopIndex(trace.read(index, ShaderType.Float1), maxIterations))
   }
+}
+
+/** The index of a [loop], counted from 0. Unlike any other [Float1], it can be the index of an array. */
+@OptIn(InternalMirageValue::class)
+@ExperimentalMirage
+public class LoopIndex internal constructor(
+  override val e: Expression,
+  internal val maxIterations: Int,
+) : Float1 {
+  override fun equals(other: Any?): Boolean = isSameObject(other)
+
+  override fun hashCode(): Int = super.hashCode().also { noteHashed() }
+
+  override fun toString(): String = description()
 }
 
 /** Skia and Android refuse a loop that can run 100,000 times. */

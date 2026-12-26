@@ -105,6 +105,14 @@ internal data class UniformIndexRef(val slot: Int, val index: Int) : ExpressionN
 }
 
 /**
+ * An element read of a `float[N]` uniform at the [index] of a [loop], e.g. `weights[_i3]`. AGSL accepts only
+ * the `int` counter of the `for` there, so the emitter prints that and not the float value of [index].
+ */
+internal data class UniformLoopIndexRef(val slot: Int, val index: Expression) : ExpressionNode() {
+  override val type: ShaderType get() = ShaderType.Float1
+}
+
+/**
  * A reference to a standard, name-gated uniform the compiler declares on demand (`mirageTime` /
  * `mirageResolution` / `mirageDensity`) — see MirageCompiler.kt's STD_* constants. Not a [UniformRef]
  * because it has no [com.skydoves.cloudy.ShaderUniforms] slot; referencing this node is itself what
@@ -257,9 +265,9 @@ internal data class IfBlock(
  * `break` (KorGE's `FOR_0_UNTIL_FIXED_BREAK` pattern):
  *
  * ```glsl
- * for (int _i = 0; _i < <maxIterations>; _i++) {
- *   float <indexName> = float(_i);
- *   if (<indexName> >= <count>) break;   // the real (possibly dynamic) upper bound
+ * for (int _i3 = 0; _i3 < <maxIterations>; _i3++) {
+ *   float _v3 = float(_i3);
+ *   if (_v3 >= <count>) break;   // the real (possibly dynamic) upper bound
  *   <body>
  * }
  * ```
@@ -267,7 +275,7 @@ internal data class IfBlock(
  * ES2's four loop rules (constant init/compare/increment + an unmodified index) are met **by
  * construction** because [maxIterations] is a Kotlin `Int` constant — the dynamic [count] never touches
  * the `for` header, only the guarded `break`. The index is a `float` at the surface ([indexName]) but an
- * `int` counter underneath, so no `Int1` value type is needed.
+ * `int` counter underneath ([loopCounter]), so no `Int1` value type is needed.
  */
 internal data class LoopStatement(
   val count: Expression,
@@ -275,6 +283,9 @@ internal data class LoopStatement(
   val indexName: String,
   val body: List<Statement>,
 ) : Statement
+
+/** The `int` counter of the loop whose float index is called [indexName]. Nested loops need their own. */
+internal fun loopCounter(indexName: String): String = "_i" + indexName.removePrefix("_v")
 
 /**
  * A user-defined helper function traced alongside the kernel body (e.g. Foil's `foilHash`, or a

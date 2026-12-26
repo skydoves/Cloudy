@@ -21,6 +21,7 @@ import com.skydoves.cloudy.ExperimentalMirage
 import com.skydoves.cloudy.MirageShader
 import com.skydoves.cloudy.ShaderUniforms
 import com.skydoves.cloudy.UniformFloat
+import com.skydoves.cloudy.UniformFloatArray
 import com.skydoves.cloudy.internal.Dialect
 import com.skydoves.cloudy.internal.MirageCompiler
 import com.skydoves.cloudy.internal.MirageGlslEs
@@ -64,6 +65,11 @@ internal class MirageUniformNameTest :
       } shouldBe MirageDiagnosticCode.RESERVED_IDENTIFIER
     }
 
+    test("a uniform array shadowed by a loop counter is rejected") {
+      rejection { sumOfArray("_i1") } shouldBe MirageDiagnosticCode.RESERVED_IDENTIFIER
+      rejection { sumOfArray("_i7") } shouldBe null
+    }
+
     test("a uniform redeclaring a global of the emitted source is rejected") {
       val names = listOf("main", "mirageTime", "SMOOTH_EDGE_PX", "sdRoundedBox", "mix", "half2")
       names.filter { name ->
@@ -81,7 +87,7 @@ internal class MirageUniformNameTest :
 
     test("names that do not collide in this shader keep rendering the uniform's value") {
       val names =
-        listOf("p", "src", "p0", "_v0", "_t0", "_i", "kernel", "content", "premul", "color")
+        listOf("p", "src", "p0", "_v0", "_t0", "_i", "_i3", "kernel", "content", "premul", "color")
       names.associateWith { name -> centerRed(generate(name) { _, u -> u }) } shouldBe
         names.associateWith { HALF_GRAY }
       // The helper binds p0 but does not read the uniform, so main still sees it.
@@ -126,6 +132,20 @@ private class NamedUniforms(val name: String) : ShaderUniforms() {
     provider.provideDelegate(this, property).getValue(this, property)
   }
 }
+
+private class NamedArray(name: String) : ShaderUniforms() {
+  val values: UniformFloatArray = uniform(floatArrayOf(1f, 2f)).let { provider ->
+    val property = NamedUniformProperty(::RASTER, name)
+    provider.provideDelegate(this, property).getValue(this, property)
+  }
+}
+
+private fun sumOfArray(name: String): MirageShader<NamedArray> =
+  MirageShader.generate("array-$name", { NamedArray(name) }) { _ ->
+    var sum by local(float1(0f))
+    loop(count = float1(2f), maxIterations = 2) { i -> sum = sum + values[i] }
+    half4(half(sum))
+  }
 
 private class NamedUniformProperty(delegate: KProperty<*>, override val name: String) :
   KProperty<Any?> by delegate

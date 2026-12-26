@@ -61,8 +61,8 @@ internal class MirageLoopTest :
         acc
       }.agsl
 
-      kernel shouldContain "for (int _i = 0; _i < 8; _i++)"
-      kernel shouldContain "= float(_i);"
+      kernel shouldContain Regex("""for \(int (_i\d+) = 0; \1 < 8; \1\+\+\)""")
+      kernel shouldContain Regex("""= float\(_i\d+\);""")
       kernel shouldContain ">= 4.0) break;"
     }
 

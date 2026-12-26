@@ -72,6 +72,7 @@ import com.skydoves.cloudy.edsl.shaderFunction
 import com.skydoves.cloudy.edsl.times
 import com.skydoves.cloudy.edsl.toFloat1
 import com.skydoves.cloudy.edsl.unroll
+import com.skydoves.cloudy.edsl.w
 import com.skydoves.cloudy.edsl.x
 import com.skydoves.cloudy.edsl.xyz
 import com.skydoves.cloudy.edsl.y
@@ -463,6 +464,67 @@ internal val tracedCases: List<ShaderCase> = listOf(
       p = p + float2(select(xy.x lessThan 16f, float1(1f), float1(-1f)), float1(0f))
     }
     half4(last.rgb, half(1f))
+  },
+  traced("If and Else as statements", expected = { x, y ->
+    Rgb(if (x >= 16) 0.8f else 0.4f, if (x >= 16 || y < 16) 0f else 1f, 0f)
+  }) { _, xy ->
+    var red by local(float1(0.2f))
+    var green by local(float1(0f))
+    val before = red
+    If(xy.x greaterThan 16f) {
+      red = red * 4f
+    } Else {
+      red = red + before
+      If(xy.y greaterThan 16f) { green = float1(1f) }
+    }
+    half4(half3(float3(red, green, float1(0f))), half(1f))
+  },
+  traced("locals of the other types", expected = { x, y ->
+    Rgb(0.25f, if (x >= 16) 0.5f else 0f, if (x >= 16 && y >= 16) 1f else 0f)
+  }) { _, xy ->
+    var f3 by local(float3(0f, 0f, 0f))
+    var f4 by local(float4(0f, 0f, 0f, 0f))
+    var h1 by local(half(0f))
+    var h3 by local(half3(0f, 0f, 0f))
+    var isRight by local(xy.x greaterThan 16f)
+    f3 = float3(0.25f, 0f, 0f)
+    f4 = float4(f3, 1f)
+    If(isRight) { h1 = half(0.5f) }
+    isRight = isRight and (xy.y greaterThan 16f)
+    If(isRight) { h3 = half3(0f, 0f, 1f) }
+    half4(half3(f4.xyz) + half3(half(0f), h1, half(0f)) + h3, half(f4.w))
+  },
+  traced("select of every type", expected = { x, _ ->
+    if (x >= 16) Rgb(0.5f, 0.25f, 1f) else Rgb(0.25f, 0.5f, 0f)
+  }) { _, xy ->
+    val isRight = xy.x greaterThan 16f
+    // Each value is undone by the next one, so a swapped pair of arguments changes the picture.
+    val f1 = select(isRight, 0.5f, 0.25f)
+    val f2 = select(isRight, float2(0.25f, 1f), float2(0.5f, 0f))
+    val f3 = select(isRight, float3(f2.y, f2.x, f1), float3(f2.x, f1, f2.y))
+    val f4 = select(isRight, float4(f3.z, f3.y, f3.x, 1f), float4(f3.y, f3.x, f3.z, 1f))
+    val h1 = select(isRight, half(f4.x), half(f4.y))
+    val h3 = select(
+      isRight,
+      half3(h1, half(f4.y), half(f4.z)),
+      half3(half(f4.x), h1, half(f4.z)) * 0.5f,
+    )
+    val isLeft = select(isRight, xy.x lessThan 0f, xy.x lessThan 16f)
+    select(isLeft, half4(h3 * 2f, half(1f)), half4(h3, half(1f)))
+  },
+  traced("array read by the index of a loop", expected = { x, _ ->
+    // Half of 0.1 + 0.2 + 0.3 for each step of the inner loop.
+    Rgb(if (x >= 16) 0.6f else 0.3f, 0.4f, 0f)
+  }) { _, xy ->
+    var sum by local(float1(0f))
+    var last by local(float1(0f))
+    loop(count = float1(3f), maxIterations = 4) { i ->
+      loop(count = select(xy.x greaterThan 16f, 2f, 1f), maxIterations = 3) { j ->
+        sum = sum + weights[i] * 0.5f + (weights[j] - weights[j])
+      }
+    }
+    loop(count = float1(4f), maxIterations = weights.size) { i -> last = weights[i] }
+    half4(half3(float3(sum, last, float1(0f))), half(1f))
   },
   traced("value computed again after a write in a nested block", expected = { x, _ ->
     Rgb(if (x >= 16) 0.8f else 0.4f, 0.8f, 0f)

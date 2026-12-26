@@ -168,6 +168,17 @@ internal class MirageSharedValuesTest :
       """.trimIndent()
     }
 
+    test("a value is computed again after an Else block writes what it reads") {
+      val source = build { _, xy ->
+        var v by local(xy.x)
+        var out by local(sin(v))
+        If(xy.x greaterThan 1f) { out = xy.y } Else { v = v + 1f }
+        out = out + sin(v)
+        half4(half(out))
+      }
+      Regex("""sin\(_v\d+\)""").findAll(source).count() shouldBe 2
+    }
+
     test("a sample that is used four times is read once, and two calls read twice") {
       build { content, xy ->
         val c = content.eval(xy)
@@ -249,12 +260,12 @@ internal class MirageSharedValuesTest :
         half4 main(float2 xy) {
             half4 _v0 = half4(0.0);
             half4 _t0 = content.eval(xy);
-            for (int _i = 0; _i < 4; _i++) {
-                float _v1 = float(_i);
+            for (int _i1 = 0; _i1 < 4; _i1++) {
+                float _v1 = float(_i1);
                 if (_v1 >= 4.0) break;
                 half4 _t1 = content.eval((xy + _v1));
-                for (int _i = 0; _i < 4; _i++) {
-                    float _v2 = float(_i);
+                for (int _i2 = 0; _i2 < 4; _i2++) {
+                    float _v2 = float(_i2);
                     if (_v2 >= 4.0) break;
                     _v0 = ((_v0 + _t0) + _t1);
                 }
