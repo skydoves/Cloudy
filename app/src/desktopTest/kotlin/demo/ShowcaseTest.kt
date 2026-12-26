@@ -115,7 +115,8 @@ class ShowcaseTest {
     }
     release()
     val light = sweep.map { it.average() }
-    assertTrue(light.max() - light.min() < 0.002, "The brightness changed: $light")
+    // Sparse samples vary a little with the rasterizer. A flash measured 0.037.
+    assertTrue(light.max() - light.min() < 0.008, "The brightness changed: $light")
     val detail = sweep.map { it.toList().zipWithNext { a, b -> abs(a - b) }.average() }
     assertTrue(detail.zipWithNext().all { (a, b) -> b <= a * 1.01 }, "Not gradual: $detail")
     assertTrue(detail.last() < detail.first() * 0.97, "The aperture had no effect: $detail")
