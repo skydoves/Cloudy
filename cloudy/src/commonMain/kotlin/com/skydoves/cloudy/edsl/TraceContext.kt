@@ -41,8 +41,8 @@ internal class TraceContext {
 
   fun freshName(): String = "_v${nextVarId++}"
 
-  /** The declarations already checked against each helper name; see [defineHelper]. */
-  private val declarations = mutableMapOf<String, MutableList<Any>>()
+  /** The declarations already checked, each with its helper name; see [defineHelper]. */
+  private val declarations = mutableListOf<Pair<String, Any>>()
 
   /** Helpers whose bodies are being traced right now, outermost first. */
   private val openHelpers = mutableListOf<Pair<String, Any>>()
@@ -57,8 +57,7 @@ internal class TraceContext {
    * locally re-declares it on every call, which is fine, but a different body would silently be dropped.
    */
   fun declareHelper(name: String, declaration: Any, traceBody: () -> HelperFunction) {
-    val known = declarations.getOrPut(name) { mutableListOf() }
-    if (declaration in known) return
+    if (name to declaration in declarations) return
 
     val open = openHelpers.indexOfFirst { it.first == name }
     if (open >= 0) {
@@ -72,13 +71,32 @@ internal class TraceContext {
     }
 
     openHelpers += name to declaration
-    val helper = traceBody()
-    openHelpers.removeAt(openHelpers.lastIndex)
+    try {
+      rollingBackOnFailure {
+        val helper = traceBody()
+        val registered = helpers.find { it.name == name }
+        if (registered != null && registered.shape() != helper.shape()) throw duplicateHelper(name)
+        addHelper(helper)
+        declarations += name to declaration
+      }
+    } finally {
+      openHelpers.removeAt(openHelpers.lastIndex)
+    }
+  }
 
-    val registered = helpers.find { it.name == name }
-    if (registered != null && registered.shape() != helper.shape()) throw duplicateHelper(name)
-    addHelper(helper)
-    known += declaration
+  /**
+   * Runs [block] and, if it throws, forgets everything it recorded. A shader body may catch the failure
+   * and go on, so a half-traced block must leave neither statements nor helpers behind.
+   */
+  fun <R> rollingBackOnFailure(block: () -> R): R {
+    val recorded = listOf(statements, helpers, declarations)
+    val sizes = recorded.map { it.size }
+    try {
+      return block()
+    } catch (e: Throwable) {
+      recorded.forEachIndexed { i, list -> list.subList(sizes[i], list.size).clear() }
+      throw e
+    }
   }
 
   private fun duplicateHelper(name: String) = MirageDiagnosticException(
@@ -98,12 +116,13 @@ internal class TraceContext {
    * tracing (its intrinsic runs mid-[block]), so the shared [helpers] list ends up dependency-first —
    * every helper is appended after its callees, which is exactly the GLSL "declared before use" order.
    */
-  fun <R> traceHelper(block: () -> R): Pair<List<Statement>, R> {
+  fun <R> traceHelper(block: () -> R): Pair<List<Statement>, R> = rollingBackOnFailure {
     val start = statements.size
     val result = block()
-    val body = statements.subList(start, statements.size).toList()
-    statements.subList(start, statements.size).clear()
-    return body to result
+    val recorded = statements.subList(start, statements.size)
+    val body = recorded.toList()
+    recorded.clear()
+    body to result
   }
 
   /**
@@ -112,7 +131,7 @@ internal class TraceContext {
    * reassignment landing inside the emitted `if`.
    */
   fun ifBlock(condition: Expression, block: () -> Unit) {
-    statements += IfBlock(condition, splice(block))
+    statements += IfBlock(condition, traceHelper(block).first)
   }
 
   /**
@@ -121,16 +140,7 @@ internal class TraceContext {
    * statements it appended into the loop body, mirroring [ifBlock]'s in-place splice.
    */
   fun loop(count: Expression, maxIterations: Int, indexName: String, block: () -> Unit) {
-    statements += LoopStatement(count, maxIterations, indexName, splice(block))
-  }
-
-  /** Runs [block], then removes and returns the statements it appended (the [ifBlock]/[loop] splice). */
-  private fun splice(block: () -> Unit): List<Statement> {
-    val start = statements.size
-    block()
-    val body = statements.subList(start, statements.size).toList()
-    statements.subList(start, statements.size).clear()
-    return body
+    statements += LoopStatement(count, maxIterations, indexName, traceHelper(block).first)
   }
 }
 
@@ -273,7 +283,7 @@ public class LocalFloat1 internal constructor(private val name: String) {
   }
 }
 
-private val TRACE_LOCAL = Regex("_v[0-9]+")
+private val TRACE_LOCAL = Regex("\\b_v[0-9]+\\b")
 
 /** The helper's content with its locals renumbered from zero, so two traces of one body compare equal. */
 private fun HelperFunction.shape(): String {
