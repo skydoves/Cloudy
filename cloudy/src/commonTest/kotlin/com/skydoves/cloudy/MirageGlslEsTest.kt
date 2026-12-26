@@ -87,6 +87,10 @@ internal class MirageGlslEsTest :
       MirageGlslEs.glslName("filter") shouldBe "_gles_filter"
       MirageGlslEs.glslName("filterGain") shouldBe "filterGain"
       MirageGlslEs.glslName("_glesResolution") shouldBe "agsl_glesResolution"
+
+      val similar =
+        listOf("filter", "_gles_filter", "_glesGain", "agsl_glesGain", "agslagsl_glesGain")
+      similar.map(MirageGlslEs::glslName).distinct().size shouldBe similar.size
     }
 
     test("layout(color) uniforms become plain vec4 (sink writes sRGB float4 for GLES)") {

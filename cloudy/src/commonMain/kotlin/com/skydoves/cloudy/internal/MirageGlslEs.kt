@@ -74,8 +74,9 @@ internal object MirageGlslEs {
   fun glslName(name: String): String = when {
     name in GLSL_ONLY_NAMES -> "_gles_$name"
 
-    // Moves it out of the prefix this translation keeps for its own names.
-    name.startsWith("_gles") -> "agsl$name"
+    // Moves it out of the prefix this translation keeps for its own names. A name that already starts
+    // with the new prefix moves as well, so that no two names end up the same.
+    name.startsWith("_gles") || name.startsWith("agsl") -> "agsl$name"
 
     else -> name
   }
