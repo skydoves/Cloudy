@@ -55,7 +55,8 @@ public class BranchBuilder<T : ShaderValue> internal constructor(
 @ExperimentalMirage
 public infix fun <T : ShaderValue> BranchBuilder<T>.Else(ifFalse: () -> T): T {
   val trace = activeTrace()
-  val temp = trace.freshName()
+  val variable = trace.newVariable("the value of a branch")
+  val temp = variable.name
 
   return trace.rollingBackOnFailure {
     val (trueStmts, trueValue) = trace.traceHelper(ifTrue)
@@ -68,7 +69,7 @@ public infix fun <T : ShaderValue> BranchBuilder<T>.Else(ifFalse: () -> T): T {
       trueStmts + Reassign(temp, trueValue.e),
       falseStmts + Reassign(temp, falseValue.e),
     )
-    wrapNode(type, VarRef(temp, type)) as T
+    wrapNode(type, trace.read(variable, type)) as T
   }
 }
 
@@ -156,7 +157,8 @@ public class WhenScope<T : ShaderValue> internal constructor() {
   @Suppress("UNCHECKED_CAST")
   internal fun lower(): T {
     val trace = activeTrace()
-    val temp = trace.freshName()
+    val variable = trace.newVariable("the value of a When")
+    val temp = variable.name
     val (otherStmts, otherValue, type) = otherwiseCase
       ?: error("When lowered without an otherwise arm")
 
@@ -179,7 +181,7 @@ public class WhenScope<T : ShaderValue> internal constructor() {
     trace.statements += DeclareLocal(temp, type)
     // The outermost IfBlock, or (with no cases) the bare otherwise write.
     trace.statements += elseBody
-    return wrapNode(type, VarRef(temp, type)) as T
+    return wrapNode(type, trace.read(variable, type)) as T
   }
 }
 

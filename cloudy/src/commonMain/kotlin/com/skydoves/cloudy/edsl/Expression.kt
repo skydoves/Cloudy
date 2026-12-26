@@ -79,8 +79,18 @@ internal data class UniformIndexRef(val slot: Int, val index: Int) : Expression 
  */
 internal data class StandardUniform(val name: String, override val type: ShaderType) : Expression
 
-/** A kernel argument: `xy` (ImageFilter/Generate) or `src` (ColorFilter). */
-internal data class Argument(val name: String, override val type: ShaderType) : Expression
+/**
+ * A parameter of the function [function]: `xy` or `src` of a shader, or `p0` and so on of a helper.
+ * [resolveReads] checks that no other function uses it, and clears [function].
+ */
+internal data class Argument(
+  val name: String,
+  override val type: ShaderType,
+  val function: TracedFunction? = null,
+) : Expression
+
+/** The function that a trace is recording: a shader body, or the shader function [name]. */
+internal class TracedFunction(val name: String?)
 
 /** A binary operator node (`+ - * /`), GLSL scalar-broadcast semantics. */
 internal data class Binary(
@@ -103,11 +113,15 @@ internal data class Comparison(val operator: String, val left: Expression, val r
   override val type: ShaderType get() = ShaderType.Bool
 }
 
-/** An intrinsic, type-constructor, or user-defined-function call, e.g. `mix(a, b, t)`, `half4(r, g, b, a)`. */
+/**
+ * An intrinsic, type-constructor, or user-defined-function call, e.g. `mix(a, b, t)`, `half4(r, g, b, a)`.
+ * [helperOf] is the trace that declares a user-defined function. [resolveReads] checks and clears it.
+ */
 internal data class Call(
   val functionName: String,
   val args: List<Expression>,
   override val type: ShaderType,
+  val helperOf: TraceContext? = null,
 ) : Expression
 
 /** A swizzle read, e.g. `.rgb`, `.a`, `.x`. */
@@ -153,8 +167,21 @@ internal data class SampleTexture(val texture: Expression, val coord: Expression
 /** A reference to a local variable bound by a preceding [Assign]/[Reassign] statement. */
 internal data class VarRef(val name: String, override val type: ShaderType) : Expression
 
+/** A variable of a trace. [label] names it in an error message. */
+internal class TracedVariable(val name: String, var label: String)
+
+/**
+ * The value that [variable] has at the [ReadMark] of this read. Compared by identity, because two reads
+ * of one variable can see different values. [resolveReads] replaces it with a [VarRef].
+ */
+internal class VariableRead(val variable: TracedVariable, override val type: ShaderType) :
+  Expression
+
 /** A statement in a traced kernel body: a binding, a reassignment, an early exit, or a guarded block. */
 internal sealed interface Statement
+
+/** The place where the body took [read]. [resolveReads] turns it into a copy or removes it. */
+internal class ReadMark(val read: VariableRead) : Statement
 
 /** `val <name> = <value>` — a named intermediate, emitted as a local declaration before it is read. */
 internal data class Assign(val name: String, val value: Expression) : Statement
@@ -173,11 +200,12 @@ internal data class DeclareLocal(val name: String, val declaredType: ShaderType)
  */
 internal data class Reassign(val name: String, val value: Expression) : Statement
 
-/**
- * `if (<condition>) return <value>;` — the one control-flow shape Foil's early-out needs. Not a general
- * if/else; that is P3+ scope if a kernel needs it.
- */
-internal data class EarlyReturn(val condition: Expression, val value: Expression) : Statement
+/** `if (<condition>) { <body> return <value>; }`, recorded by [guard]. */
+internal data class EarlyReturn(
+  val condition: Expression,
+  val body: List<Statement>,
+  val value: Expression,
+) : Statement
 
 /**
  * `if (<condition>) { <body> }` with no `return`, such as a highlight block that folds into a
