@@ -42,6 +42,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.skydoves.cloudy.cloudy
 import com.skydoves.landscapist.coil3.CoilImage
@@ -95,7 +96,7 @@ internal fun MenuCardLayout(
   description: String,
   onClick: () -> Unit,
   modifier: Modifier = Modifier,
-  blurRadius: Int = 10,
+  blurRadius: Dp = 4.dp,
   imageContent: @Composable (Modifier) -> Unit,
 ) {
   Card(

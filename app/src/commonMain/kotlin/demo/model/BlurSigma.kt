@@ -15,13 +15,17 @@
  */
 package demo.model
 
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
 import kotlin.math.roundToInt
 
 /**
  * The Gaussian sigma the platform derives from a blur [radius], as a one-decimal label
- * (HWUI: sigma = 0.57735 * radius + 0.5).
+ * (HWUI: sigma = 0.57735 * radius + 0.5, in pixels).
  */
-internal fun blurSigmaLabel(radius: Int): String {
-  val sigma = 0.57735f * radius + 0.5f
-  return "Sigma: ${(sigma * 10).roundToInt() / 10f}"
+@Composable
+internal fun blurSigmaLabel(radius: Dp): String {
+  val sigma = 0.57735f * with(LocalDensity.current) { radius.toPx() } + 0.5f
+  return "Sigma (px): ${(sigma * 10).roundToInt() / 10f}"
 }

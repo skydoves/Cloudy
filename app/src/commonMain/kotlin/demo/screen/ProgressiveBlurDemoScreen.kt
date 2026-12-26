@@ -157,7 +157,7 @@ private fun ProgressiveBlurCard(
           .align(Alignment.BottomCenter)
           .cloudy(
             sky = sky,
-            radius = 25,
+            radius = 10.dp,
             progressive = progressive,
             tint = tintColor,
           ),

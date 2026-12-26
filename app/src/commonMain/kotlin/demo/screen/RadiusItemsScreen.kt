@@ -145,7 +145,7 @@ internal fun RadiusItemLayout(
         imageContent(
           Modifier
             .fillMaxSize()
-            .cloudy(radius = radius),
+            .cloudy(radius = radius.dp),
         )
       }
 
@@ -161,7 +161,7 @@ internal fun RadiusItemLayout(
           text = if (radius == 0) {
             "No blur"
           } else {
-            blurSigmaLabel(radius)
+            blurSigmaLabel(radius.dp)
           },
           style = MaterialTheme.typography.bodySmall,
           color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),

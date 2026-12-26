@@ -24,6 +24,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import demo.component.CollapsingAppBarScaffold
 import demo.component.GridPosterItem
 import demo.model.MockUtil
@@ -52,7 +53,7 @@ fun GridListScreen(onBackClick: () -> Unit) {
       verticalArrangement = Arrangement.spacedBy(Dimens.itemSpacing),
     ) {
       items(posters) { poster ->
-        GridPosterItem(poster = poster, blurRadius = 15)
+        GridPosterItem(poster = poster, blurRadius = 6.dp)
       }
     }
   }
