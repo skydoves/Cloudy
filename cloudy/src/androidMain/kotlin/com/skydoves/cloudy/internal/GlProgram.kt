@@ -143,7 +143,7 @@ internal class GlProgram(private val name: String, private val fragmentSource: S
 
   private fun createQuad(): Int {
     // Clip-space fullscreen quad as a triangle strip. gl_FragCoord is derived by the rasterizer; the
-    // shader handles the Y-flip itself (MirageGlslEs), so no UV attribute is needed.
+    // shader handles the Y-flip itself (GlslEsTranslation), so no UV attribute is needed.
     val verts = floatArrayOf(
       -1f,
       -1f,

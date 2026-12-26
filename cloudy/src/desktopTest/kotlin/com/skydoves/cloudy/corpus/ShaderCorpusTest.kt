@@ -61,8 +61,7 @@ private val PRESETS: List<FilterShader<*>> = listOf(
   MirageShaders.Duotone,
 )
 
-/** Falling back to the older translation is an error too: it would hide a gap in the parser. */
 private fun translationError(shader: FilterShader<*>): String? {
-  val source = glesSourceOf(MirageCompiler.compile(shader, Dialect.GlslEs))
-  return source.rejection ?: Glslang.errorOf(source.fragment)
+  val source = runCatching { glesSourceOf(MirageCompiler.compile(shader, Dialect.GlslEs)) }
+  return source.fold({ Glslang.errorOf(it) }, { it.message })
 }

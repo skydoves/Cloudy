@@ -123,8 +123,7 @@ half3 processColor(half3 src, float vibrancy, float intensity, float4 overlay) {
 
 /**
  * Returns the lens-helper preamble for [dialect]. [Dialect.GlslEs] uses the AGSL helper text as its
- * input — the GLSL ES translation (half->float token rewrite, `#version 300 es` header) is applied by
- * the compiler over the whole assembled source, so the preamble is carried in its AGSL form here.
+ * input: [glesSourceOf] translates the whole assembled source.
  */
 internal fun miragePreambleHelpers(dialect: Dialect): String = when (dialect) {
   Dialect.Sksl -> MIRAGE_PREAMBLE_HELPERS_SKSL

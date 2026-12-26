@@ -54,9 +54,7 @@ internal class LiquidGlassPortTest :
     test("the GLSL ES translation compiles").config(enabled = Glslang.isUsable) {
       val compiled = MirageCompiler.compile(Glass, Dialect.GlslEs)
       MirageGlslEs.whyUnsupported(compiled) shouldBe null
-      val source = glesSourceOf(compiled)
-      source.rejection shouldBe null
-      Glslang.errorOf(source.fragment) shouldBe null
+      Glslang.errorOf(glesSourceOf(compiled)) shouldBe null
     }
   })
 

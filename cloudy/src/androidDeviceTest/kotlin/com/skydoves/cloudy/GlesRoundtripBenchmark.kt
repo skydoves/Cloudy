@@ -69,7 +69,7 @@ internal class GlesRoundtripBenchmark(private val case: Case) {
 
   private fun setUp() {
     compiled = MirageCompiler.compile(case.shader, Dialect.GlslEs)
-    program = GlProgram(compiled.name, glesSourceOf(compiled).fragment)
+    program = GlProgram(compiled.name, glesSourceOf(compiled))
     content = gradientContent(case.width, case.height)
   }
 
