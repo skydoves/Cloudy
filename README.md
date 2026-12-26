@@ -426,7 +426,7 @@ You can customize the liquid glass effect with various parameters:
   saturation = 1.0f,            // Color saturation
   contrast = 1.0f,              // Light/dark contrast
   tint = Color.Transparent,     // Optional color tint
-  edge = 0.2f,                  // Edge lighting width
+  rimWidth = 4f,                // Width of the lit rim in pixels
 )
 ```
 
@@ -443,13 +443,13 @@ You can customize the liquid glass effect with various parameters:
 | `saturation` | 1.0f | Color saturation (1.0 = normal) | Approximation |
 | `contrast` | 1.0f | Light/dark contrast (1.0 = normal) | Approximation |
 | `tint` | Transparent | Optional color tint overlay | Yes |
-| `edge` | 0.2f | Edge lighting width (0 = none) | Yes (as stroke) |
+| `rimWidth` | 4f | Width of the lit rim along the lens edge, in pixels. `0` draws no rim. With the shader the rim fades out inward over this width, and `specular` sets its brightness | Yes (as a stroke of this width) |
 | `light` | Fixed | Specular light source (see [Motion-driven light sources](#motion-driven-light-sources)) | No (requires API 33+) |
 | `specular` | `LiquidGlassDefaults.Specular` | Specular highlight: brightness (`intensity`) and focus (`sharpness`, the specular exponent). Use `LiquidGlassDefaults.NoSpecular` to remove it | No (requires API 33+) |
 | `enabled` | true | Enable/disable the effect | Yes |
 | `zoom` | `0f` (auto) | Lens-centered magnification: auto is 1.03x on Android 23–32, 1x elsewhere; positive finite values override it | Yes |
 
-> **Note:** On Android 32 and below, the lens refraction effect is not available since it requires `RuntimeShader` (API 33+). The fallback magnifies the content inside the lens by 1.03x and adds tint, edge lighting, and approximate color adjustments. Pass `zoom = 1f` to keep the previous unscaled fallback appearance. For blur effects, use `Modifier.cloudy()` separately.
+> **Note:** On Android 32 and below, the lens refraction effect is not available since it requires `RuntimeShader` (API 33+). The fallback magnifies the content inside the lens by 1.03x and adds tint, rim lighting, and approximate color adjustments. Pass `zoom = 1f` to keep the previous unscaled fallback appearance. For blur effects, use `Modifier.cloudy()` separately.
 
 `zoom` scales the content seen inside the lens around `lensCenter`; it does not scale the lens outline or lighting. Values below 1 zoom out and may expose transparent pixels outside the content bounds. Like the other lens effects, it transforms the modifier's own content, so keep foreground labels and controls in a separate layer if they should stay unscaled.
 
@@ -460,7 +460,7 @@ You can customize the liquid glass effect with various parameters:
 | Platform | Implementation | Features |
 |----------|----------------|----------|
 | Android 33+ | RuntimeShader (AGSL) | Full effect |
-| Android 23–32 | Fallback | Zoom + tint + edge + shape (no lens refraction) |
+| Android 23–32 | Fallback | Zoom + tint + rim + shape (no lens refraction) |
 | iOS | Skia RuntimeEffect | Full effect |
 | macOS | Skia RuntimeEffect | Full effect |
 | Desktop (JVM) | Skia RuntimeEffect | Full effect |
@@ -666,15 +666,17 @@ If you upgrade from 0.7.x, also apply these renames, which first shipped in `1.0
 
 ## Migrating to 1.0
 
-`Modifier.liquidGlass` and `LiquidGlassDefaults` now use the usual graphics terms. The rendering and the default values are the same.
+`Modifier.liquidGlass` and `LiquidGlassDefaults` now use the usual graphics terms. The refraction and specular renames do not change the rendering.
 
 | 0.7.x name | 1.0 name | Old name |
 | --- | --- | --- |
 | `refraction` argument | `refractionHeight` | Removed: rename the argument |
 | `curve` argument | `refractionAmount` | Removed: rename the argument |
 | `glow` argument | `specular` | Removed: rename the argument |
+| `edge` argument | `rimWidth`, in pixels | Removed: multiply the value by 20 |
 | `LiquidGlassGlow` | `LiquidGlassSpecular` | Deprecated |
 | `LiquidGlassDefaults.REFRACTION`, `CURVE` | `REFRACTION_HEIGHT`, `REFRACTION_AMOUNT` | Deprecated |
+| `LiquidGlassDefaults.EDGE` | `RIM_WIDTH`, in pixels | Deprecated |
 | `LiquidGlassDefaults.Glow`, `NoGlow` | `Specular`, `NoSpecular` | Deprecated |
 | `LiquidGlassDefaults.GLOW_INTENSITY`, `GLOW_SHARPNESS` | `SPECULAR_INTENSITY`, `SPECULAR_SHARPNESS` | Deprecated |
 
@@ -695,6 +697,12 @@ Modifier.liquidGlass(
   specular = LiquidGlassSpecular(intensity = 0.5f),
 )
 ```
+
+`edge` was only an on/off switch on every platform with a shader. `rimWidth` is a real width everywhere:
+
+- The default looks the same on Android 23–32. On the other platforms the rim is narrower than before (4 pixels instead of a fixed 12), which is a slight difference. Pass `rimWidth = 12f` for the previous look.
+- `edge = 0f` also removed the whole highlight. Use `rimWidth = 0f` with `specular = LiquidGlassDefaults.NoSpecular` for that.
+- On Android 23–32 the stroke opacity is now fixed at 10%. It used to grow with `edge`.
 
 Libraries already compiled against 0.7.x keep working without a rebuild. The uniforms in `LiquidGlassShaderSource` keep their names (`refraction`, `curve`, `specStrength`, `specPower`).
 
