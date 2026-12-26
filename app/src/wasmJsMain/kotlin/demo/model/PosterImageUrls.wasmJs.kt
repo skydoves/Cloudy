@@ -15,7 +15,14 @@
  */
 package demo.model
 
-internal actual object MockUtil {
-  actual fun getMockPosters(): List<Poster> = createMockPosters()
-  actual fun getMockPoster(): Poster = getMockPosters().shuffled().first()
-}
+// Browsers block cross-origin requests to GitHub user content, so use a CORS-friendly host.
+internal actual val posterImageUrls: List<String> = listOf(
+  "https://picsum.photos/seed/frozen2/400/600",
+  "https://picsum.photos/seed/toystory4/400/600",
+  "https://picsum.photos/seed/zootopia/400/600",
+  "https://picsum.photos/seed/findingdory/400/600",
+  "https://picsum.photos/seed/bambi/400/600",
+  "https://picsum.photos/seed/coco/400/600",
+  "https://picsum.photos/seed/alice/400/600",
+  "https://picsum.photos/seed/lionking/400/600",
+)

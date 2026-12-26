@@ -13,15 +13,22 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package demo
+package demo.component
 
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.ContentScale
+import com.skydoves.landscapist.ImageOptions
+import com.skydoves.landscapist.coil3.CoilImage
+import demo.model.Poster
 
-/**
- * Registers a platform-specific back button handler for the current composable.
- *
- * @param enabled When `true`, the handler is active and will receive back actions; when `false`, it is ignored.
- * @param onBack Callback invoked when a back action is triggered while the handler is active.
- */
+/** A [poster] cropped to fill the area given by [modifier]. */
 @Composable
-expect fun PlatformBackHandler(enabled: Boolean = true, onBack: () -> Unit)
+internal fun PosterImage(poster: Poster, modifier: Modifier = Modifier.fillMaxSize()) {
+  CoilImage(
+    modifier = modifier,
+    imageModel = { poster.image },
+    imageOptions = ImageOptions(contentScale = ContentScale.Crop),
+  )
+}

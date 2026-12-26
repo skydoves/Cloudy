@@ -15,20 +15,15 @@
  */
 package demo.preview
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
-import cloudydemo.app.generated.resources.Res
-import cloudydemo.app.generated.resources.poster
 import demo.component.GridPosterItemLayout
 import demo.component.MenuCardLayout
 import demo.theme.PosterTheme
-import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.ui.tooling.preview.Preview
 
 @Preview
@@ -39,14 +34,7 @@ private fun GridPosterItemPreview() {
       GridPosterItemLayout(
         name = "Frozen",
         blurRadius = 10,
-      ) { modifier ->
-        Image(
-          painter = painterResource(Res.drawable.poster),
-          contentDescription = null,
-          modifier = modifier,
-          contentScale = ContentScale.Crop,
-        )
-      }
+      ) { PreviewPoster(it) }
     }
   }
 }
@@ -59,14 +47,7 @@ private fun GridPosterItemNoBlurPreview() {
       GridPosterItemLayout(
         name = "Moana",
         blurRadius = 0,
-      ) { modifier ->
-        Image(
-          painter = painterResource(Res.drawable.poster),
-          contentDescription = null,
-          modifier = modifier,
-          contentScale = ContentScale.Crop,
-        )
-      }
+      ) { PreviewPoster(it) }
     }
   }
 }
@@ -79,14 +60,7 @@ private fun GridPosterItemHighBlurPreview() {
       GridPosterItemLayout(
         name = "High Blur",
         blurRadius = 25,
-      ) { modifier ->
-        Image(
-          painter = painterResource(Res.drawable.poster),
-          contentDescription = null,
-          modifier = modifier,
-          contentScale = ContentScale.Crop,
-        )
-      }
+      ) { PreviewPoster(it) }
     }
   }
 }
@@ -101,14 +75,7 @@ private fun MenuCardPreview() {
         description = "Explore various blur effects",
         onClick = {},
         blurRadius = 10,
-      ) { modifier ->
-        Image(
-          painter = painterResource(Res.drawable.poster),
-          contentDescription = null,
-          modifier = modifier,
-          contentScale = ContentScale.Crop,
-        )
-      }
+      ) { PreviewPoster(it) }
     }
   }
 }
@@ -123,14 +90,7 @@ private fun MenuCardHighBlurPreview() {
         description = "Strong blur effect applied",
         onClick = {},
         blurRadius = 25,
-      ) { modifier ->
-        Image(
-          painter = painterResource(Res.drawable.poster),
-          contentDescription = null,
-          modifier = modifier,
-          contentScale = ContentScale.Crop,
-        )
-      }
+      ) { PreviewPoster(it) }
     }
   }
 }
@@ -144,14 +104,7 @@ private fun MenuCardDarkPreview() {
         title = "Dark Theme",
         description = "Menu card in dark mode",
         onClick = {},
-      ) { modifier ->
-        Image(
-          painter = painterResource(Res.drawable.poster),
-          contentDescription = null,
-          modifier = modifier,
-          contentScale = ContentScale.Crop,
-        )
-      }
+      ) { PreviewPoster(it) }
     }
   }
 }

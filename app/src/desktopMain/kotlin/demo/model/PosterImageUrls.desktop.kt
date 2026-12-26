@@ -13,16 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package demo
+package demo.model
 
-import androidx.compose.runtime.Composable
-
-/**
- * iOS platform back-handler implementation.
- * iOS uses swipe gestures for back navigation handled by the navigation controller,
- * so this is a no-op for Compose.
- */
-@Composable
-actual fun PlatformBackHandler(enabled: Boolean, onBack: () -> Unit) {
-  // iOS uses UINavigationController's native swipe-back gesture
-}
+internal actual val posterImageUrls: List<String> = githubPosterImageUrls

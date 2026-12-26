@@ -13,18 +13,23 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package demo
+package demo.preview
 
-import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Image
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.ContentScale
+import cloudydemo.app.generated.resources.Res
+import cloudydemo.app.generated.resources.poster
+import org.jetbrains.compose.resources.painterResource
 
-/**
- * Enables platform back-button handling in a Compose UI on Android.
- *
- * @param enabled Whether back handling is active.
- * @param onBack Callback invoked when the back action occurs.
- */
+/** Bundled stand-in for the network posters, so previews render offline. */
 @Composable
-actual fun PlatformBackHandler(enabled: Boolean, onBack: () -> Unit) {
-  BackHandler(enabled = enabled, onBack = onBack)
+internal fun PreviewPoster(modifier: Modifier) {
+  Image(
+    painter = painterResource(Res.drawable.poster),
+    contentDescription = null,
+    modifier = modifier,
+    contentScale = ContentScale.Crop,
+  )
 }

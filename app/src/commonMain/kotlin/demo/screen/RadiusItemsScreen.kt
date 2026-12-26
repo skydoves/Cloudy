@@ -38,7 +38,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -51,10 +50,9 @@ import androidx.compose.ui.unit.dp
 import com.skydoves.cloudy.cloudy
 import com.skydoves.landscapist.coil3.CoilImage
 import demo.component.CollapsingAppBarScaffold
-import demo.component.MaxWidthContainer
 import demo.model.MockUtil
+import demo.model.blurSigmaLabel
 import demo.theme.Dimens
-import kotlin.math.roundToInt
 
 private val radiusList = listOf(0, 5, 10, 15, 20, 25, 30, 40, 50, 75, 100)
 
@@ -66,25 +64,22 @@ private val radiusList = listOf(0, 5, 10, 15, 20, 25, 30, 40, 50, 75, 100)
  * @param onRadiusSelected Callback with the selected radius when a list item is tapped.
  * @param onBackClick Callback when the back button is pressed.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RadiusItemsScreen(onRadiusSelected: (Int) -> Unit, onBackClick: () -> Unit) {
   CollapsingAppBarScaffold(
     title = "Radius Items",
     onBackClick = onBackClick,
-  ) { paddingValues, _ ->
-    MaxWidthContainer(modifier = Modifier.padding(paddingValues)) {
-      LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.spacedBy(Dimens.listItemSpacing),
-        contentPadding = PaddingValues(Dimens.screenPadding),
-      ) {
-        items(radiusList) { radius ->
-          RadiusItem(
-            radius = radius,
-            onClick = { onRadiusSelected(radius) },
-          )
-        }
+  ) {
+    LazyColumn(
+      modifier = Modifier.fillMaxSize(),
+      verticalArrangement = Arrangement.spacedBy(Dimens.listItemSpacing),
+      contentPadding = PaddingValues(Dimens.screenPadding),
+    ) {
+      items(radiusList) { radius ->
+        RadiusItem(
+          radius = radius,
+          onClick = { onRadiusSelected(radius) },
+        )
       }
     }
   }
@@ -166,10 +161,7 @@ internal fun RadiusItemLayout(
           text = if (radius == 0) {
             "No blur"
           } else {
-            // The platform converts the blur radius to a Gaussian sigma internally
-            // (HWUI: sigma = 0.57735 * radius + 0.5).
-            val sigma = 0.57735f * radius + 0.5f
-            "Sigma: ${(sigma * 10).roundToInt() / 10f}"
+            blurSigmaLabel(radius)
           },
           style = MaterialTheme.typography.bodySmall,
           color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),

@@ -15,7 +15,13 @@
  */
 package demo.model
 
-internal actual object MockUtil {
-  actual fun getMockPosters(): List<Poster> = createMockPosters()
-  actual fun getMockPoster(): Poster = getMockPosters().shuffled().first()
+import kotlin.math.roundToInt
+
+/**
+ * The Gaussian sigma the platform derives from a blur [radius], as a one-decimal label
+ * (HWUI: sigma = 0.57735 * radius + 0.5).
+ */
+internal fun blurSigmaLabel(radius: Int): String {
+  val sigma = 0.57735f * radius + 0.5f
+  return "Sigma: ${(sigma * 10).roundToInt() / 10f}"
 }

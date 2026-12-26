@@ -15,7 +15,4 @@
  */
 package demo.model
 
-internal actual object MockUtil {
-  actual fun getMockPosters(): List<Poster> = createMockPosters()
-  actual fun getMockPoster(): Poster = getMockPosters().shuffled().first()
-}
+internal actual val posterImageUrls: List<String> = githubPosterImageUrls

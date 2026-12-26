@@ -13,13 +13,17 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package demo.model
+package demo
 
-import kotlin.uuid.ExperimentalUuidApi
-import kotlin.uuid.Uuid
+import coil3.ImageLoader
+import coil3.SingletonImageLoader
+import coil3.network.ktor3.KtorNetworkFetcherFactory
 
-/**
- * Generates a UUID for Skiko platforms using Kotlin's built-in UUID support.
- */
-@OptIn(ExperimentalUuidApi::class)
-actual fun generateUUID(): String = Uuid.random().toString()
+/** Installs the singleton image loader that fetches posters over Ktor. */
+internal fun installImageLoader() {
+  SingletonImageLoader.setSafe { context ->
+    ImageLoader.Builder(context)
+      .components { add(KtorNetworkFetcherFactory()) }
+      .build()
+  }
+}

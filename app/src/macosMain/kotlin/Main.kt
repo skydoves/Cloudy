@@ -14,11 +14,8 @@
  * limitations under the License.
  */
 import androidx.compose.ui.window.Window
-import coil3.ImageLoader
-import coil3.PlatformContext
-import coil3.SingletonImageLoader
-import coil3.network.ktor3.KtorNetworkFetcherFactory
 import demo.CloudyDemoApp
+import demo.installImageLoader
 import platform.AppKit.NSApp
 import platform.AppKit.NSApplication
 
@@ -26,13 +23,7 @@ import platform.AppKit.NSApplication
  * macOS native application entry point for the Cloudy Demo.
  */
 fun main() {
-  SingletonImageLoader.setSafe {
-    ImageLoader.Builder(PlatformContext.INSTANCE)
-      .components {
-        add(KtorNetworkFetcherFactory())
-      }
-      .build()
-  }
+  installImageLoader()
 
   NSApplication.sharedApplication()
   Window(title = "Cloudy Demo") {
