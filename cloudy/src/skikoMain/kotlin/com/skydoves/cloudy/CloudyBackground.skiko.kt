@@ -15,13 +15,11 @@
  */
 package com.skydoves.cloudy
 
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
-import com.skydoves.cloudy.internal.BlurStrategy
+import com.skydoves.cloudy.internal.BlurStrategyFactory
 import com.skydoves.cloudy.internal.EffectElement
 import com.skydoves.cloudy.internal.PostProcess
 import com.skydoves.cloudy.internal.SkyModifierElement
@@ -34,7 +32,6 @@ import com.skydoves.cloudy.internal.requireBlurRadius
  * Captures content to a layer and stores it in [Sky.backgroundLayer].
  * This implementation is shared across iOS, macOS, JVM Desktop, and WASM platforms.
  */
-@Composable
 public actual fun Modifier.sky(sky: Sky): Modifier = this.then(SkyModifierElement(sky = sky))
 
 /**
@@ -43,7 +40,6 @@ public actual fun Modifier.sky(sky: Sky): Modifier = this.then(SkyModifierElemen
  * is ignored (kept for API parity with Android). This implementation is shared across iOS, macOS, JVM
  * Desktop, and WASM platforms.
  */
-@Composable
 public actual fun Modifier.cloudy(
   sky: Sky,
   radius: Dp,
@@ -61,9 +57,8 @@ public actual fun Modifier.cloudy(
     return this
   }
 
-  val effect = remember { BlurStrategy() }
   return blurEffect(
-    effect = effect,
+    effectFactory = BlurStrategyFactory,
     radius = radius,
     onStateChanged = onStateChanged,
     sky = sky,

@@ -19,12 +19,16 @@ import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.unit.dp
 import com.skydoves.cloudy.internal.BlurTier
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotSame
+import org.junit.Assert.assertSame
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -91,6 +95,47 @@ internal class CloudyModifierTest {
   @Config(sdk = [Build.VERSION_CODES.R])
   fun `backdrop blur on API 30 without CPU blur reports Scrim`() {
     assertEquals(CloudyState.Success.Scrim, renderBackdrop().last())
+  }
+
+  @Test
+  fun `only a new fallback or tint replaces the backdrop effect`() {
+    val sky = Sky()
+    val before = Modifier.cloudy(sky, 4.dp, fallback = BlurFallback.CpuBlur)
+
+    val radius = Modifier.cloudy(sky, 8.dp, fallback = BlurFallback.CpuBlur)
+    effectsAcrossUpdate(before, radius).let { (old, new) -> assertSame(old, new) }
+
+    val fallback = Modifier.cloudy(sky, 4.dp, fallback = BlurFallback.ColorOverlay())
+    effectsAcrossUpdate(before, fallback).let { (old, new) -> assertNotSame(old, new) }
+
+    val overlay = Modifier.cloudy(sky, 4.dp, fallback = BlurFallback.ColorOverlay(Color.Red))
+    val sameOverlay = Modifier.cloudy(sky, 4.dp, fallback = BlurFallback.ColorOverlay(Color.Red))
+    effectsAcrossUpdate(overlay, sameOverlay).let { (old, new) -> assertSame(old, new) }
+    effectsAcrossUpdate(fallback, overlay).let { (old, new) -> assertNotSame(old, new) }
+
+    val tint = Modifier.cloudy(sky, 4.dp, tint = Color.Red, fallback = BlurFallback.CpuBlur)
+    effectsAcrossUpdate(before, tint).let { (old, new) -> assertNotSame(old, new) }
+  }
+
+  @Test
+  fun `a pipeline that replaces a blur brings its own effect`() {
+    val (old, new) = effectsAcrossUpdate(
+      Modifier.cloudy(4.dp),
+      Modifier.mirage { filter(MirageShaders.Duotone) },
+    )
+    assertNotSame(old, new)
+  }
+
+  @Test
+  @Config(sdk = [Build.VERSION_CODES.R])
+  fun `a preview on API 30 draws the content without the native blur`() {
+    val states = mutableListOf<CloudyState>()
+    render {
+      CompositionLocalProvider(LocalInspectionMode provides true) {
+        Box(Modifier.size(80.dp).cloudy(onStateChanged = states::add).background(Color.White))
+      }
+    }
+    assertEquals(listOf<CloudyState>(CloudyState.Nothing), states)
   }
 
   @Test

@@ -15,11 +15,9 @@
  */
 package com.skydoves.cloudy
 
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
-import com.skydoves.cloudy.internal.BlurStrategy
+import com.skydoves.cloudy.internal.BlurStrategyFactory
 import com.skydoves.cloudy.internal.EffectElement
 import com.skydoves.cloudy.internal.blurEffect
 import com.skydoves.cloudy.internal.requireBlurRadius
@@ -29,7 +27,6 @@ import com.skydoves.cloudy.internal.requireBlurRadius
  * WASM. Runs the content-source blur through the unified [EffectElement] spine: Skia's `BlurEffect` is
  * always available, so this is always the Gpu path.
  */
-@Composable
 public actual fun Modifier.cloudy(
   radius: Dp,
   enabled: Boolean,
@@ -41,5 +38,5 @@ public actual fun Modifier.cloudy(
     return this
   }
 
-  return blurEffect(remember { BlurStrategy() }, radius, onStateChanged)
+  return blurEffect(BlurStrategyFactory, radius, onStateChanged)
 }
