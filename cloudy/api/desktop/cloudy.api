@@ -11,8 +11,9 @@ public final class com/skydoves/cloudy/CloudyBackgroundKt {
 }
 
 public final class com/skydoves/cloudy/CloudyBackground_skikoKt {
-	public static final fun cloudy-uaz4sy8 (Landroidx/compose/ui/Modifier;Lcom/skydoves/cloudy/Sky;FLcom/skydoves/cloudy/CloudyProgressive;JLcom/skydoves/cloudy/LiquidGlassLight;ZLcom/skydoves/cloudy/BlurFallback;Landroidx/compose/ui/graphics/Shape;Lkotlin/jvm/functions/Function1;Landroidx/compose/runtime/Composer;II)Landroidx/compose/ui/Modifier;
-	public static final fun sky (Landroidx/compose/ui/Modifier;Lcom/skydoves/cloudy/Sky;Landroidx/compose/runtime/Composer;I)Landroidx/compose/ui/Modifier;
+	public static final fun cloudy-VqL2Dr0 (Landroidx/compose/ui/Modifier;Lcom/skydoves/cloudy/Sky;FLcom/skydoves/cloudy/CloudyProgressive;JLcom/skydoves/cloudy/LiquidGlassLight;ZLcom/skydoves/cloudy/BlurFallback;Landroidx/compose/ui/graphics/Shape;Lkotlin/jvm/functions/Function1;)Landroidx/compose/ui/Modifier;
+	public static synthetic fun cloudy-VqL2Dr0$default (Landroidx/compose/ui/Modifier;Lcom/skydoves/cloudy/Sky;FLcom/skydoves/cloudy/CloudyProgressive;JLcom/skydoves/cloudy/LiquidGlassLight;ZLcom/skydoves/cloudy/BlurFallback;Landroidx/compose/ui/graphics/Shape;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Landroidx/compose/ui/Modifier;
+	public static final fun sky (Landroidx/compose/ui/Modifier;Lcom/skydoves/cloudy/Sky;)Landroidx/compose/ui/Modifier;
 }
 
 public final class com/skydoves/cloudy/CloudyDefaults {
@@ -157,7 +158,8 @@ public final class com/skydoves/cloudy/CloudyState$Success$Scrim : com/skydoves/
 }
 
 public final class com/skydoves/cloudy/Cloudy_skikoKt {
-	public static final fun cloudy-DzVHIIc (Landroidx/compose/ui/Modifier;FZLkotlin/jvm/functions/Function1;Landroidx/compose/runtime/Composer;II)Landroidx/compose/ui/Modifier;
+	public static final fun cloudy-ziNgDLE (Landroidx/compose/ui/Modifier;FZLkotlin/jvm/functions/Function1;)Landroidx/compose/ui/Modifier;
+	public static synthetic fun cloudy-ziNgDLE$default (Landroidx/compose/ui/Modifier;FZLkotlin/jvm/functions/Function1;ILjava/lang/Object;)Landroidx/compose/ui/Modifier;
 }
 
 public abstract interface annotation class com/skydoves/cloudy/ExperimentalLiquidGlassMotion : java/lang/annotation/Annotation {

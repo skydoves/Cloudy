@@ -30,10 +30,12 @@ import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.node.CompositionLocalConsumerModifierNode
 import androidx.compose.ui.node.DrawModifierNode
 import androidx.compose.ui.node.GlobalPositionAwareModifierNode
+import androidx.compose.ui.node.TraversableNode
 import androidx.compose.ui.node.currentValueOf
 import androidx.compose.ui.node.invalidateDraw
 import androidx.compose.ui.node.requireGraphicsContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntSize
 import com.skydoves.cloudy.CloudyState
@@ -57,9 +59,8 @@ import kotlin.math.roundToInt
  * ## Effect adoption on config change
  * [update] swaps [stages]/[postProcess]/[onStateChanged] on the cheap path, but a change to an
  * *effect-config* value (blur's fallback / scrim tint) can't be swapped into the existing
- * effect — those are constructor state of the [Effect]. The element carries an [effectKey] value:
- * when it differs, [update] treats it as a structural change and adopts the fresh [effect] instance
- * (releasing the old one's caches first). [effect] is therefore a `var`.
+ * effect — those are constructor state of the [Effect]. When the [effectFactory] differs, [update]
+ * treats it as a structural change and creates a new effect, releasing the old one's caches first.
  *
  * ## #112 cyclic RenderNode guard
  * A backdrop node is a descendant of the Sky recorder, so the capture pass re-enters its draw. Drawing
@@ -69,20 +70,22 @@ import kotlin.math.roundToInt
  */
 @OptIn(ExperimentalMirage::class)
 internal class EffectNode(
-  effect: Effect,
+  private var effectFactory: EffectFactory,
   var sky: Sky?,
   var clock: MirageClock,
   var enabled: Boolean,
   stages: List<Stage>,
   var postProcess: PostProcess,
-  private var effectKey: Any?,
   var onStateChanged: ((CloudyState) -> Unit)?,
 ) : Modifier.Node(),
   DrawModifierNode,
   GlobalPositionAwareModifierNode,
-  CompositionLocalConsumerModifierNode {
+  CompositionLocalConsumerModifierNode,
+  TraversableNode {
 
-  var effect: Effect = effect
+  override val traverseKey: Any get() = TraverseKey
+
+  var effect: Effect = effectFactory.create()
     private set
 
   var stages: List<Stage> = stages
@@ -123,13 +126,12 @@ internal class EffectNode(
   private var lastNotifiedState: CloudyState? = null
 
   fun update(
-    effect: Effect,
+    effectFactory: EffectFactory,
     sky: Sky?,
     clock: MirageClock,
     enabled: Boolean,
     stages: List<Stage>,
     postProcess: PostProcess,
-    effectKey: Any?,
     onStateChanged: ((CloudyState) -> Unit)?,
   ) {
     // Re-home the scroll-refresh overlay when the sky changes. This covers all four transitions the
@@ -149,8 +151,8 @@ internal class EffectNode(
     }
 
     // An effect-config change (blur fallback / scrim tint) can't be swapped into the live
-    // effect instance, so a differing effectKey is a structural change that adopts the new one.
-    val effectChanged = effectKey != this.effectKey
+    // effect instance, so a differing factory is a structural change that creates a new one.
+    val effectChanged = effectFactory != this.effectFactory
     val structuralChange = effectChanged || sky != this.sky || clock != this.clock ||
       enabled != this.enabled || !sameStructure(this.stages, stages)
 
@@ -159,13 +161,15 @@ internal class EffectNode(
       this.effect.detach(this)
     }
 
-    this.effect = effect
+    if (effectChanged) {
+      this.effectFactory = effectFactory
+      this.effect = effectFactory.create()
+    }
     this.sky = sky
     this.clock = clock
     this.enabled = enabled
     this.stages = stages
     this.postProcess = postProcess
-    this.effectKey = effectKey
     this.onStateChanged = onStateChanged
 
     if (!structuralChange) {
@@ -480,6 +484,9 @@ internal class EffectNode(
 
   fun density(): Float = currentValueOf(LocalDensity).density
 
+  /** Whether this is a design-time preview, which has no native library and draws a single frame. */
+  fun isInspecting(): Boolean = currentValueOf(LocalInspectionMode)
+
   /** The radius the platform blurs take, resolved per draw so that a density change needs no update. */
   fun radiusPx(stage: Stage.PlatformFilter): Int = (stage.radius.value * density()).roundToInt()
 
@@ -499,4 +506,7 @@ internal class EffectNode(
     postProcessCache.clear()
     glesBackdrop.release()
   }
+
+  /** Identifies [EffectNode]s to a [contentProbe] below them. */
+  object TraverseKey
 }

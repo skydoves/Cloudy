@@ -99,7 +99,7 @@ Cloudy offers two blur modes: `Modifier.cloudy(radius = …)` blurs a composable
 
 ### Basic Usage
 
-You can implement blur effect with `Modifier.cloudy()` composable function as seen below:
+You can implement blur effect with `Modifier.cloudy()` modifier as seen below:
 
 ```kotlin
 Text(
@@ -110,7 +110,7 @@ Text(
 
 <img align="right" src="preview/img2.png" width="290"/>
 
-You can change the degree of the blur effect by changing the `radius` parameter of `Modifier.cloudy()` composable function.
+You can change the degree of the blur effect by changing the `radius` parameter of `Modifier.cloudy()` modifier.
 
 ```kotlin
 Column(

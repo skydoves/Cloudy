@@ -50,6 +50,18 @@ internal interface Effect {
   /** Draws the scrim over the [recordSource] region. Only called when [shouldDrawContentBehind] is true. */
   fun ContentDrawScope.drawScrim(node: EffectNode, recordSource: DrawScope.() -> Unit) {}
 
+  /** The content below the node drew. Only reported below a [contentProbe]. */
+  fun onContentDrawn() {}
+
   /** The [CloudyState] this effect is in after the last draw, relayed by the node (deduped). Null = no state to report. */
   fun currentState(node: EffectNode): CloudyState? = null
+}
+
+/**
+ * Creates the [Effect] of one [EffectNode]. Equality decides when the node replaces its effect: equal
+ * factories keep the effect with its caches, so whatever configures an effect belongs in its factory,
+ * and whatever may change per frame does not.
+ */
+internal interface EffectFactory {
+  fun create(): Effect
 }

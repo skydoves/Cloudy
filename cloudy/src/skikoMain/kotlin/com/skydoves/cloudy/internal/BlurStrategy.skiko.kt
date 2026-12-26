@@ -97,3 +97,7 @@ internal class BlurStrategy : Effect {
     cachedBlurRadius = -1f
   }
 }
+
+internal object BlurStrategyFactory : EffectFactory {
+  override fun create(): Effect = BlurStrategy()
+}

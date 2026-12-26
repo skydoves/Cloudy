@@ -59,7 +59,6 @@ import androidx.compose.ui.unit.Dp
  * @see rememberSky
  * @see cloudy
  */
-@Composable
 public expect fun Modifier.sky(sky: Sky): Modifier
 
 /**
@@ -134,7 +133,6 @@ public expect fun Modifier.sky(sky: Sky): Modifier
  * @see CloudyProgressive
  * @see CloudyState
  */
-@Composable
 public expect fun Modifier.cloudy(
   sky: Sky,
   radius: Dp = CloudyDefaults.BackgroundBlurRadius,
@@ -144,7 +142,7 @@ public expect fun Modifier.cloudy(
   enabled: Boolean = true,
   fallback: BlurFallback = BlurFallback.Scrim,
   shape: Shape = RectangleShape,
-  onStateChanged: (CloudyState) -> Unit = {},
+  onStateChanged: (CloudyState) -> Unit = IgnoreState,
 ): Modifier
 
 /** [cloudy] with a radius in pixels, which blurs less the denser the screen is. */

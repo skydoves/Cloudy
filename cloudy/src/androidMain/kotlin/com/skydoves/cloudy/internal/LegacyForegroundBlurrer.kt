@@ -20,7 +20,6 @@ package com.skydoves.cloudy.internal
 import android.graphics.Bitmap
 import android.os.Build
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.asAndroidBitmap
@@ -30,6 +29,10 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.GraphicsLayer
+import androidx.compose.ui.node.DrawModifierNode
+import androidx.compose.ui.node.ModifierNodeElement
+import androidx.compose.ui.node.findNearestAncestor
+import androidx.compose.ui.platform.InspectorInfo
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import com.skydoves.cloudy.CloudyState
@@ -394,14 +397,34 @@ internal class LegacyForegroundBlurrer(private val blur: BitmapBlur = NativeBlur
 }
 
 /**
- * Calls [onContentDrawn] whenever the content below this modifier has to be drawn again.
+ * Reports to the effect of the [EffectNode] above whenever the content below this modifier has to be
+ * drawn again.
  *
  * The content gets a layer of its own because Compose redraws a changed layer even when the draw of its
  * parent skipped it, and because redraws of the surroundings then stay out of it. Content that sits in
  * yet another layer (`alpha`, `clip`, a lazy item, ...) redraws without passing here.
  */
-internal fun contentProbe(onContentDrawn: () -> Unit): Modifier =
-  Modifier.graphicsLayer {}.drawWithContent {
-    onContentDrawn()
+internal fun contentProbe(): Modifier = Modifier.graphicsLayer {}.then(ContentProbeElement)
+
+private object ContentProbeElement : ModifierNodeElement<ContentProbeNode>() {
+  override fun create() = ContentProbeNode()
+
+  override fun update(node: ContentProbeNode) = Unit
+
+  override fun InspectorInfo.inspectableProperties() = Unit
+
+  override fun hashCode(): Int = 0
+
+  override fun equals(other: Any?): Boolean = other === this
+}
+
+private class ContentProbeNode :
+  Modifier.Node(),
+  DrawModifierNode {
+
+  override fun ContentDrawScope.draw() {
+    val owner = findNearestAncestor(EffectNode.TraverseKey) as? EffectNode
+    owner?.effect?.onContentDrawn()
     drawContent()
   }
+}

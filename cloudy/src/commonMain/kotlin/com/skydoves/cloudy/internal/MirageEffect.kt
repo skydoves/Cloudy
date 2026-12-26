@@ -36,7 +36,10 @@ import com.skydoves.cloudy.ExperimentalMirage
  * stage returns `null`, so [MirageFilterChain] draws the raw `recordSource` (pass-through).
  */
 @OptIn(ExperimentalMirage::class)
-internal object MirageEffect : Effect {
+internal object MirageEffect : Effect, EffectFactory {
+
+  /** Stateless, so every node shares it. */
+  override fun create(): Effect = this
 
   override fun ContentDrawScope.draw(node: EffectNode, recordSource: DrawScope.() -> Unit) {
     val width = size.width

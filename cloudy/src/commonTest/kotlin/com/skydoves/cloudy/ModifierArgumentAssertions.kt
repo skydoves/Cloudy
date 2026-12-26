@@ -41,12 +41,12 @@ internal fun assertCloudyRejectsNegativeRadius() {
 }
 
 internal fun assertCloudyAcceptsZeroRadius() {
-  assertNotSame(receiver, compose { receiver.cloudy(radius = 0.dp) })
+  assertNotSame(receiver, receiver.cloudy(radius = 0.dp))
 }
 
 internal fun assertDisabledCloudyReturnsReceiver() {
-  assertSame(receiver, compose { receiver.cloudy(radius = 10.dp, enabled = false) })
-  assertSame(receiver, compose { receiver.cloudy(sky = Sky(), radius = 10.dp, enabled = false) })
+  assertSame(receiver, receiver.cloudy(radius = 10.dp, enabled = false))
+  assertSame(receiver, receiver.cloudy(sky = Sky(), radius = 10.dp, enabled = false))
 }
 
 internal fun assertLiquidGlassRejectsInvalidArguments() {

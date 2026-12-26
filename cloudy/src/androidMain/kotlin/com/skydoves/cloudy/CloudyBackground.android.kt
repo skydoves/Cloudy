@@ -17,14 +17,11 @@ package com.skydoves.cloudy
 
 import android.os.Build
 import android.util.Log
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
-import com.skydoves.cloudy.internal.BlurStrategy
+import com.skydoves.cloudy.internal.BlurStrategyFactory
 import com.skydoves.cloudy.internal.EffectElement
 import com.skydoves.cloudy.internal.PostProcess
 import com.skydoves.cloudy.internal.SkyModifierElement
@@ -33,12 +30,14 @@ import com.skydoves.cloudy.internal.requireBlurRadius
 
 private const val TAG = "CloudyBackground"
 
+/** The warning is about the device, so one per process is enough. */
+private var warned = false
+
 /**
  * Android implementation of [Modifier.sky].
  *
  * Captures content to a layer and stores it in [Sky.backgroundLayer].
  */
-@Composable
 public actual fun Modifier.sky(sky: Sky): Modifier = this.then(SkyModifierElement(sky = sky))
 
 /**
@@ -47,7 +46,6 @@ public actual fun Modifier.sky(sky: Sky): Modifier = this.then(SkyModifierElemen
  * otherwise a scrim — all routed through BlurStrategy's
  * [BlurTier][com.skydoves.cloudy.internal.BlurTier].
  */
-@Composable
 public actual fun Modifier.cloudy(
   sky: Sky,
   radius: Dp,
@@ -65,30 +63,21 @@ public actual fun Modifier.cloudy(
     return this
   }
 
-  LaunchedEffect(fallback) {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S && fallback == BlurFallback.Blur) {
-      Log.w(
-        TAG,
-        "cloudy(sky) on API ${Build.VERSION.SDK_INT} uses CPU-based blur. " +
-          "Performance may be degraded for large blur radii or frequent updates.",
-      )
-    }
+  if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S && fallback == BlurFallback.Blur && !warned) {
+    warned = true
+    Log.w(
+      TAG,
+      "cloudy(sky) on API ${Build.VERSION.SDK_INT} uses CPU-based blur. " +
+        "Performance may be degraded for large blur radii or frequent updates.",
+    )
   }
 
-  // A fallback / scrim-tint change must recreate the effect (they are its constructor state);
-  // the effectKey below makes such a change an element-inequality that adopts a fresh effect.
-  val effect =
-    remember(fallback, tint) { BlurStrategy(fallback, tint) }
   return blurEffect(
-    effect = effect,
+    effectFactory = BlurStrategyFactory(fallback, tint),
     radius = radius,
     onStateChanged = onStateChanged,
     sky = sky,
     progressive = progressive,
     postProcess = PostProcess(shape, tint, light),
-    effectKey = BlurStrategyKey(fallback, tint),
   )
 }
-
-/** Value key for the backdrop [BlurStrategy]: a change here recreates the effect via the element. */
-private data class BlurStrategyKey(val fallback: BlurFallback, val tint: Color)
