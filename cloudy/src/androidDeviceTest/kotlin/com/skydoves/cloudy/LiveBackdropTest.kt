@@ -36,7 +36,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.dp
@@ -83,7 +82,7 @@ internal class LiveBackdropTest {
   private fun capture() {
     rule.waitForIdle()
     repeat(2) {
-      rule.onNodeWithTag("root").captureToImage()
+      rule.onNodeWithTag("root").captureFrame()
       rule.runOnIdle { sky.invalidate() }
       rule.waitForIdle()
     }
@@ -91,7 +90,7 @@ internal class LiveBackdropTest {
 
   /** Red level at the bottom of the card, which must follow the backdrop. */
   private fun redAt(yFraction: Float): Int {
-    val image = rule.onNodeWithTag("root").captureToImage().asAndroidBitmap()
+    val image = rule.onNodeWithTag("root").captureFrame().asAndroidBitmap()
     return android.graphics.Color.red(
       image.getPixel(image.width / 2, (image.height * yFraction).toInt()),
     )

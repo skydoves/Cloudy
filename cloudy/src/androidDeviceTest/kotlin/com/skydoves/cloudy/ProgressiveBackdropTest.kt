@@ -38,7 +38,6 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.Dp
@@ -142,7 +141,7 @@ internal class ProgressiveBackdropTest {
     }
     rule.waitUntil(5_000) { state is CloudyState.Success }
     rule.waitForIdle()
-    return rule.onNodeWithTag("sky").captureToImage().asAndroidBitmap()
+    return rule.onNodeWithTag("sky").captureFrame().asAndroidBitmap()
       .copy(Bitmap.Config.ARGB_8888, false)
   }
 
