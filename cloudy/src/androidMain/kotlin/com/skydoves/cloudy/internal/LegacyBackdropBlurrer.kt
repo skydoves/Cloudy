@@ -196,5 +196,6 @@ internal class LegacyBackdropBlurrer {
     blurred?.bitmap?.dispose()
     blurred = null
     failedKey = null
+    lastState = CloudyState.Nothing
   }
 }
