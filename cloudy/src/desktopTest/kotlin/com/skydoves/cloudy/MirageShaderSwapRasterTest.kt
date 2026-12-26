@@ -39,8 +39,7 @@ internal class MirageShaderSwapRasterTest :
       cardMeanAbsDiff(oilSlick, pearl).shouldBeGreaterThan(1.0)
     }
 
-    // Disabled: the two shaders compare equal, so the node keeps the uniforms of the first one.
-    test("swapping OilSlick for Pearl renders Pearl").config(enabled = false) {
+    test("swapping OilSlick for Pearl renders Pearl") {
       val pearl = renderScene { FilteredCard(oilSlick = false) }
       var oilSlick by mutableStateOf(true)
       val swapped = withScene({ FilteredCard(oilSlick) }) {
