@@ -150,6 +150,7 @@ jobs:
   # These captures are RENDER EVIDENCE, not a golden-diff gate -- the gallery in the comment shows them
   # so a reviewer can eyeball what each band drew even when a band is not yet asserted.
   # SkyBackdropScreenshotTest runs alongside it and asserts that the backdrop blur softens the pixels.
+  # ShaderCorpusDeviceTest and GlProgramMatchTest hold each band's shader output to a reference.
   #
   # Emulator jobs are heavy and flaky (KVM warmup, cold boot). This job runs on top of the always-on
   # Roborazzi gate; a red emulator run should not block a PR whose JVM screenshots are clean, so it is a
@@ -224,7 +225,7 @@ jobs:
           # run to the render specs (skips the microbenchmark, which would be meaningless on an emulator).
           script: >-
             ./gradlew :cloudy:connectedAndroidDeviceTest
-            -Pandroid.testInstrumentationRunnerArguments.class=com.skydoves.cloudy.MirageBandScreenshotTest,com.skydoves.cloudy.SkyBackdropScreenshotTest,com.skydoves.cloudy.ForegroundBlurRefreshTest,com.skydoves.cloudy.BackdropRadiusTest
+            -Pandroid.testInstrumentationRunnerArguments.class=com.skydoves.cloudy.MirageBandScreenshotTest,com.skydoves.cloudy.SkyBackdropScreenshotTest,com.skydoves.cloudy.ForegroundBlurRefreshTest,com.skydoves.cloudy.BackdropRadiusTest,com.skydoves.cloudy.GlProgramMatchTest,com.skydoves.cloudy.MirageContentEdgeTest,com.skydoves.cloudy.corpus.ShaderCorpusDeviceTest
             -Pandroid.testInstrumentationRunnerArguments.androidx.benchmark.suppressErrors=EMULATOR,UNLOCKED,LOW-BATTERY,ENG-BUILD
 
       # AGP's additionalTestOutputDir mechanism pulls the on-device PNGs
