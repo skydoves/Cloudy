@@ -4,7 +4,7 @@ on:
   push:
     branches: [ main ]
   pull_request:
-    branches: [ '*' ]
+    branches: [ '**' ]
 
 # These jobs only read the repo (checkout + Gradle); none push or comment.
 permissions:

@@ -90,10 +90,10 @@ fun ApiProgressiveScreen() {
       title = "CloudyProgressive.TopToBottom",
       description = "Blur intensity decreases from top to bottom. Creates a 'fog lifting' effect.",
       code = """
-        // Default: blur from 0% to 50%
+        // Default: full blur at the top, clear from 50% down
         CloudyProgressive.TopToBottom()
 
-        // Custom: blur from 20% to 80%
+        // Custom: full blur down to 20%, clear from 80% down
         CloudyProgressive.TopToBottom(
           start = 0.2f,
           end = 0.8f,
@@ -134,10 +134,10 @@ fun ApiProgressiveScreen() {
       description = "Blur intensity decreases from bottom to top. " +
         "Creates a 'rising from mist' effect.",
       code = """
-        // Default: blur from 100% to 50%
+        // Default: full blur at the bottom, clear from 50% up
         CloudyProgressive.BottomToTop()
 
-        // Custom: blur from 80% to 20%
+        // Custom: full blur up to 80%, clear from 20% up
         CloudyProgressive.BottomToTop(
           start = 0.8f,
           end = 0.2f,

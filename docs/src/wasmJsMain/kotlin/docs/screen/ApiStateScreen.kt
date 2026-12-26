@@ -74,12 +74,12 @@ fun ApiStateScreen() {
           data object Loading : CloudyState
 
           sealed interface Success : CloudyState {
-            data object Applied : Success      // GPU blur
-            data class Captured(bitmap) : Success  // CPU blur
-            data object Scrim : Success        // Fallback scrim
+            data object Applied : Success // GPU blur
+            data class Captured(val bitmap: PlatformBitmap) : Success // CPU blur
+            data object Scrim : Success // Backdrop blur fallback
           }
 
-          data class Error(throwable) : CloudyState
+          data class Error(val throwable: Throwable) : CloudyState
         }
       """,
     )
@@ -123,9 +123,10 @@ fun ApiStateScreen() {
 
     StateCard(
       name = "CloudyState.Success.Scrim",
-      description = "Scrim-only fallback was applied instead of blur. " +
-        "A semi-transparent overlay is shown.",
-      when_ = "Android 30- when cpuBlurEnabled = false (default).",
+      description = "The backdrop was drawn sharp under a scrim instead of blurred. " +
+        "The scrim is the tint, or CloudyDefaults.DefaultScrimColor when tint is transparent.",
+      when_ = "Modifier.cloudy(sky = ...) on Android 30- when cpuBlurEnabled = false (default). " +
+        "Self blur never reports it.",
     )
 
     Spacer(modifier = Modifier.height(16.dp))
@@ -180,7 +181,7 @@ fun ApiStateScreen() {
             // Can use bitmap for other purposes
           }
           CloudyState.Success.Scrim -> {
-            // Scrim fallback applied (Android 30- when cpuBlurEnabled = false)
+            // Only Modifier.cloudy(sky = ...) reports this (Android 30-)
           }
           is CloudyState.Error -> {
             // Handle error
