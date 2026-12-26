@@ -74,7 +74,7 @@ fun ApiCloudyScreen() {
       code = """
         @Composable
         fun Modifier.cloudy(
-          radius: Int = 10,
+          radius: Dp = CloudyDefaults.ContentBlurRadius,
           enabled: Boolean = true,
           onStateChanged: (CloudyState) -> Unit = {},
         ): Modifier
@@ -122,7 +122,7 @@ fun ApiCloudyScreen() {
       code = """
         Box(
           modifier = Modifier.cloudy(
-            radius = 15,
+            radius = 6.dp,
             onStateChanged = { state ->
               when (state) {
                 is CloudyState.Success.Applied -> {
@@ -159,7 +159,7 @@ fun ApiCloudyScreen() {
 
     Text(
       text = """
-        • The radius is converted to sigma internally using sigma = radius / 2.0
+        • The radius is converted to sigma internally using sigma = 0.57735 * radius + 0.5, in pixels
         • On Android API 30 and below, values above 25 use iterative passes
         • GPU-accelerated blur does not provide a bitmap (performance optimization)
         • CPU-based blur (Android 30-) provides the blurred bitmap via CloudyState.Success.Captured
@@ -213,7 +213,7 @@ private fun ParameterTable() {
       )
     }
 
-    ParameterRow("radius", "Int = 10", "Blur radius in pixels. Must be non-negative.")
+    ParameterRow("radius", "Dp = 4.dp", "Blur radius. Must be non-negative.")
     ParameterRow("enabled", "Boolean = true", "If false, disables the blur effect.")
     ParameterRow("onStateChanged", "(CloudyState) -> Unit", "Callback when blur state changes.")
   }

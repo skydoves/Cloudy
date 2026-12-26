@@ -162,7 +162,7 @@ private fun BasicBlurDemo() {
         Column(modifier = Modifier.weight(1f)) {
           // Radius Slider
           Text(
-            text = "Radius: ${radius.toInt()}",
+            text = "Radius: ${radius.toInt()}.dp",
             style = DocsTheme.typography.bodySmall,
             color = DocsTheme.colors.onSurface,
           )
@@ -206,7 +206,7 @@ private fun BasicBlurDemo() {
             modifier = Modifier
               .fillMaxSize()
               .cloudy(
-                radius = radius.toInt(),
+                radius = radius.toInt().dp,
                 enabled = enabled,
               ),
           ) {
@@ -215,7 +215,7 @@ private fun BasicBlurDemo() {
 
           // Label
           Text(
-            text = if (enabled) "radius = ${radius.toInt()}" else "disabled",
+            text = if (enabled) "radius = ${radius.toInt()}.dp" else "disabled",
             style = DocsTheme.typography.caption,
             color = Color.White,
             fontWeight = FontWeight.Bold,
@@ -238,7 +238,7 @@ private fun BasicBlurDemo() {
       val basicBlurCode = buildString {
         append("Box(\n")
         append("  modifier = Modifier.cloudy(\n")
-        append("    radius = ${radius.toInt()},\n")
+        append("    radius = ${radius.toInt()}.dp,\n")
         if (!enabled) {
           append("    enabled = false,\n")
         }
@@ -747,7 +747,7 @@ private fun BackgroundBlurDemo() {
         Column(modifier = Modifier.weight(1f)) {
           // Radius Slider
           Text(
-            text = "Radius: ${radius.toInt()}",
+            text = "Radius: ${radius.toInt()}.dp",
             style = DocsTheme.typography.bodySmall,
             color = DocsTheme.colors.onSurface,
           )
@@ -892,7 +892,7 @@ private fun BackgroundBlurDemo() {
               .clip(RoundedCornerShape(16.dp))
               .cloudy(
                 sky = sky,
-                radius = radius.toInt(),
+                radius = radius.toInt().dp,
                 progressive = progressive,
                 tint = Color.White.copy(alpha = tintAlpha),
               )
@@ -907,7 +907,7 @@ private fun BackgroundBlurDemo() {
                 color = Color.White,
               )
               Text(
-                text = "radius = ${radius.toInt()}",
+                text = "radius = ${radius.toInt()}.dp",
                 style = DocsTheme.typography.caption,
                 color = Color.White.copy(alpha = 0.8f),
               )
@@ -1007,7 +1007,7 @@ private fun buildBackgroundBlurCode(
   append("  Box(\n")
   append("    modifier = Modifier.cloudy(\n")
   append("      sky = sky,\n")
-  append("      radius = $radius,\n")
+  append("      radius = $radius.dp,\n")
 
   when (progressiveType) {
     ProgressiveTypeOption.None -> {
