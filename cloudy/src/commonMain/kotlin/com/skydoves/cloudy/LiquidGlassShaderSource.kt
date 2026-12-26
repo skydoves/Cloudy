@@ -40,9 +40,9 @@ uniform float2 resolution;
 uniform float2 lensCenter;
 uniform float2 lensSize;
 uniform float cornerRadius;
-uniform float refraction;
+uniform float refraction;     // refractionHeight: band width (fraction of minHalf)
 uniform float zoom;
-uniform float curve;
+uniform float curve;          // refractionAmount: edge displacement (fraction of minHalf)
 uniform float dispersion;
 uniform float saturation;
 uniform float contrast;
@@ -157,7 +157,7 @@ half4 main(float2 xy) {
     pixel.rgb = processColor(pixel.rgb, saturation, contrast, tint);
 
     // Specular highlight: 4 terms — focal pool (dual-axis moving hotspot) + body sheen + Blinn rim
-    // glint + back-rim fill. The gate also tests specStrength, so NoGlow is bit-exact off.
+    // glint + back-rim fill. The gate also tests specStrength, so NoSpecular is bit-exact off.
     if (edge > 0.0 && specStrength > 0.0) {
         float2 lightVec = normalize(lightDir);
 
