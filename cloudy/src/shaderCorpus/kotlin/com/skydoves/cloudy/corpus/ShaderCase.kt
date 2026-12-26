@@ -88,7 +88,7 @@ internal fun sampledContent(x: Float, y: Float): Rgb {
 
 /**
  * Draws every case with [render] and returns one line per surprise: a case that did not run or drew a wrong
- * picture, or one marked with an [expectedDefects] that drew the right picture after all. [render] returns
+ * picture, or one marked with one of [expectedDefects] that drew the right picture after all. [render] returns
  * the ARGB of a pixel, or `null` when the shader cannot run.
  */
 internal fun checkCorpus(
