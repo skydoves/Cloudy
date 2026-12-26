@@ -41,8 +41,8 @@ internal class TraceContext {
 
   fun freshName(): String = "_v${nextVarId++}"
 
-  /** The declarations already checked against each helper name; see [defineHelper]. */
-  private val declarations = mutableMapOf<String, MutableList<Any>>()
+  /** The declarations already checked, each with its helper name; see [defineHelper]. */
+  private val declarations = mutableListOf<Pair<String, Any>>()
 
   /** Helpers whose bodies are being traced right now, outermost first. */
   private val openHelpers = mutableListOf<Pair<String, Any>>()
@@ -57,7 +57,7 @@ internal class TraceContext {
    * locally re-declares it on every call, which is fine, but a different body would silently be dropped.
    */
   fun declareHelper(name: String, declaration: Any, traceBody: () -> HelperFunction) {
-    if (declaration in declarations[name].orEmpty()) return
+    if (name to declaration in declarations) return
 
     val open = openHelpers.indexOfFirst { it.first == name }
     if (open >= 0) {
@@ -70,21 +70,32 @@ internal class TraceContext {
       )
     }
 
-    val helpersBefore = helpers.size
     openHelpers += name to declaration
     try {
-      val helper = traceBody()
-      val registered = helpers.find { it.name == name }
-      if (registered != null && registered.shape() != helper.shape()) throw duplicateHelper(name)
-      addHelper(helper)
-      declarations.getOrPut(name) { mutableListOf() } += declaration
-    } catch (e: Throwable) {
-      // The body may catch this and go on, so the callees of the failed helper must not stay behind.
-      helpers.subList(helpersBefore, helpers.size).clear()
-      declarations.keys.retainAll(helpers.map { it.name }.toSet())
-      throw e
+      rollingBackOnFailure {
+        val helper = traceBody()
+        val registered = helpers.find { it.name == name }
+        if (registered != null && registered.shape() != helper.shape()) throw duplicateHelper(name)
+        addHelper(helper)
+        declarations += name to declaration
+      }
     } finally {
       openHelpers.removeAt(openHelpers.lastIndex)
+    }
+  }
+
+  /**
+   * Runs [block] and, if it throws, forgets everything it recorded. A shader body may catch the failure
+   * and go on, so a half-traced block must leave neither statements nor helpers behind.
+   */
+  fun <R> rollingBackOnFailure(block: () -> R): R {
+    val recorded = listOf(statements, helpers, declarations)
+    val sizes = recorded.map { it.size }
+    try {
+      return block()
+    } catch (e: Throwable) {
+      recorded.forEachIndexed { i, list -> list.subList(sizes[i], list.size).clear() }
+      throw e
     }
   }
 
@@ -105,14 +116,13 @@ internal class TraceContext {
    * tracing (its intrinsic runs mid-[block]), so the shared [helpers] list ends up dependency-first —
    * every helper is appended after its callees, which is exactly the GLSL "declared before use" order.
    */
-  fun <R> traceHelper(block: () -> R): Pair<List<Statement>, R> {
+  fun <R> traceHelper(block: () -> R): Pair<List<Statement>, R> = rollingBackOnFailure {
     val start = statements.size
-    try {
-      val result = block()
-      return statements.subList(start, statements.size).toList() to result
-    } finally {
-      statements.subList(start, statements.size).clear()
-    }
+    val result = block()
+    val recorded = statements.subList(start, statements.size)
+    val body = recorded.toList()
+    recorded.clear()
+    body to result
   }
 
   /**
@@ -121,7 +131,7 @@ internal class TraceContext {
    * reassignment landing inside the emitted `if`.
    */
   fun ifBlock(condition: Expression, block: () -> Unit) {
-    statements += IfBlock(condition, splice(block))
+    statements += IfBlock(condition, traceHelper(block).first)
   }
 
   /**
@@ -130,16 +140,7 @@ internal class TraceContext {
    * statements it appended into the loop body, mirroring [ifBlock]'s in-place splice.
    */
   fun loop(count: Expression, maxIterations: Int, indexName: String, block: () -> Unit) {
-    statements += LoopStatement(count, maxIterations, indexName, splice(block))
-  }
-
-  /** Runs [block], then removes and returns the statements it appended (the [ifBlock]/[loop] splice). */
-  private fun splice(block: () -> Unit): List<Statement> {
-    val start = statements.size
-    block()
-    val body = statements.subList(start, statements.size).toList()
-    statements.subList(start, statements.size).clear()
-    return body
+    statements += LoopStatement(count, maxIterations, indexName, traceHelper(block).first)
   }
 }
 

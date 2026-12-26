@@ -194,6 +194,50 @@ internal class MirageShaderFunctionTest :
       RuntimeEffect.makeForShader(source).close()
     }
 
+    test("an arm that throws leaves no helper behind, not even from the arms before it") {
+      fun fail(v: Float1): Float1 = v.also { check(false) { "after a helper was registered" } }
+      val failing = mapOf<String, (Float2) -> Float1>(
+        "When" to { xy ->
+          When {
+            (xy.x greaterThan 1f) then { ringA(xy) }
+            otherwise { fail(ringA(xy)) }
+          }
+        },
+        "Else" to { xy -> branch(xy.x greaterThan 1f) { ringA(xy) } Else { fail(xy.x) } },
+        "If" to { xy -> xy.x.also { If(xy.x greaterThan 1f) { fail(ringA(xy)) } } },
+      )
+      failing.forEach { (name, body) ->
+        val source = compiled(
+          MirageShader.generate("arm$name", ::EmptyUniforms) { xy ->
+            gray(runCatching { body(xy) }.getOrElse { ringB(xy) })
+          },
+        )
+        source shouldContain "9.0"
+        Regex("float ring\\(").findAll(source).count() shouldBe 1
+        RuntimeEffect.makeForShader(source).close()
+      }
+    }
+
+    test("a declaration first seen in a failed helper is checked again") {
+      var offset = 0.5f
+      val source = runCatching {
+        compiled(
+          MirageShader.generate("recheck", ::EmptyUniforms) { xy ->
+            val first = ringA(xy)
+            val ring by shaderFunction(Float2Type, Float1Type) { p -> length(p) - offset }
+            val broken by shaderFunction(Float2Type, Float1Type) { p ->
+              ring(p).also { check(false) { "after the declaration was accepted" } }
+            }
+            runCatching { broken(xy) }
+            offset = 9f
+            gray(first + ring(xy))
+          },
+        )
+      }
+      (source.exceptionOrNull() as? MirageDiagnosticException)?.code shouldBe
+        MirageDiagnosticCode.RESERVED_IDENTIFIER
+    }
+
     test("a helper named after a uniform fails with RESERVED_IDENTIFIER") {
       val ex = shouldThrow<MirageDiagnosticException> {
         MirageShader.generate("uniformClash", ::RingUniforms) { xy -> gray(ringA(xy) * ring) }
