@@ -316,7 +316,7 @@ void BlurTask::processData(int threadIndex, size_t startX, size_t startY, size_t
 }
 
 void RenderScriptToolkit::blur(const uint8_t* in, uint8_t* out, size_t sizeX, size_t sizeY,
-                               int radius) {
+                               float radius) {
     BlurTask task(in, out, sizeX, sizeY, processor->getNumberOfThreads(), radius);
     processor->doTask(&task);
 }
