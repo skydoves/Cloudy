@@ -17,9 +17,12 @@
 
 package com.skydoves.cloudy.internal
 
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import com.skydoves.cloudy.ExperimentalMirage
+import com.skydoves.cloudy.ShaderUniforms
 
 /**
  * The mirage effect: take each applicable filter's resolved [Stage.Program.program], chain the
@@ -31,9 +34,9 @@ import com.skydoves.cloudy.ExperimentalMirage
  * `recordSource` and the effect itself is source-agnostic.
  *
  * ## API < 33 / unsupported platform
- * A stage whose program cannot be built ([Stage.Program.program] is `null`, e.g. Android below API 33)
- * is skipped individually: the content still flows through the remaining stages. On API < 33 every
- * stage returns `null`, so [MirageFilterChain] draws the raw `recordSource` (pass-through).
+ * A stage that cannot draw in place ([Stage.Program.rendersInPlace], e.g. a lens shader on Android below
+ * API 33) is skipped individually: the content still flows through the remaining stages. When none is
+ * left, [MirageFilterChain] draws the raw `recordSource` (pass-through).
  */
 @OptIn(ExperimentalMirage::class)
 internal object MirageEffect : Effect, EffectFactory {
@@ -55,25 +58,25 @@ internal object MirageEffect : Effect, EffectFactory {
 
     // Filters: record the running content (stage 0 = recordSource) into a per-stage layer, bind that
     // stage's program, apply it as the layer's content-bound render effect, then draw the layer —
-    // feeding the next stage. A stage whose program is unavailable (API < 33) is skipped. The layer
-    // chaining lives in [MirageFilterChain]; here we collect programs and supply the stage-0 source.
-    val applicable = filters.mapNotNull { stage ->
-      val cached = stage.program ?: return@mapNotNull null
-      // A self-lit content node draws its filters in place synchronously. A Blit stage (the async GLES
-      // path) is backdrop-only — it has no self-lit capture path (no contentVersion key), so skip it here
-      // rather than pass it to the chain's Blit branch, which errors. GLES self-lit is thus unsupported;
-      // the pipeline's MirageFallback (if any) shows via pipelineRenders. On the backdrop path a Blit filter is
-      // routed to the async GLES runner before this draw is reached, so it never arrives here.
-      if (!stage.rendersInPlace) return@mapNotNull null
-      stage to cached
-    }
+    // feeding the next stage. The layer chaining lives in [MirageFilterChain].
+    //
+    // A Blit stage (the async GLES path) is backdrop-only: it has no self-lit capture path (no
+    // contentVersion key), so on a content node only its color matrix can draw it. On the backdrop path it
+    // is routed to the async GLES runner before this draw is reached, so it never arrives here.
+    val applicable = filters.filter { it.rendersInPlace }
 
     with(node.chain) {
       draw(
         context = node.graphicsContext(),
         applicable = applicable,
-        bind = { stage, cached ->
-          bindUniforms(cached, stage.uniforms, stage.uniformsBlock, width, height, density, time)
+        bind = { stage ->
+          val cached = stage.programInPlace
+          if (cached != null) {
+            bindUniforms(cached, stage.uniforms, stage.uniformsBlock, width, height, density, time)
+            cached.backend.filterApplication()
+          } else {
+            FilterApplication.ColorFilter(colorMatrixFilter(stage))
+          }
         },
         recordSource = recordSource,
       )
@@ -87,4 +90,15 @@ internal object MirageEffect : Effect, EffectFactory {
       drawRect(brush = cached.backend.asShaderBrush(), blendMode = stage.blendMode)
     }
   }
+}
+
+/** The color matrix of [stage] with this draw's uniforms. */
+private fun colorMatrixFilter(stage: Stage.ProgramFilter): ColorFilter {
+  resetToDefaults(stage.uniforms, UniformSchema(stage.uniforms.schemaEntries))
+  stage.uniformsBlock?.invoke(stage.uniforms)
+
+  // The uniforms came from this shader's own factory, see [MiragePipelineBuilder].
+  @Suppress("UNCHECKED_CAST")
+  val matrix = checkNotNull(stage.shader.colorMatrix) as ShaderUniforms.() -> ColorMatrix
+  return ColorFilter.colorMatrix(stage.uniforms.matrix())
 }

@@ -17,6 +17,7 @@
 
 package com.skydoves.cloudy
 
+import androidx.compose.ui.graphics.ColorMatrix
 import com.skydoves.cloudy.edsl.Content
 import com.skydoves.cloudy.edsl.ContentScope
 import com.skydoves.cloudy.edsl.Float2
@@ -113,19 +114,35 @@ public sealed class MirageShader<P : ShaderUniforms> protected constructor(
      * Creates a shader that draws each pixel from its own color, for a tint or a grade. [body] works as
      * for [imageFilter], but gets the color `src` of the pixel instead of the content.
      *
+     * Android 6 to 9 cannot run the shader, and Android 10 to 12L can run it only over a [Sky]. When a
+     * color matrix gives the same colors as [body], pass it as [colorMatrix] to draw the filter there too:
+     * ```kotlin
+     * val Fade = MirageShader.colorFilter(
+     *   name = "fade",
+     *   uniformsFactory = ::FadeUniforms,
+     *   colorMatrix = { ColorMatrix().apply { setToSaturation(1f - amount.value) } },
+     * ) { src ->
+     *   half4(mix(src.rgb, half3(luma(src.rgb)), amount), src.a)
+     * }
+     * ```
+     *
      * @param name Stable identifier for cache keys and error messages.
      * @param uniformsFactory Creates the shader's [ShaderUniforms]; see [MirageShader.uniformsFactory].
+     * @param colorMatrix Creates the matrix from the current uniform values, on every draw that needs it.
+     *   Read them with `value`, unlike in [body]. The library does not check that both give the same
+     *   colors. `null`, the default, leaves the filter out where the shader cannot run.
      */
     public fun <P : ShaderUniforms> colorFilter(
       name: String,
       uniformsFactory: () -> P,
+      colorMatrix: (P.() -> ColorMatrix)? = null,
       body: P.(src: Half4) -> Half4,
     ): ColorFilterShader<P> {
       val kernel = emitColorFilterKernel(
         traceBody(uniformsFactory) { body(SRC_ARGUMENT) },
         uniformNames(uniformsFactory),
       )
-      return colorFilter(name, uniformsFactory, agsl = kernel, sksl = kernel)
+      return ColorFilterShader(name, uniformsFactory, agsl = kernel, sksl = kernel, colorMatrix)
     }
 
     /**
@@ -259,6 +276,9 @@ public sealed class MirageShader<P : ShaderUniforms> protected constructor(
  *   raw escape-hatch shader, built via [MirageShader.raw]). A raw shader and an `imageFilter` shader with
  *   the same body compile to *different* programs (raw = source verbatim; otherwise preamble + emitted
  *   uniforms + body), so this flag is part of the cache-key identity below.
+ * @property colorMatrix The matrix that draws the filter where the kernel cannot run, see
+ *   [MirageShader.colorFilter]. It belongs to the shader and not to its compiled program, which every
+ *   shader with the same source shares.
  */
 @ExperimentalMirage
 public sealed class FilterShader<P : ShaderUniforms> protected constructor(
@@ -268,6 +288,7 @@ public sealed class FilterShader<P : ShaderUniforms> protected constructor(
   internal val sksl: String,
   internal val category: ShaderCategory,
   internal val skipLint: Boolean = false,
+  internal val colorMatrix: (P.() -> ColorMatrix)? = null,
 ) : MirageShader<P>(name, uniformsFactory) {
 
   final override fun runsSameProgram(other: MirageShader<*>): Boolean = this === other ||
@@ -277,7 +298,8 @@ public sealed class FilterShader<P : ShaderUniforms> protected constructor(
         agsl == other.agsl &&
         sksl == other.sksl &&
         category == other.category &&
-        skipLint == other.skipLint
+        skipLint == other.skipLint &&
+        colorMatrix == other.colorMatrix
       )
 
   final override fun hashCode(): Int {
@@ -303,7 +325,15 @@ public class ColorFilterShader<P : ShaderUniforms> internal constructor(
   uniformsFactory: () -> P,
   agsl: String,
   sksl: String,
-) : FilterShader<P>(name, uniformsFactory, agsl, sksl, ShaderCategory.ColorFilter)
+  colorMatrix: (P.() -> ColorMatrix)? = null,
+) : FilterShader<P>(
+  name,
+  uniformsFactory,
+  agsl,
+  sksl,
+  ShaderCategory.ColorFilter,
+  colorMatrix = colorMatrix,
+)
 
 /**
  * A shader that draws each pixel from any part of the content. Build one with

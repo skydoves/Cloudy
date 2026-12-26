@@ -246,12 +246,13 @@ private fun ShaderEffectSupportTable() {
     ShaderEffectRow(
       "Android 29-32",
       "Fallback (zoom + tint + rim, no refraction)",
-      "mirage(sky = ...) only: one filter, no overlays, raw shaders, mirageTime, or extra textures",
+      "mirage(sky = ...): one filter, no overlays, raw shaders, mirageTime, or extra textures. " +
+        "mirage { }: filters with a color matrix",
     )
     ShaderEffectRow(
       "Android 23-28",
       "Fallback (zoom + tint + rim, no refraction)",
-      "Duotone only",
+      "Filters with a color matrix, such as Duotone",
     )
     ShaderEffectRow("iOS/macOS/Desktop/WASM", "Full effect", "Full effect")
   }

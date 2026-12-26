@@ -19,9 +19,13 @@ package com.skydoves.cloudy
 
 import com.skydoves.cloudy.internal.Dialect
 import com.skydoves.cloudy.internal.MirageCompiler
+import com.skydoves.cloudy.internal.MiragePipelineBuilder
 import com.skydoves.cloudy.internal.createBackendProgram
+import com.skydoves.cloudy.internal.pipelineRenders
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -50,12 +54,17 @@ internal class MirageBackendSupportTest {
     assertNotNull(programOf(MirageShaders.Duotone))
   }
 
+  /** The matrix runs without a program, so another shader with the same kernel cannot pick it up. */
   @Test
-  @Config(sdk = [28])
-  fun `color grade declines another shader that reuses the Duotone uniforms`() {
-    val swapped =
-      "half4 kernel(float2 p, half4 src) { return mix(shadow, highlight, src.r * amount); }"
-    assertNull(programOf(kernel(::DuotoneUniforms, swapped)))
-    assertNotNull(programOf(MirageShaders.Duotone))
+  @Config(sdk = [28, 30])
+  fun `only a shader with a color matrix draws the content in place`() {
+    fun drawsContent(shader: FilterShader<*>) =
+      pipelineRenders(MiragePipelineBuilder().apply { filter(shader) }.stages)
+
+    val invert = "half4 kernel(float2 p, half4 src) { return half4(src.a - src.rgb, src.a); }"
+    assertTrue(drawsContent(MirageShaders.Duotone))
+    assertFalse(drawsContent(kernel(::DuotoneUniforms, invert)))
+    assertFalse(drawsContent(kernel(::DuotoneUniforms, MirageShaders.Duotone.agsl)))
+    assertFalse(drawsContent(MirageShaders.ThinFilm))
   }
 }

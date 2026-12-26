@@ -88,8 +88,8 @@ internal expect fun MirageBackendProgram.uniformSink(): UniformSink
  * - [Effect] : the backend is a content-bound [RenderEffect] set on the stage's layer, the GPU running
  *   it as the layer draws. The only shape skiko and Android API 33+ AGSL ever use.
  * - [ColorFilter] : the backend is a per-pixel [ComposeColorFilter] set on the stage's layer (applied
- *   in the layer paint on API 23+, so it needs no `RenderEffect`, which is API 31+). Used by the
- *   Android ColorGrade band to reproduce a ColorFilter shader as an affine grade.
+ *   in the layer paint on API 23+, so it needs no `RenderEffect`, which is API 31+). Used on Android
+ *   6 to 12L for a shader with a [colorMatrix][com.skydoves.cloudy.FilterShader.colorMatrix].
  * - [Blit] : the backend reads the stage's recorded pixels as an [ImageBitmap], transforms them off
  *   the layer render-effect path, and returns the result. Used by the Android GLES band, whose FBO
  *   round-trip cannot be a `RenderEffect`. The readback itself is not synchronous in draw (Compose's
@@ -109,7 +109,7 @@ internal sealed interface FilterApplication {
 
 /**
  * Returns how this backend applies to a stage's content. skiko is always [FilterApplication.Effect];
- * Android returns [FilterApplication.Blit] for the GLES / ColorGrade leaves and [Effect] for AGSL.
+ * Android returns [FilterApplication.Blit] for the GLES leaf and [Effect] for AGSL.
  *
  * Call *after* the per-draw [uniformSink] writes, since an [Effect] captures the program's current
  * uniforms (same ordering contract as [asContentRenderEffect]).
@@ -120,7 +120,7 @@ internal expect fun MirageBackendProgram.filterApplication(): FilterApplication
  * Prepares an [FilterApplication.Blit]-style transform for the GLES backend with this draw's uniforms
  * bound into a **fresh** per-draw recording (no shared mutable state — the process-wide GLES program is
  * used by many nodes / overlapping frames, so a shared record would race). Returns `null` for any
- * backend that is not GLES (skiko always; Android AGSL/ColorGrade), i.e. those that apply via
+ * backend that is not GLES (skiko always; Android AGSL), i.e. those that apply via
  * [filterApplication] instead.
  *
  * The returned closure suspends on the GL thread's dispatcher (see [GlEnv][MirageGlesBackdrop]); the

@@ -18,16 +18,16 @@
 package com.skydoves.cloudy
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorMatrix
 import com.skydoves.cloudy.internal.Dialect
 import com.skydoves.cloudy.internal.MirageProgramCache
-import com.skydoves.cloudy.internal.colorGradeMatrixOf
-import com.skydoves.cloudy.internal.isColorGradeReproducible
+import com.skydoves.cloudy.internal.mirageElement
 import com.skydoves.cloudy.internal.resetToDefaults
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.doubles.shouldBeGreaterThan
 import io.kotest.matchers.ints.shouldBeLessThan
-import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.shouldNotBe
 import org.jetbrains.skia.Bitmap
 import org.jetbrains.skia.Canvas
 import org.jetbrains.skia.ColorAlphaType
@@ -44,11 +44,9 @@ import kotlin.math.roundToInt
 private const val RASTER = 64
 
 /**
- * Proves the API 23-28 ColorGrade path reproduces the Duotone color filter shader *exactly*.
+ * Proves that the color matrix of Duotone reproduces its shader *exactly*.
  *
- * Below API 33 there is no `RuntimeShader`, so the Android backend reproduces the affine Duotone
- * kernel with a `ColorMatrixColorFilter`. This test derives that same matrix on desktop
- * ([colorGradeMatrixOf] over the compiled Duotone program) and applies it numerically to each content
+ * Android below API 33 draws the matrix where it cannot run the kernel. This test applies it numerically to each content
  * pixel, then compares against the *actual Duotone SKSL kernel* rasterized over the same content. If
  * the affine expansion drifted from the kernel, the per-pixel diff would blow past the rounding floor.
  *
@@ -70,7 +68,7 @@ internal class MirageColorGradeRasterTest :
       val uniforms = duotoneUniforms()
       val kernelPixels = renderDuotoneKernel(uniforms)
       val gradePixels =
-        applyMatrix(colorGradeMatrixOf(duotoneCompiled(), uniforms), contentPixels())
+        applyMatrix(duotoneMatrixOf(uniforms), contentPixels())
 
       // Max per-channel abs diff over the whole raster. Both paths operate on the same sRGB-encoded
       // 0..1 values; the only slack is the final round-to-byte, so <= 1 unit is exact reproduction.
@@ -80,39 +78,47 @@ internal class MirageColorGradeRasterTest :
     test(
       "a per-draw uniforms override is honored (matrix tracks the current values, not defaults)",
     ) {
-      // The fix for the ColorGrade-ignores-uniforms bug: filter(Duotone){ shadow=Red; amount=0.5 } must
-      // change the grade. Render the kernel and the matrix with the SAME override and compare.
+      // filter(Duotone){ shadow=Red; amount=0.5 } must change the grade. Render the kernel and the matrix with the SAME override and compare.
       val uniforms = duotoneUniforms().apply {
         shadow(Color.Red)
         highlight(Color.Green)
         amount(0.5f)
       }
       val kernelPixels = renderDuotoneKernel(uniforms)
-      val matrix = colorGradeMatrixOf(duotoneCompiled(), uniforms)
+      val matrix = duotoneMatrixOf(uniforms)
       maxAbsDiff(kernelPixels, applyMatrix(matrix, contentPixels())).shouldBeLessThan(2)
 
       // And it must differ from the default grade — proving the override actually took effect.
       val defaultGrade =
-        applyMatrix(colorGradeMatrixOf(duotoneCompiled(), duotoneUniforms()), contentPixels())
+        applyMatrix(duotoneMatrixOf(duotoneUniforms()), contentPixels())
       meanAbsDiff(applyMatrix(matrix, contentPixels()), defaultGrade).shouldBeGreaterThan(1.0)
     }
 
-    test("a non-color filter shader is not reproducible by ColorGrade") {
-      // A image filter lens shader is not affine, so the ColorGrade band (API 23-28) must decline it.
-      isColorGradeReproducible(
-        MirageProgramCache.obtain(MirageShaders.ThinFilm, Dialect.Sksl).shouldNotBeNull().compiled,
-      ) shouldBe false
-      isColorGradeReproducible(duotoneCompiled()) shouldBe true
+    test("shaders with one kernel and different matrices are different shaders") {
+      val identity: ShaderUniforms.() -> ColorMatrix = { ColorMatrix() }
+      val gray: ShaderUniforms.() -> ColorMatrix = { ColorMatrix().apply { setToSaturation(0f) } }
+      fun shader(matrix: ShaderUniforms.() -> ColorMatrix) =
+        MirageShader.colorFilter("same", ::DuotoneUniforms, colorMatrix = matrix) { it }
+
+      shader(identity) shouldBe shader(identity)
+      shader(identity) shouldNotBe shader(gray)
+      mirageElement(null, MirageClock.Auto, true) { filter(shader(identity)) } shouldNotBe
+        mirageElement(null, MirageClock.Auto, true) { filter(shader(gray)) }
     }
 
     test("the matrix actually changes the content (not an accidental identity)") {
       val graded =
-        applyMatrix(colorGradeMatrixOf(duotoneCompiled(), duotoneUniforms()), contentPixels())
+        applyMatrix(duotoneMatrixOf(duotoneUniforms()), contentPixels())
       meanAbsDiff(graded, contentPixels()).shouldBeGreaterThan(1.0)
     }
   })
 
-/** The compiled Duotone program (skiko dialect) — the source the ColorGrade matrix is derived from. */
+/** The matrix that Duotone draws with for the current values of [uniforms]. */
+@OptIn(ExperimentalMirage::class)
+private fun duotoneMatrixOf(uniforms: DuotoneUniforms): FloatArray =
+  MirageShaders.Duotone.colorMatrix!!(uniforms).values
+
+/** The compiled Duotone program (skiko dialect). */
 @OptIn(ExperimentalMirage::class)
 private fun duotoneCompiled() =
   MirageProgramCache.obtain(MirageShaders.Duotone, Dialect.Sksl)!!.compiled
@@ -132,7 +138,7 @@ private fun contentPixels(): ByteArray = rasterize(contentShader())
 
 /**
  * Rasterizes the compiled Duotone SKSL over the content binding [uniforms]'s current handle values
- * exactly as the node does — the reference the per-draw ColorGrade matrix must match.
+ * exactly as the node does — the reference the per-draw matrix must match.
  */
 @OptIn(ExperimentalMirage::class)
 private fun renderDuotoneKernel(uniforms: ShaderUniforms): ByteArray {

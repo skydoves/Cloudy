@@ -31,8 +31,8 @@ import com.skydoves.cloudy.ExperimentalMirage
  * so they are extracted here rather than duplicated (Pure Fabrication: the algorithm is neither source,
  * it is the shared stage-chain machinery).
  *
- * It holds no clock, no Sky, and no uniforms ownership: the caller supplies the already-resolved
- * [Stage.ProgramFilter] → [CachedProgram] pairs, the per-stage uniform [bind], and the stage-0 source. This
+ * It holds no clock, no Sky, and no uniforms ownership: the caller supplies the stages that draw in
+ * place, the per-stage uniform [bind], and the stage-0 source. This
  * keeps the chain lifecycle-free — its only state is the reusable layer pool, released on detach.
  *
  * ## Draw model (no fusion)
@@ -52,23 +52,23 @@ internal class MirageFilterChain {
    * Draws [applicable] as a chained stack of content-bound render effects.
    *
    * When [applicable] is empty (no stage declared, or every stage unsupported — e.g. Android below
-   * API 33 where [Stage.Program.program] is `null`), [recordSource] is drawn straight to the
+   * API 33 where a lens shader has no program), [recordSource] is drawn straight to the
    * screen. This single contract is why both the self-content pass-through and the backdrop API < 33
    * "raw region" fallback need no extra branch: the caller's `recordSource` (own content, or the
    * offset backdrop region) is what shows.
    *
    * @param context the graphics context that owns the layer pool (`requireGraphicsContext()` from the
    *   calling node — passed in because the chain is a plain collaborator, not a `Modifier.Node`).
-   * @param applicable already-resolved (non-null program) filter stages in declared order.
-   * @param bind writes a stage's per-draw uniforms into its program (called before the effect is set,
-   *   so the effect captures the current uniforms). The caller keeps clock/uniforms ownership.
+   * @param applicable the filter stages that draw in place, in declared order.
+   * @param bind writes a stage's per-draw uniforms and returns how the stage applies with them. The
+   *   caller keeps clock/uniforms ownership.
    * @param recordSource records the stage-0 input — the self content for a node, or the offset Sky
    *   region for a backdrop node.
    */
   fun ContentDrawScope.draw(
     context: GraphicsContext,
-    applicable: List<Pair<Stage.ProgramFilter, CachedProgram>>,
-    bind: (Stage.ProgramFilter, CachedProgram) -> Unit,
+    applicable: List<Stage.ProgramFilter>,
+    bind: (Stage.ProgramFilter) -> FilterApplication,
     recordSource: DrawScope.() -> Unit,
   ) {
     if (applicable.isEmpty()) {
@@ -85,7 +85,6 @@ internal class MirageFilterChain {
     }
 
     for (index in applicable.indices) {
-      val (stage, cached) = applicable[index]
       val layer = filterLayers[index]
         ?: context.createGraphicsLayer().also { filterLayers[index] = it }
 
@@ -99,24 +98,24 @@ internal class MirageFilterChain {
         }
       }
 
-      bind(stage, cached)
+      val application = bind(applicable[index])
       // Reset both per-draw layer applications first: the pool is reused across structural configs, so
       // a leftover effect/filter from a prior pipeline must not carry over onto this stage.
       layer.renderEffect = null
       layer.colorFilter = null
       layer.clip = false
-      when (val application = cached.backend.filterApplication()) {
+      when (application) {
         // API 33+ AGSL / every skiko target: a content-bound render effect.
         is FilterApplication.Effect -> {
           layer.renderEffect = application.renderEffect
           layer.clip = contentRenderEffectNeedsClip
         }
 
-        // API 23-28 ColorGrade: an affine color filter applied in the layer paint (no RenderEffect).
+        // API 23-32: a color matrix applied in the layer paint (no RenderEffect).
         is FilterApplication.ColorFilter -> layer.colorFilter = application.colorFilter
 
         // Blit (API 29-32 GLES) never reaches the synchronous chain: the backdrop node routes it to the
-        // async GLES runner and self-lit nodes filter it out ([Stage.Program.rendersInPlace]). A Blit here
+        // async GLES runner and self-lit nodes filter it out ([Stage.Program.programInPlace]). A Blit here
         // is a wiring bug — it would silently pass through, which is the self-lit no-op gap this guards
         // against.
         is FilterApplication.Blit ->
