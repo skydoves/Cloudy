@@ -48,7 +48,13 @@ internal const val ENTRY_POINT = "_glesMain"
 
 private class Variable(val type: AgslType, val glslName: String)
 
-private class Overload(val parameters: List<AgslType>, val result: AgslType, val glslName: String)
+private class Overload(
+  val parameters: List<AgslType>,
+  val result: AgslType,
+  val glslName: String,
+) {
+  var isDefined = false
+}
 
 /** A parsed expression: the [tokens] it spans, and whether it is one number, maybe with a sign. */
 private class Operand(val type: AgslType, val tokens: IntRange, val isNumber: Boolean = false)
@@ -63,6 +69,7 @@ private class AgslTranslator(private val source: String) {
   private val structs = HashMap<String, LinkedHashMap<String, AgslType>>()
   private var returnType = AgslType.Void
 
+  private var depth = 0
   private var next = 0
   private val token: AgslToken get() = tokens[next]
 
@@ -95,6 +102,20 @@ private class AgslTranslator(private val source: String) {
     if (tokens[token].text != text) edits.replace(token, text)
   }
 
+  /** Runs the parser one level deeper. Skia limits the nesting too, and far below the stack size. */
+  private inline fun <T> nested(parse: () -> T): T {
+    if (++depth > MAX_DEPTH) unsupported("code nested deeper than $MAX_DEPTH levels")
+    return parse().also { depth-- }
+  }
+
+  /** The translation adds a sampler called `content`, so nothing else may keep that name. */
+  private fun glslName(name: String): String =
+    if (name == CONTENT) "_gles_$CONTENT" else MirageGlslEs.glslName(name)
+
+  /** GLSL ES reads `.length` as the call that returns the size of an array. */
+  private fun fieldName(name: String): String =
+    if (name == "length") "_gles_length" else MirageGlslEs.glslName(name)
+
   // Scopes
 
   private fun inScope(block: () -> Unit) {
@@ -119,7 +140,10 @@ private class AgslTranslator(private val source: String) {
     if (at("struct")) return structDeclaration()
     val start = next
     if (skip("layout")) {
-      while (!skip(")")) next++
+      while (!skip(")")) {
+        if (token.kind == Kind.End) unsupported("a layout without its ')'")
+        next++
+      }
       edits.remove(start until next)
     }
     if (skip("uniform")) return uniformDeclaration(start)
@@ -132,7 +156,7 @@ private class AgslTranslator(private val source: String) {
     next++
     val nameToken = next
     val struct = name()
-    rename(nameToken, MirageGlslEs.glslName(struct))
+    rename(nameToken, glslName(struct))
     expect("{")
     val fields = LinkedHashMap<String, AgslType>()
     while (!skip("}")) {
@@ -141,11 +165,12 @@ private class AgslTranslator(private val source: String) {
       do {
         val fieldToken = next
         val field = name()
-        rename(fieldToken, MirageGlslEs.glslName(field))
+        rename(fieldToken, fieldName(field))
         fields[field] = arraySuffix(type)
       } while (skip(","))
       expect(";")
     }
+    if (token.kind == Kind.Name) unsupported("a variable declared together with its struct")
     expect(";")
     structs[struct] = fields
   }
@@ -155,11 +180,15 @@ private class AgslTranslator(private val source: String) {
     val type = type()
     val name = tokens[next].text
     when {
-      type == AgslType.Shader && name != "content" -> unsupported("the texture '$name'")
+      type == AgslType.Shader && name != CONTENT -> unsupported("the texture '$name'")
+
+      type != AgslType.Shader && name == CONTENT -> unsupported("a uniform called '$name'")
+
+      type != AgslType.Float2 && name == STD_RESOLUTION -> unsupported("the type of '$name'")
 
       // Both are declared together with the function that samples the content.
       type == AgslType.Shader || name == STD_RESOLUTION -> {
-        declare(name, Variable(type, "_glesResolution"))
+        declare(name, Variable(type, if (name == CONTENT) name else "_glesResolution"))
         next++
         expect(";")
         edits.remove(start until next)
@@ -169,17 +198,21 @@ private class AgslTranslator(private val source: String) {
     }
   }
 
+  /** Reads qualifiers, and puts them in the one order that GLSL ES accepts. */
   private fun qualifiers() {
+    val found = ArrayList<Int>()
     while (token.text in QUALIFIERS || token.text in SKIA_QUALIFIERS) {
-      if (token.text in SKIA_QUALIFIERS) edits.replace(next, "")
+      if (token.text in SKIA_QUALIFIERS) edits.replace(next, "") else found += next
       next++
     }
+    val ordered = found.map { tokens[it].text }.sortedBy { QUALIFIERS.indexOf(it) }
+    found.zip(ordered) { token, qualifier -> rename(token, qualifier) }
   }
 
   private fun type(): AgslType {
     val name = token
     val type = typeNamed(name()) ?: unsupported("the type '${name.text}'", name)
-    rename(next - 1, if (type.struct != null) MirageGlslEs.glslName(name.text) else type.glsl)
+    rename(next - 1, if (type.struct != null) glslName(name.text) else type.glsl)
     return arraySuffix(type)
   }
 
@@ -194,7 +227,7 @@ private class AgslTranslator(private val source: String) {
     do {
       val nameToken = next
       val name = name()
-      val glslName = MirageGlslEs.glslName(name)
+      val glslName = glslName(name)
       rename(nameToken, glslName)
       val declared = arraySuffix(type)
       if (skip("=")) convert(assignment(), declared)
@@ -214,13 +247,18 @@ private class AgslTranslator(private val source: String) {
       val type = type()
       val parameterToken = next
       val parameter = if (token.kind == Kind.Name) name() else ""
-      val glslName = MirageGlslEs.glslName(parameter)
+      val glslName = glslName(parameter)
       if (parameter.isNotEmpty()) rename(parameterToken, glslName)
       parameters += parameter to Variable(arraySuffix(type), glslName)
       if (!at(")")) expect(",")
     }
-    rename(nameToken, overload(name, parameters.map { it.second.type }, result).glslName)
+    val overload = overload(name, parameters.map { it.second.type }, result)
+    rename(nameToken, overload.glslName)
     if (skip(";")) return
+    if (overload.isDefined) {
+      unsupported("functions '$name' that differ only in an array size", tokens[nameToken])
+    }
+    overload.isDefined = true
     returnType = result
     inScope {
       for ((parameter, variable) in parameters) declare(parameter, variable)
@@ -239,7 +277,7 @@ private class AgslTranslator(private val source: String) {
     overloads.firstOrNull { it.parameters == parameters }?.let { return it }
     val glslName = when {
       name == "main" -> ENTRY_POINT
-      overloads.isEmpty() && name !in GLSL_FUNCTIONS -> MirageGlslEs.glslName(name)
+      overloads.isEmpty() && name !in GLSL_FUNCTIONS -> glslName(name)
       else -> "_gles${overloads.size}$name"
     }
     return Overload(parameters, result, glslName).also { overloads += it }
@@ -251,7 +289,7 @@ private class AgslTranslator(private val source: String) {
     while (!skip("}")) statement()
   }
 
-  private fun statement() {
+  private fun statement(): Unit = nested {
     when {
       skip("{") -> inScope { statementsUntilBrace() }
 
@@ -315,7 +353,8 @@ private class AgslTranslator(private val source: String) {
   private fun switch() {
     parenthesized()
     expect("{")
-    while (!skip("}")) {
+    if (skip("}")) return
+    while (!at("}")) {
       if (skip("case")) {
         ternary()
       } else if (!skip("default")) {
@@ -323,9 +362,10 @@ private class AgslTranslator(private val source: String) {
         continue
       }
       expect(":")
-      // GLSL ES wants a statement after the last label.
-      if (at("}")) edits.insertAfter(next - 1, " break;")
     }
+    // GLSL ES wants a statement after the last label, and an empty one does not count.
+    edits.insertAfter(next - 1, " break;")
+    next++
   }
 
   /** Whether a declaration starts here: a qualifier, or a type that a name follows. */
@@ -368,13 +408,16 @@ private class AgslTranslator(private val source: String) {
     return result
   }
 
-  private fun assignment(): Operand {
+  private fun assignment(): Operand = nested {
     val target = ternary()
-    if (token.text !in ASSIGNMENTS) return target
-    next++
-    val value = assignment()
-    convert(value, target.type)
-    return Operand(target.type, target.tokens.first..value.tokens.last)
+    if (token.text !in ASSIGNMENTS) {
+      target
+    } else {
+      next++
+      val value = assignment()
+      convert(value, target.type)
+      Operand(target.type, target.tokens.first..value.tokens.last)
+    }
   }
 
   private fun ternary(): Operand {
@@ -412,7 +455,7 @@ private class AgslTranslator(private val source: String) {
     if (token.kind != Kind.Symbol || token.text !in PREFIX_OPERATORS) return postfix()
     val first = next
     val isSign = tokens[next++].text.length == 1
-    val operand = unary()
+    val operand = nested { unary() }
     return Operand(operand.type, first..operand.tokens.last, isNumber = operand.isNumber && isSign)
   }
 
@@ -437,36 +480,44 @@ private class AgslTranslator(private val source: String) {
 
   private fun primary(): Operand {
     val first = next
-    val token = tokens[next++]
-    return when (token.kind) {
+    val start = tokens[next++]
+    return when (start.kind) {
       Kind.Integer -> {
         // A leading 0 makes an octal or a hexadecimal number, which has no real spelling.
-        val isDecimal = token.text == "0" || token.text[0] != '0'
+        val isDecimal = start.text == "0" || start.text[0] != '0'
+        // GLSL ES wraps a larger number around to a negative one.
+        if (!fitsInt(start.text)) unsupported("the number ${start.text}", start)
         Operand(AgslType.IntegerLiteral, first..first, isNumber = isDecimal)
       }
 
       Kind.Real -> Operand(AgslType.RealLiteral, first..first)
 
       Kind.Name -> when {
-        token.text == "true" || token.text == "false" -> Operand(AgslType.Bool, first..first)
+        start.text == "true" || start.text == "false" -> Operand(AgslType.Bool, first..first)
 
         at("(") -> call(first)
 
         else -> {
-          val variable = find(token.text) ?: unsupported("the name '${token.text}'", token)
+          val variable = find(start.text) ?: unsupported("the name '${start.text}'", start)
           rename(first, variable.glslName)
           Operand(variable.type, first..first)
         }
       }
 
       else -> {
-        if (token.text != "(") unsupported("'${token.text}' in an expression", token)
+        if (start.text != "(") unsupported("'${start.text}' in an expression", start)
         val inner = expression()
         expect(")")
         Operand(inner.type, first until next)
       }
     }
   }
+
+  private fun fitsInt(number: String): Boolean = when {
+    number.startsWith("0x", ignoreCase = true) -> number.drop(2).toIntOrNull(16)
+    number.startsWith("0") -> number.toIntOrNull(8)
+    else -> number.toIntOrNull()
+  } != null
 
   // Calls
 
@@ -481,7 +532,7 @@ private class AgslTranslator(private val source: String) {
     val constructed = typeNamed(name)
     val result = when {
       constructed?.struct != null -> {
-        rename(nameToken, MirageGlslEs.glslName(name))
+        rename(nameToken, glslName(name))
         structs.getValue(name).values.zip(arguments) { field, argument -> convert(argument, field) }
         constructed
       }
@@ -502,6 +553,13 @@ private class AgslTranslator(private val source: String) {
       .mapNotNull { overload -> overload.cost(arguments)?.let { overload to it } }
       .minByOrNull { it.second }?.first
     if (overload == null) return builtInCall(nameToken, arguments)
+    val isExact = arguments.zip(overload.parameters) { argument, parameter ->
+      argument.type.base == parameter.base && !argument.type.isLiteral
+    }.all { it }
+    // Skia weighs its own overloads as well, and those are not listed here.
+    if (!isExact && arguments.size in BUILT_IN_ARGUMENTS[name].orEmpty()) {
+      unsupported("a call of '$name', which may mean the built-in function", tokens[nameToken])
+    }
     rename(nameToken, overload.glslName)
     overload.parameters.zip(arguments) { parameter, argument -> convert(argument, parameter) }
     return overload.result
@@ -525,13 +583,15 @@ private class AgslTranslator(private val source: String) {
     }
     // No built-in function of AGSL takes an integer.
     for (argument in arguments) convert(argument, AgslType.Float)
-    if (name == "saturate") {
+    if (name == "saturate" && find("clamp") == null) {
+      // The built-in function, unlike a helper, may initialize a constant.
       edits.replace(nameToken, "clamp")
       edits.insertAfter(arguments.last().tokens.last, ", 0.0, 1.0")
-    }
-    HELPERS[name]?.let { helper ->
-      helpers += helper
-      edits.replace(nameToken, "_gles_$name")
+    } else {
+      HELPERS[name]?.let { helper ->
+        helpers += helper
+        edits.replace(nameToken, "_gles_$name")
+      }
     }
     val base = AgslType.commonBase(types).takeIf { it == AgslType.Base.Half } ?: AgslType.Base.Float
     val shape = when (name) {
@@ -549,16 +609,17 @@ private class AgslTranslator(private val source: String) {
     val member = name()
     if (value.type == AgslType.Shader) {
       if (member != "eval") unsupported("'.$member' on a shader", tokens[memberToken])
+      edits.remove(value.tokens)
       edits.replace(value.tokens.first, "_glesSampleContent")
       edits.remove(dot..memberToken)
       parenthesized()
       return Operand(AgslType.Half4, value.tokens.first until next)
     }
-    val tokens = value.tokens.first..memberToken
-    val struct = value.type.struct ?: return Operand(swizzle(value, dot, member), tokens)
+    val span = value.tokens.first..memberToken
+    val struct = value.type.struct ?: return Operand(swizzle(value, dot, member), span)
     val type = structs.getValue(struct)[member] ?: unsupported("the field '$member'")
-    rename(memberToken, MirageGlslEs.glslName(member))
-    return Operand(type, tokens)
+    rename(memberToken, fieldName(member))
+    return Operand(type, span)
   }
 
   /** Reads the components [swizzle], which in AGSL may repeat a scalar or contain the constants 0 and 1. */
@@ -573,7 +634,7 @@ private class AgslTranslator(private val source: String) {
     val result = AgslType(base, rows = components.size)
     val read = components.filterIsInstance<Int>().distinct()
     val constants = components.filterIsInstance<Char>().distinct()
-    if (read.isEmpty()) unsupported("'.$swizzle'", tokens[field])
+    if (read.isEmpty() || components.size > 4) unsupported("'.$swizzle'", tokens[field])
     val isScalar = value.type.isScalar
     when {
       constants.isEmpty() && isScalar -> {
@@ -613,11 +674,14 @@ private class AgslTranslator(private val source: String) {
   }
 
   private companion object {
+    const val MAX_DEPTH = 100
+    const val CONTENT = "content"
     const val XYZW = "xyzw"
     val ALL = listOf(0, 1, 2, 3)
     val SWIZZLE_SETS = listOf(XYZW, "rgba", "stpq", "LTRB")
 
-    val QUALIFIERS = setOf("const", "highp", "mediump", "lowp", "in", "out", "inout")
+    /** In the order that GLSL ES wants. */
+    val QUALIFIERS = listOf("const", "in", "out", "inout", "highp", "mediump", "lowp")
     val SKIA_QUALIFIERS = setOf("inline", "noinline")
     val UNSUPPORTED_STATEMENTS = setOf("while", "do", "discard")
 
@@ -649,6 +713,9 @@ private class AgslTranslator(private val source: String) {
 
     /** AGSL functions that GLSL ES lacks. The content is sRGB on this path, so the conversions are too. */
     val HELPERS = mapOf(
+      "saturate" to listOf("float", "vec2", "vec3", "vec4").joinToString("") {
+        "$it _gles_saturate($it v) { return clamp(v, 0.0, 1.0); }\n"
+      },
       "unpremul" to
         "vec4 _gles_unpremul(vec4 c) { return vec4(c.rgb / max(c.a, 0.0001), c.a); }\n",
       "toLinearSrgb" to
@@ -659,7 +726,32 @@ private class AgslTranslator(private val source: String) {
         "mix(a * 12.92, 1.055 * pow(a, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, a)); }\n",
     )
 
-    /** The built-in functions of GLSL ES 3.00 that an AGSL source may define itself. */
+    /** How many arguments the built-in functions of AGSL take, for the names a source may define too. */
+    val BUILT_IN_ARGUMENTS: Map<String, Set<Int>> = buildMap {
+      val one =
+        "radians degrees sin cos tan asin acos exp log exp2 log2 sqrt inversesqrt abs sign " +
+          "floor ceil fract length normalize inverse any all not saturate unpremul toLinearSrgb " +
+          "fromLinearSrgb"
+      val two = "mod min max pow step distance dot cross reflect matrixCompMult lessThan " +
+        "lessThanEqual greaterThan greaterThanEqual equal notEqual"
+      for (name in one.split(' ')) put(name, setOf(1))
+      for (name in two.split(' ')) put(name, setOf(2))
+      for (name in listOf(
+        "clamp",
+        "mix",
+        "smoothstep",
+        "faceforward",
+        "refract",
+      )) {
+        put(name, setOf(3))
+      }
+      put("atan", setOf(1, 2))
+    }
+
+    /**
+     * The built-in functions of GLSL ES 3.00 that AGSL has or reserves. [MirageGlslEs.glslName] renames the
+     * others.
+     */
     val GLSL_FUNCTIONS = setOf(
       "radians", "degrees", "sin", "cos", "tan", "asin", "acos", "atan", "sinh", "cosh", "tanh",
       "asinh", "acosh", "atanh", "pow", "exp", "log", "exp2", "log2", "sqrt", "inversesqrt", "abs",
@@ -669,6 +761,7 @@ private class AgslTranslator(private val source: String) {
       "faceforward", "reflect", "refract", "matrixCompMult", "outerProduct", "transpose",
       "determinant", "inverse", "lessThan", "lessThanEqual", "greaterThan", "greaterThanEqual",
       "equal", "notEqual", "any", "all", "not", "dFdx", "dFdy", "fwidth",
+      "packUnorm2x16", "unpackUnorm2x16",
     )
   }
 }

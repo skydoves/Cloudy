@@ -40,7 +40,7 @@ private class AgslScanner(private val source: String) {
       if (at >= source.length) break
       val c = source[at]
       when {
-        isNamePart(c) && !c.isDigit() -> take(AgslToken.Kind.Name, nameEnd(at))
+        c.isNamePart() && !c.isDigit() -> take(AgslToken.Kind.Name, nameEnd(at))
 
         // A swizzle may start with a constant, as in `.0r1`.
         c.isDigit() && followsMemberDot() -> take(AgslToken.Kind.Name, nameEnd(at))
@@ -60,12 +60,23 @@ private class AgslScanner(private val source: String) {
       when {
         source[at].isWhitespace() -> advance(at + 1)
 
-        source.startsWith("//", at) -> advance(source.indexOrEnd("\n", at))
+        source.startsWith("//", at) -> advance(
+          source.indexOf('\n', at).let {
+            if (it <
+              0
+            ) {
+              source.length
+            } else {
+              it
+            }
+          },
+        )
 
-        source.startsWith(
-          "/*",
-          at,
-        ) -> advance(minOf(source.indexOrEnd("*/", at + 2) + 2, source.length))
+        source.startsWith("/*", at) -> {
+          val end = source.indexOf("*/", at + 2)
+          if (end < 0) throw UnsupportedAgslException("a comment without its end", line)
+          advance(end + 2)
+        }
 
         else -> return
       }
@@ -109,23 +120,26 @@ private class AgslScanner(private val source: String) {
 
   private fun nameEnd(start: Int): Int {
     var end = start
-    while (end < source.length && isNamePart(source[end])) end++
+    while (end < source.length && source[end].isNamePart()) end++
     return end
   }
 
   private fun followsMemberDot() =
     tokens.lastOrNull()?.let { it.text == "." && it.end == at } == true
 
-  /** Whether the previous token closes a value, so that a `.` right after it reads a member. */
-  private fun endsValue() = tokens.lastOrNull()?.let {
-    it.end == at && (it.kind == AgslToken.Kind.Name || it.text == ")" || it.text == "]")
-  } == true
-
-  private fun isNamePart(c: Char) = c in 'a'..'z' || c in 'A'..'Z' || c in '0'..'9' || c == '_'
+  /** Whether the previous token closes a value, so that a `.` after it reads a member. */
+  private fun endsValue(): Boolean {
+    val previous = tokens.lastOrNull() ?: return false
+    if (previous.kind == AgslToken.Kind.Name) return previous.text !in BEFORE_VALUE
+    return previous.text == ")" || previous.text == "]"
+  }
 }
 
-private fun String.indexOrEnd(text: String, from: Int): Int =
-  indexOf(text, from).let { if (it < 0) length else it }
+private fun Char.isNamePart() =
+  this in 'a'..'z' || this in 'A'..'Z' || this in '0'..'9' || this == '_'
+
+/** Keywords that a value may follow. */
+private val BEFORE_VALUE = setOf("return", "case", "else")
 
 private val LONG_SYMBOLS =
   listOf("<=", ">=", "==", "!=", "&&", "||", "^^", "+=", "-=", "*=", "/=", "++", "--")
@@ -160,8 +174,16 @@ internal class AgslTokenEdits(private val source: String, private val tokens: Li
   fun apply(): String = buildString {
     var copied = 0
     tokens.forEachIndexed { i, token ->
-      append(source, copied, token.start)
-      append(before[i].orEmpty()).append(replaced[i] ?: token.text).append(after[i].orEmpty())
+      // GLSL ES joins the next line to one that ends in a backslash, even in a comment.
+      append(source.substring(copied, token.start).replace('\\', ' '))
+      val text = before[i].orEmpty() + (replaced[i] ?: token.text) + after[i].orEmpty()
+      // `return.5` needs no space until the number is wrapped in a call.
+      if (lastOrNull()?.isNamePart() == true &&
+        text.firstOrNull()?.isNamePart() == true
+      ) {
+        append(' ')
+      }
+      append(text)
       copied = token.end
     }
   }

@@ -69,6 +69,7 @@ internal data class AgslType(
     private const val NARROWING = 100
 
     val Float = AgslType(Base.Float)
+    val Float2 = AgslType(Base.Float, rows = 2)
     val Bool = AgslType(Base.Bool)
     val Void = AgslType(Base.Void)
     val Shader = AgslType(Base.Shader)

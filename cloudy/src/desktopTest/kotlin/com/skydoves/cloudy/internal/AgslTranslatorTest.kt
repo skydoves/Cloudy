@@ -33,6 +33,7 @@ import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.ints.shouldBeInRange
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldNotContain
 import org.jetbrains.skia.RuntimeEffect
 import org.jetbrains.skia.RuntimeShaderBuilder
 import kotlin.math.abs
@@ -129,6 +130,27 @@ internal class AgslTranslatorTest :
         "}\n"
     }
 
+    // Skia does not join lines, so comparing pictures would not notice.
+    test("a comment that ends in a backslash does not swallow the next line") {
+      val body = main("return half4(0.5); // path\\\n") + "// end \\"
+      translateAgsl(body).body shouldNotContain "\\"
+    }
+
+    test("every prefix of a source is translated or refused") {
+      val source = "struct S { float a; };\nlayout(color) uniform float4 tint;\n" +
+        "uniform shader content;\nfloat f(in float a[2]) { return a[0]; }\n" +
+        main(
+          "for (int i = 0; i < 3; i++) { if (i > 1) break; else continue; } /* c */ " +
+            "switch (1) { case 0: default: ; } return content.eval(xy ? 1 : .5).r01g;",
+        )
+      for (end in source.indices) {
+        try {
+          translateAgsl(source.substring(0, end))
+        } catch (_: UnsupportedAgslException) {
+        }
+      }
+    }
+
     for ((source, message) in REJECTED) {
       test("rejected: $message") {
         shouldThrow<UnsupportedAgslException> { translateAgsl(source) }.message shouldBe message
@@ -165,6 +187,24 @@ private val REJECTED = listOf(
   "#version 300 es\nhalf4 main(float2 xy) { return half4(1.0); }" to
     "line 1: '#' where a name is expected",
   "float f() { return 1.0; }" to "line 1: a source without a main function",
+  "float step(float a, half b) { return 0.25; }\nhalf4 main(float2 xy) { return half4(step(xy.x, xy.y)); }"
+    to "line 2: a call of 'step', which may mean the built-in function",
+  "float pow(float a, int b) { return 0.25; }\nhalf4 main(float2 xy) { return half4(pow(xy.x, 2)); }"
+    to "line 2: a call of 'pow', which may mean the built-in function",
+  main("float v = 0xFFFFFFFF;") to "line 1: the number 0xFFFFFFFF",
+  main("float v = float(3000000000);") to "line 1: the number 3000000000",
+  "layout(color" to "line 1: a layout without its ')'",
+  "layout" to "line 1: a layout without its ')'",
+  main("return half4(xy.xy01z);") to "line 1: '.xy01z'",
+  main("return half4(0.5);") + "\n/* abc" to "line 3: a comment without its end",
+  main("return half4(${"(".repeat(20_000)}") to "line 1: code nested deeper than 100 levels",
+  main("{".repeat(20_000)) to "line 1: code nested deeper than 100 levels",
+  main("float v = ${"-(".repeat(20_000)}") to "line 1: code nested deeper than 100 levels",
+  "struct S { float a; } s;" to "line 1: a variable declared together with its struct",
+  "uniform float content;" to "line 1: a uniform called 'content'",
+  "uniform float mirageResolution;" to "line 1: the type of 'mirageResolution'",
+  "float f(float a[2]) { return 0.0; }\nfloat f(float a[3]) { return 1.0; }" to
+    "line 2: functions 'f' that differ only in an array size",
 )
 
 private fun glslError(source: String): String? =
@@ -350,6 +390,27 @@ private val SNIPPETS: List<Pair<String, String>> = listOf(
   "space around eval" to main("return content . eval ( xy + 1 * 2 ) * 1;"),
   "content of the content" to main("return content.eval( content.eval(xy).rg * 16 );"),
   "comment inside a call" to main("return content /* a.b */ .eval(xy /* px */); // return"),
+  "constant swizzle after a line break" to main("return content.eval(xy).rgb\n  .1bgr;"),
+  "number right after return" to main("return.5.xxxx;"),
+  "shader in parentheses" to main("return ((content)).eval(xy);"),
+  "nested empty labels" to main("switch (1) { case 3: {} } return half4(0.5);"),
+  "empty statements after the last label" to main("switch (1) { case 4: ; ; } return half4(0.5);"),
+  "empty switch" to main("switch (1) {} return half4(0.5);"),
+  "qualifiers in any order" to
+    "mediump const float h = 0.25;\n" +
+    "float f(in const float a, highp const float b, highp in float c) { return a + b + c; }\n" +
+    "half4 main(float2 xy) { highp const float v = 0.25; return half4(f(h, v, 0.25)); }",
+  "parameter named like the function saturate needs" to
+    "float f(float clamp) { return saturate(clamp); }\n" + main("return half4(f(0.5));"),
+  "field called length" to
+    "struct S { float length; };\n" + main("S s; s.length = 0.5; return half4(s.length);"),
+  "function called content in another scope" to
+    main("float content = 0.5; return half4(content);"),
+  "function called like a packing function" to
+    "float packUnorm2x16(float a) { return a; }\n" + main("return half4(packUnorm2x16(0.5));"),
+  "exact call of a function that a built-in one shares its name with" to
+    "float step(float a, half b) { return 0.25; }\n" +
+    main("half h = 0.5; return half4(step(xy.x, h));"),
   "names of built-in functions" to main(
     "float mix = 0.5; float saturate = 0.25; return half4(mix, saturate, 0, 1);",
   ),
