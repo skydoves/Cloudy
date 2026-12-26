@@ -15,130 +15,64 @@
  */
 package com.skydoves.cloudy
 
+import android.graphics.Bitmap
 import android.os.Build
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.unit.dp
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
-/**
- * Tests for API version branching logic in the liquid glass modifier.
- *
- * These tests verify that:
- * - API 33+ should use RuntimeShader path (full effect)
- * - API 32 and below should use Fallback path (tint + edge + shape)
- *
- * Note: These tests verify the branching logic condition, not the actual
- * Compose modifier behavior. Full Compose tests require instrumented tests.
- */
+/** Picks between the shader and the overlay fallback of `Modifier.liquidGlass` by API level. */
 @RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 internal class LiquidGlassModifierTest {
 
-  /**
-   * Verifies API version check condition for API 33 (RuntimeShader path).
-   */
   @Test
-  @Config(sdk = [Build.VERSION_CODES.TIRAMISU])
-  fun `API 33 should satisfy RuntimeShader condition`() {
-    val shouldUseRuntimeShader = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+  @Config(sdk = [Build.VERSION_CODES.S, Build.VERSION_CODES.S_V2])
+  fun `below API 33 the fallback overlay is drawn inside the lens only`() {
+    val image = renderDesaturatingLens()
+    assertEquals(FALLBACK_OVERLAY_ON_GREEN, image.getPixel(CENTER, CENTER))
+    assertEquals(Color.Green.toArgb(), image.getPixel(OUTSIDE_LENS, OUTSIDE_LENS))
+  }
 
-    assertTrue(
-      "API 33 should satisfy RuntimeShader condition (SDK_INT >= TIRAMISU)",
-      shouldUseRuntimeShader,
+  /** Robolectric does not run the shader, so this only proves that the fallback is not used. */
+  @Test
+  @Config(sdk = [Build.VERSION_CODES.TIRAMISU, Build.VERSION_CODES.UPSIDE_DOWN_CAKE])
+  fun `from API 33 the fallback overlay is not drawn`() {
+    assertNotEquals(FALLBACK_OVERLAY_ON_GREEN, renderDesaturatingLens().getPixel(CENTER, CENTER))
+  }
+
+  private fun renderDesaturatingLens(): Bitmap = render {
+    Box(
+      Modifier
+        .size(100.dp)
+        .liquidGlass(
+          lensCenter = Offset(50f, 50f),
+          lensSize = Size(40f, 40f),
+          saturation = 0f,
+          edge = 0f,
+        )
+        .background(Color.Green),
     )
   }
 
-  /**
-   * Verifies API version check condition for API 34 (RuntimeShader path).
-   */
-  @Test
-  @Config(sdk = [Build.VERSION_CODES.UPSIDE_DOWN_CAKE])
-  fun `API 34 should satisfy RuntimeShader condition`() {
-    val shouldUseRuntimeShader = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+  private companion object {
+    const val CENTER = 100
+    const val OUTSIDE_LENS = 60
 
-    assertTrue(
-      "API 34 should satisfy RuntimeShader condition",
-      shouldUseRuntimeShader,
-    )
-  }
-
-  /**
-   * Verifies API version check condition for API 32 (Fallback path).
-   */
-  @Test
-  @Config(sdk = [Build.VERSION_CODES.S_V2])
-  fun `API 32 should NOT satisfy RuntimeShader condition`() {
-    val shouldUseRuntimeShader = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
-
-    assertFalse(
-      "API 32 should NOT satisfy RuntimeShader condition (SDK_INT < TIRAMISU)",
-      shouldUseRuntimeShader,
-    )
-  }
-
-  /**
-   * Verifies API version check condition for API 31 (Fallback path).
-   */
-  @Test
-  @Config(sdk = [Build.VERSION_CODES.S])
-  fun `API 31 should NOT satisfy RuntimeShader condition`() {
-    val shouldUseRuntimeShader = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
-
-    assertFalse(
-      "API 31 should NOT satisfy RuntimeShader condition",
-      shouldUseRuntimeShader,
-    )
-  }
-
-  /**
-   * Verifies API version check condition for API 30 (Fallback path).
-   */
-  @Test
-  @Config(sdk = [Build.VERSION_CODES.R])
-  fun `API 30 should NOT satisfy RuntimeShader condition`() {
-    val shouldUseRuntimeShader = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
-
-    assertFalse(
-      "API 30 should NOT satisfy RuntimeShader condition",
-      shouldUseRuntimeShader,
-    )
-  }
-
-  /**
-   * Verifies API version check condition for API 29 (Fallback path).
-   */
-  @Test
-  @Config(sdk = [Build.VERSION_CODES.Q])
-  fun `API 29 should NOT satisfy RuntimeShader condition`() {
-    val shouldUseRuntimeShader = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
-
-    assertFalse(
-      "API 29 should NOT satisfy RuntimeShader condition",
-      shouldUseRuntimeShader,
-    )
-  }
-
-  /**
-   * Verifies that MIN_ANDROID_API_FULL matches the RuntimeShader requirement.
-   */
-  @Test
-  fun `MIN_ANDROID_API_FULL should be API 33`() {
-    assertTrue(
-      "MIN_ANDROID_API_FULL should be 33 (TIRAMISU)",
-      LiquidGlassDefaults.MIN_ANDROID_API_FULL == Build.VERSION_CODES.TIRAMISU,
-    )
-  }
-
-  /**
-   * Verifies that MIN_ANDROID_API_FALLBACK matches minimum supported API.
-   */
-  @Test
-  fun `MIN_ANDROID_API_FALLBACK should be API 23`() {
-    assertTrue(
-      "MIN_ANDROID_API_FALLBACK should be 23 (M)",
-      LiquidGlassDefaults.MIN_ANDROID_API_FALLBACK == Build.VERSION_CODES.M,
-    )
+    /** 30% gray over green; the shader would turn green into gray instead. */
+    val FALLBACK_OVERLAY_ON_GREEN = 0xFF29DB29.toInt()
   }
 }
