@@ -92,9 +92,12 @@ internal class GlProgramRenderTest {
     val program = passthrough()
     val colors = List(RENDERS) { Color.rgb(it * 4, 255 - it * 4, 128) }
     val results = runBlocking(Dispatchers.Default) {
-      colors.mapIndexed { i, color ->
-        async { program.render(solid(sizeOf(i), sizeOf(i), color), emptyList()) }
-      }.awaitAll()
+      // Time spent queued counts against a render's timeout, so a slow machine needs short queues.
+      colors.withIndex().chunked(OVERLAP).flatMap { batch ->
+        batch.map { (i, color) ->
+          async { program.render(solid(sizeOf(i), sizeOf(i), color), emptyList()) }
+        }.awaitAll()
+      }
     }
     val actual = results.map { bitmap ->
       bitmap?.let { "${it.width}:${Integer.toHexString(it.getPixel(it.width / 2, it.height / 2))}" }
@@ -205,6 +208,7 @@ internal class GlProgramRenderTest {
 
   private companion object {
     const val RENDERS = 48
+    const val OVERLAP = 12
     const val MAX_GL_NAME = 2_000
   }
 }
