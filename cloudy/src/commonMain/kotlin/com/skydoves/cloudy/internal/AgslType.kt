@@ -104,11 +104,15 @@ internal data class AgslType(
       }
     }
 
-    /** The base of an operation on [types]: the widest real one, or the integer one when there is none. */
+    /** The base of an operation on [types]: the widest one, where an integer literal does not count. */
     fun commonBase(types: List<AgslType>): Base = when {
       types.any { it.base == Base.Float } -> Base.Float
+
       types.any { it.base == Base.Half } -> Base.Half
-      else -> types.first().base
+
+      else -> types.filterNot { it.isLiteral }.ifEmpty { types }.let { typed ->
+        typed.firstOrNull { it.base == Base.Int } ?: typed.first()
+      }.base
     }
 
     /** The type of `[left] [operator] [right]`, for `+`, `-`, `*` and `/`. */

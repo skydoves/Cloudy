@@ -167,7 +167,7 @@ private val OVERLOADS = mapOf(
   'I' to "float f(int a) { return 0.2; }\n",
 )
 
-private val INTEGERS = listOf("i", "s")
+private val INTEGERS = listOf("i", "s", "s + i", "i + s", "s + 1", "1 + s", "s + s")
 
 private val ARGUMENTS = INTEGERS + listOf(
   "0.5", "1", "h", "xy.x", "h * 2.0", "h * xy.x", "0.5 * 0.5", "1 + 1", "xy.x > 1.0 ? 1.0 : 0.5",
@@ -201,6 +201,11 @@ private val REJECTED = listOf(
   main("{".repeat(20_000)) to "line 1: code nested deeper than 100 levels",
   main("float v = ${"-(".repeat(20_000)}") to "line 1: code nested deeper than 100 levels",
   "struct S { float a; } s;" to "line 1: a variable declared together with its struct",
+  "uniform float a, content;" to "line 1: a uniform called 'content' in a list",
+  "uniform float a, mirageResolution;" to
+    "line 1: a uniform called 'mirageResolution' in a list",
+  main("float v = \u0661;") to "line 1: '\u0661' in an expression",
+  main("return xy.\u0661;") to "line 1: '\u0661' where a name is expected",
   "uniform float content;" to "line 1: a uniform called 'content'",
   "float step(float a, half b) { return 0.25; }\nhalf4 main(float2 xy) {\n" +
     "  return half4(step(toLinearSrgb(float3(xy.x)).x, half(xy.y)));\n}" to
@@ -413,6 +418,9 @@ private val SNIPPETS: List<Pair<String, String>> = listOf(
   "overload chosen by the type of a color conversion" to
     "float f(float a) { return 0.75; }\nfloat f(half a) { return 0.25; }\n" +
     main("return half4(f(toLinearSrgb(float3(0.5)).x), f(fromLinearSrgb(float3(0.5)).x), 0, 1);"),
+  "overload chosen between int and short" to
+    "float f(short a) { return 0.75; }\nfloat f(int a) { return 0.25; }\n" +
+    main("int i = 1; short s = 1; return half4(f(s + i), f(i + s), f(s + 1), f(1 + s));"),
   "field called length" to
     "struct S { float length; };\n" + main("S s; s.length = 0.5; return half4(s.length);"),
   "function called content in another scope" to

@@ -199,7 +199,11 @@ private class AgslTranslator(private val source: String) {
         edits.remove(start until next)
       }
 
-      else -> declarators(type)
+      else -> declarators(type) { later ->
+        if (later in CALLED_BY_OUTPUT || later == STD_RESOLUTION) {
+          unsupported("a uniform called '$later' in a list")
+        }
+      }
     }
   }
 
@@ -228,8 +232,9 @@ private class AgslTranslator(private val source: String) {
     return type.copy(isArray = true)
   }
 
-  private fun declarators(type: AgslType) {
+  private fun declarators(type: AgslType, check: (name: String) -> Unit = {}) {
     do {
+      check(token.text)
       val nameToken = next
       val name = name()
       val glslName = glslName(name)

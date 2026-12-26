@@ -40,12 +40,13 @@ private class AgslScanner(private val source: String) {
       if (at >= source.length) break
       val c = source[at]
       when {
-        c.isNamePart() && !c.isDigit() -> take(AgslToken.Kind.Name, nameEnd(at))
+        c.isNamePart() && !c.isAsciiDigit() -> take(AgslToken.Kind.Name, nameEnd(at))
 
         // A swizzle may start with a constant, as in `.0r1`.
-        c.isDigit() && followsMemberDot() -> take(AgslToken.Kind.Name, nameEnd(at))
+        c.isAsciiDigit() && followsMemberDot() -> take(AgslToken.Kind.Name, nameEnd(at))
 
-        c.isDigit() || (c == '.' && source.getOrElse(at + 1) { ' ' }.isDigit() && !endsValue()) ->
+        c.isAsciiDigit() ||
+          (c == '.' && source.getOrElse(at + 1) { ' ' }.isAsciiDigit() && !endsValue()) ->
           takeNumber()
 
         else -> takeSymbol()
@@ -102,7 +103,7 @@ private class AgslScanner(private val source: String) {
 
   private fun digitsEnd(start: Int): Int {
     var end = start
-    while (end < source.length && source[end] in '0'..'9') end++
+    while (end < source.length && source[end].isAsciiDigit()) end++
     return end
   }
 
@@ -128,8 +129,11 @@ private class AgslScanner(private val source: String) {
   }
 }
 
+/** Not `isDigit`, which accepts the digits of every script. */
+private fun Char.isAsciiDigit() = this in '0'..'9'
+
 private fun Char.isNamePart() =
-  this in 'a'..'z' || this in 'A'..'Z' || this in '0'..'9' || this == '_'
+  this in 'a'..'z' || this in 'A'..'Z' || isAsciiDigit() || this == '_'
 
 /** Keywords that a value may follow. */
 private val BEFORE_VALUE = setOf("return", "case", "else")
