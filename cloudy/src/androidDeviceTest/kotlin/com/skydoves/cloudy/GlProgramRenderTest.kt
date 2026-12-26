@@ -26,6 +26,9 @@ import com.skydoves.cloudy.internal.GlProgram
 import com.skydoves.cloudy.internal.MirageCompiler
 import com.skydoves.cloudy.internal.MirageGlslEs
 import com.skydoves.cloudy.internal.UniformSink
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -65,6 +68,34 @@ internal class GlProgramRenderTest {
 
   private fun passthrough() =
     programOf(::NoUniforms, "half4 kernel(float2 p, half4 src) { return src; }")
+
+  @Test
+  fun overlappingRendersOfOneSizeKeepTheirOwnResult() = assertOwnResults { 32 }
+
+  @Test
+  fun overlappingRendersOfDifferentSizesKeepTheirOwnResult() = assertOwnResults {
+    16 + 8 * (it % 3)
+  }
+
+  private fun assertOwnResults(sizeOf: (Int) -> Int) {
+    val program = passthrough()
+    val colors = List(RENDERS) { Color.rgb(it * 4, 255 - it * 4, 128) }
+    val results = runBlocking(Dispatchers.Default) {
+      colors.mapIndexed { i, color ->
+        async { program.render(solid(sizeOf(i), sizeOf(i), color), emptyList()) }
+      }.awaitAll()
+    }
+    val actual = results.map { bitmap ->
+      bitmap?.let { "${it.width}:${Integer.toHexString(it.getPixel(it.width / 2, it.height / 2))}" }
+    }
+    val expected = colors.mapIndexed { i, color -> "${sizeOf(i)}:${Integer.toHexString(color)}" }
+    val wrong = expected.indices.filter { actual[it] != expected[it] }
+    assertEquals(
+      "${wrong.size} of $RENDERS wrong, ${actual.count { it == null }} of them missing",
+      expected,
+      actual,
+    )
+  }
 
   @Test
   fun bindsShortFloatArrays() {
@@ -125,4 +156,8 @@ internal class GlProgramRenderTest {
 
   private fun solid(width: Int, height: Int, color: Int): Bitmap =
     Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).apply { eraseColor(color) }
+
+  private companion object {
+    const val RENDERS = 48
+  }
 }

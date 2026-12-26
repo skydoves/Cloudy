@@ -35,6 +35,8 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.async
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.util.concurrent.Executors
 
 /**
@@ -67,6 +69,10 @@ internal object GlEnv {
   private val glScope = CoroutineScope(glDispatcher + SupervisorJob())
 
   // The listener bridge runs on its own looper, not the GL thread: while a render suspends on
+  // renderOnGlThread gives up the GL thread while it waits for its frame. Without this, a second render
+  // would start there and swap into, or close, the reader the first one is waiting on.
+  private val renderMutex = Mutex()
+
   // awaitImage the GL thread is released back to glDispatcher, and the listener's resume() re-dispatches
   // the continuation onto it — but setOnImageAvailableListener wants a Handler, which a coroutine
   // dispatcher does not provide, so one Handler thread serves every reader.
@@ -104,18 +110,16 @@ internal object GlEnv {
   suspend fun render(width: Int, height: Int, block: () -> Unit): Bitmap? {
     if (width <= 0 || height <= 0) return null
     // Run the GL work in glScope (glDispatcher pins it to the single GL thread for EGL affinity), then
-    // await it under a timeout from the *caller's* context. The timeout bounds the caller only:
-    // Deferred.await() cancels promptly at 2s (caller gets null) WITHOUT cancelling the GL job, because
-    // a GL/EGL/glFinish call hung in the driver cannot be interrupted from Kotlin. The abandoned job
-    // keeps running on the GL thread; whatever frame it eventually swaps is cleaned up by the next
-    // render's entry drain(). If the driver wedges permanently the GL thread stays pinned and later
-    // renders also time out to null — a degradation back to the band's original no-op, not a new hang.
+    // await it under a timeout from the *caller's* context. Deferred.await() returns promptly at 2s
+    // (caller gets null) even if the GL job hangs in the driver, which cannot be interrupted from
+    // Kotlin. Cancelling the abandoned job drops it if it is still queued, or frees [renderMutex] if it
+    // waits for a frame that never comes; a frame it already swapped is cleaned up by the next render's
+    // entry drain(). If the driver wedges permanently the GL thread stays pinned and later renders also
+    // time out to null — a degradation back to the band's original no-op, not a new hang.
     val deferred = glScope.async {
       try {
-        renderOnGlThread(width, height, block)
+        renderMutex.withLock { renderOnGlThread(width, height, block) }
       } catch (e: CancellationException) {
-        // Never reached by the caller's timeout (that cancels the awaiter, not this job); rethrow so a
-        // real scope cancellation is not masked as a degraded frame.
         throw e
       } catch (e: RuntimeException) {
         // GL / EGL failure (lost context, unsupported format, a failed `check()`): degrade to no-op.
@@ -124,7 +128,11 @@ internal object GlEnv {
         null
       }
     }
-    return withTimeoutOrNull(2_000) { deferred.await() }
+    try {
+      return withTimeoutOrNull(2_000) { deferred.await() }
+    } finally {
+      deferred.cancel()
+    }
   }
 
   private suspend fun renderOnGlThread(width: Int, height: Int, block: () -> Unit): Bitmap? {
