@@ -23,6 +23,7 @@ import com.skydoves.cloudy.ExperimentalMirage
 import com.skydoves.cloudy.MirageShader
 import com.skydoves.cloudy.ShaderUniforms
 import com.skydoves.cloudy.corpus.KnownDefect.DrawsWrong
+import com.skydoves.cloudy.edsl.Bool
 import com.skydoves.cloudy.edsl.Else
 import com.skydoves.cloudy.edsl.Float1Type
 import com.skydoves.cloudy.edsl.Float2
@@ -30,37 +31,62 @@ import com.skydoves.cloudy.edsl.Half4
 import com.skydoves.cloudy.edsl.If
 import com.skydoves.cloudy.edsl.When
 import com.skydoves.cloudy.edsl.a
+import com.skydoves.cloudy.edsl.and
+import com.skydoves.cloudy.edsl.b
 import com.skydoves.cloudy.edsl.branch
+import com.skydoves.cloudy.edsl.clamp
+import com.skydoves.cloudy.edsl.cos
 import com.skydoves.cloudy.edsl.div
+import com.skydoves.cloudy.edsl.equalTo
 import com.skydoves.cloudy.edsl.float1
 import com.skydoves.cloudy.edsl.float2
 import com.skydoves.cloudy.edsl.float3
+import com.skydoves.cloudy.edsl.float4
+import com.skydoves.cloudy.edsl.floor
+import com.skydoves.cloudy.edsl.g
 import com.skydoves.cloudy.edsl.get
 import com.skydoves.cloudy.edsl.greaterThan
+import com.skydoves.cloudy.edsl.greaterThanEqual
 import com.skydoves.cloudy.edsl.guard
 import com.skydoves.cloudy.edsl.half
 import com.skydoves.cloudy.edsl.half3
 import com.skydoves.cloudy.edsl.half4
+import com.skydoves.cloudy.edsl.length
+import com.skydoves.cloudy.edsl.lessThan
+import com.skydoves.cloudy.edsl.lessThanEqual
 import com.skydoves.cloudy.edsl.local
 import com.skydoves.cloudy.edsl.loop
 import com.skydoves.cloudy.edsl.minus
+import com.skydoves.cloudy.edsl.mirageDensity
 import com.skydoves.cloudy.edsl.mirageResolution
+import com.skydoves.cloudy.edsl.not
+import com.skydoves.cloudy.edsl.notEqualTo
+import com.skydoves.cloudy.edsl.or
 import com.skydoves.cloudy.edsl.plus
+import com.skydoves.cloudy.edsl.pow
+import com.skydoves.cloudy.edsl.r
 import com.skydoves.cloudy.edsl.rgb
 import com.skydoves.cloudy.edsl.sampleContent
 import com.skydoves.cloudy.edsl.select
 import com.skydoves.cloudy.edsl.shaderFunction
 import com.skydoves.cloudy.edsl.times
+import com.skydoves.cloudy.edsl.toFloat1
 import com.skydoves.cloudy.edsl.unroll
 import com.skydoves.cloudy.edsl.x
+import com.skydoves.cloudy.edsl.xyz
 import com.skydoves.cloudy.edsl.y
 import com.skydoves.cloudy.edsl.yx
+import com.skydoves.cloudy.edsl.z
+import kotlin.math.cos
+import kotlin.math.pow
 
 private class TracedUniforms : ShaderUniforms() {
   val gain by uniform(0.5f)
   val shift by uniform(Offset(2f, 3f))
   val tint by uniformColor(Color.Red)
   val weights by uniform(floatArrayOf(0.1f, 0.2f, 0.3f, 0.4f))
+  val scale by uniform3(floatArrayOf(0.25f, 0.5f, 1f))
+  val count by uniform(3)
 }
 
 private val BLACK = Rgb(0f, 0f, 0f)
@@ -150,6 +176,74 @@ internal val tracedCases: List<ShaderCase> = listOf(
     c.rgb = c.rgb * half(0.5f)
     c.a = half(1f)
     c
+  },
+  traced("float3 and int uniforms", expected = { _, _ -> Rgb(0.25f, 0.5f, 0.3f) }) {
+    half4(scale.x, scale.y, scale.z * count.toFloat1() / 10f, float1(1f))
+  },
+  traced("mirageDensity", expected = { _, _ -> Rgb(0.5f, 0f, 0f) }) {
+    half4(half3(mirageDensity * float3(0.5f, 0f, 0f)), 1f)
+  },
+  traced(
+    "arithmetic on vectors and scalars",
+    expected = { x, y ->
+      Rgb(0.5f - (x + 0.5f) / 256, 0.5f - (y + 0.5f) / 256, 0.375f)
+    },
+  ) { xy ->
+    val v = float3(xy / 32f, 1f) / 2f
+    half4((1f - v) * float3(0.5f) + v / float1(4f), 1f)
+  },
+  traced(
+    "arithmetic on colors",
+    expected = { x, y -> (Rgb(1f, 1f, 1f) + corpusContent(x, y) * -1f) * 0.5f },
+  ) { xy ->
+    val color = sampleContent(xy)
+    half4((1f - color.rgb) * gain, 1f) * color.a
+  },
+  traced(
+    "comparisons",
+    expected = { x, y ->
+      Rgb(
+        if (x < 8 || x == 16 || x >= 24) 1f else 0f,
+        if (y > 16) 1f else 0f,
+        if (x == 16 && y != 16) 1f else 0f,
+      )
+    },
+  ) { xy ->
+    val pixel = floor(xy)
+    fun one(condition: Bool) = select(condition, float1(1f), float1(0f))
+    // Whole numbers on both sides, so that `<` and `<=` give different pictures.
+    val sixteen = (pixel.x greaterThan 15f) and (pixel.x lessThan 17f)
+    half4(
+      one((pixel.x lessThan 8f) or sixteen or (pixel.x greaterThanEqual 24f)),
+      one(!(pixel.y lessThanEqual 16f)),
+      one((pixel.x equalTo 16f) and (pixel.y notEqualTo 16f)),
+      float1(1f),
+    )
+  },
+  traced(
+    "constructors and swizzles",
+    expected = { x, y -> corpusContent(x, y).let { Rgb(it.b, it.r, it.g) } },
+  ) { xy ->
+    val v = float4(1f, 2f, 3f, 4f) * float4(0f) + float4(xy.yx, float2(0f))
+    val color = sampleContent(v.xyz.yx)
+    half4(color.b, color.r, color.g, half(1f))
+  },
+  traced(
+    "built-in functions",
+    expected = { x, y ->
+      Rgb(
+        0.5f + 0.5f * cos((x + 0.5f) / 8),
+        ((y + 0.5f) / 32).pow(2),
+        corpusContent(x, y).r.coerceIn(0.25f, 0.5f),
+      )
+    },
+  ) { xy ->
+    half4(
+      0.5f + 0.5f * cos(xy.x / 8f),
+      pow(xy / 32f, 2f).y,
+      float1(clamp(sampleContent(xy).rgb, 0.25f, 0.5f).r),
+      length(float2(0.6f, 0.8f)),
+    )
   },
 
   // A value read from a `local` must not follow later writes to it.

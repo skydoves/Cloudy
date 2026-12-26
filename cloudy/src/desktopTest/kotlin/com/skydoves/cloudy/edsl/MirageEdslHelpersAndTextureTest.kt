@@ -119,10 +119,10 @@ private val Pane = MirageShader.composite("pane", ::PaneUniforms) { xy ->
   val at = clamp(xy / max(res, float2(1f, 1f)), 0f, 1f) * maskSize - 0.5f
   val corner = floor(at) + 0.5f
   val f = fract(at)
-  val m00 = clamp(mask.eval(clamp(corner, lo, hi)).r, 0f, 1f)
-  val m10 = clamp(mask.eval(clamp(corner + float2(1f, 0f), lo, hi)).r, 0f, 1f)
-  val m01 = clamp(mask.eval(clamp(corner + float2(0f, 1f), lo, hi)).r, 0f, 1f)
-  val m11 = clamp(mask.eval(clamp(corner + float2(1f, 1f), lo, hi)).r, 0f, 1f)
+  val m00 = clamp(float1(mask.eval(clamp(corner, lo, hi)).r), 0f, 1f)
+  val m10 = clamp(float1(mask.eval(clamp(corner + float2(1f, 0f), lo, hi)).r), 0f, 1f)
+  val m01 = clamp(float1(mask.eval(clamp(corner + float2(0f, 1f), lo, hi)).r), 0f, 1f)
+  val m11 = clamp(float1(mask.eval(clamp(corner + float2(1f, 1f), lo, hi)).r), 0f, 1f)
   val covered = mix(mix(m00, m10, f.x), mix(m01, m11, f.x), f.y)
 
   val far = weight * 0.5f

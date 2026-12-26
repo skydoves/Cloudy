@@ -25,6 +25,7 @@ import androidx.compose.ui.graphics.TileMode
 import com.skydoves.cloudy.edsl.Expression
 import com.skydoves.cloudy.edsl.Float1
 import com.skydoves.cloudy.edsl.Float2
+import com.skydoves.cloudy.edsl.Float3
 import com.skydoves.cloudy.edsl.Float4
 import com.skydoves.cloudy.edsl.Half4
 import com.skydoves.cloudy.edsl.ShaderType
@@ -208,7 +209,7 @@ public class UniformSize internal constructor(override val slot: Int, public var
   }
 }
 
-/** An `int` uniform slot. */
+/** An `int` uniform slot. In a body, read it with [com.skydoves.cloudy.edsl.toFloat1]. */
 @ExperimentalMirage
 public class UniformInt1 internal constructor(override val slot: Int, public var value: Int) :
   UniformHandle {
@@ -217,16 +218,19 @@ public class UniformInt1 internal constructor(override val slot: Int, public var
   }
 }
 
-/** A `float3` uniform slot. The backing array is always length 3. */
+/** A `float3` uniform slot; a [Float3] expression in a body. The backing array is always length 3. */
 @ExperimentalMirage
 public class UniformVec3 internal constructor(override val slot: Int, value: FloatArray) :
-  UniformHandle {
+  UniformHandle,
+  Float3 {
   /** The current elements. Every write is length-checked and stored as a copy. */
   public var value: FloatArray = value
     set(v) {
       require(v.size == 3) { "UniformVec3 value must have size 3, was ${v.size}" }
       field = v.copyOf()
     }
+
+  override val e: Expression get() = UniformRef(slot, ShaderType.Float3)
 
   public operator fun invoke(v: FloatArray) {
     value = v
