@@ -90,18 +90,20 @@ public abstract class ShaderUniforms {
   /** Declares a `uniform float3`. Handle: [UniformVec3]. */
   protected fun uniform3(default: FloatArray): UniformProvider<UniformVec3> {
     require(default.size == 3) { "uniform3 default must have size 3, was ${default.size}" }
-    return registerHandle("float3", default) { UniformVec3(it, default.copyOf()) }
+    return registerHandle("float3", default.copyOf()) { UniformVec3(it, default.copyOf()) }
   }
 
   /** Declares a `uniform float4`. Handle: [UniformVec4]. */
   protected fun uniform4(default: FloatArray): UniformProvider<UniformVec4> {
     require(default.size == 4) { "uniform4 default must have size 4, was ${default.size}" }
-    return registerHandle("float4", default) { UniformVec4(it, default.copyOf()) }
+    return registerHandle("float4", default.copyOf()) { UniformVec4(it, default.copyOf()) }
   }
 
   /** Declares a fixed-length `uniform float[N]` where `N == default.size`. Handle: [UniformFloatArray]. */
   protected fun uniform(default: FloatArray): UniformProvider<UniformFloatArray> =
-    registerHandle("float[${default.size}]", default) { UniformFloatArray(it, default.copyOf()) }
+    registerHandle("float[${default.size}]", default.copyOf()) {
+      UniformFloatArray(it, default.copyOf())
+    }
 
   /**
    * Declares a `layout(color) uniform vec4`. Android converts to the working color space via

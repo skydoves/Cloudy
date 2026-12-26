@@ -331,6 +331,8 @@ public object LiquidGlassDefaults {
  *   Values below 1 zoom out and may expose transparent pixels outside the content bounds.
  *   The lens outline and lighting are not scaled. This modifier transforms its own content;
  *   place foreground controls outside that content layer to keep them unscaled.
+ *   On Android API 31-32, any other value than 1 moves a [Sky]'s overlays from the live GPU blur to a
+ *   bitmap capture when this modifier is inside that sky and has one of those overlays in its content.
  *
  * @return A [Modifier] with the Liquid Glass effect applied.
  *
