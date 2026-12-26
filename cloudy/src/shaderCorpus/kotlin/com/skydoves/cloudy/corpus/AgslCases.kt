@@ -20,7 +20,6 @@ package com.skydoves.cloudy.corpus
 import com.skydoves.cloudy.ExperimentalMirage
 import com.skydoves.cloudy.MirageShader
 import com.skydoves.cloudy.ShaderUniforms
-import com.skydoves.cloudy.corpus.KnownDefect.GlesDoesNotCompile
 import com.skydoves.cloudy.corpus.KnownDefect.RepeatsTheEdge
 
 private class NoUniforms : ShaderUniforms()
@@ -137,138 +136,116 @@ internal val agslCases: List<ShaderCase> = listOf(
   agslMain(
     "integer constant initializer",
     "float v = 1; return half4(v, 0, 0, 1);",
-    GlesDoesNotCompile,
   ) { _, _ -> RED },
   agslMain(
     "integer constant operand",
     "return half4(half(xy.x / 32), 0.0, 0.0, 1.0);",
-    GlesDoesNotCompile,
   ) { x, _ -> Rgb((x + 0.5f) / 32, 0f, 0f) },
   agslMain(
     "integer constant argument",
     "return half4(max(xy.x / 32.0 - 0.5, 0), 0.0, 0.0, 1.0);",
-    GlesDoesNotCompile,
   ) { x, _ -> Rgb((x + 0.5f) / 32 - 0.5f, 0f, 0f) },
   agslMain(
     "integer constants in a ternary",
     "float v = xy.x > 16 ? 1 : 0; return half4(v, 0.0, 0.0, 1.0);",
-    GlesDoesNotCompile,
   ) { x, _ -> if (x >= 16) RED else Rgb(0f, 0f, 0f) },
   agslMain(
     "integer division stays an integer",
     "float v = 1 / 2; return half4(v, 1.0, 0.0, 1.0);",
-    GlesDoesNotCompile,
   ) { _, _ -> GREEN },
   agslMain(
     "integer constant in a compound assignment",
     "float v = 0.0; v += 1; return half4(v, 0.0, 0.0, 1.0);",
-    GlesDoesNotCompile,
   ) { _, _ -> RED },
   agsl(
     "integer constant global and return value",
     "const float ONE = 1;\nfloat zero() { return 0; }\n" +
       "half4 main(float2 xy) { return half4(ONE, zero(), 0.0, 1.0); }",
-    GlesDoesNotCompile,
   ) { _, _ -> RED },
 
   // Type names and functions that GLSL ES spells differently or lacks.
   agslMain(
     "float2x2",
     "return content.eval(float2x2(0.0, 1.0, 1.0, 0.0) * xy);",
-    GlesDoesNotCompile,
   ) { x, y -> corpusContent(y, x) },
   agslMain(
     "half3x3",
     "half3x3 m = half3x3(0.5); return half4(m * content.eval(xy).rgb, 1.0);",
-    GlesDoesNotCompile,
   ) { x, y -> corpusContent(x, y) * 0.5f },
   agslMain(
     "int2 and bool2",
     "int2 i = int2(1, 2); bool2 b = lessThan(xy, float2(16.0)); " +
       "return half4(all(b) ? 1.0 : 0.0, float(i.y) * 0.25, 0.0, 1.0);",
-    GlesDoesNotCompile,
   ) { x, y -> Rgb(if (x < 16 && y < 16) 1f else 0f, 0.5f, 0f) },
   agslMain(
     "short",
     "short n = 1; return half4(float(n), 0.0, 0.0, 1.0);",
-    GlesDoesNotCompile,
   ) { _, _ -> RED },
   agslMain(
     "saturate",
     "return half4(half(saturate(xy.x / 16.0)), 0.0, 0.0, 1.0);",
-    GlesDoesNotCompile,
   ) { x, _ -> Rgb((x + 0.5f) / 16, 0f, 0f) },
-  agslMain("unpremul", "return unpremul(content.eval(xy));", GlesDoesNotCompile) { x, y ->
+  agslMain("unpremul", "return unpremul(content.eval(xy));") { x, y ->
     corpusContent(x, y)
   },
   // 0 and 1 are the same in both color spaces, so the picture does not depend on the working space.
   agslMain(
     "color space conversions",
     "return half4(fromLinearSrgb(toLinearSrgb(half3(1.0, 0.0, 1.0))), 1.0);",
-    GlesDoesNotCompile,
   ) { _, _ -> Rgb(1f, 0f, 1f) },
   agsl(
     "overload for half and float",
     "half tone(half v) { return 0.25; }\nfloat tone(float2 v) { return 0.5; }\n" +
       "float tone(float v) { return 0.75; }\n" +
       "half4 main(float2 xy) { half h = 1.0; return half4(tone(h), tone(xy), tone(xy.x), 1.0); }",
-    GlesDoesNotCompile,
   ) { _, _ -> Rgb(0.25f, 0.5f, 0.75f) },
   agsl(
     "overload of a built-in function",
     "half3 mix(half3 a, half3 b, half3 c, half t) { return a * t; }\n" +
       "half4 main(float2 xy) { return half4(mix(half3(1.0), half3(0.0), half3(0.0), 0.5), 1.0); }",
-    GlesDoesNotCompile,
   ) { _, _ -> Rgb(0.5f, 0.5f, 0.5f) },
 
   // Swizzles that GLSL ES does not have.
-  agslMain("swizzle ending in 1", "return content.eval(xy).rgb1;", GlesDoesNotCompile) { x, y ->
+  agslMain("swizzle ending in 1", "return content.eval(xy).rgb1;") { x, y ->
     corpusContent(x, y)
   },
   agslMain(
     "swizzle with 0 and 1 inside",
     "return content.eval(xy).g0r1;",
-    GlesDoesNotCompile,
   ) { x, y -> corpusContent(x, y).let { Rgb(it.g, 0f, it.r) } },
   agslMain(
     "swizzle of a scalar",
     "float v = xy.x / 32.0; return half4(v.xxx, 1.0);",
-    GlesDoesNotCompile,
   ) { x, _ -> ((x + 0.5f) / 32).let { Rgb(it, it, it) } },
   agslMain(
     "LTRB swizzle",
     "float4 r = float4(1.0, 0.0, 0.5, 1.0); return half4(r.LTRB);",
-    GlesDoesNotCompile,
   ) { _, _ -> Rgb(1f, 0f, 0.5f) },
 
   // Layout and comments that the translation trips over.
-  agslMain("space before eval", "return content .eval(xy);", GlesDoesNotCompile) { x, y ->
+  agslMain("space before eval", "return content .eval(xy);") { x, y ->
     corpusContent(x, y)
   },
-  agslMain("line break before eval", "return content\n    .eval(xy);", GlesDoesNotCompile) { x, y ->
+  agslMain("line break before eval", "return content\n    .eval(xy);") { x, y ->
     corpusContent(x, y)
   },
   agsl(
     "in on the main parameter",
     "half4 main(in float2 xy) { return content.eval(xy); }",
-    GlesDoesNotCompile,
   ) { x, y -> corpusContent(x, y) },
   agsl(
     "comment in the main signature",
     "half4 main(float2 xy /* px */) { return content.eval(xy); }",
-    GlesDoesNotCompile,
   ) { x, y -> corpusContent(x, y) },
   agsl(
     "return in a comment",
     "half4 main(float2 xy) {\n  // the return value is premultiplied\n" +
       "  return content.eval(xy);\n}",
-    GlesDoesNotCompile,
   ) { x, y -> corpusContent(x, y) },
   agsl(
     "function defined after main",
     "half4 dim(half4 c);\nhalf4 main(float2 xy) { return dim(content.eval(xy)); }\n" +
       "half4 dim(half4 c) { return half4(c.rgb * 0.5, 1.0); }",
-    GlesDoesNotCompile,
   ) { x, y -> corpusContent(x, y) * 0.5f },
 )
 

@@ -17,7 +17,8 @@ package com.skydoves.cloudy.internal
 
 /**
  * Translates an assembled AGSL mirage program into a `#version 300 es` GLSL ES fragment shader for the
- * API 29-32 GLES backend. AGSL is a restricted skewer of SkSL that is *very* close to GLSL ES 3.0
+ * API 29-32 GLES backend by replacing text. Only a source that [translateAgsl] refuses comes here, see
+ * [glesSourceOf]. AGSL is a restricted skewer of SkSL that is *very* close to GLSL ES 3.0
  * already; the divergences are mechanical:
  *
  * - `half`/`halfN` are not GLSL types -> `float`/`vecN` (AGSL runs everything at fp16 for the shader's
@@ -39,7 +40,7 @@ package com.skydoves.cloudy.internal
  * content sampler's V is derived from that same flipped fragCoord, keeping content and geometry in one
  * consistent top-left frame. Get this wrong and the whole effect renders upside down.
  *
- * Not every program can be translated, see [supports].
+ * Not every program can be translated, see [whyUnsupported].
  */
 internal object MirageGlslEs {
 
@@ -59,16 +60,19 @@ internal object MirageGlslEs {
       "}\n"
 
   /**
-   * Whether the GLES band can run [compiled]. Declined:
-   * - a raw shader, which owns its full source and has no known structure to translate;
-   * - a time-driven one, because this band does not animate;
-   * - a Generate overlay, which is a ShaderBrush rather than a filter;
-   * - one with a texture child: only the content has a sampler and a pixel-space `eval` here.
+   * Why [compiled] cannot run on Android 10 to 12L, as the end of a sentence, or `null` when it can:
+   * - a raw shader owns its full source and has no known structure to translate;
+   * - this band does not animate;
+   * - a Generate overlay is a ShaderBrush rather than a filter;
+   * - only the content has a sampler and a pixel-space `eval` here.
    */
-  fun supports(compiled: CompiledProgram): Boolean = !compiled.isRaw &&
-    !compiled.usesTime &&
-    compiled.category != ShaderCategory.Generate &&
-    compiled.schema.entries.none { it.isTexture }
+  fun whyUnsupported(compiled: CompiledProgram): String? = when {
+    compiled.isRaw -> "it is a raw shader. Build it with composite or colorize instead"
+    compiled.usesTime -> "it reads mirageTime, and shaders do not move there"
+    compiled.category == ShaderCategory.Generate -> "it is an overlay"
+    compiled.schema.entries.any { it.isTexture } -> "it has a texture uniform"
+    else -> null
+  }
 
   /** The name that a uniform declared as [name] in the AGSL source has in the translated program. */
   fun glslName(name: String): String = when {
@@ -187,9 +191,11 @@ internal object MirageGlslEs {
     val body = src.substring(bodyStart)
 
     val newEntry = buildString {
-      append("void main() {\n")
+      // As many line breaks as the source has, so that the lines of the body keep their numbers.
+      append("void main() {")
+      repeat(match.value.count { it == '\n' }) { append('\n') }
       // Y-flip: gl_FragCoord is bottom-left; kernels assume top-left.
-      append("  vec2 $argName = vec2(gl_FragCoord.x, _glesResolution.y - gl_FragCoord.y);\n")
+      append(" vec2 $argName = vec2(gl_FragCoord.x, _glesResolution.y - gl_FragCoord.y);")
       append(rewriteReturns(body))
     }
     return head + newEntry
@@ -229,8 +235,8 @@ internal object MirageGlslEs {
         append(body.substring(idx))
         break
       }
-      val expr = body.substring(afterIdx, semi).trim()
-      append("{ _glesFragColor = $expr; return; }")
+      val expr = body.substring(afterIdx, semi)
+      append("{ _glesFragColor =$expr; return; }")
       i = semi + 1
     }
   }

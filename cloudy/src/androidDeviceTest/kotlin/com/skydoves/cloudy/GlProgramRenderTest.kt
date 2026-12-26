@@ -26,8 +26,9 @@ import com.skydoves.cloudy.internal.Dialect
 import com.skydoves.cloudy.internal.GlEnv
 import com.skydoves.cloudy.internal.GlProgram
 import com.skydoves.cloudy.internal.MirageCompiler
-import com.skydoves.cloudy.internal.MirageGlslEs
 import com.skydoves.cloudy.internal.UniformSink
+import com.skydoves.cloudy.internal.glesSourceOf
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -35,6 +36,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -74,7 +76,8 @@ internal class GlProgramRenderTest {
 
   private fun <P : ShaderUniforms> programOf(uniforms: () -> P, kernel: String): GlProgram {
     val shader = MirageShader.colorize("test", uniforms, agsl = kernel, sksl = kernel)
-    return GlProgram(MirageGlslEs.translate(MirageCompiler.compile(shader, Dialect.GlslEs).source))
+    val compiled = MirageCompiler.compile(shader, Dialect.GlslEs)
+    return GlProgram(compiled.name, glesSourceOf(compiled).fragment)
   }
 
   private fun GlProgram.renderBlocking(
@@ -187,20 +190,34 @@ internal class GlProgramRenderTest {
 
     val broken = programOf(::NoUniforms, "half4 kernel(float2 p, half4 src) { return missing; }")
     repeat(3) { assertNull(broken.renderBlocking()) }
+    assertTrue(broken.isRefused)
+    // A render that asks the driver suspends to reach the GL thread.
+    runBlocking {
+      val again = async(start = CoroutineStart.UNDISPATCHED) {
+        broken.render(solid(8, 8, Color.WHITE), emptyList())
+      }
+      assertTrue("the driver is asked again", again.isCompleted)
+    }
     assertPixel("after a compile failure", Color.WHITE, good.renderBlocking())
 
     // Larger than any GPU surface, so the render target itself cannot be used.
     val oversized = solid(1, 100_000, Color.WHITE)
     runBlocking { good.render(oversized, emptyList()) }
     assertPixel("after an unusable target", Color.WHITE, good.renderBlocking())
+
+    val fresh = passthrough()
+    runBlocking { fresh.render(oversized, emptyList()) }
+    assertPixel("first tried on an unusable target", Color.WHITE, fresh.renderBlocking())
   }
 
   @Test
   fun aFailedCompileLeavesNoGlObjectsBehind() {
-    val broken = programOf(::NoUniforms, "half4 kernel(float2 p, half4 src) { return missing; }")
-    broken.renderBlocking()
+    fun renderBroken() =
+      programOf(::NoUniforms, "half4 kernel(float2 p, half4 src) { return missing; }")
+        .renderBlocking()
+    renderBroken()
     val before = liveShaderObjects()
-    repeat(5) { broken.renderBlocking() }
+    repeat(5) { renderBroken() }
     assertEquals(before, liveShaderObjects())
   }
 

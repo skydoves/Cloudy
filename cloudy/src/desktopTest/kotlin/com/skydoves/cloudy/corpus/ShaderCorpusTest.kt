@@ -22,7 +22,7 @@ import com.skydoves.cloudy.FilterShader
 import com.skydoves.cloudy.MirageShaders
 import com.skydoves.cloudy.internal.Dialect
 import com.skydoves.cloudy.internal.MirageCompiler
-import com.skydoves.cloudy.internal.MirageGlslEs
+import com.skydoves.cloudy.internal.glesSourceOf
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.shouldBe
@@ -44,19 +44,10 @@ internal class ShaderCorpusTest :
       checkCorpus(corpus, SKIKO_DEFECTS, ::renderWithSkiko).shouldBeEmpty()
     }
 
-    test("the GLSL ES translation of every case compiles, unless it is a known defect")
-      .config(enabled = Glslang.isUsable) {
-        val surprises = corpus.mapNotNull { case ->
-          val error = translationError(case.shader)
-          val known = KnownDefect.GlesDoesNotCompile in case.known
-          when {
-            known && error == null -> "${case.name}: compiles now, remove the mark"
-            !known && error != null -> "${case.name}: $error"
-            else -> null
-          }
-        }
-        surprises.shouldBeEmpty()
-      }
+    test("the GLSL ES translation of every case compiles").config(enabled = Glslang.isUsable) {
+      corpus.mapNotNull { case -> translationError(case.shader)?.let { "${case.name}: $it" } }
+        .shouldBeEmpty()
+    }
 
     test("the GLSL ES translation of every preset compiles").config(enabled = Glslang.isUsable) {
       for (preset in PRESETS) {
@@ -71,5 +62,8 @@ private val PRESETS: List<FilterShader<*>> = listOf(
   MirageShaders.Duotone,
 )
 
-private fun translationError(shader: FilterShader<*>): String? =
-  Glslang.errorOf(MirageGlslEs.translate(MirageCompiler.compile(shader, Dialect.GlslEs).source))
+/** Falling back to the older translation is an error too: it would hide a gap in the parser. */
+private fun translationError(shader: FilterShader<*>): String? {
+  val source = glesSourceOf(MirageCompiler.compile(shader, Dialect.GlslEs))
+  return source.rejection ?: Glslang.errorOf(source.fragment)
+}

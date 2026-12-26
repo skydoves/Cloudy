@@ -21,6 +21,7 @@ import android.graphics.ColorMatrixColorFilter
 import android.graphics.RuntimeShader
 import android.graphics.Shader
 import android.os.Build
+import android.util.Log
 import androidx.annotation.RequiresApi
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
@@ -33,6 +34,8 @@ import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.toArgb
 import com.skydoves.cloudy.ShaderUniforms
+import java.util.Collections
+import java.util.concurrent.ConcurrentHashMap
 import android.graphics.RenderEffect as AndroidRenderEffect
 
 /**
@@ -82,7 +85,7 @@ internal sealed interface AndroidBackend {
  *
  * - [MirageBackendBand.Agsl] : a [RuntimeShader] from the AGSL source.
  * - [MirageBackendBand.Gles] : a translated GLSL ES [GlProgram]; `null` for shaders this band can't
- *   reproduce (see [MirageGlslEs.supports]), which then no-op.
+ *   reproduce (see [MirageGlslEs.whyUnsupported]), which then no-op.
  * - [MirageBackendBand.ColorGrade] : a [android.graphics.ColorMatrix] for a reproducible Colorize;
  *   `null` for any other shader, which then no-ops.
  *
@@ -109,14 +112,27 @@ internal actual fun createBackendProgram(compiled: CompiledProgram): MirageBacke
     // API 29-32: translate the AGSL to GLSL ES and build a GL program. The backdrop node runs the
     // result via an async capture, so a self-lit node still no-ops on this band (self-lit has no
     // content-version cache key — see the backdrop path in EffectNode).
-    MirageBackendBand.Gles ->
-      if (MirageGlslEs.supports(compiled)) {
-        val glsl = MirageGlslEs.translate(compiled.source)
-        MirageBackendProgram(AndroidBackend.Gles(GlProgram(glsl)))
+    MirageBackendBand.Gles -> {
+      val reason = MirageGlslEs.whyUnsupported(compiled)
+      if (reason == null) {
+        val source = glesSourceOf(compiled)
+        source.rejection?.let {
+          warnOnce("Cloudy cannot parse the shader '${compiled.name}' ($it), and may not draw it")
+        }
+        MirageBackendProgram(AndroidBackend.Gles(GlProgram(compiled.name, source.fragment)))
       } else {
+        warnOnce("The shader '${compiled.name}' has no effect on Android 10 to 12L: $reason.")
         null
       }
+    }
   }
+
+private val warnings = Collections.newSetFromMap(ConcurrentHashMap<String, Boolean>())
+
+/** Every node asks for the program of its shaders again, so the same message would repeat. */
+private fun warnOnce(message: String) {
+  if (warnings.add(message)) Log.w("MirageGles", message)
+}
 
 internal actual fun MirageBackendProgram.uniformSink(): UniformSink = when (val b = backend) {
   is AndroidBackend.Agsl -> AndroidUniformSink(b.shader)
