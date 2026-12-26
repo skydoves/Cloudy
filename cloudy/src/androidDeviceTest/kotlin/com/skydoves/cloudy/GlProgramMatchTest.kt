@@ -70,7 +70,7 @@ public class GlProgramMatchTest {
     val content = gradientContent(64, 64)
 
     val compiled = MirageCompiler.compile(MirageShaders.Duotone, Dialect.GlslEs)
-    val program = GlProgram(compiled.name, glesSourceOf(compiled).fragment)
+    val program = GlProgram(compiled.name, glesSourceOf(compiled))
 
     // Bind the shader's schema defaults through the recording sink, exactly as the node's binder does.
     val (sink, writes) = program.uniformSink()
@@ -92,7 +92,7 @@ public class GlProgramMatchTest {
   public fun thinFilmGlActuallyTransformsContent() {
     val content = gradientContent(64, 64)
     val compiled = MirageCompiler.compile(MirageShaders.ThinFilm, Dialect.GlslEs)
-    val program = GlProgram(compiled.name, glesSourceOf(compiled).fragment)
+    val program = GlProgram(compiled.name, glesSourceOf(compiled))
 
     val (sink, writes) = program.uniformSink()
     bindSchemaDefaults(sink, compiled)
@@ -151,7 +151,7 @@ private fun assertLensShaderMatches(shader: MirageShader<*>) {
   // GLES path: translate AGSL -> GLSL ES, bind schema defaults through the recording sink, override the
   // lens frame, render offscreen through GlEnv's FBO. Same setup the node's binder uses.
   val compiled = MirageCompiler.compile(shader, Dialect.GlslEs)
-  val glProgram = GlProgram(compiled.name, glesSourceOf(compiled).fragment)
+  val glProgram = GlProgram(compiled.name, glesSourceOf(compiled))
   val (glSink, glWrites) = glProgram.uniformSink()
   bindSchemaDefaults(glSink, compiled)
   frameLens(glSink)

@@ -122,16 +122,21 @@ internal actual fun createBackendProgram(compiled: CompiledProgram): MirageBacke
     // result via an async capture, so a self-lit node still no-ops on this band (self-lit has no
     // content-version cache key — see the backdrop path in EffectNode).
     MirageBackendBand.Gles -> {
-      val reason = MirageGlslEs.whyUnsupported(compiled)
-      if (reason == null) {
-        val source = glesSourceOf(compiled)
-        source.rejection?.let {
-          warnOnce("Cloudy cannot parse the shader '${compiled.name}' ($it), and may not draw it")
-        }
-        MirageBackendProgram(AndroidBackend.Gles(GlProgram(compiled.name, source.fragment)))
-      } else {
+      fun noEffect(reason: String?): MirageBackendProgram? {
         warnOnce("The shader '${compiled.name}' has no effect on Android 10 to 12L: $reason.")
-        null
+        return null
+      }
+      val reason = MirageGlslEs.whyUnsupported(compiled)
+      if (reason != null) {
+        noEffect(reason)
+      } else {
+        try {
+          MirageBackendProgram(
+            AndroidBackend.Gles(GlProgram(compiled.name, glesSourceOf(compiled))),
+          )
+        } catch (e: UnsupportedAgslException) {
+          noEffect("Cloudy cannot translate it (${e.message})")
+        }
       }
     }
   }

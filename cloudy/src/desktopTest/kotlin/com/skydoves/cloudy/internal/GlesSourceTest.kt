@@ -21,6 +21,7 @@ import com.skydoves.cloudy.ExperimentalMirage
 import com.skydoves.cloudy.MirageShader
 import com.skydoves.cloudy.ShaderUniforms
 import com.skydoves.cloudy.corpus.Glslang
+import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
@@ -45,8 +46,7 @@ internal class GlesSourceTest :
           ),
         )
         // The parser does not look for writes to a uniform. The driver does.
-        source.rejection shouldBe null
-        Glslang.errorOf(source.fragment)!! shouldContain "0:3:"
+        Glslang.errorOf(source)!! shouldContain "0:3:"
 
         val filter = MirageShader.colorFilter(
           "broken",
@@ -54,37 +54,17 @@ internal class GlesSourceTest :
           agsl = "half4 kernel(float2 p, half4 src) { amount = 0.5; return src; }",
           sksl = "",
         )
-        Glslang.errorOf(glesSourceOf(compile(filter)).fragment)!! shouldContain
+        Glslang.errorOf(glesSourceOf(compile(filter)))!! shouldContain
           "0:1:"
       }
 
-    test("a source that the parser does not know keeps the older translation") {
-      val compiled =
-        composite("half4 main(float2 xy) {", "  while (false) {}", "  return half4(1.0);", "}")
-      val source = glesSourceOf(compiled)
-      source.rejection!! shouldContain "in line 2"
-      source.fragment.replace("#line 1\n", "") shouldBe MirageGlslEs.translate(compiled.source)
-    }
-
-    test("the older translation counts the lines like the parser")
-      .config(enabled = Glslang.isUsable) {
-        val source = glesSourceOf(
-          composite(
-            "layout(color)",
-            "uniform float4 own;",
-            "half4 main(",
-            "    float2 xy)",
-            "{",
-            "  while (false) {}",
-            "  if (xy.x > 1.0) return",
-            "    half4(0.0);",
-            "  amount = 0.5; return half4(1.0);",
-            "}",
-          ),
+    test("a source that the parser does not know names the line of the shader's own source") {
+      shouldThrow<UnsupportedAgslException> {
+        glesSourceOf(
+          composite("half4 main(float2 xy) {", "  while (false) {}", "  return half4(1.0);", "}"),
         )
-        source.rejection!! shouldContain "in line 6"
-        Glslang.errorOf(source.fragment)!! shouldContain "0:9:"
-      }
+      }.message!! shouldContain "line 2: a 'while'"
+    }
 
     test("a uniform that the parser refuses has no line") {
       val shader = MirageShader.imageFilter(
@@ -93,7 +73,10 @@ internal class GlesSourceTest :
         agsl = "half4 main(float2 xy) { return half4(1.0); }",
         sksl = "",
       )
-      glesSourceOf(compile(shader)).rejection!! shouldContain "'clamp' among its uniforms"
+      shouldThrow<UnsupportedAgslException> {
+        glesSourceOf(compile(shader))
+      }.message shouldBe
+        "among its uniforms: a uniform called 'clamp'"
     }
 
     test("the reason says why a shader cannot run on this band") {

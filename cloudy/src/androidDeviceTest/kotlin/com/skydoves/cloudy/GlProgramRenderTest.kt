@@ -77,8 +77,14 @@ internal class GlProgramRenderTest {
   private fun <P : ShaderUniforms> programOf(uniforms: () -> P, kernel: String): GlProgram {
     val shader = MirageShader.colorFilter("test", uniforms, agsl = kernel, sksl = kernel)
     val compiled = MirageCompiler.compile(shader, Dialect.GlslEs)
-    return GlProgram(compiled.name, glesSourceOf(compiled).fragment)
+    return GlProgram(compiled.name, glesSourceOf(compiled))
   }
+
+  /** Writes to a uniform, which the translation does not look for. */
+  private fun programTheDriverRefuses(): GlProgram = programOf(
+    ::PlainNameUniforms,
+    "half4 kernel(float2 p, half4 src) { uResolution = 0.5; return src; }",
+  )
 
   private fun GlProgram.renderBlocking(
     content: Bitmap = solid(8, 8, Color.WHITE),
@@ -188,7 +194,7 @@ internal class GlProgramRenderTest {
     val good = passthrough()
     assertPixel("before", Color.WHITE, good.renderBlocking())
 
-    val broken = programOf(::NoUniforms, "half4 kernel(float2 p, half4 src) { return missing; }")
+    val broken = programTheDriverRefuses()
     repeat(3) { assertNull(broken.renderBlocking()) }
     assertTrue(broken.isRefused)
     // A render that asks the driver suspends to reach the GL thread.
@@ -212,9 +218,7 @@ internal class GlProgramRenderTest {
 
   @Test
   fun aFailedCompileLeavesNoGlObjectsBehind() {
-    fun renderBroken() =
-      programOf(::NoUniforms, "half4 kernel(float2 p, half4 src) { return missing; }")
-        .renderBlocking()
+    fun renderBroken() = programTheDriverRefuses().renderBlocking()
     renderBroken()
     val before = liveShaderObjects()
     repeat(5) { renderBroken() }
