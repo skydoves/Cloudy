@@ -30,7 +30,7 @@ internal class MirageReservedNamesTest :
 
     test("every emitted builtin is reserved") {
       // Walk up to the repo root (Gradle sets user.dir to the module dir for JVM tests), then read the
-      // emitter source off disk — the same on-disk lookup RainyWindowRasterTest uses.
+      // emitter source off disk.
       var dir: File? = File(System.getProperty("user.dir")).absoluteFile
       while (dir != null && !File(dir, "settings.gradle.kts").exists()) {
         dir = dir.parentFile
