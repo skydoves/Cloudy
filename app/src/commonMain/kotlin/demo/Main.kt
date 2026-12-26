@@ -51,7 +51,8 @@ import demo.theme.PosterTheme
 fun CloudyDemoApp() {
   PosterTheme {
     val backStack = remember { mutableStateListOf<Route>(Route.MenuHome) }
-    val onBack: () -> Unit = { backStack.removeLastOrNull() }
+    // NavDisplay throws on an empty back stack, which rapid back taps would otherwise reach.
+    val onBack: () -> Unit = { if (backStack.size > 1) backStack.removeAt(backStack.lastIndex) }
 
     NavDisplay(
       backStack = backStack,
