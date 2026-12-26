@@ -34,6 +34,7 @@ import androidx.compose.ui.node.currentValueOf
 import androidx.compose.ui.node.invalidateDraw
 import androidx.compose.ui.node.requireGraphicsContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntSize
 import com.skydoves.cloudy.CloudyState
 import com.skydoves.cloudy.ExperimentalMirage
@@ -244,7 +245,12 @@ internal class EffectNode(
     val placement = sky?.placementOf(this@EffectNode, drawContext.canvas)
     if (sky != null && placement == OverlayPlacement.Layered) {
       val overlay = overlayLayer(sky)
-      overlay.record { this@draw.drawEffect() }
+      // While recording, this scope's density is the scope itself, so reading it would never return.
+      val drawDensity = Density(density, fontScale)
+      overlay.record {
+        this@draw.drawContext.density = drawDensity
+        this@draw.drawEffect()
+      }
       drawLayer(overlay)
     } else {
       releaseOverlayLayer()
