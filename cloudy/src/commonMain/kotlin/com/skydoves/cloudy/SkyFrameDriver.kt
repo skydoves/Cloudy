@@ -131,7 +131,9 @@ internal class SkyFrameDriver {
     job = scope.launch {
       try {
         var keepGoing = true
-        while (isActive && keepGoing) {
+        // A frame ends the loop before this coroutine resumes. An overlay drawn in between still sees
+        // an active pump, so its request is only pending here.
+        while (isActive && (keepGoing || pendingExtensionMs > 0L)) {
           // withFrameNanos parks until the next window frame and hands back its frame time. It is the
           // only clock the loop trusts: deadline math and the exit test both use this `now`.
           keepGoing = withFrameNanos { now ->
