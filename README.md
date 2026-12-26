@@ -586,7 +586,7 @@ fun GlassCard() {
 - **Platform support:** Android **API 33+** (the fallback path has no shader → no-op), iOS, and any device with a motion sensor. Desktop/Web and sensorless devices keep a static light.
 - **Lists:** call `rememberGyroLightSource()` **once** above the list and pass the result to each item, so a single sensor listener is shared.
 
-> **iOS:** the consuming app's `Info.plist` **must** declare `NSMotionUsageDescription`, or recent iOS terminates the app on the first device-motion read. The light sits at the world's up and follows the interface orientation, including landscape.
+> **iOS:** the consuming app's `Info.plist` **must** declare `NSMotionUsageDescription`, or recent iOS terminates the app on the first device-motion read. Tilting moves the light from `base` toward the side of the screen that points up, in portrait and landscape.
 
 ### Transform-driven light (no sensor)
 

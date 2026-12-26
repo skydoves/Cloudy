@@ -277,7 +277,7 @@ fun ApiMotionLightScreen() {
     Text(
       text = """
         • rememberGyroLightSource reads device motion; sensorless devices, Desktop, and Web keep a static light.
-        • The gyro light sits at the world's up and follows the interface orientation, including landscape.
+        • Tilting moves the gyro light from base toward the side of the screen that points up, in portrait and landscape. A flat device stays at base.
         • rememberTransformLightSource has no sensor and is deterministic on every target.
         • In lists, hoist the source once above the list so a single sensor listener is shared.
       """.trimIndent(),
