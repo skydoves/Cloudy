@@ -77,7 +77,7 @@ internal class GlProgram(private val fragmentSource: String) {
       GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
       GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, contentTex)
       GLES30.glUniform1i(GLES30.glGetUniformLocation(program, "content"), 0)
-      val resLoc = GLES30.glGetUniformLocation(program, "uResolution")
+      val resLoc = GLES30.glGetUniformLocation(program, "_glesResolution")
       GLES30.glUniform2f(resLoc, w.toFloat(), h.toFloat())
 
       for (write in writes) write(program)

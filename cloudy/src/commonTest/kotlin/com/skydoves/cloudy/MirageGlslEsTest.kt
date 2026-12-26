@@ -61,19 +61,19 @@ internal class MirageGlslEsTest :
 
     test("wires the content sampler with a pixel->UV helper") {
       glslDuotone shouldContain "uniform sampler2D content;"
-      glslDuotone shouldContain "vec4 sampleContent(vec2 px)"
+      glslDuotone shouldContain "vec4 _glesSampleContent(vec2 px)"
       glslDuotone shouldNotContain "content.eval("
       // The Y-flip lives in the entry's fragCoord (top-left frame), not the sampler — verified against
       // the ColorMatrix reference by GlProgramMatchTest (device). A helper V-flip here would double it.
     }
 
     test("rewrites the entry point to void main with a flipped fragCoord and out color") {
-      glslChromatic shouldContain "out vec4 _fragColor;"
+      glslChromatic shouldContain "out vec4 _glesFragColor;"
       glslChromatic shouldContain "void main() {"
       // Y-flip of the fragment coord into the kernel's top-left frame.
-      glslChromatic shouldContain "uResolution.y - gl_FragCoord.y"
+      glslChromatic shouldContain "_glesResolution.y - gl_FragCoord.y"
       // returns became assignments to the out color.
-      glslChromatic shouldContain "_fragColor ="
+      glslChromatic shouldContain "_glesFragColor ="
     }
 
     test("layout(color) uniforms become plain vec4 (sink writes sRGB float4 for GLES)") {

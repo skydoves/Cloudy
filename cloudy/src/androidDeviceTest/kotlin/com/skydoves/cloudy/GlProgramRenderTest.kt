@@ -54,6 +54,15 @@ internal class GlProgramRenderTest {
     val four by uniform4(FloatArray(4))
   }
 
+  /** Names that are fine in AGSL and that a GLSL ES translation could plausibly claim for itself. */
+  private class PlainNameUniforms : ShaderUniforms() {
+    val uResolution by uniform(0f)
+    val sampleContent by uniform(0f)
+
+    @Suppress("ktlint:standard:backing-property-naming")
+    val _fragColor by uniform(0f)
+  }
+
   private fun <P : ShaderUniforms> programOf(uniforms: () -> P, kernel: String): GlProgram {
     val shader = MirageShader.colorize("test", uniforms, agsl = kernel, sksl = kernel)
     return GlProgram(MirageGlslEs.translate(MirageCompiler.compile(shader, Dialect.GlslEs).source))
@@ -127,6 +136,21 @@ internal class GlProgramRenderTest {
       floatArray("four", floatArrayOf(0f, 0f, 0f, 1f))
     }
     assertPixel("float3 + float4", Color.WHITE, out)
+  }
+
+  @Test
+  fun aUniformNameNeverClashesWithTheTranslation() {
+    val program = programOf(
+      ::PlainNameUniforms,
+      "half4 kernel(float2 p, half4 src) { " +
+        "return half4(uResolution, sampleContent, _fragColor, 1.0); }",
+    )
+    val out = program.renderBlocking {
+      float("uResolution", 1f)
+      float("sampleContent", 0f)
+      float("_fragColor", 1f)
+    }
+    assertPixel("plain names", Color.MAGENTA, out)
   }
 
   @Test
