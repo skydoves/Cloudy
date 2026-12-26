@@ -175,19 +175,27 @@ internal class GlProgram(private val fragmentSource: String) {
         "void main() { gl_Position = vec4(aPos, 0.0, 1.0); }\n"
 
     fun link(vertexSource: String, fragmentSource: String): Int {
-      val vs = compile(GLES30.GL_VERTEX_SHADER, vertexSource)
-      val fs = compile(GLES30.GL_FRAGMENT_SHADER, fragmentSource)
+      var vs = 0
+      var fs = 0
       val program = GLES30.glCreateProgram()
-      GLES30.glAttachShader(program, vs)
-      GLES30.glAttachShader(program, fs)
-      GLES30.glLinkProgram(program)
-      val status = IntArray(1)
-      GLES30.glGetProgramiv(program, GLES30.GL_LINK_STATUS, status, 0)
-      check(status[0] != 0) { "program link failed: ${GLES30.glGetProgramInfoLog(program)}" }
-      // Shaders can be deleted once linked; the program keeps the compiled binaries.
-      GLES30.glDeleteShader(vs)
-      GLES30.glDeleteShader(fs)
-      return program
+      var linked = false
+      try {
+        vs = compile(GLES30.GL_VERTEX_SHADER, vertexSource)
+        fs = compile(GLES30.GL_FRAGMENT_SHADER, fragmentSource)
+        GLES30.glAttachShader(program, vs)
+        GLES30.glAttachShader(program, fs)
+        GLES30.glLinkProgram(program)
+        val status = IntArray(1)
+        GLES30.glGetProgramiv(program, GLES30.GL_LINK_STATUS, status, 0)
+        linked = status[0] != 0
+        check(linked) { "program link failed: ${GLES30.glGetProgramInfoLog(program)}" }
+        return program
+      } finally {
+        // A linked program keeps the compiled binaries, so the shaders go either way. GL ignores a 0.
+        GLES30.glDeleteShader(vs)
+        GLES30.glDeleteShader(fs)
+        if (!linked) GLES30.glDeleteProgram(program)
+      }
     }
 
     fun compile(type: Int, source: String): Int {
@@ -196,8 +204,10 @@ internal class GlProgram(private val fragmentSource: String) {
       GLES30.glCompileShader(shader)
       val status = IntArray(1)
       GLES30.glGetShaderiv(shader, GLES20.GL_COMPILE_STATUS, status, 0)
-      check(status[0] != 0) {
-        "shader compile failed: ${GLES30.glGetShaderInfoLog(shader)}\n--- source ---\n$source"
+      if (status[0] == 0) {
+        val log = GLES30.glGetShaderInfoLog(shader)
+        GLES30.glDeleteShader(shader)
+        error("shader compile failed: $log\n--- source ---\n$source")
       }
       return shader
     }

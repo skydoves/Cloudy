@@ -19,9 +19,11 @@ package com.skydoves.cloudy
 
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.opengl.GLES30
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SdkSuppress
 import com.skydoves.cloudy.internal.Dialect
+import com.skydoves.cloudy.internal.GlEnv
 import com.skydoves.cloudy.internal.GlProgram
 import com.skydoves.cloudy.internal.MirageCompiler
 import com.skydoves.cloudy.internal.MirageGlslEs
@@ -142,6 +144,26 @@ internal class GlProgramRenderTest {
     assertPixel("after an unusable target", Color.WHITE, good.renderBlocking())
   }
 
+  @Test
+  fun aFailedCompileLeavesNoGlObjectsBehind() {
+    val broken = programOf(::NoUniforms, "half4 kernel(float2 p, half4 src) { return missing; }")
+    broken.renderBlocking()
+    val before = liveShaderObjects()
+    repeat(5) { broken.renderBlocking() }
+    assertEquals(before, liveShaderObjects())
+  }
+
+  /** Counts the shaders and programs alive in the shared context. */
+  private fun liveShaderObjects(): Int {
+    var count = 0
+    runBlocking {
+      GlEnv.render(1, 1) {
+        count = (1..MAX_GL_NAME).count { GLES30.glIsShader(it) || GLES30.glIsProgram(it) }
+      }
+    }
+    return count
+  }
+
   /** Compose rasterizes a layer into a hardware bitmap from API 28 on, so this is what a backdrop is. */
   @Test
   fun samplesAHardwareBitmap() {
@@ -159,5 +181,6 @@ internal class GlProgramRenderTest {
 
   private companion object {
     const val RENDERS = 48
+    const val MAX_GL_NAME = 2_000
   }
 }
