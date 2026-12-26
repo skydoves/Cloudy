@@ -52,21 +52,22 @@ public actual fun Modifier.liquidGlass(
   enabled: Boolean,
   zoom: Float,
 ): Modifier = liquidGlassImpl(
-  lensCenter = lensCenter,
-  lensSize = lensSize,
-  cornerRadius = cornerRadius,
-  refraction = refraction,
-  curve = curve,
-  dispersion = dispersion,
-  saturation = saturation,
-  contrast = contrast,
-  tint = tint,
-  edge = edge,
-  light = light,
-  // Widen the two public knobs to the full tuning (extras at defaults) for the single uniform path.
-  tuning = glow.toTuning(),
+  LiquidGlassParams(
+    lensCenter = lensCenter,
+    lensSize = lensSize,
+    cornerRadius = cornerRadius,
+    refraction = refraction,
+    curve = curve,
+    dispersion = dispersion,
+    saturation = saturation,
+    contrast = contrast,
+    tint = tint,
+    edge = edge,
+    light = light,
+    tuning = glow.toTuning(),
+    zoom = resolveLiquidGlassZoom(zoom, fallback = false),
+  ),
   enabled = enabled,
-  zoom = zoom,
 )
 
 /** Keeps the pre-zoom entry point available to already compiled callers. */
@@ -124,25 +125,27 @@ public actual fun Modifier.liquidGlassTuned(
   enabled: Boolean,
   zoom: Float,
 ): Modifier = liquidGlassImpl(
-  lensCenter = lensCenter,
-  lensSize = lensSize,
-  cornerRadius = cornerRadius,
-  refraction = refraction,
-  curve = curve,
-  dispersion = dispersion,
-  saturation = saturation,
-  contrast = contrast,
-  tint = tint,
-  edge = edge,
-  light = light,
-  tuning = GlowTuning(
-    intensity = glowIntensity,
-    sharpness = glowSharpness,
-    rimMix = glowRimMix,
-    widthPx = glowWidthPx,
+  LiquidGlassParams(
+    lensCenter = lensCenter,
+    lensSize = lensSize,
+    cornerRadius = cornerRadius,
+    refraction = refraction,
+    curve = curve,
+    dispersion = dispersion,
+    saturation = saturation,
+    contrast = contrast,
+    tint = tint,
+    edge = edge,
+    light = light,
+    tuning = GlowTuning(
+      intensity = glowIntensity,
+      sharpness = glowSharpness,
+      rimMix = glowRimMix,
+      widthPx = glowWidthPx,
+    ),
+    zoom = resolveLiquidGlassZoom(zoom, fallback = false),
   ),
   enabled = enabled,
-  zoom = zoom,
 )
 
 /** Preserves the entry point used by previously compiled callers. */
@@ -186,38 +189,8 @@ public actual fun Modifier.liquidGlassTuned(
   zoom = LiquidGlassDefaults.ZOOM,
 )
 
-/**
- * Single entry point shared by [liquidGlass] and [liquidGlassTuned]. Takes the full internal
- * [GlowTuning] so there is exactly one uniform-writing code path.
- */
 @Composable
-private fun Modifier.liquidGlassImpl(
-  lensCenter: Offset,
-  lensSize: Size,
-  cornerRadius: Float,
-  refraction: Float,
-  curve: Float,
-  dispersion: Float,
-  saturation: Float,
-  contrast: Float,
-  tint: Color,
-  edge: Float,
-  light: LiquidGlassLight,
-  tuning: GlowTuning,
-  enabled: Boolean,
-  zoom: Float,
-): Modifier {
-  val resolvedZoom = resolveLiquidGlassZoom(zoom, fallback = false)
-  require(lensSize.width > 0f) { "lensSize.width must be > 0, but was ${lensSize.width}" }
-  require(lensSize.height > 0f) { "lensSize.height must be > 0, but was ${lensSize.height}" }
-  require(cornerRadius >= 0f) { "cornerRadius must be >= 0, but was $cornerRadius" }
-  require(refraction >= 0f) { "refraction must be >= 0, but was $refraction" }
-  require(curve >= 0f) { "curve must be >= 0, but was $curve" }
-  require(dispersion >= 0f) { "dispersion must be >= 0, but was $dispersion" }
-  require(saturation >= 0f) { "saturation must be >= 0, but was $saturation" }
-  require(contrast >= 0f) { "contrast must be >= 0, but was $contrast" }
-  require(edge >= 0f) { "edge must be >= 0, but was $edge" }
-
+private fun Modifier.liquidGlassImpl(params: LiquidGlassParams, enabled: Boolean): Modifier {
   if (!enabled) {
     return this
   }
@@ -241,38 +214,13 @@ private fun Modifier.liquidGlassImpl(
   }
 
   return this.graphicsLayer {
-    val width = size.width
-    val height = size.height
-
-    if (width > 0 && height > 0) {
-      shaderBuilder.uniform("resolution", width, height)
-      shaderBuilder.uniform("lensCenter", lensCenter.x, lensCenter.y)
-      shaderBuilder.uniform("lensSize", lensSize.width, lensSize.height)
-      shaderBuilder.uniform("cornerRadius", cornerRadius)
-      shaderBuilder.uniform("zoom", resolvedZoom)
-      shaderBuilder.uniform("refraction", refraction)
-      shaderBuilder.uniform("curve", curve)
-      shaderBuilder.uniform("dispersion", dispersion)
-      shaderBuilder.uniform("saturation", saturation)
-      shaderBuilder.uniform("contrast", contrast)
-      shaderBuilder.uniform("tint", tint.red, tint.green, tint.blue, tint.alpha)
-      shaderBuilder.uniform("edge", edge)
-      // Draw-phase read: holder identity is stable, so a high-frequency light source invalidates
-      // the draw without recomposing.
-      val lightDir = light.direction.value
-      shaderBuilder.uniform("lightDir", lightDir.x, lightDir.y)
-      // Skia throws on any unset declared uniform, so write all of them every draw (gate-free).
-      shaderBuilder.uniform("specStrength", tuning.intensity)
-      shaderBuilder.uniform("specPower", tuning.sharpness)
-      shaderBuilder.uniform("specRimMix", tuning.rimMix)
-      shaderBuilder.uniform("specWidthPx", tuning.widthPx)
-      shaderBuilder.uniform("specLightZ", tuning.lightZ)
-      shaderBuilder.uniform("specDomeFrac", tuning.domeFrac)
-      shaderBuilder.uniform("specBodyPower", tuning.bodyPower)
-      shaderBuilder.uniform("specBodyGain", tuning.bodyGain)
-      shaderBuilder.uniform("specFocalK", tuning.focalK)
-      shaderBuilder.uniform("specPoolFrac", tuning.poolFrac)
-      shaderBuilder.uniform("specPoolGain", tuning.poolGain)
+    if (size.width > 0 && size.height > 0) {
+      params.writeUniforms(
+        resolution = size,
+        float = { name, value -> shaderBuilder.uniform(name, value) },
+        float2 = { name, x, y -> shaderBuilder.uniform(name, x, y) },
+        float4 = { name, x, y, z, w -> shaderBuilder.uniform(name, x, y, z, w) },
+      )
 
       // "content" binds to the underlying content (null input = source content).
       // A fresh ImageFilter per draw is inherent to skiko's RenderEffect model: the layer's

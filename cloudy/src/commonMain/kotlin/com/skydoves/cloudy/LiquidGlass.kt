@@ -109,7 +109,7 @@ public class LiquidGlassGlow internal constructor(
 /**
  * Full specular tuning (internal). The public surface exposes only [intensity]/[sharpness] via
  * [LiquidGlassGlow]; the extra knobs are reachable through the experimental
- * [Modifier.liquidGlassTuned]. Every platform binding writes all knobs as uniforms each draw.
+ * [Modifier.liquidGlassTuned]. [writeUniforms] writes all knobs on each draw.
  *
  * @property intensity peak highlight brightness (screen-blended; stays `<= 1.0`).
  * @property sharpness rim/back lobe sharpness (Blinn).
@@ -142,7 +142,7 @@ internal class GlowTuning(
   val poolGain: Float = 1.3f,
 )
 
-/** Widens a public [LiquidGlassGlow] into the internal 4-knob [GlowTuning] (extra knobs default). */
+/** Widens a public [LiquidGlassGlow] into the internal [GlowTuning] (extra knobs default). */
 internal fun LiquidGlassGlow.toTuning(): GlowTuning =
   GlowTuning(intensity = intensity, sharpness = sharpness)
 
@@ -178,7 +178,7 @@ public object LiquidGlassDefaults {
   /** Default tint color (transparent = no tint). */
   public val TINT: Color = Color.Transparent
 
-  /** Default edge lighting width. 0.0 = no edge, higher = wider edge lighting. */
+  /** Default edge lighting. 0.0 = no edge lighting; see `edge` on [Modifier.liquidGlass]. */
   public const val EDGE: Float = 0.2f
 
   /**
@@ -307,9 +307,9 @@ public object LiquidGlassDefaults {
  *   Use Color.Transparent for no tint.
  *   Default: [LiquidGlassDefaults.TINT] (Transparent).
  *
- * @param edge The edge lighting/rim width. Higher values create wider, softer edges.
- *   Set to 0 to disable edge lighting. On Android API < 33, this becomes
- *   a boolean where value > 0 draws a fixed width edge effect.
+ * @param edge Turns the edge lighting on. Set to 0 to disable it, including the specular highlight.
+ *   With the shader, every value above 0 looks the same; shape the highlight with [glow] instead.
+ *   On Android API < 33, a higher value draws a wider, more opaque edge stroke.
  *   Default: [LiquidGlassDefaults.EDGE] (0.2).
  *
  * @param light The specular light source driving the rim highlight. Defaults to a fixed
