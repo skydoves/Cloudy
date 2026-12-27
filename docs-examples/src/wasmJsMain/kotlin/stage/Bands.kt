@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -88,16 +89,20 @@ private fun Band(index: Int, value: Float, modifier: Modifier) {
     modifier.fillMaxWidth().clipToBounds().background(Paper[index]),
   ) {
     val number = value.roundToInt()
+    val phone = maxWidth < 600.dp
     when (index) {
       0 -> Line(".cloudy($number.dp)", Inks[0], Modifier.cloudy(radius = value.dp))
 
       1 -> {
         val sky = rememberSky()
         Line(".cloudy(sky, $number.dp)", Inks[1], Modifier.sky(sky).background(Paper[1]))
-        val bar = maxWidth * 0.3f
+        // The letters of a phone are small, so the glass stays next to the name of the API.
+        val bar = maxWidth * if (phone) 0.24f else 0.3f
+        val start = if (phone) maxWidth * 0.55f else 0.dp
         Box(
           Modifier
-            .offset { IntOffset(((maxWidth - bar) * (value / 40f)).roundToPx(), 0) }
+            .padding(top = LABEL.dp)
+            .offset { IntOffset((start + (maxWidth - bar - start) * (value / 40f)).roundToPx(), 0) }
             .width(bar)
             .fillMaxHeight()
             .cloudy(sky = sky, radius = value.dp, tint = Color.White.copy(alpha = 0.3f))
@@ -106,7 +111,11 @@ private fun Band(index: Int, value: Float, modifier: Modifier) {
       }
 
       2 -> {
-        val lens = DpSize(maxWidth * 0.48f, min(maxHeight * 0.86f, maxWidth * 0.5f))
+        val lens = if (phone) {
+          DpSize(maxWidth * 0.3f, min(maxHeight * 0.7f, maxWidth * 0.42f))
+        } else {
+          DpSize(maxWidth * 0.48f, min(maxHeight * 0.86f, maxWidth * 0.5f))
+        }
         Line(
           ".liquidGlass(center)",
           Inks[2],

@@ -11,7 +11,7 @@ export interface Band {
   key: string;
   label: string;
   value: number;
-  /** The value on a phone, where the letters are smaller. */
+  /** The value on a phone, where the letters are smaller. It must leave the name of the API readable. */
   narrow?: number;
   min: number;
   max: number;
@@ -39,6 +39,7 @@ export const bands: Band[] = [
     key: 'radius',
     label: 'Blur radius',
     value: 14,
+    narrow: 6,
     min: 0,
     max: 40,
     step: 1,
@@ -51,6 +52,7 @@ export const bands: Band[] = [
     key: 'x',
     label: 'Lens position',
     value: 0.4,
+    narrow: 0.78,
     min: 0,
     max: 1,
     step: 0.01,
