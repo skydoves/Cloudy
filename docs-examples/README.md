@@ -1,7 +1,5 @@
 # Live examples of the documentation
 
-> The site does not show examples yet. Until #252 is merged, only the tests read them.
-
 To add an example:
 
 1. Add `src/wasmJsMain/kotlin/examples/Name.kt` with `@Composable fun Name(props: Props)`.
