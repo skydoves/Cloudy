@@ -15,8 +15,12 @@
  */
 package com.skydoves.cloudy
 
+import android.hardware.Sensor
+import android.hardware.SensorManager
 import android.os.Build
+import android.os.Looper
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -31,7 +35,10 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.SensorEventBuilder
+import org.robolectric.shadows.ShadowSensor
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [Build.VERSION_CODES.UPSIDE_DOWN_CAKE])
@@ -46,6 +53,7 @@ internal class GyroLightSourceTest {
 
   private val owner = ResumedOwner()
   private var base by mutableStateOf(Offset(-1f, -1f))
+  private var tiltGain by mutableStateOf(1.2f)
   private lateinit var light: LiquidGlassLight
 
   private fun runGyroTest(hz: Int = 30, block: EffectComposition.() -> Unit) = runEffectTest(
@@ -54,7 +62,7 @@ internal class GyroLightSourceTest {
         LocalContext provides RuntimeEnvironment.getApplication(),
         LocalLifecycleOwner provides owner,
       ) {
-        light = rememberGyroLightSource(hz = hz, base = base)
+        light = rememberGyroLightSource(hz = hz, base = base, tiltGain = tiltGain)
       }
     },
     block = block,
@@ -66,6 +74,44 @@ internal class GyroLightSourceTest {
     base = Offset(1f, 0f)
     recompose()
     assertEquals(Offset(1f, 0f), light.direction.value)
+  }
+
+  @Test
+  fun `a changed tilt gain keeps the current light`() = runGyroTest {
+    val tilted = Offset(0f, 1f)
+    (light.direction as MutableState<Offset>).value = tilted
+    tiltGain = 3f
+    recompose()
+    assertEquals(tilted, light.direction.value)
+  }
+
+  @Test
+  fun `a changed tilt gain applies to the next sensor readings`() {
+    val sensor = ShadowSensor.newInstance(Sensor.TYPE_GRAVITY)
+    val sensors =
+      shadowOf(RuntimeEnvironment.getApplication().getSystemService(SensorManager::class.java))
+    sensors.addSensor(sensor)
+    val rightEdgeUp = SensorEventBuilder.newBuilder()
+      .setSensor(sensor)
+      .setValues(floatArrayOf(9.81f, 0f, 0f))
+      .build()
+
+    runGyroTest(hz = 1_000_000_000) {
+      fun assertSettled(gain: Float) {
+        repeat(200) {
+          sensors.sendSensorEventToListeners(rightEdgeUp)
+          shadowOf(Looper.getMainLooper()).idle()
+        }
+        val expected = normalizeOr(gravityToLight(9.81f, 0f, base, gain), base)
+        assertEquals("gain $gain x", expected.x, light.direction.value.x, 0.02f)
+        assertEquals("gain $gain y", expected.y, light.direction.value.y, 0.02f)
+      }
+
+      assertSettled(1.2f)
+      tiltGain = 6f
+      recompose()
+      assertSettled(6f)
+    }
   }
 
   @Test

@@ -161,6 +161,25 @@ internal class TiltLightProviderTest {
   }
 
   @Test
+  fun `a changed tilt gain applies to the next readings`() {
+    val registrar = FakeSensorRegistrar()
+    var out: Offset = base
+    val provider = newProvider(registrar, hz = 1_000_000_000) { out = it }
+
+    provider.start()
+    provider.tiltGain = 6f
+    repeat(200) {
+      registrar.listener!!.onSensorChanged(tiltEvent(gx = 9.81f, gy = 0f))
+      idleMain()
+    }
+
+    val expected = normalizeOr(gravityToLight(9.81f, 0f, base, 6f), base)
+    assertEquals(expected.x, out.x, 0.02f)
+    assertEquals(expected.y, out.y, 0.02f)
+    assertEquals(1, registrar.registerCount)
+  }
+
+  @Test
   fun `a rotation while the device is still converges to the new direction`() {
     val registrar = FakeSensorRegistrar()
     var rotation = Surface.ROTATION_90
