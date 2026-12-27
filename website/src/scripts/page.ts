@@ -1,9 +1,12 @@
 /** Copy buttons, tables, the menu and the search. */
 const all = <T extends HTMLElement>(selector: string) => [...document.querySelectorAll<T>(selector)];
 
+const labels = new Map<HTMLElement, { text: string; timer: number }>();
+
 /** Writes in the click itself, which Safari asks for, and says "Copied" only when it is. */
 function copy(button: HTMLElement, text: string | Promise<string>, instead: string) {
-  const label = button.textContent;
+  const label = labels.get(button) ?? { text: button.textContent!, timer: 0 };
+  labels.set(button, label);
   const written =
     typeof text === 'string'
       ? navigator.clipboard.writeText(text)
@@ -14,7 +17,8 @@ function copy(button: HTMLElement, text: string | Promise<string>, instead: stri
     () => (button.textContent = 'Copied'),
     () => (button.textContent = instead),
   );
-  setTimeout(() => (button.textContent = label), 2000);
+  clearTimeout(label.timer);
+  label.timer = window.setTimeout(() => (button.textContent = label.text), 2000);
 }
 
 for (const block of all('pre')) {
@@ -113,6 +117,11 @@ async function find() {
 }
 
 field.addEventListener('input', find);
+dialog.querySelector('form')!.addEventListener('submit', (event) => {
+  event.preventDefault();
+  list.querySelector('a')?.click();
+});
+dialog.querySelector('button')!.addEventListener('click', () => dialog.close());
 dialog.addEventListener('click', (event) => event.target === dialog && dialog.close());
 dialog.addEventListener('keydown', (event) => {
   if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;

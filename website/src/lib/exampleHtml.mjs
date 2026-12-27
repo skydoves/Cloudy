@@ -34,6 +34,7 @@ export function exampleView({ name, controls }) {
     `<div class="view" data-stage="${name}">` +
     `<div class="host" id="example-${name}" data-values="${escape(JSON.stringify(values))}" inert></div>` +
     '<p class="notice" data-notice role="status" hidden><span></span> <button type="button">Try again</button></p>' +
+    '<noscript><p class="notice">The live example needs JavaScript.</p></noscript>' +
     '</div>'
   );
 }

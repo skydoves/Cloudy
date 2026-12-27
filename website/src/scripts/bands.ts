@@ -6,6 +6,8 @@ const bands = all('.band').filter((band) => band.querySelector('.drag'));
 const home = bands.length > 1;
 
 const input = (band: HTMLElement) => band.querySelector<HTMLInputElement>('.drag')!;
+/** Selected text under the pointer would be dragged instead. */
+const unselect = () => getSelection()?.removeAllRanges();
 const index = (band: HTMLElement) => band.dataset.band!;
 
 /** Puts the value at a place along the line, from 0 to 1. */
@@ -62,6 +64,9 @@ if (host && bands.length) {
     show(band);
   }
 
+  // Values from the address are put before this script listens.
+  if (!home) show(bands[0]);
+
   for (const band of bands) {
     let from: { x: number; y: number } | undefined;
     const at = (event: PointerEvent) => {
@@ -72,8 +77,9 @@ if (host && bands.length) {
     input(band).addEventListener('input', () => show(band));
     band.addEventListener('pointerenter', (event) => event.pointerType === 'mouse' && open(band));
     band.addEventListener('pointerdown', (event) => {
-      if ((event.target as Element).closest('a, button')) return;
+      if (event.button !== 0 || (event.target as Element).closest('a, button')) return;
       from = { x: event.clientX, y: event.clientY };
+      unselect();
       band.setPointerCapture(event.pointerId);
       if (event.pointerType !== 'mouse') open(band);
     });
@@ -100,8 +106,14 @@ if (host && bands.length) {
       const values = JSON.parse(view.querySelector<HTMLElement>('.host')!.dataset.values!);
       if (!(key! in values)) continue;
       view.classList.add('drags');
+      let dragging = false;
+      view.addEventListener('pointerdown', (event) => {
+        dragging = event.button === 0 && !(event.target as Element).closest('button');
+        if (dragging) unselect();
+      });
+      for (const end of ['pointerup', 'pointercancel']) view.addEventListener(end, () => (dragging = false));
       view.addEventListener('pointermove', (event) => {
-        if (!event.buttons) return;
+        if (!dragging || !event.buttons) return;
         view.setPointerCapture(event.pointerId);
         const { left, width } = view.getBoundingClientRect();
         slide(bands[0], (event.clientX - left) / width);

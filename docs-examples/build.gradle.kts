@@ -99,10 +99,11 @@ abstract class PageSnippets : DefaultTask() {
       val text = page.readText().replace("\r\n", "\n")
       for (match in Regex("(?ms)^```kotlin(.*?)\n(.*?)^```$").findAll(text)) {
         val (kind, code) = match.destructured
-        val place = "${page.name}:${text.take(match.range.first).count { it == '\n' } + 1}"
+        val line = text.take(match.range.first).count { it == '\n' } + 1
+        val place = "${page.name}:$line"
         when (kind.trim()) {
           "" -> {
-            val name = path.replace(Regex("\\W"), "_") + "_" + match.range.first
+            val name = path.replace(Regex("\\W"), "_") + "_line_" + line
             target.resolve("$name.kt").writeText(file(path, name, place, code))
           }
 
@@ -197,8 +198,8 @@ kotlin {
       testTask { enabled = false }
     }
     binaries.executable()
-    compilations.named("test") {
-      // The pages must not teach what the library has deprecated.
+    compilations.configureEach {
+      // The pages and the examples must not teach what the library has deprecated.
       compileTaskProvider.configure {
         compilerOptions.freeCompilerArgs.add("-Xwarning-level=DEPRECATION:error")
       }
