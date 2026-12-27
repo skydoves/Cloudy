@@ -13,12 +13,15 @@ function copy(button: HTMLElement, text: string | Promise<string>, instead: stri
       : navigator.clipboard.write([
           new ClipboardItem({ 'text/plain': text.then((it) => new Blob([it], { type: 'text/plain' })) }),
         ]);
+  const show = (result: string) => {
+    button.textContent = result;
+    clearTimeout(label.timer);
+    label.timer = window.setTimeout(() => (button.textContent = label.text), 2000);
+  };
   written.then(
-    () => (button.textContent = 'Copied'),
-    () => (button.textContent = instead),
+    () => show('Copied'),
+    () => show(instead),
   );
-  clearTimeout(label.timer);
-  label.timer = window.setTimeout(() => (button.textContent = label.text), 2000);
 }
 
 for (const block of all('pre')) {
@@ -75,6 +78,7 @@ const list = dialog.querySelector('ul')!;
 const note = dialog.querySelector('p')!;
 let index: any;
 let turn = 0;
+let searching = Promise.resolve();
 
 async function open() {
   dialog.showModal();
@@ -82,7 +86,7 @@ async function open() {
   const file = `${document.documentElement.dataset.base}pagefind/pagefind.js`;
   index ??= await import(/* @vite-ignore */ file).catch(() => null);
   if (!index) note.textContent = 'The search could not be loaded.';
-  else find(); // for what was typed while it loaded
+  else searching = find(); // for what was typed while it loaded
 }
 
 async function find() {
@@ -116,10 +120,11 @@ async function find() {
   );
 }
 
-field.addEventListener('input', find);
-dialog.querySelector('form')!.addEventListener('submit', (event) => {
+field.addEventListener('input', () => (searching = find()));
+dialog.querySelector('form')!.addEventListener('submit', async (event) => {
   event.preventDefault();
-  list.querySelector('a')?.click();
+  await searching; // or Enter would open a result of the text before
+  if (dialog.open) list.querySelector('a')?.click();
 });
 dialog.querySelector('button')!.addEventListener('click', () => dialog.close());
 dialog.addEventListener('click', (event) => event.target === dialog && dialog.close());

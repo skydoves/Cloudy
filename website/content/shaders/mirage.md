@@ -170,6 +170,6 @@ interface MirageScope {
 | Platform | Drawn with | Result |
 | --- | --- | --- |
 | Android 13 (API 33) and newer | `RuntimeShader` (AGSL) | Full effect |
-| Android 10 to 12L (API 29–32) | OpenGL ES 3.0 | For `Modifier.mirage(sky = …)`, one filter. No overlays, no raw shaders, and no shaders that read `mirageTime` or a texture other than the content. Without a `sky`, only color filters with a `colorMatrix`, such as `Duotone` |
-| Android 6 to 9 (API 23–28) | `ColorMatrix` | Only color filters with a `colorMatrix`, such as `Duotone` |
+| Android 10 to 12L (API 29–32) | OpenGL ES 3.0, `ColorMatrix` | For `Modifier.mirage(sky = …)`, one filter. No overlays, no raw shaders, and no shaders that read `mirageTime` or a texture other than the content. Without a `sky`, only color filters with a `colorMatrix`, such as `Duotone` |
+| Android 6 to 9 (API 23–28) | `ColorMatrix` | Only color filters with a [`colorMatrix`](first-shader.md#color-filters-on-older-android), such as `Duotone` |
 | iOS, macOS, desktop, web | Skia `RuntimeEffect` (SkSL) | Full effect |

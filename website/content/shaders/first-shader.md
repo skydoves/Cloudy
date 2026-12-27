@@ -49,6 +49,26 @@ To change only one part, use `copy`. It does not multiply `rgb` by a new `a`:
 src.copy(rgb = src.rgb * tint.rgb)
 ```
 
+## Color filters on older Android
+
+A color filter can also run where its shader cannot: on Android 6 to 9, and on the content of the composable itself on Android 10 to 12L. Pass a `colorMatrix` that gives the same colors. It reads the current values with `value`:
+
+```kotlin
+class GrayUniforms : ShaderUniforms() {
+  val amount by uniform(1f)
+}
+
+val Gray = MirageShader.colorFilter(
+  name = "gray",
+  uniformsFactory = ::GrayUniforms,
+  colorMatrix = { ColorMatrix().apply { setToSaturation(1f - amount.value) } },
+) { src ->
+  half4(mix(src.rgb, half3(luma(src.rgb)), amount), src.a)
+}
+```
+
+The matrix works on colors that are not multiplied by alpha. To match it on translucent pixels, multiply what the body adds to a color by `src.a`.
+
 ## Outside the content
 
 `content.eval` reads transparent outside the content, on every platform. The edge fades over half a pixel to each side, so a position just outside can still have some color. Parts that a parent clips away can read transparent too, so do not rely on their color.
