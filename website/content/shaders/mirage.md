@@ -63,7 +63,9 @@ val Vignette = MirageShader.generate("vignette", ::VignetteUniforms) { xy ->
   val d = distance(xy / mirageResolution, float2(0.5f, 0.5f))
   half4(half3(0f), half(smoothstep(0.4f, 0.75f, d) * amount))
 }
+```
 
+```kotlin
 Modifier.mirage {
   filter(CloudyShaders.Duotone)
   overlay(Vignette)

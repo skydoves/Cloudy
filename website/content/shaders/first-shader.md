@@ -24,7 +24,7 @@ val Vignette = MirageShader.imageFilter("vignette", ::VignetteUniforms) { conten
 }
 ```
 
-Use it like a ready-made shader:
+Use it like a bundled shader:
 
 ```kotlin
 Modifier.mirage {

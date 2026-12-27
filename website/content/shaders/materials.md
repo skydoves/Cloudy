@@ -9,7 +9,7 @@ status: experimental
 
 `cloudy-shaders` is a separate package of materials for panels that lie over a photo, a video or any other moving backdrop. Always use the same version of both packages:
 
-```kotlin
+```kotlin gradle
 implementation("com.github.skydoves:cloudy:{{version}}")
 implementation("com.github.skydoves:cloudy-shaders:{{version}}")
 ```

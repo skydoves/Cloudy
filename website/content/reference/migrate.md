@@ -180,7 +180,7 @@ Box(
 )
 ```
 
-The ThinFilm example has the look of `Chromatic`. These uniforms give the other looks:
+The ThinFilm example has the look of `Chromatic`. For the other looks, set these uniforms in the block of `filter(ThinFilm)`:
 
 | Look | `thinFilmGain` | `thinFilmKRGB` | `thinFilmFloor` | `thinFilmWashout` | `thinFilmModulate` | `thinFilmRimBoost` |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -188,13 +188,3 @@ The ThinFilm example has the look of `Chromatic`. These uniforms give the other 
 | `SoapBubble` | 1.7 | 1, 1.11, 1.26 | 0.22 | 0.50 | 0.22 | 0 |
 | `MetallicFoil` | 3.6 | 1, 1.26, 1.62 | 0.03 | 0.05 | 0.82 | 0.45 |
 | `Pearl` | 2.4 | 1, 1.07, 1.18 | 0.46 | 0.58 | 0.20 | 0.45 |
-
-```kotlin
-filter(ThinFilm) { // OilSlick
-  thinFilmGain(5.5f)
-  thinFilmKRGB(1f, 1.30f, 1.72f, 0f)
-  thinFilmFloor(0.05f)
-  thinFilmWashout(0.07f)
-  thinFilmModulate(0.75f)
-}
-```
