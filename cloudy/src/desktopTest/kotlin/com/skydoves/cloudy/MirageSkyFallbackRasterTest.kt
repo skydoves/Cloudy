@@ -27,6 +27,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
@@ -65,8 +66,11 @@ internal class MirageSkyFallbackRasterTest :
         withScene({
           Box(Modifier.size(SURFACE.dp)) {
             val sky = rememberSky()
-            Box(Modifier.fillMaxSize().sky(sky).background(Color.Red), Alignment.Center) {
-              Layered(layers) {
+            // Both read the height, so the sky and the layers record again when the overlay grows.
+            val backdrop = Modifier.drawBehind { if (height > 0) drawRect(Color.Red) }
+            val layer = Modifier.graphicsLayer().drawBehind { if (height > 0) drawRect(Color.Red) }
+            Box(Modifier.fillMaxSize().sky(sky).then(backdrop), Alignment.Center) {
+              Layered(layers, layer) {
                 Box(
                   Modifier.size(CARD_W.dp, height.dp)
                     .mirage(sky, fallback = MirageFallback.Solid(Color.Green)) { filter(Hide) },
@@ -76,9 +80,14 @@ internal class MirageSkyFallbackRasterTest :
           }
         }) {
           val first = (1..3).map { redRows(pump(1), height) }
-          height = CARD_H
-          val grown = (1..3).map { redRows(pump(1), height) }
+          val grown = (1..3).map {
+            height = CARD_H / 2 + CARD_H / 6 * it
+            redRows(pump(1), height)
+          }
           (first to grown) shouldBe (listOf(0, 0, 0) to listOf(0, 0, 0))
+          // Neither the cover nor a capture that contains it stays: the effect turns red into blue.
+          val center = (SURFACE * SURFACE / 2 + SURFACE / 2) * 4
+          pump(3).slice(center..center + 2).map { it.toInt() and 0xFF } shouldBe listOf(0, 0, 255)
         }
       }
     }
@@ -144,8 +153,8 @@ private const val BLUE =
 private val Hide = MirageShader.imageFilter("hide", ::OverlayOnlyUniforms, agsl = BLUE, sksl = BLUE)
 
 @Composable
-private fun Layered(layers: Int, content: @Composable () -> Unit) {
-  if (layers == 0) content() else Box(Modifier.graphicsLayer()) { Layered(layers - 1, content) }
+private fun Layered(layers: Int, layer: Modifier, content: @Composable () -> Unit) {
+  if (layers == 0) content() else Box(layer) { Layered(layers - 1, layer, content) }
 }
 
 /** How many rows of the middle column show red in a centered card of [height]. */
