@@ -171,10 +171,12 @@ abstract class PageSnippets : DefaultTask() {
       "androidx.compose.ui.geometry",
       "androidx.compose.ui.graphics",
       "androidx.compose.ui.input.pointer",
+      "androidx.compose.ui.platform",
       "androidx.compose.ui.text.style",
       "androidx.compose.ui.unit",
       "com.skydoves.cloudy",
       "com.skydoves.cloudy.edsl",
+      "com.skydoves.cloudy.shaders",
       "snippets",
     )
   }
@@ -218,7 +220,10 @@ kotlin {
       kotlin.srcDir(pageSnippets)
       languageSettings.optIn("com.skydoves.cloudy.ExperimentalMirage")
       languageSettings.optIn("com.skydoves.cloudy.ExperimentalLiquidGlassMotion")
-      dependencies { implementation(libs.compose.material3) }
+      dependencies {
+        implementation(project(":cloudy-shaders"))
+        implementation(libs.compose.material3)
+      }
     }
   }
 }
