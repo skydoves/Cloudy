@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
 import { exampleCode, parseExample, readExamples, replaceExamples } from '../src/lib/examples.mjs';
 
 const source = `
@@ -72,7 +73,7 @@ test('a page calls an example by its name', () => {
 
 test('every example of the module can be shown', () => {
   const folder = new URL('../../docs-examples/src/wasmJsMain/kotlin/examples/', import.meta.url);
-  const examples = readExamples(folder.pathname);
+  const examples = readExamples(fileURLToPath(folder));
   assert.ok(examples.size > 0);
   for (const { name, controls } of examples.values()) assert.ok(controls.length, name);
 });
