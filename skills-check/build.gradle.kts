@@ -55,6 +55,7 @@ kotlin {
       kotlin.srcDir(skillSnippets)
       dependencies {
         implementation(project(":cloudy"))
+        implementation(project(":cloudy-shaders"))
         implementation(libs.compose.runtime)
         implementation(libs.compose.foundation)
         implementation(libs.compose.ui)

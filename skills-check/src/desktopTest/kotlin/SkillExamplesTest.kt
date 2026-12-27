@@ -34,7 +34,7 @@ import com.skydoves.cloudy.edsl.half4
 import com.skydoves.cloudy.edsl.x
 import snippets.FrostedNavigation
 import snippets.GlassLoupe
-import snippets.ThinFilmCover
+import snippets.ReededPanel
 import snippets.renderPng
 import snippets.spotlight
 import java.awt.image.BufferedImage
@@ -72,9 +72,11 @@ class SkillExamplesTest {
   }
 
   @Test
-  fun thinFilmCoverChangesTheCover() {
-    val picture = render { ThinFilmCover(cover = { Stripes() }) }
-    assertTrue(difference(picture, plain, 0 until SIDE) > 40)
+  fun reededPanelChangesOnlyItsArea() {
+    val picture = render { ReededPanel(background = { Stripes() }, controls = {}) }
+    // The panel is 144 pixels high at density 2, with 32 pixels below it.
+    assertTrue(difference(picture, plain, 240..350, 60..340) > 40)
+    assertTrue(difference(picture, plain, 0..200) == 0)
   }
 
   @Test

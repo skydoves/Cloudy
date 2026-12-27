@@ -19,10 +19,11 @@ lists them. Keep to those of the installed version unless the task is to upgrade
 | A glass lens that bends a composable's own content | `Modifier.liquidGlass(lensCenter = ...)` |
 | A shader over a composable's own content | `Modifier.mirage { filter(...) }` |
 | A shader over what is behind a composable | `Modifier.sky(sky)` on the background, `Modifier.mirage(sky = sky) { filter(...) }` on the surface |
+| Reeded (fluted) glass over what is behind a composable | the same as above, with `filter(CloudyShaders.Reeded)` from `cloudy-shaders` |
 | Your own shader | `MirageShader.imageFilter` or `colorFilter` with a Kotlin body: read [references/shader-dsl.md](references/shader-dsl.md) first |
 
-Everything is in the package `com.skydoves.cloudy`, except the shader DSL in `com.skydoves.cloudy.edsl`. Mirage needs
-`@OptIn(ExperimentalMirage::class)`.
+Everything is in the package `com.skydoves.cloudy`, except the shader DSL in `com.skydoves.cloudy.edsl` and
+`CloudyShaders` in `com.skydoves.cloudy.shaders`. Mirage needs `@OptIn(ExperimentalMirage::class)`.
 
 What each Android version draws. iOS, macOS, desktop and web draw everything.
 
@@ -45,7 +46,8 @@ app's `minSdk` includes a version that does not draw what they asked for.
 
 ## Set up
 
-Add `com.github.skydoves:cloudy` to `commonMain` (or to the Android module). It needs Kotlin 2.4.0, Compose
+Add `com.github.skydoves:cloudy` to `commonMain` (or to the Android module). `CloudyShaders` needs
+`com.github.skydoves:cloudy-shaders` too, in the same version; `1.0.0-alpha01` and earlier do not have it. It needs Kotlin 2.4.0, Compose
 Multiplatform 1.11.1, `minSdk` 23 and `compileSdk` 35 or later.
 
 Frosted glass:
@@ -127,37 +129,57 @@ fun GlassLoupe(map: @Composable () -> Unit, label: @Composable () -> Unit) {
 }
 ```
 
-A bundled shader on the background, which is the form that also works on Android 10-12L. The bundled shaders are
-`ThinFilm` (iridescence), `Duotone` and the overlay `Foil`:
+A panel of reeded glass over a moving background, from the package `cloudy-shaders`. A single filter with `sky` is also the
+form that works on Android 10-12L:
 
 ```kotlin
 @file:OptIn(ExperimentalMirage::class)
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.unit.dp
 import com.skydoves.cloudy.ExperimentalMirage
-import com.skydoves.cloudy.MirageShaders
 import com.skydoves.cloudy.mirage
 import com.skydoves.cloudy.rememberSky
+import com.skydoves.cloudy.shaders.CloudyShaders
 import com.skydoves.cloudy.sky
 
 @Composable
-fun ThinFilmCover(cover: @Composable () -> Unit) {
+fun ReededPanel(background: @Composable () -> Unit, controls: @Composable BoxScope.() -> Unit) {
   val sky = rememberSky()
   Box {
-    Box(Modifier.sky(sky)) { cover() }
-    Box(Modifier.matchParentSize().mirage(sky = sky) { filter(MirageShaders.ThinFilm) { cornerRadius(0f) } })
+    Box(Modifier.sky(sky)) { background() }
+    Box(
+      modifier = Modifier
+        .align(Alignment.BottomCenter)
+        .padding(16.dp)
+        .fillMaxWidth()
+        .height(72.dp)
+        .clip(RoundedCornerShape(24.dp))
+        .mirage(sky = sky) { filter(CloudyShaders.Reeded) { ribWidth(16.dp) } },
+      content = controls,
+    )
   }
 }
 ```
+
+`MirageShaders` in the main package has `ThinFilm` (iridescence), `Duotone` and the overlay `Foil`. They are lenses with a
+rounded shape: for a full rectangle, pass `cornerRadius(0f)` to `ThinFilm` and `Foil`.
 
 ## Common mistakes
 
 - **Wrong modifier for the job.** `cloudy(radius)`, `liquidGlass` and `mirage { }` change the content of the composable
   they are on. Only the overloads with `sky` read what is behind it.
-- **Pixels taken as dp.** Lengths of `cloudy` and `liquidGlass` are `Dp`. `lensCenter` and all Mirage uniforms, also
-  `lensSize` and `cornerRadius`, are numbers in pixels. For the same size on every screen, convert:
+- **Pixels taken as dp.** Lengths of `cloudy` and `liquidGlass` are `Dp`. `lensCenter` and the uniforms of `MirageShaders`,
+  also `lensSize` and `cornerRadius`, are numbers in pixels. The lengths of `CloudyShaders` are in dp. For the same size on every screen, convert:
   `with(LocalDensity.current) { 8.dp.toPx() }`.
 - **A stale background.** Scrolling and animations refresh the blur. After another change, such as a loaded image, call
   `sky.invalidate()`.
