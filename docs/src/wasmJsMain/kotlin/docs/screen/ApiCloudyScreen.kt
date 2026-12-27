@@ -213,7 +213,11 @@ private fun ParameterTable() {
       )
     }
 
-    ParameterRow("radius", "Dp = 4.dp", "Blur radius. Must be non-negative.")
+    ParameterRow(
+      "radius",
+      "Dp = 4.dp",
+      "Blur radius. Must be non-negative. CPU blur on Android 30- caps it at about 290 pixels",
+    )
     ParameterRow("enabled", "Boolean = true", "If false, disables the blur effect.")
     ParameterRow("onStateChanged", "(CloudyState) -> Unit", "Callback when blur state changes.")
   }
