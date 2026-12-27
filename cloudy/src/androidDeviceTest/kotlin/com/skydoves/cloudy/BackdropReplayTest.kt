@@ -15,6 +15,7 @@
  */
 package com.skydoves.cloudy
 
+import android.animation.ValueAnimator
 import android.graphics.Bitmap
 import android.graphics.Rect
 import android.graphics.RuntimeShader
@@ -61,6 +62,7 @@ import kotlinx.coroutines.launch
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.FileInputStream
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
@@ -317,10 +319,40 @@ internal class BackdropReplayTest {
     }
   }
 
+  private fun shell(command: String): String =
+    InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand(command).use {
+      FileInputStream(it.fileDescriptor).bufferedReader().readText().trim()
+    }
+
+  /** Nothing stretches while animations are off, as they are on the emulators of the CI. */
+  private fun withAnimations(block: () -> Unit) {
+    val scale = shell("settings get global animator_duration_scale")
+    shell("settings put global animator_duration_scale 1")
+    try {
+      val end = SystemClock.uptimeMillis() + 5000
+      while (!ValueAnimator.areAnimatorsEnabled() &&
+        SystemClock.uptimeMillis() < end
+      ) {
+        Thread.sleep(50)
+      }
+      block()
+    } finally {
+      shell(
+        if (scale == "null") {
+          "settings delete global animator_duration_scale"
+        } else {
+          "settings put global animator_duration_scale $scale"
+        },
+      )
+    }
+  }
+
   /** Overscroll ends itself on a canvas without hardware acceleration. */
   @Test
   @SdkSuppress(minSdkVersion = 31)
-  fun overscrollKeepsItsStretch() = show(
+  fun overscrollKeepsItsStretch() = withAnimations { stretchAndHold() }
+
+  private fun stretchAndHold() = show(
     glass = {
       Canvas(Modifier.size(8.dp)) {
         drawRect(
