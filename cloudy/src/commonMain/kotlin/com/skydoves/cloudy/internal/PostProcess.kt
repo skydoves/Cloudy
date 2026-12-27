@@ -41,8 +41,16 @@ import com.skydoves.cloudy.highlightPoolRadius
  * over it (on the GPU/CPU paths — the scrim path carries the tint itself), and draw a moving
  * specular highlight for [light]. Split out of the two backdrop nodes, where the clip/tint/highlight
  * code was byte-for-byte duplicated between androidMain and skikoMain.
+ *
+ * [cover] is drawn over a sky in place of the raw backdrop in the frames that cannot draw the effect.
+ * Unspecified draws the backdrop.
  */
-internal data class PostProcess(val shape: Shape, val tint: Color, val light: LiquidGlassLight?)
+internal data class PostProcess(
+  val shape: Shape,
+  val tint: Color,
+  val light: LiquidGlassLight?,
+  val cover: Color = Color.Unspecified,
+)
 
 /**
  * Mutable per-node caches the [PostProcess] runner reuses so a steady-state frame allocates nothing:
