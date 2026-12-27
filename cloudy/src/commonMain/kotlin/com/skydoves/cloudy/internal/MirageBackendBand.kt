@@ -30,8 +30,8 @@ internal enum class MirageBackendBand {
   Gles,
 
   /**
-   * API 23-28 : no runtime shader available. A ColorFilter shader is reproduced with a `ColorMatrix`
-   * grade; any other shader is a no-op (the caller may draw a user-supplied fallback instead).
+   * API 23-28 : no runtime shader available. A shader with a color matrix draws with that; any other
+   * shader is a no-op (the caller may draw a user-supplied fallback instead).
    */
   ColorGrade,
 

@@ -69,10 +69,13 @@ internal sealed class Stage {
     val program: CachedProgram?
 
     /**
-     * Whether [program] draws in place on a self-lit content node. A null program (unsupported band)
-     * and a [FilterApplication.Blit] one (async, backdrop-only) both draw nothing there.
+     * [program] when it can draw in place on a self-lit content node, else null: an unsupported band
+     * has no program, and a [FilterApplication.Blit] one is async and backdrop-only.
      */
-    val rendersInPlace: Boolean
+    val programInPlace: CachedProgram?
+
+    /** Whether the stage draws in place on a self-lit content node, with its program or without. */
+    val rendersInPlace: Boolean get() = programInPlace != null
   }
 
   /** A content-transforming shader filter — applied as a content-bound render effect. */
@@ -83,7 +86,9 @@ internal sealed class Stage {
   ) : Stage(),
     Program {
     override val program by lazy(LazyThreadSafetyMode.NONE) { resolveProgram() }
-    override val rendersInPlace by lazy(LazyThreadSafetyMode.NONE) { resolveRendersInPlace() }
+    override val programInPlace by lazy(LazyThreadSafetyMode.NONE) { resolveProgramInPlace() }
+    override val rendersInPlace: Boolean
+      get() = programInPlace != null || shader.colorMatrix != null
   }
 
   /** A content-free overlay generator — drawn over the content with [blendMode]. */
@@ -95,7 +100,7 @@ internal sealed class Stage {
   ) : Stage(),
     Program {
     override val program by lazy(LazyThreadSafetyMode.NONE) { resolveProgram() }
-    override val rendersInPlace by lazy(LazyThreadSafetyMode.NONE) { resolveRendersInPlace() }
+    override val programInPlace by lazy(LazyThreadSafetyMode.NONE) { resolveProgramInPlace() }
   }
 
   /**
@@ -110,10 +115,8 @@ internal sealed class Stage {
 private fun Stage.Program.resolveProgram(): CachedProgram? =
   MirageProgramCache.obtain(shader, currentDialect(), UniformSchema(uniforms.schemaEntries))
 
-private fun Stage.Program.resolveRendersInPlace(): Boolean {
-  val backend = program?.backend ?: return false
-  return backend.filterApplication() !is FilterApplication.Blit
-}
+private fun Stage.Program.resolveProgramInPlace(): CachedProgram? =
+  program?.takeIf { it.backend.filterApplication() !is FilterApplication.Blit }
 
 /**
  * Builds the immutable stage list for a pipeline by running the caller's `pipeline` block once. Each
