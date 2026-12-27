@@ -15,13 +15,8 @@
  */
 package com.skydoves.cloudy.internal
 
-import android.graphics.Bitmap
-import android.os.Build
 import android.view.View
 import android.view.ViewTreeObserver
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asAndroidBitmap
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.node.DelegatableNode
 import androidx.compose.ui.node.requireView
 
@@ -35,7 +30,11 @@ internal actual fun DelegatableNode.beforeEachFrame(block: () -> Unit): () -> Un
   }
   // Every window has an observer of its own, and a composition can outlive the move to another one.
   val windows = object : View.OnAttachStateChangeListener {
-    override fun onViewAttachedToWindow(v: View) = v.viewTreeObserver.addOnPreDrawListener(listener)
+    override fun onViewAttachedToWindow(v: View) {
+      // A view that is just being attached gets here twice: from below, and from the view itself.
+      onViewDetachedFromWindow(v)
+      v.viewTreeObserver.addOnPreDrawListener(listener)
+    }
 
     override fun onViewDetachedFromWindow(v: View) =
       v.viewTreeObserver.removeOnPreDrawListener(listener)
@@ -47,19 +46,3 @@ internal actual fun DelegatableNode.beforeEachFrame(block: () -> Unit): () -> Un
     view.viewTreeObserver.removeOnPreDrawListener(listener)
   }
 }
-
-/**
- * On API 28 a layer is a View, and recording it toggles its visibility. Below, a capture ends after its
- * frame, and the overlays take one more to show it.
- */
-internal actual val refreshCausesFrame: Boolean = Build.VERSION.SDK_INT <= Build.VERSION_CODES.P
-
-internal actual fun ImageBitmap.readable(): ImageBitmap? {
-  val bitmap = asAndroidBitmap()
-  val hardware =
-    Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && bitmap.config == Bitmap.Config.HARDWARE
-  return if (hardware) bitmap.copy(Bitmap.Config.ARGB_8888, false)?.asImageBitmap() else this
-}
-
-internal actual fun samePixels(a: ImageBitmap?, b: ImageBitmap?): Boolean =
-  a != null && b != null && a.asAndroidBitmap().sameAs(b.asAndroidBitmap())

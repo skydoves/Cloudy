@@ -15,15 +15,16 @@
  */
 package com.skydoves.cloudy.internal
 
-import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Canvas
+import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.node.DelegatableNode
 
 /** Compose offers no such signal here. Only an overlay below another layer needs it, see [SkySnapshotCache]. */
 internal actual fun DelegatableNode.beforeEachFrame(block: () -> Unit): () -> Unit = {}
 
-internal actual val refreshCausesFrame: Boolean = false
+/** Unused, see [beforeEachFrame]. */
+internal actual class DrawingComparison {
+  actual fun hasChanged(layer: GraphicsLayer, ifUnknown: Boolean): Boolean = false
+}
 
-internal actual fun ImageBitmap.readable(): ImageBitmap? = this
-
-/** Unknown, which costs a redundant refresh at most. */
-internal actual fun samePixels(a: ImageBitmap?, b: ImageBitmap?): Boolean = false
+internal actual val Canvas.isComparing: Boolean get() = false

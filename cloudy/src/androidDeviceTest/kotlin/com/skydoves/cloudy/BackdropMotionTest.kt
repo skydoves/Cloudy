@@ -38,7 +38,11 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.toRect
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -56,6 +60,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.concurrent.thread
 import kotlin.math.abs
+import kotlin.math.roundToInt
 import android.graphics.Color as AndroidColor
 
 /**
@@ -68,13 +73,25 @@ import android.graphics.Color as AndroidColor
 internal class BackdropMotionTest {
 
   /** What turns the backdrop behind the glass from black to white. */
-  private enum class Motion { Draw, DrawInLayer, DrawInNestedLayer, Layer, Scroll }
+  private enum class Motion {
+    Draw,
+    DrawInLayer,
+    DrawInNestedLayer,
+    Layer,
+    Scroll,
+    Fade,
+    NewGradient,
+    ReusedPath,
+  }
 
   private enum class Glass { Blur, Scrim, Mirage }
 
   private class Scene(val motion: Motion, val glass: Glass, val layered: Boolean) {
     val sky = Sky()
     val moved = mutableStateOf(false)
+
+    /** How bright a [Motion.Fade] backdrop is, up to 255. */
+    val level = mutableIntStateOf(0)
     val scroll = ScrollState(0)
     val shown = mutableStateOf(true)
 
@@ -84,6 +101,7 @@ internal class BackdropMotionTest {
     /** Drawn beside the sky, so that writing it makes a frame. */
     val beside = mutableIntStateOf(0)
     val bounds = Rect()
+    private val path = Path()
 
     @Composable
     fun Screen() = Box(Modifier.fillMaxSize().background(Color.Gray)) {
@@ -120,6 +138,22 @@ internal class BackdropMotionTest {
         )
       }
 
+      Motion.NewGradient -> Canvas(Modifier.fillMaxSize().graphicsLayer()) {
+        drawRect(Brush.verticalGradient(listOf(shade(moved.value), shade(moved.value))))
+      }
+
+      Motion.ReusedPath -> Canvas(Modifier.fillMaxSize().graphicsLayer()) {
+        drawRect(Color.Black)
+        path.rewind()
+        path.addRect(if (moved.value) size.toRect() else Size(1f, 1f).toRect())
+        drawPath(path, Color.White)
+      }
+
+      Motion.Fade -> Canvas(Modifier.fillMaxSize().graphicsLayer()) {
+        val gray = level.intValue
+        drawRect(Color(gray, gray, gray))
+      }
+
       Motion.Scroll -> Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
         Box(Modifier.fillMaxWidth().height(2000.dp).background(Color.Black))
         Box(Modifier.fillMaxWidth().height(2000.dp).background(Color.White))
@@ -148,15 +182,18 @@ internal class BackdropMotionTest {
             }
           }
         },
-      )
+      ) {
+        // Such as a progress indicator on the glass.
+        Canvas(Modifier.size(8.dp)) { drawRect(shade(beside.intValue % 2 == 0)) }
+      }
     }
 
     /** Called on the main thread, and never through a gesture. */
     fun move() {
-      if (motion == Motion.Scroll) {
-        scroll.dispatchRawDelta(scroll.maxValue.toFloat())
-      } else {
-        moved.value = true
+      when (motion) {
+        Motion.Scroll -> scroll.dispatchRawDelta(scroll.maxValue.toFloat())
+        Motion.Fade -> level.intValue = 255
+        else -> moved.value = true
       }
     }
   }
@@ -178,24 +215,27 @@ internal class BackdropMotionTest {
   }
 
   /** The middle of the glass as the window shows it, or `null` when the window cannot be read yet. */
-  private fun Scene.glassColor(activity: ComponentActivity): Int? {
+  private fun Scene.glassColor(activity: ComponentActivity): Int? = colors(activity)?.second
+
+  /** The colors of the backdrop and of the glass in the same frame. */
+  private fun Scene.colors(activity: ComponentActivity): Pair<Int, Int>? {
     val center = Rect()
     onMain {
       center.set(
         bounds.centerX(),
-        bounds.centerY(),
+        bounds.top - BESIDE,
         bounds.centerX() + 1,
-        bounds.centerY() + 1,
+        bounds.centerY(),
       )
     }
     if (center.left == 0) return null
-    val pixel = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)
+    val column = Bitmap.createBitmap(1, center.height(), Bitmap.Config.ARGB_8888)
     val copied = CountDownLatch(1)
     var result = -1
     PixelCopy.request(
       activity.window,
       center,
-      pixel,
+      column,
       {
         result = it
         copied.countDown()
@@ -203,7 +243,8 @@ internal class BackdropMotionTest {
       main,
     )
     copied.await(5, TimeUnit.SECONDS)
-    return if (result == PixelCopy.SUCCESS) pixel.getPixel(0, 0) else null
+    if (result != PixelCopy.SUCCESS) return null
+    return column.getPixel(0, 0) to column.getPixel(0, column.height - 1)
   }
 
   /** Waits until the glass kept one color for a while, which includes the end of a running blur. */
@@ -256,9 +297,50 @@ internal class BackdropMotionTest {
           assertEquals("$name: frames of a still screen", 0, frames)
           assertEquals("$name: refreshes of a still screen", version, scene.sky.contentVersion)
         }
+
+        // Only the glass itself moves.
+        val version = scene.sky.contentVersion
+        val drawn = frames(activity) { scene.moveOnGlass(30) }
+        assertTrue("$name: the test made $drawn frames", drawn > 10)
+        assertEquals("$name: refreshes for the glass itself", version, scene.sky.contentVersion)
       }
     }
   }
+
+  private fun Scene.moveOnGlass(frames: Int) = repeat(frames) {
+    onMain { beside.intValue++ }
+    Thread.sleep(20)
+  }
+
+  /** The glass shows the backdrop of the same frame, also when that starts to move after a rest. */
+  private fun checkLag(glass: Glass, layered: Boolean) {
+    val scene = Scene(Motion.Fade, glass, layered)
+    scene.onScreen { activity ->
+      val dark = AndroidColor.green(scene.settledColor(activity))
+      onMain { scene.level.intValue = 240 }
+      val bright = AndroidColor.green(scene.settledColor(activity))
+      onMain { scene.level.intValue = 0 }
+      scene.settledColor(activity)
+      scene.moveOnGlass(10)
+
+      val lags = (1..24).mapNotNull { step ->
+        onMain { scene.level.intValue = step * 10 }
+        val (backdrop, shown) = scene.colors(activity) ?: return@mapNotNull null
+        val level = (AndroidColor.green(shown) - dark) * 240f / (bright - dark)
+        ((AndroidColor.green(backdrop) - level) / 10).roundToInt()
+      }
+      println("LAG $glass layered=$layered $lags")
+      assertTrue("$glass: frames behind: $lags", lags.size > 12 && lags.all { it <= 0 })
+    }
+  }
+
+  @Test
+  fun scrimKeepsUp() = checkLag(Glass.Scrim, layered = false)
+
+  /** The GL filter of the versions in between finishes a frame or two later. */
+  @Test
+  @SdkSuppress(minSdkVersion = 33)
+  fun mirageInALayerKeepsUp() = checkLag(Glass.Mirage, layered = true)
 
   /** Runs [block] while another thread keeps writing a state that nothing draws. */
   private fun Scene.whileWritingState(block: () -> Unit) {
@@ -337,6 +419,9 @@ internal class BackdropMotionTest {
 
   private companion object {
     const val SETTLED = 5
+
+    /** How far above the glass its backdrop is looked at, in pixels. */
+    const val BESIDE = 20
     const val MOVED = 60
   }
 }

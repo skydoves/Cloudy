@@ -32,12 +32,8 @@ import androidx.compose.ui.unit.LayoutDirection
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import kotlin.math.ceil
 import kotlin.math.floor
 
@@ -78,10 +74,6 @@ internal class SkySnapshotCache(
     var liveSource: GraphicsLayer? = null
     var liveSkySize: IntSize = IntSize.Zero
     var job: Job? = null
-    var jobVersion = -1L
-
-    /** Whether the sky changed while [job] was running, so that its capture is outdated already. */
-    var outrun = false
 
     /** Whether an overlay asked for this scale since [captureRequested] last captured it. */
     var requested = false
@@ -209,35 +201,6 @@ internal class SkySnapshotCache(
     }
   }
 
-  /**
-   * Whether the overlays show [layer] as it is now, between two frames. Draws nothing and leaves the
-   * captures alone.
-   */
-  suspend fun isUpToDate(layer: GraphicsLayer, version: Long): Boolean {
-    // The finest one shows the smallest change. An older one is on its way out already.
-    val (scale, slot) = slots.entries.filter { it.value.snapshot?.version == version }
-      .minByOrNull { it.key } ?: return error != null
-    val shown = slot.snapshot ?: return true
-    val source = if (scale > 1) slot.scaledLayer ?: return true else layer
-    val same = try {
-      // The scaled layer refers to [layer], so it shows the current content without a new recording.
-      val fresh = coroutineScope {
-        // As in [capture], the overlays only have to be hidden until the capture first suspends.
-        withoutLayeredOverlays {
-          async(start = CoroutineStart.UNDISPATCHED) { source.toImageBitmap() }
-        }.await()
-      }
-      withContext(Dispatchers.Default) { samePixels(fresh.readable(), shown.bitmap.readable()) }
-    } catch (e: CancellationException) {
-      throw e
-    } catch (_: Exception) {
-      // The next capture reports it, if it fails as well.
-      return true
-    }
-    // A capture made in the meantime is newer than this comparison.
-    return same || slot.snapshot !== shown
-  }
-
   private fun DrawScope.capture(
     slot: Slot,
     layer: GraphicsLayer,
@@ -245,20 +208,13 @@ internal class SkySnapshotCache(
     scale: Int,
   ): Snapshot? {
     val current = slot.snapshot
-    if (current?.version == version) return current
-    if (slot.job?.isActive == true) {
-      if (slot.jobVersion != version) slot.outrun = true
-      return current
-    }
+    if (current?.version == version || slot.job?.isActive == true) return current
     val scope = scope ?: return current
     val skySize = layer.size
     if (skySize.width <= 0 || skySize.height <= 0) return current
 
     val source = if (scale > 1) downscale(slot, layer, skySize, scale) ?: return current else layer
-    slot.jobVersion = version
-    slot.outrun = false
     var suspended = false
-    var same = false
     // UNDISPATCHED runs the capture inline, so on a non-suspending platform it completes before launch
     // returns; on a suspending one the same coroutine finishes the job later.
     // Restoring the overlays right after launch is safe for a suspending capture too: it submits its
@@ -266,11 +222,7 @@ internal class SkySnapshotCache(
     val job = withoutLayeredOverlays {
       scope.launch(start = CoroutineStart.UNDISPATCHED) {
         try {
-          val fresh = Snapshot(source.toImageBitmap(), skySize, version)
-          // Without this, a redraw for a capture that shows nothing new would lead to the next capture.
-          same = suspended && current != null && current.skySize == skySize &&
-            samePixels(fresh.bitmap.readable(), current.bitmap.readable())
-          slot.snapshot = fresh
+          slot.snapshot = Snapshot(source.toImageBitmap(), skySize, version)
           error = null
         } catch (e: CancellationException) {
           throw e
@@ -279,7 +231,7 @@ internal class SkySnapshotCache(
         }
         if (suspended) {
           slot.job = null
-          if (!same || slot.outrun) invalidateOverlays()
+          invalidateOverlays()
         }
       }
     }

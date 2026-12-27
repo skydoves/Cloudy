@@ -115,6 +115,7 @@ The blur follows the background by itself, whether it scrolls, animates or chang
 Call `invalidate()` for the changes it cannot see:
 
 - Content that redraws without a Compose state, such as a video in an `AndroidView`.
+- On Android, content where only a render effect or a shadow changes, such as an animated `Modifier.blur` or `liquidGlass`.
 - On iOS, macOS, desktop and web, a glass inside the sky with a layer in between, such as a `cloudy(sky)` item of a `LazyColumn` in the sky. Only scroll gestures refresh it.
 
 `invalidate()` refreshes only for a short time. For a longer change, pass its duration. Otherwise the blur stops partway:
@@ -123,7 +124,7 @@ Call `invalidate()` for the changes it cannot see:
 sky.invalidate(durationMillis = 240)
 ```
 
-> **Cost on Android:** some glasses draw a capture of the background. These are `cloudy(sky)` on Android 11 (API 30) and older, `mirage(sky)` on every version, and `cloudy(sky)` on Android 12 (API 31) and newer with a layer between it and its sky. They capture at least once for each frame in which something on the screen changes. This includes frames where only a progress indicator on the glass moves and the background stands still. Blurs of clearly different radii, and each `mirage(sky)` on Android 12L (API 32) and older, add captures of their own. On Android 9 (API 28) and older, a moving background costs up to two captures per frame and an extra frame. Nothing is captured while the screen is still.
+> **Cost on Android:** some glasses draw a capture of the background. These are `cloudy(sky)` on Android 11 (API 30) and older, `mirage(sky)` on every version, and `cloudy(sky)` on Android 12 (API 31) and newer with a layer between it and its sky. They capture once or more for each frame in which the background changes, which can drop frames on a slow device. While the background stands still nothing is captured, even if something on the glass moves. A background drawn with an AGSL `RuntimeShader`, `drawVertices` or a `Picture` cannot be compared, so it counts as changed whenever anything on the screen changes.
 
 ## Older Android devices
 

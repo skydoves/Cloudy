@@ -335,6 +335,7 @@ The blur follows the background by itself: scrolls, animations, and content that
 Call `Sky.invalidate()` for changes Compose does not know about or Cloudy cannot see:
 
 - Content that redraws without a Compose state, such as a video in an `AndroidView`.
+- On Android, content where only a render effect or a shadow changes, such as an animated `Modifier.blur` or `liquidGlass`.
 - On iOS, macOS, desktop and web, a glass inside the sky with a layer in between, such as a `cloudy(sky)` item of a `LazyColumn` in the sky. Only scroll gestures refresh it.
 
 `invalidate()` refreshes for a short moment. For a change that lasts longer, pass its duration, or the blur stops partway:
@@ -343,7 +344,7 @@ Call `Sky.invalidate()` for changes Compose does not know about or Cloudy cannot
 sky.invalidate(durationMillis = 240)
 ```
 
-> **Cost on Android:** some glasses draw a capture of the background: `cloudy(sky)` on Android 30 and below, `mirage(sky)` on every version, and `cloudy(sky)` on Android 31+ with a layer between it and its sky. They capture at least once for each frame that something on the screen changes in, even if only a progress indicator on the glass moves and the background stands still. Blurs of clearly different radii, and each `mirage(sky)` on Android 32 and below, add captures of their own. On Android 28 and below a moving background costs up to two captures per frame and an extra frame. Nothing is captured while the screen is still.
+> **Cost on Android:** some glasses draw a capture of the background: `cloudy(sky)` on Android 30 and below, `mirage(sky)` on every version, and `cloudy(sky)` on Android 31+ with a layer between it and its sky. They capture once or more for each frame the background changes in, which can drop frames on a slow device. While the background stands still nothing is captured, even if something on the glass moves. A background drawn with an AGSL `RuntimeShader`, `drawVertices` or a `Picture` cannot be compared, so it counts as changed whenever anything on the screen changes.
 
 ### Parameters (`Modifier.cloudy(sky = …)`)
 

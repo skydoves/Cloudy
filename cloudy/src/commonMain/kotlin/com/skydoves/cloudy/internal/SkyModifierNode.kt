@@ -120,42 +120,30 @@ internal class SkyModifierNode(private var sky: Sky) :
 
   private var stopWatching: (() -> Unit)? = null
 
-  private var check: Job? = null
+  private val comparison = DrawingComparison()
 
-  /** Whether anything changed that [check] has not looked at. */
-  private var unchecked = false
+  private var restCheck: Job? = null
 
   /** Called before a frame that may show a change behind the glass. */
   private fun followBackdrop(changes: StateChanges) {
     if (!isAttached || !sky.snapshots.samplesCaptures || !changes.take()) return
-    if (!refreshCausesFrame) refreshCaptures()
-    unchecked = true
-    if (check?.isActive != true) check = coroutineScope.launch { checkCaptures() }
-  }
-
-  /**
-   * Compares the captures with the backdrop once it came to rest, and refreshes them if they missed the
-   * end of a motion. A capture made in a frame can be one step behind: Compose updates a layer inside an
-   * unchanged layer last, after the sky was captured.
-   *
-   * Where a refresh causes a frame, this runs after every frame and is all that follows the backdrop.
-   */
-  private suspend fun checkCaptures() {
-    while (unchecked) {
-      unchecked = false
-      if (!refreshCausesFrame) {
-        delay(REST_MS)
-        if (unchecked) continue
-      }
-      val layer = sky.backgroundLayer ?: return
-      if (!sky.snapshots.isUpToDate(layer, sky.contentVersion)) refreshCaptures()
+    refreshIfChanged(ifUnknown = true)
+    // Compose lays out and updates some layers only while it draws the frame, after this look at it.
+    restCheck?.cancel()
+    restCheck = coroutineScope.launch {
+      delay(REST_MS)
+      // This one would cause a frame, so it takes a change that is certain.
+      refreshIfChanged(ifUnknown = false)
     }
   }
 
-  /** Joins the frame that is about to be drawn, if there is one. */
-  private fun refreshCaptures() {
-    sky.contentMayHaveMoved()
-    invalidateDraw()
+  /** Refreshes the captures if the backdrop changed. Joins the frame that is about to be drawn, if any. */
+  private fun refreshIfChanged(ifUnknown: Boolean) {
+    val changed = comparison.hasChanged(sky.backgroundLayer ?: return, ifUnknown)
+    // An overlay whose surrounding layer was recorded for the comparison still has to draw itself.
+    sky.requestPendingRedraws()
+    if (!changed) return
+    recapture()
     sky.frameDriver.invalidateOverlays()
   }
 
@@ -173,9 +161,8 @@ internal class SkyModifierNode(private var sky: Sky) :
   private fun detachFromSky() {
     stopWatching?.invoke()
     stopWatching = null
-    check?.cancel()
-    check = null
-    unchecked = false
+    restCheck?.cancel()
+    restCheck = null
     sky.frameDriver.detachRecorder(coroutineScope)
     sky.snapshots.detach(coroutineScope)
     sky.backgroundLayer = null
@@ -225,7 +212,7 @@ internal class SkyModifierNode(private var sky: Sky) :
   }
 
   private companion object {
-    /** How long nothing may change for the backdrop to be at rest: a few frames. */
+    /** How long after the last frame to look again: a few frames. */
     const val REST_MS = 50L
   }
 }

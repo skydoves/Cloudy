@@ -16,14 +16,14 @@
 package com.skydoves.cloudy.internal
 
 import androidx.compose.runtime.snapshots.Snapshot
-import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Canvas
+import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.node.DelegatableNode
 import kotlin.concurrent.Volatile
 
 /**
  * Tells whether the app changed any snapshot state since the last [take]. Whatever moves in Compose goes
- * through such a state, also where the layer it moves hides it from the recorder. [ignored] is the state
- * Cloudy writes itself, which would otherwise answer each refresh with another one.
+ * through such a state. [ignored] is the state Cloudy writes itself.
  */
 internal class StateChanges(private val ignored: Any) {
   // Apply observers run on the thread that applied the snapshot.
@@ -34,7 +34,12 @@ internal class StateChanges(private val ignored: Any) {
     if (!changed && states.any { it !== ignored }) changed = true
   }
 
-  fun take(): Boolean = changed.also { changed = false }
+  fun take(): Boolean {
+    // Cleared only when set, or a change that arrives in between would be lost.
+    if (!changed) return false
+    changed = false
+    return true
+  }
 
   fun dispose() = observer.dispose()
 }
@@ -46,14 +51,13 @@ internal class StateChanges(private val ignored: Any) {
 internal expect fun DelegatableNode.beforeEachFrame(block: () -> Unit): () -> Unit
 
 /**
- * Whether a refresh of the captures is followed by one more frame. A refresh before every frame would
- * then keep a still screen drawing for as long as any state changes, so only a comparison of the pixels
- * may cause one.
+ * Tells whether a layer draws something else than before, without rendering it. Compose does not tell a
+ * layer when one inside it changed.
  */
-internal expect val refreshCausesFrame: Boolean
+internal expect class DrawingComparison() {
+  /** Whether [layer] draws something else than in the last call, or [ifUnknown] where nobody can tell. */
+  fun hasChanged(layer: GraphicsLayer, ifUnknown: Boolean): Boolean
+}
 
-/** This image, or a copy of it when its pixels are out of reach for [samePixels]. `null` when copying fails. */
-internal expect fun ImageBitmap.readable(): ImageBitmap?
-
-/** Compares two [readable] images. An image that could not be read equals nothing. */
-internal expect fun samePixels(a: ImageBitmap?, b: ImageBitmap?): Boolean
+/** Whether what is drawn here is only compared by a [DrawingComparison]. */
+internal expect val Canvas.isComparing: Boolean

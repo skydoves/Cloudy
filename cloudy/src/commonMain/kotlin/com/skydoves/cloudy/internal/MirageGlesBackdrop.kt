@@ -23,11 +23,9 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.unit.IntSize
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 /**
  * What a result was rendered from.
@@ -63,15 +61,10 @@ internal data class GlesBackdropKey(
  */
 internal class MirageGlesBackdrop {
 
-  /** [input] is what [image] was made from, see [samePixels]. */
-  private class Result(val key: GlesBackdropKey, val image: ImageBitmap, val input: ImageBitmap?)
+  private class Result(val key: GlesBackdropKey, val image: ImageBitmap)
 
   private var result: Result? = null
   private var job: Job? = null
-
-  /** Whether a draw wanted something else than the running [job] makes, and still has to get it. */
-  private var outrun = false
-  private var jobKey: GlesBackdropKey? = null
 
   /** Blits that failed since the last one that worked. */
   private var failures = 0
@@ -114,11 +107,7 @@ internal class MirageGlesBackdrop {
     // Showing the previous result until the next one lands keeps an animated uniform, a moving node or a
     // scrolling backdrop, which changes every frame, from showing the unfiltered backdrop on every step.
     if (current != null) drawImage(current.image, dstSize = size) else recordRaw()
-    if (job?.isActive == true) {
-      if (jobKey != key) outrun = true
-      return
-    }
-    if (current?.key == key || abandoned == key) return
+    if (current?.key == key || abandoned == key || job?.isActive == true) return
 
     val layer = context.createGraphicsLayer()
     layer.record(size = size) { recordInput() }
@@ -126,35 +115,21 @@ internal class MirageGlesBackdrop {
     // toImageBitmap() runs on the node's (main) scope; blit is suspend and pins its GL round-trip to
     // GlEnv's single GL-thread dispatcher itself, so this launch needs no withContext to leave the main
     // thread — the GL work never runs here.
-    jobKey = key
-    outrun = false
     job = scope.launch {
-      val source: ImageBitmap?
       val output = try {
         val input = captureInput(layer)
-        val shown = result?.takeIf { it.key.copy(contentVersion = key.contentVersion) == key }
-        source = withContext(Dispatchers.Default) { input.readable() }
-        if (shown != null && withContext(Dispatchers.Default) { samePixels(source, shown.input) }) {
-          // Redrawing for a result that shows nothing new could lead to the next capture.
-          result = Result(key, shown.image, shown.input)
-          if (outrun) invalidate()
-          return@launch
-        }
         blit(input).takeIf { it !== input }
       } finally {
         context.releaseGraphicsLayer(layer)
       }
-      var hopeless = false
       if (output != null) {
-        result = Result(key, output, source)
+        result = Result(key, output)
         failures = 0
         abandoned = null
       } else {
         if (failures < MAX_RETRIES) {
           failures++
         } else {
-          // Only the content changed since this was given up on, and there is nothing left to take away.
-          hopeless = result == null && abandoned?.copy(contentVersion = key.contentVersion) == key
           abandoned = key
           // Nothing will replace it, so it would show content that is long gone.
           if (result?.key?.contentVersion != key.contentVersion) result = null
@@ -163,8 +138,7 @@ internal class MirageGlesBackdrop {
         // attempts of a shader that never works while its request changes every frame.
         delay(RETRY_DELAY_MS * failures)
       }
-      // A redraw could lead to the next capture, and so to the next failure.
-      if (!hopeless || outrun) invalidate()
+      invalidate()
     }
   }
 

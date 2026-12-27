@@ -170,18 +170,8 @@ public class Sky internal constructor() {
   internal var contentVersion: Long by contentVersionState
     private set
 
-  /** The [contentVersion] of the last change that was signaled, by a scroll or [invalidate], and not detected. */
-  internal var signaledVersion: Long = 0L
-    private set
-
   /** Increments the content version, signaling a discrete background-content change. */
   internal fun incrementContentVersion() {
-    contentVersion++
-    signaledVersion = contentVersion
-  }
-
-  /** Increments the content version for a change nobody signaled. */
-  internal fun contentMayHaveMoved() {
     contentVersion++
   }
 
@@ -192,6 +182,7 @@ public class Sky internal constructor() {
    * change they cannot see:
    *
    * - Content that redraws without a Compose state, such as a video in an `AndroidView`.
+   * - On Android, content where only a render effect or a shadow changes, such as an animated `Modifier.blur`.
    * - On platforms other than Android, any change but a scroll gesture, when the overlay sits inside the sky
    *   with a layer in between, such as an item of a `LazyColumn` in the sky.
    *
