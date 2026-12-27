@@ -21,9 +21,19 @@ def gradle(work, repo, *tasks):
 
 
 def without_comments(source):
-    """Kotlin source without its comments. Strings stay, also when they contain slashes."""
+    """Kotlin source without its comments, which can be nested. Strings stay, also when they contain slashes."""
     strings = r'""".*?"""|"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])+\''
-    return re.sub(rf"({strings})|/\*.*?\*/|//[^\n]*", lambda m: m.group(1) or "", source, flags=re.S)
+    code, comment = re.compile(rf"/\*|//[^\n]*|{strings}|.", re.S), re.compile(r"/\*|\*/|.", re.S)
+    kept, depth, at = [], 0, 0
+    while token := (comment if depth else code).match(source, at):
+        text, at = token.group(), token.end()
+        if text == "/*":
+            depth += 1
+        elif depth:
+            depth -= text == "*/"
+        elif not text.startswith("//"):
+            kept.append(text)
+    return "".join(kept)
 
 
 def main():
@@ -76,8 +86,10 @@ def main():
         checks = {}
         for report in (work / name / "build/test-results/desktopTest").glob("*.xml"):
             for case in ET.parse(report).getroot().iter("testcase"):
-                failure = case.find("failure")
-                checks[case.get("name")] = None if failure is None else failure.get("message", "")[:300]
+                failure = next((n for n in case if n.tag in ("failure", "error", "skipped")), None)
+                checks[case.get("name")] = None if failure is None else (failure.get("message") or failure.tag)[:300]
+        if not errors[name] and not checks:
+            checks["finishes"] = "no test results: the tests timed out or crashed, see test.log"
         result = {
             "compiles": not errors[name],
             "errors": errors[name],
