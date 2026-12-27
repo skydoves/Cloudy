@@ -25,7 +25,7 @@ class DslReferenceTest {
 
   @Test
   fun listsEveryOperation() {
-    val text = page.readText()
+    val text = page.readText().replace("\r\n", "\n")
     val expected = operations()
     if (System.getProperty("cloudy.updateSkills") != null) {
       page.writeText(text.replace(block) { expected })
@@ -90,9 +90,9 @@ class DslReferenceTest {
     return if (shown.size == overloads.size) described else "$described, and mixes with numbers"
   }
 
-  /** One overload for each result. Those that take a Compose color are listed apart. */
+  /** One overload for each result and number of arguments, and those that take a Compose color. */
   private fun first(overloads: List<Pair<List<String>, String>>) =
-    overloads.distinctBy { (types, result) -> result to ("Color" in types) }
+    overloads.distinctBy { (types, result) -> Triple(result, types.size, "Color" in types) }
 
   private val symbols = mapOf(
     "plus" to "+",

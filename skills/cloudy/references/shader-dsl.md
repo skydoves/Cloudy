@@ -124,12 +124,12 @@ and, or: (Bool, Bool) -> Bool
 !: (Bool) -> Bool
 float1: (Float) -> Float1 | (Half1) -> Float1
 float2: (Float1) -> Float2 | (Float) -> Float2 | (Float1, Float1) -> Float2 | (Float1, Float) -> Float2 | (Float, Float1) -> Float2 | (Float, Float) -> Float2 | (Half1, Half1) -> Float2
-float3: (Float1) -> Float3, and mixes with numbers
-float4: (Float1) -> Float4, and mixes with numbers
+float3: (Float1) -> Float3 | (Float1, Float1, Float1) -> Float3 | (Float2, Float1) -> Float3, and mixes with numbers
+float4: (Float1) -> Float4 | (Float1, Float1, Float1, Float1) -> Float4 | (Float2, Float2) -> Float4 | (Float2, Float1, Float1) -> Float4, and mixes with numbers
 half: (Float) -> Half1 | (Float1) -> Half1
-half3: (Half1) -> Half3, and mixes with numbers
-half4: (Half1) -> Half4, and mixes with numbers
-atan: (T) -> T for Float1, Float2, Float3, Float4, Half1, Half3, Half4, and mixes with numbers
+half3: (Half1) -> Half3 | (Half1, Half1, Half1) -> Half3, and mixes with numbers
+half4: (Half1) -> Half4 | (Half1, Half1, Half1, Half1) -> Half4 | (Half3, Half1) -> Half4, and mixes with numbers
+atan: (T) -> T for Float1, Float2, Float3, Float4, Half1, Half3, Half4 | (T, T) -> T for Float1, Float2, Float3, Float4, Half1, Half3, Half4, and mixes with numbers
 min, max, mod, pow: (T, T) -> T for Float1, Float2, Float3, Float4, Half1, Half3, Half4, and mixes with numbers
 step: (T, T) -> T for Float1, Float2, Float3, Float4, Half1, Half3, Half4, and mixes with numbers
 clamp: (T, T, T) -> T for Float1, Float2, Float3, Float4, Half1, Half3, Half4, and mixes with numbers

@@ -33,7 +33,7 @@ val skillSnippets = tasks.register("extractSkillSnippets") {
     val fence = Regex("(?ms)^```kotlin\\n(.*?)^```$")
     val fileAnnotation = Regex("^@file:.*\\n+")
     skills.files.sorted().forEach { page ->
-      fence.findAll(page.readText()).forEachIndexed { index, match ->
+      fence.findAll(page.readText().replace("\r\n", "\n")).forEachIndexed { index, match ->
         val code = match.groupValues[1]
         val annotation = fileAnnotation.find(code)?.value.orEmpty()
         folder.resolve("${page.nameWithoutExtension.replace('-', '_')}_${index + 1}.kt")

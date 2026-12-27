@@ -181,8 +181,8 @@ rounded shape: for a full rectangle, pass `cornerRadius(0f)` to `ThinFilm` and `
 - **Pixels taken as dp.** Lengths of `cloudy` and `liquidGlass` are `Dp`. `lensCenter` and the uniforms of `MirageShaders`,
   also `lensSize` and `cornerRadius`, are numbers in pixels. The lengths of `CloudyShaders` are in dp. For the same size on every screen, convert:
   `with(LocalDensity.current) { 8.dp.toPx() }`.
-- **A stale background.** Scrolling and animations refresh the blur. After another change, such as a loaded image, call
-  `sky.invalidate()`.
+- **A stale background.** Only scrolling refreshes the blur by itself. After another change, such as a loaded image, call
+  `sky.invalidate()`. For an animated change, such as a cross-fade, call `sky.invalidate(durationMillis)` when it starts.
 - **Two `Modifier.sky` with one `Sky`.** A `Sky` holds one background. Use one `rememberSky()` for each.
 - **State read too early.** Read changing values inside the `filter(...) { }` block. It runs on every draw, without
   recomposition.
