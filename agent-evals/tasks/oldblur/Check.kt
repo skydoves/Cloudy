@@ -21,8 +21,10 @@ class Check {
 
   @Test
   fun tintsWhite() {
-    val mean = (40..72).map { picture[120, it].red }.average()
-    assertTrue(mean in 0.54..0.68, "mean $mean")
+    for (channel in listOf(Color::red, Color::green, Color::blue)) {
+      val mean = (40..72).map { channel(picture[120, it]) }.average()
+      assertTrue(mean in 0.54..0.68, "mean $mean")
+    }
   }
 
   @Test

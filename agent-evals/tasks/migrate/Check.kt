@@ -7,6 +7,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import com.skydoves.cloudy.ExperimentalMirage
@@ -34,22 +35,28 @@ half4 main(float2 xy) {
 class Check {
   private val center = Offset(120f, 120f)
 
-  // Everything is drawn at density 2, where 0.7.x still took pixels: 160 x 100, and 50 for the default corners.
-  private val lens = DpSize(80.dp, 50.dp)
+  /** 0.7.x took its lengths in pixels. */
+  @Composable
+  private fun px(value: Float) = with(LocalDensity.current) { value.toDp() }
+
+  private val lens @Composable get() = DpSize(px(160f), px(100f))
 
   /** Passes when [actual] draws what one of the [expected] modifiers draws. */
   private fun same(actual: @Composable () -> Unit, vararg expected: @Composable () -> Modifier) {
-    val picture = render(density = 2f, content = actual)
-    val differences = expected.map { modifier ->
-      maxDifference(picture, render(density = 2f) { Box(modifier()) { Checkers() } }, 0 until SIDE, 0 until SIDE)
+    for (density in listOf(1f, 2f, 3f)) {
+      val picture = render(density = density, content = actual)
+      val differences = expected.map { modifier ->
+        val wanted = render(density = density) { Box(modifier()) { Checkers() } }
+        maxDifference(picture, wanted, 0 until SIDE, 0 until SIDE)
+      }
+      assertTrue(differences.min() <= 2f, "density $density: differences $differences")
     }
-    assertTrue(differences.min() <= 2f, "differences $differences")
   }
 
   @Test
   fun plain() = same({ PlainGlass(center) { Checkers() } }, {
     Modifier.liquidGlass(
-      center, lens, 25.dp, refractionHeight = 0.3f, refractionAmount = 0.2f, rimWidth = 0.dp,
+      center, lens, px(50f), refractionHeight = 0.3f, refractionAmount = 0.2f, rimWidth = 0.dp,
       specular = LiquidGlassDefaults.NoSpecular,
     )
   })
@@ -57,7 +64,7 @@ class Check {
   // The README maps edge to edge * 20 pixels, and 12 to the rim that 0.7.x really drew with a shader.
   @Composable
   private fun tinted(rim: Float) = Modifier.liquidGlass(
-    center, lens, 15.dp, 0.3f, 0.2f, 0f, 1f, 1f, Color(0x3300FF00), rimWidth = (rim / 2).dp,
+    center, lens, px(30f), 0.3f, 0.2f, 0f, 1f, 1f, Color(0x3300FF00), rimWidth = px(rim),
   )
 
   @Test
@@ -65,7 +72,7 @@ class Check {
 
   @Composable
   private fun glowing(rim: Float) =
-    Modifier.liquidGlass(center, lens, 25.dp, rimWidth = (rim / 2).dp, specular = LiquidGlassSpecular(0.5f, 6f))
+    Modifier.liquidGlass(center, lens, px(50f), rimWidth = px(rim), specular = LiquidGlassSpecular(0.5f, 6f))
 
   @Test
   fun glowing() = same({ GlowingGlass(center) { Checkers() } }, { glowing(8f) }, { glowing(12f) })

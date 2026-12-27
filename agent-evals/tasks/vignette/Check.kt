@@ -3,6 +3,7 @@ package app
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.test.Test
 import kotlin.test.assertTrue
@@ -36,5 +37,12 @@ class Check {
   }
 
   @Test
-  fun usesTheDsl() = assertTrue("half4 main" !in source && "half4 kernel" !in source)
+  fun keepsAlpha() {
+    val picture = render { Checkers(Modifier.vignette { 0.8f }, alpha = 0.5f) }
+    val error = (5 until SIDE step 10).maxOf { abs(picture[it, 5].alpha - 0.5f) }
+    assertTrue(error <= 0.02f, "error $error")
+  }
+
+  @Test
+  fun usesTheDsl() = assertTrue(!hasShaderText())
 }

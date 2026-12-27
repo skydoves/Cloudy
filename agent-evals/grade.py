@@ -15,9 +15,15 @@ HERE = Path(__file__).resolve().parent
 
 def gradle(work, repo, *tasks):
     command = [str(HERE.parent / "gradlew"), "-p", str(work), f"-PcloudyRepo={repo}", "--continue",
-               "--console=plain", "--parallel", "--max-workers=4", *tasks]
+               "--console=plain", "--no-build-cache", "--parallel", "--max-workers=4", *tasks]
     done = subprocess.run(command, capture_output=True, text=True)
     return done.stdout + done.stderr
+
+
+def without_comments(source):
+    """Kotlin source without its comments. Strings stay, also when they contain slashes."""
+    strings = r'""".*?"""|"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])+\''
+    return re.sub(rf"({strings})|/\*.*?\*/|//[^\n]*", lambda m: m.group(1) or "", source, flags=re.S)
 
 
 def main():
@@ -52,9 +58,13 @@ def main():
             errors[name].append(text)
         elif "deprecated" in text.lower() or "is deprecated" in text:
             deprecated[name].append(text)
+    compiled = set(re.findall(r"^> Task :(r\d+):compileKotlinDesktop$", log, re.M))
+    for name in modules:
+        if name not in compiled and not errors[name]:
+            errors[name].append("the build failed without an error in the source, see compile.log")
     for name, run in modules.items():
         source = "\n".join(p.read_text() for p in (run / "project/src/commonMain").rglob("*.kt"))
-        source = re.sub(r"/\*.*?\*/|//[^\n]*", "", source, flags=re.S)
+        source = without_comments(source)
         (work / name / "src/desktopTest/kotlin/app/Facts.kt").write_text(
             "package app\n\nval source: String = %s\nval deprecations: String = %s\n"
             % tuple(json.dumps(t).replace("$", "\\$") for t in (source, "; ".join(deprecated[name]))))

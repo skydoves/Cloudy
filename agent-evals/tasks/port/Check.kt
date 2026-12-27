@@ -69,5 +69,5 @@ class Check {
   }
 
   @Test
-  fun usesTheDsl() = assertTrue("half4 main" !in source)
+  fun usesTheDsl() = assertTrue(!hasShaderText())
 }

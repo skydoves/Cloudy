@@ -4,6 +4,8 @@ plugins {
   id("org.jetbrains.compose") version "1.11.1" apply false
 }
 
+val arch = if (System.getProperty("os.arch") == "aarch64") "arm64" else "x64"
+
 subprojects {
   apply(plugin = "org.jetbrains.kotlin.multiplatform")
   apply(plugin = "org.jetbrains.kotlin.plugin.compose")
@@ -19,11 +21,13 @@ subprojects {
     }
     sourceSets.getByName("desktopTest").dependencies {
       implementation(kotlin("test-junit"))
-      implementation("org.jetbrains.compose.desktop:desktop-jvm-macos-arm64:1.11.1")
+      implementation("org.jetbrains.compose.desktop:desktop-jvm-macos-$arch:1.11.1")
     }
   }
   tasks.withType<Test>().configureEach {
     ignoreFailures = true
+    // A submission that never finishes a frame must not block the others.
+    timeout.set(java.time.Duration.ofMinutes(5))
     maxParallelForks = 1
   }
 }

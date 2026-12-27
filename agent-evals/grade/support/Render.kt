@@ -32,6 +32,9 @@ fun render(between: () -> Unit = {}, density: Float = 1f, content: @Composable (
     last!!
   }
 
+/** Whether the submission writes a shader as text instead of with the DSL. */
+fun hasShaderText(): Boolean = Regex("half4\\s+(main|kernel)\\b") in source
+
 /** The largest channel difference, from 0 to 255. */
 fun difference(a: Color, b: Color): Float =
   255f * maxOf(abs(a.red - b.red), abs(a.green - b.green), abs(a.blue - b.blue))

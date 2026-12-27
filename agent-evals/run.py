@@ -4,7 +4,7 @@
 usage: run.py <runs dir> <Maven repo> --arm none|skill --agent sonnet|haiku|opus|codex --mode draft|shell
               [--tasks backdrop,port] [--count 3] [--parallel 4]
 
-draft: the agent can only read and edit files, so this is what it writes without trying it.
+draft: the agent cannot build or look into the library, so this is what it writes without trying it.
 shell: the agent can also run commands, such as the build.
 
 macOS only. The agent runs in a sandbox that hides the home folder's repositories, other runs and this folder,
@@ -23,16 +23,20 @@ DRAFT = NOTE + (" You cannot build the project, search the web or look for the l
                 "files of this project. Write the code you believe is right.")
 
 
-def profile(runs, run, repo):
+def profile(runs, run, repo, mode):
     hidden = [HOME / "orca", HOME / "nunu-os", HOME / "StudioProjects", HOME / "AGENTS.md", HOME / ".m2",
               HOME / ".claude/CLAUDE.md", HOME / ".claude/projects", HOME / ".claude/skills", HOME / ".agents",
-              HOME / ".codex/AGENTS.md", HOME / ".codex/skills", HOME / ".codex/memories", HERE, runs.parent]
+              HOME / ".codex/AGENTS.md", HOME / ".codex/skills", HOME / ".codex/memories", HERE.parent, runs.parent]
     rule = lambda path: f'(subpath "{path}")' if path.is_dir() else f'(literal "{path}")'
     return "\n".join([
         "(version 1)", "(allow default)",
         f"(deny file-read* {' '.join(rule(p) for p in hidden)})",
         f'(allow file-read-metadata (subpath "{runs.parent}"))',
-        f"(allow file-read* {rule(run)} {rule(repo)})",
+        # Codex needs a shell to read files, so a draft is kept from building by hiding Java and the libraries.
+        *([f"(allow file-read* {rule(run)} {rule(repo)})"] if mode == "shell" else [
+            f"(allow file-read* {rule(run)})",
+            f'(deny file-read* {rule(repo)} (subpath "{HOME}/.gradle/caches"))',
+            r'(deny process-exec (regex #"/java$") (regex #"/kotlinc?$"))']),
         f'(deny file-write* (subpath "{HOME}"))',
         f'(allow file-write* {rule(run)} (subpath "{HOME}/.gradle") (subpath "{HOME}/.codex") (subpath "{HOME}/.claude")'
         f' (literal "{HOME}/.claude.json") (regex #"^{HOME}/\\.claude\\.json") (subpath "{HOME}/Library/Caches/claude-cli-nodejs")'
@@ -67,7 +71,7 @@ def one(args, task, number):
         for folder in (".claude/skills", ".agents/skills"):
             shutil.copytree(HERE.parent / "skills", project / folder)
     prompt = (HERE / "tasks" / task / "prompt.txt").read_text().strip() + (DRAFT if args.mode == "draft" else NOTE)
-    (run / "sandbox.sb").write_text(profile(args.runs, run, args.repo))
+    (run / "sandbox.sb").write_text(profile(args.runs, run, args.repo, args.mode))
     environment = {k: v for k, v in os.environ.items() if not k.startswith(("CLAUDE", "ORCA", "ANTHROPIC"))}
     started = time.time()
     with open(run / "agent.jsonl", "w") as out, open(run / "agent.err", "w") as err:
