@@ -34,5 +34,6 @@ test('the version comes from the constants of the build', () => {
   const val preRelease = "${pre}"`;
   assert.equal(parseVersion(source('-alpha01')), '1.2.3-alpha01');
   assert.equal(parseVersion(source('')), '1.2.3');
+  assert.equal(parseVersion(source('-alpha01').replaceAll('\n', '\r\n')), '1.2.3-alpha01');
   assert.throws(() => parseVersion('const val versionName = "1.2.3"'));
 });

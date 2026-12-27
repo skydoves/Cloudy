@@ -112,7 +112,7 @@ On Android 11 (API 30) and older, this needs `fallback = BlurFallback.CpuBlur`. 
 
 ## Refresh the blur
 
-The blur follows the background while it scrolls or animates. Once the background is still, it draws no more frames. If the background changes in another way, such as an image that finishes loading, call `sky.invalidate()`:
+The blur follows the background while it scrolls. Once the scroll ends, it draws no more frames. Tell the `sky` about other changes, such as an image that finishes loading:
 
 ```kotlin
 AsyncImage(
@@ -123,7 +123,7 @@ AsyncImage(
 )
 ```
 
-`invalidate()` refreshes only for a short time. For a longer change, such as a cross-fade between tabs, pass its duration. Otherwise the blur stops partway:
+`invalidate()` refreshes only for a short time. For an animation, such as a cross-fade between tabs, pass its duration. Otherwise the blur stops partway:
 
 ```kotlin
 LaunchedEffect(selectedTab) {

@@ -43,9 +43,8 @@ for (const file of files) {
   if (file.endsWith('.html')) {
     for (const [, link] of read(file).matchAll(/\s(?:href|src)="([^"]*)"/g)) check(file, link);
   } else if (/\.(md|txt)$/.test(file)) {
-    const from = file.replace(/\.md$/, '/index.html');
     outsideCode(read(file), (text) => {
-      for (const [, link] of text.matchAll(/\]\(([^)\s]+)\)/g)) check(from, link);
+      for (const [, link] of text.matchAll(/\]\(([^)\s]+)\)/g)) check(file, link);
       return text;
     });
   }
