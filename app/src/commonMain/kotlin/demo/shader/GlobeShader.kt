@@ -53,7 +53,7 @@ float flakes(float2 q, float seed, float cells, float speed) {
     p.x += sin(p.y * 0.8 + seed * 9.0 + mirageTime * 0.5) * 0.35;
     float2 id = floor(p);
     float h = hash1(id + seed * 71.0);
-    float2 at = float2(0.25 + 0.5 * hash1(id + 3.1), 0.25 + 0.5 * hash1(id + 8.7));
+    float2 at = float2(0.25 + 0.5 * hash1(id + 500.0), 0.25 + 0.5 * hash1(id + 1000.0));
     float d = length(p - id - at);
     return smoothstep(0.05 + 0.11 * h, 0.0, d) * step(1.0 - flurry, h);
 }

@@ -44,37 +44,11 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.coroutines.cancellation.CancellationException
-import kotlin.math.sqrt
 
 private const val TAG = "LegacyBackdropBlur"
 
 /** The native blur always worked at 1/4 resolution, so the sky is captured at that size directly. */
 internal const val CAPTURE_SCALE = 4
-
-/** The largest radius one native pass accepts. */
-private const val MAX_NATIVE_RADIUS = 25f
-
-/**
- * How far the capture is reduced once more before a blur of [radius] screen pixels. A blur this wide
- * hides the coarser pixels, costs less on them, and stays below [MAX_NATIVE_RADIUS] for longer.
- */
-internal fun backdropReduction(radius: Int): Int = when {
-  radius >= 128 -> 4
-  radius >= 40 -> 2
-  else -> 1
-}
-
-/**
- * The native radius that blurs like a `RenderEffect` of [radius] screen pixels on Android 31 and above.
- * Both are Gaussians, but HWUI's sigma is `0.57735 * radius + 0.5` and the native one `0.4 * radius + 0.6`.
- */
-internal fun backdropNativeRadius(radius: Int): Float {
-  val reduction = backdropReduction(radius)
-  val sigma = (0.57735f * radius + 0.5f) / (CAPTURE_SCALE * reduction)
-  // Averaging the capture and scaling it back up already blur by about half a reduced pixel.
-  val remaining = if (reduction == 1) sigma else sqrt(sigma * sigma - 0.25f)
-  return ((remaining - 0.6f) / 0.4f).coerceIn(1f, MAX_NATIVE_RADIUS)
-}
 
 /**
  * The API < 31 CPU blurrer for the backdrop (non-null sky) path. Blurs the overlay's region of the
@@ -196,7 +170,7 @@ internal class LegacyBackdropBlurrer {
       } else {
         captured
       }
-    val reduction = backdropReduction(params.radius)
+    val reduction = cpuBlurReduction(params.radius)
     val output = Bitmap.createBitmap(
       (region.srcSize.width + reduction - 1) / reduction,
       (region.srcSize.height + reduction - 1) / reduction,
@@ -208,7 +182,7 @@ internal class LegacyBackdropBlurrer {
         dstBitmap = output,
         cropX = region.srcOffset.x,
         cropY = region.srcOffset.y,
-        radius = backdropNativeRadius(params.radius),
+        radius = cpuBlurRadius(params.radius, CAPTURE_SCALE),
         cropWidth = region.srcSize.width,
         cropHeight = region.srcSize.height,
         reduce = reduction,
@@ -233,7 +207,7 @@ internal class LegacyBackdropBlurrer {
   private fun ContentDrawScope.drawBlurred() {
     val current = blurred ?: return
     val image = current.bitmap.bitmap.asImageBitmap()
-    val reduction = backdropReduction(current.key.params.radius)
+    val reduction = cpuBlurReduction(current.key.params.radius)
     val region = current.region.srcSize
     placeRegion(current.region) {
       // The last row and column may stand for pixels past the region. Fitting the image into the region
