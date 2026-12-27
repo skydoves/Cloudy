@@ -26,12 +26,15 @@ import com.skydoves.cloudy.edsl.clamp
 import com.skydoves.cloudy.edsl.cos
 import com.skydoves.cloudy.edsl.div
 import com.skydoves.cloudy.edsl.dot
+import com.skydoves.cloudy.edsl.float1
 import com.skydoves.cloudy.edsl.float2
 import com.skydoves.cloudy.edsl.floor
 import com.skydoves.cloudy.edsl.fract
+import com.skydoves.cloudy.edsl.greaterThan
 import com.skydoves.cloudy.edsl.half
 import com.skydoves.cloudy.edsl.half3
 import com.skydoves.cloudy.edsl.half4
+import com.skydoves.cloudy.edsl.lessThan
 import com.skydoves.cloudy.edsl.local
 import com.skydoves.cloudy.edsl.max
 import com.skydoves.cloudy.edsl.minus
@@ -40,6 +43,7 @@ import com.skydoves.cloudy.edsl.mirageResolution
 import com.skydoves.cloudy.edsl.mix
 import com.skydoves.cloudy.edsl.plus
 import com.skydoves.cloudy.edsl.rgb
+import com.skydoves.cloudy.edsl.select
 import com.skydoves.cloudy.edsl.sin
 import com.skydoves.cloudy.edsl.smoothstep
 import com.skydoves.cloudy.edsl.times
@@ -54,6 +58,9 @@ private const val TAPS = 8
 
 /** Rows and columns of the points that make up the color of a mosaic cell. */
 private const val GRID = 3
+
+/** The size of a mosaic cell in dp, unless the caller sets one. */
+internal const val DEFAULT_CELL = 24f
 
 /** The turn between two points of a spiral that leaves no direction empty, in radians. */
 private const val GOLDEN_ANGLE = 2.3999632f
@@ -136,10 +143,18 @@ public object CloudyShaders {
    *
    * A mosaic of flat cells, which tells that there is something behind the panel without showing it. See
    * [MosaicUniforms] for its parameters.
+   *
+   * Use it with [skyMaterial], which keeps the backdrop covered. In a [mirage][com.skydoves.cloudy.mirage] of
+   * your own, paint an opaque background inside the `Modifier.sky`: where the sky is transparent the mosaic is
+   * too, and the backdrop on the screen shows through it. Pass an opaque
+   * [Solid][com.skydoves.cloudy.MirageFallback.Solid] fallback as well.
    */
   public val Mosaic: ImageFilterShader<MosaicUniforms> =
     MirageShader.imageFilter("mosaic", ::MosaicUniforms) { content, xy ->
-      val size = max(cellSize * mirageDensity, 2f)
+      // Values that make no sense must not uncover the backdrop. Comparing with NaN is false.
+      val strength = select(amount lessThan 1f, max(amount, 0f), float1(1f))
+      val cell = select(cellSize greaterThan 0f, cellSize, float1(DEFAULT_CELL)) * mirageDensity
+      val size = clamp(cell, 2f, max(mirageResolution.x, mirageResolution.y))
       val first = float2(0.5f, 0.5f)
       val last = mirageResolution - 0.5f
       val corner = floor(xy / size) * size
@@ -150,6 +165,6 @@ public object CloudyShaders {
         val inCell = float2((i % GRID + 0.5f) / GRID, (i / GRID + 0.5f) / GRID)
         sum = sum + content.eval(clamp(corner + inCell * size, first, last))
       }
-      mix(content.eval(xy), sum * half(1f / (GRID * GRID)), amount)
+      mix(content.eval(xy), sum * half(1f / (GRID * GRID)), strength)
     }
 }

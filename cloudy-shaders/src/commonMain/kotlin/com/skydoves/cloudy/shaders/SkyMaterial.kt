@@ -48,14 +48,17 @@ import com.skydoves.cloudy.mirage
  *
  * The panel shows [fallback] in every frame that cannot draw the material: always on Android 6 to 9, unless
  * the material has a color matrix, and on Android 10 to 12L until the first result is ready and after a change
- * of size. A material can also be a filter of your own.
+ * of size. It also lies under the material, where it shows through the parts of the backdrop that [sky]
+ * records as transparent, such as a background that a parent of the `Modifier.sky` paints. Set it to the color
+ * of that background. A material can also be a filter of your own.
  *
  * @param sky the backdrop, recorded by a `Modifier.sky` around the panel.
  * @param material the filter to draw the backdrop with, such as [CloudyShaders.Reeded].
  * @param shape the shape of the panel.
  * @param scrim a color over the material that makes text on the panel easier to read.
- * @param fallback the color of the panel without the material. The default is an opaque [scrim]. Keep it opaque
- *   for a material that hides the backdrop, such as [CloudyShaders.Mosaic].
+ * @param fallback the color of the panel without the material. The default is an opaque [scrim], which is
+ *   black when you set neither. Keep it opaque for a material that hides the backdrop, such as
+ *   [CloudyShaders.Mosaic].
  * @param uniforms sets the parameters of [material]. It runs for every draw, so reading animated state in it
  *   does not recompose.
  */
@@ -68,5 +71,11 @@ public fun <P : ShaderUniforms> Modifier.skyMaterial(
   fallback: Color = scrim.copy(alpha = 1f),
   uniforms: (P.() -> Unit)? = null,
 ): Modifier = clip(shape)
-  .mirage(sky = sky, fallback = MirageFallback.Solid(fallback)) { filter(material, uniforms) }
+  // An empty pipeline always draws its fallback. It lies under the material, so a sky with transparent
+  // parts does not leave the backdrop on the screen visible. A plain background would be recorded into
+  // the sky, and the material would then draw that instead of the backdrop.
+  .mirage(sky = sky, fallback = MirageFallback.Solid(fallback)) {}
+  .mirage(sky = sky, fallback = MirageFallback.Solid(Color.Transparent)) {
+    filter(material, uniforms)
+  }
   .background(scrim)

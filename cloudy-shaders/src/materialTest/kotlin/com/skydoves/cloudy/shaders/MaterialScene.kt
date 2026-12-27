@@ -18,6 +18,7 @@
 package com.skydoves.cloudy.shaders
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
@@ -86,18 +87,20 @@ internal val materialCases: List<MaterialCase> = listOf(
 /**
  * The backdrop with a panel over it that [panel] fills. The panel leaves a border of plain backdrop.
  *
- * Without [recording] the sky never gets a picture of the backdrop.
+ * Without [recording] the sky never gets a picture of the backdrop. Without an [opaqueSky] a parent paints
+ * the white background, and the sky only records black stripes.
  */
 @Composable
 internal fun MaterialScene(
   panelSize: DpSize = DpSize(60.dp, 40.dp),
   recording: Boolean = true,
+  opaqueSky: Boolean = true,
   panel: (Sky) -> Modifier,
 ) {
   val sky = rememberSky()
-  val scene = Modifier.size((SCENE_WIDTH / 2).dp, (SCENE_HEIGHT / 2).dp)
+  val scene = Modifier.background(Color.White).size((SCENE_WIDTH / 2).dp, (SCENE_HEIGHT / 2).dp)
   Box(if (recording) scene.sky(sky) else scene) {
-    Canvas(Modifier.fillMaxSize()) { backdrop() }
+    Canvas(Modifier.fillMaxSize()) { if (opaqueSky) backdrop() else stripes() }
     Box(Modifier.offset(PANEL_OFFSET, PANEL_OFFSET).size(panelSize).then(panel(sky)))
   }
 }
@@ -119,6 +122,13 @@ private fun DrawScope.backdrop() {
         size = Size(cell, cell),
       )
     }
+  }
+}
+
+/** Stripes that are much narrower than a cell of [hidingPanel], as text would be. */
+private fun DrawScope.stripes() {
+  for (x in 0 until size.width.toInt() step 6) {
+    drawRect(Color.Black, Offset(x.toFloat(), 0f), Size(3f, size.height))
   }
 }
 
@@ -147,7 +157,7 @@ private val PANEL_OFFSET = 10.dp
 
 /** A mosaic whose cells are [HIDING_CELL] px wide, as an app would use it to hide the backdrop. */
 internal val hidingPanel: (Sky) -> Modifier = { sky ->
-  Modifier.skyMaterial(sky, CloudyShaders.Mosaic) { cellSize(10.dp) }
+  Modifier.skyMaterial(sky, CloudyShaders.Mosaic, fallback = Color.White) { cellSize(10.dp) }
 }
 
 private const val HIDING_CELL = 20
@@ -170,5 +180,9 @@ internal fun detailIn(pixels: IntArray, width: Int, height: Int): String? {
   }
   return null
 }
+
+/** Whether the first two cells of [hidingPanel] differ, which they do not in its fallback. */
+internal fun hasCells(pixels: IntArray): Boolean =
+  pixels[30 * SCENE_WIDTH + 30] != pixels[30 * SCENE_WIDTH + 50]
 
 private const val DETAIL_TOLERANCE = 6

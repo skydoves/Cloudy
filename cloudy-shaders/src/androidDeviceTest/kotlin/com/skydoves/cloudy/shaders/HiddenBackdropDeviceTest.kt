@@ -52,10 +52,42 @@ internal class HiddenBackdropDeviceTest {
   @Test
   fun aMosaicHidesTheBackdropInEveryFrame() {
     rule.mainClock.autoAdvance = false
-    setScene(hidingPanel)
+    setScene(panel = hidingPanel)
     watch(120, 80)
     panelSize = DpSize(50.dp, 30.dp)
     watch(100, 60)
+  }
+
+  @Test
+  fun aMosaicHidesABackdropWhoseBackgroundIsNotInTheSky() {
+    rule.mainClock.autoAdvance = false
+    setScene(opaqueSky = false, panel = hidingPanel)
+    watch(120, 80)
+  }
+
+  @Test
+  fun aMosaicHidesTheBackdropWithoutUsableParameters() {
+    if (Build.VERSION.SDK_INT < 29) return
+    var uniforms by mutableStateOf<MosaicUniforms.() -> Unit>({ cellSize(10.dp) })
+    rule.mainClock.autoAdvance = false
+    setScene { sky -> Modifier.skyMaterial(sky, CloudyShaders.Mosaic) { uniforms() } }
+    watch(120, 80)
+    for (amount in listOf(Float.NaN, 1.5f)) {
+      uniforms = {
+        cellSize(10.dp)
+        amount(amount)
+      }
+      watch(120, 80)
+    }
+    // One cell covers the whole panel.
+    uniforms = {
+      cellSize(Float.POSITIVE_INFINITY)
+      amount(1f)
+    }
+    repeat(FRAMES_AFTER) {
+      assertNull(detailIn(capture(), 120, 80))
+      rule.mainClock.advanceTimeByFrame()
+    }
   }
 
   @Test
@@ -67,9 +99,11 @@ internal class HiddenBackdropDeviceTest {
     assertEquals(Color.Blue.toArgb(), capture()[SCENE_HEIGHT / 2 * SCENE_WIDTH + SCENE_WIDTH / 2])
   }
 
-  private fun setScene(panel: (Sky) -> Modifier) = rule.setContent {
+  private fun setScene(opaqueSky: Boolean = true, panel: (Sky) -> Modifier) = rule.setContent {
     CompositionLocalProvider(LocalDensity provides SCENE_DENSITY) {
-      Box(Modifier.testTag("scene")) { MaterialScene(panelSize, panel = panel) }
+      Box(Modifier.testTag("scene")) {
+        MaterialScene(panelSize, opaqueSky = opaqueSky, panel = panel)
+      }
     }
   }
 
@@ -87,10 +121,6 @@ internal class HiddenBackdropDeviceTest {
       frame++
     }
   }
-
-  /** Whether the first two cells of the panel differ, which they do not in the fallback. */
-  private fun hasCells(pixels: IntArray): Boolean =
-    pixels[30 * SCENE_WIDTH + 30] != pixels[30 * SCENE_WIDTH + 50]
 
   private fun capture(): IntArray {
     rule.waitForIdle()
