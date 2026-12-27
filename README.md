@@ -535,6 +535,36 @@ The bundled shaders live in `MirageShaders`:
 
 For a lit-glass highlight, use [`Modifier.liquidGlass`](#liquid-glass).
 
+### Cloudy Shaders
+
+`cloudy-shaders` is a separate package of materials for panels that lie over a photo, a video or any other moving backdrop. Always use the same version of both packages:
+
+```kotlin
+implementation("com.github.skydoves:cloudy:$version")
+implementation("com.github.skydoves:cloudy-shaders:$version")
+```
+
+> **Not released yet:** the package arrives in the next version.
+
+The materials live in `CloudyShaders`, and you apply one like any other filter:
+
+```kotlin
+Box(
+  Modifier
+    .clip(RoundedCornerShape(24.dp))
+    .mirage(sky = sky) {
+      filter(CloudyShaders.Reeded) { ribWidth(24.dp) }
+    }
+    .background(Color.Black.copy(alpha = 0.4f)),
+)
+```
+
+Each material is a single filter without time or textures, so it also draws over a `sky` on Android 10 to 12L. Its parameters are in dp where they are lengths. `amount` goes from `0`, the plain backdrop, to `1`, and suits an animation that fades the material in.
+
+| Material | Look | Parameters |
+|----------|------|------------|
+| `Reeded` | Reeded glass, also called fluted glass: ribs that split the backdrop into stripes | `ribWidth`, `angle`, `refraction`, `softness`, `shading`, `amount` |
+
 ### Clock
 
 `Modifier.mirage(clock = …)` controls the `mirageTime` uniform that time-driven shaders (e.g. `Foil`'s sparkle) read:

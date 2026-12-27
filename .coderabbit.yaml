@@ -47,6 +47,7 @@ reviews:
     # Kotlin ABI validation dumps, regenerated via `./gradlew updateKotlinAbi` and enforced by
     # `checkKotlinAbi` in CI. The Kotlin SOURCES that produce them ARE reviewed; only the dumps aren't.
     - "!cloudy/api/**/*.api"
+    - "!cloudy-shaders/api/**/*.api"
     # Kotlin/JS + Kotlin/Wasm package-manager lockfiles.
     - "!kotlin-js-store/**"
     # Native build scratch output and Gradle/build outputs.

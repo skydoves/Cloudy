@@ -121,6 +121,7 @@ jobs:
   # check, because many are intended.
   # SkyBackdropScreenshotTest runs alongside it and asserts that the backdrop blur softens the pixels.
   # ShaderCorpusDeviceTest and GlProgramMatchTest hold each band's shader output to a reference.
+  # MaterialReferenceDeviceTest compares the materials of :cloudy-shaders with the pictures that Skia draws.
   #
   # Emulator jobs are heavy and flaky (KVM warmup, cold boot). This job runs on top of the always-on
   # Roborazzi gate; a red emulator run should not block a PR whose JVM screenshots are clean, so it is a
@@ -192,10 +193,14 @@ jobs:
           # host by default. Suppress those CI-environment checks so the screenshot spec can run; this
           # is the per-run CLI override that build.gradle's comment anticipates. Class filter pins the
           # run to the render specs (skips the microbenchmark, which would be meaningless on an emulator).
+          # :cloudy-shaders has its own run because the filter would leave none of its tests. The rest still
+          # runs when it fails.
           script: >-
+            ./gradlew :cloudy-shaders:connectedAndroidDeviceTest; pack=$?;
             ./gradlew :cloudy:connectedAndroidDeviceTest
             -Pandroid.testInstrumentationRunnerArguments.class=com.skydoves.cloudy.MirageBandScreenshotTest,com.skydoves.cloudy.SkyBackdropScreenshotTest,com.skydoves.cloudy.ForegroundBlurRefreshTest,com.skydoves.cloudy.BackdropRadiusTest,com.skydoves.cloudy.ShaderEffectBoundsTest,com.skydoves.cloudy.GlProgramMatchTest,com.skydoves.cloudy.MirageContentEdgeTest,com.skydoves.cloudy.corpus.ShaderCorpusDeviceTest,com.skydoves.cloudy.EffectScreenshotTest,com.skydoves.cloudy.RenderScriptToolkitTest,com.skydoves.cloudy.LiquidGlassLensesTest,com.skydoves.cloudy.LiquidGlassZoomTest,com.skydoves.cloudy.FirstFrameBackdropTest
             -Pandroid.testInstrumentationRunnerArguments.androidx.benchmark.suppressErrors=EMULATOR,UNLOCKED,LOW-BATTERY,ENG-BUILD
+            && exit $pack
 
       # AGP's additionalTestOutputDir mechanism pulls the on-device PNGs
       # (band_api<SDK>_<case>_{actual,expected}.png) back to this host path. if: always() so a FAILED
@@ -206,7 +211,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: device-screenshots-api${{ matrix.api-level }}
-          path: cloudy/build/outputs/connected_android_test_additional_output/**/*.png
+          path: |
+            cloudy/build/outputs/connected_android_test_additional_output/**/*.png
+            cloudy-shaders/build/outputs/connected_android_test_additional_output/**/*.png
           if-no-files-found: warn
           retention-days: 30   # pull requests compare with the captures of main
 
@@ -217,7 +224,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: device-logcat-api${{ matrix.api-level }}
-          path: cloudy/build/outputs/androidTest-results/connected/**/logcat-*.txt
+          path: |
+            cloudy/build/outputs/androidTest-results/connected/**/logcat-*.txt
+            cloudy-shaders/build/outputs/androidTest-results/connected/**/logcat-*.txt
           if-no-files-found: warn
           retention-days: 7
 
