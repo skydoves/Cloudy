@@ -123,7 +123,7 @@ Call `invalidate()` for the changes it cannot see:
 sky.invalidate(durationMillis = 240)
 ```
 
-> **Cost on Android:** some glasses draw a capture of the background. These are `cloudy(sky)` on Android 11 (API 30) and older, `mirage(sky)` on every version, and `cloudy(sky)` on Android 12 (API 31) and newer with a layer between it and its sky. They capture once for each frame in which something on the screen changes. This includes frames where only a progress indicator on the glass moves and the background stands still. Nothing is captured while the screen is still.
+> **Cost on Android:** some glasses draw a capture of the background. These are `cloudy(sky)` on Android 11 (API 30) and older, `mirage(sky)` on every version, and `cloudy(sky)` on Android 12 (API 31) and newer with a layer between it and its sky. They capture at least once for each frame in which something on the screen changes. This includes frames where only a progress indicator on the glass moves and the background stands still. Blurs of clearly different radii, and each `mirage(sky)` on Android 12L (API 32) and older, add captures of their own. On Android 9 (API 28) and older, a moving background costs up to two captures per frame and an extra frame. Nothing is captured while the screen is still.
 
 ## Older Android devices
 

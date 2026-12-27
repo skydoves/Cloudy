@@ -343,7 +343,7 @@ Call `Sky.invalidate()` for changes Compose does not know about or Cloudy cannot
 sky.invalidate(durationMillis = 240)
 ```
 
-> **Cost on Android:** some glasses draw a capture of the background: `cloudy(sky)` on Android 30 and below, `mirage(sky)` on every version, and `cloudy(sky)` on Android 31+ with a layer between it and its sky. They capture once for each frame that something on the screen changes in, even if only a progress indicator on the glass moves and the background stands still. Nothing is captured while the screen is still.
+> **Cost on Android:** some glasses draw a capture of the background: `cloudy(sky)` on Android 30 and below, `mirage(sky)` on every version, and `cloudy(sky)` on Android 31+ with a layer between it and its sky. They capture at least once for each frame that something on the screen changes in, even if only a progress indicator on the glass moves and the background stands still. Blurs of clearly different radii, and each `mirage(sky)` on Android 32 and below, add captures of their own. On Android 28 and below a moving background costs up to two captures per frame and an extra frame. Nothing is captured while the screen is still.
 
 ### Parameters (`Modifier.cloudy(sky = …)`)
 
