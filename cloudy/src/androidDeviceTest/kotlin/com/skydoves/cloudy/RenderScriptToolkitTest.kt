@@ -19,7 +19,6 @@ import android.graphics.Bitmap
 import android.os.Build
 import android.os.Process
 import com.skydoves.cloudy.internals.render.RenderScriptToolkit
-import com.skydoves.cloudy.internals.render.iterativeBlur
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -147,31 +146,10 @@ internal class RenderScriptToolkitTest {
   }
 
   @Test
-  fun iterativeBlurIsRepeatableAndMatchesSeparateBuffers() {
-    val input = noise(301, 211)
-    // 50 has no remainder pass, 51 and 76 end on opposite buffers.
-    for (radius in listOf(50, 51, 76)) {
-      var expected = if (radius % 25 == 0) input else blurred(input, radius % 25)
-      repeat(radius / 25) { expected = blurred(expected, 25) }
-      val expectedBytes = expected.bytes()
-
-      repeat(10) { run ->
-        val output = Bitmap.createBitmap(input.width, input.height, Bitmap.Config.ARGB_8888)
-        assertTrue(iterativeBlur(input, output, radius))
-        val actual = output.bytes()
-        val worst = actual.indices.maxOf {
-          abs((expectedBytes[it].toInt() and 0xFF) - (actual[it].toInt() and 0xFF))
-        }
-        assertEquals("largest channel difference, r=$radius run=$run", 0, worst)
-      }
-    }
-  }
-
-  @Test
   fun blurRejectsWritingOverItsInput() {
     val bitmap = noise(64, 48)
     assertThrows(IllegalArgumentException::class.java) {
-      RenderScriptToolkit.blur(bitmap, bitmap, 4)
+      RenderScriptToolkit.blur(bitmap, bitmap, 4f)
     }
   }
 
@@ -179,8 +157,7 @@ internal class RenderScriptToolkitTest {
   fun blurReportsBitmapsWhosePixelsCannotBeLocked() {
     val input = noise(64, 48)
     val recycled = noise(64, 48).apply { recycle() }
-    assertFalse(RenderScriptToolkit.blur(input, recycled, 4))
-    assertFalse(iterativeBlur(input, recycled, 50))
+    assertFalse(RenderScriptToolkit.blur(input, recycled, 4f))
   }
 
   @Test
@@ -188,7 +165,7 @@ internal class RenderScriptToolkitTest {
     val input = noise(64, 48)
     for ((width, height) in listOf(63 to 48, 64 to 47, 65 to 48, 32 to 96)) {
       val output = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-      assertFalse("${width}x$height", RenderScriptToolkit.blur(input, output, 4))
+      assertFalse("${width}x$height", RenderScriptToolkit.blur(input, output, 4f))
       assertArrayEquals(ByteArray(output.byteCount), output.bytes())
     }
   }
@@ -221,13 +198,13 @@ internal class RenderScriptToolkitTest {
     for (config in listOf(Bitmap.Config.ALPHA_8, Bitmap.Config.RGB_565)) {
       val other = Bitmap.createBitmap(64, 48, config)
       assertThrows(IllegalArgumentException::class.java) {
-        RenderScriptToolkit.blur(other, output, 4)
+        RenderScriptToolkit.blur(other, output, 4f)
       }
       assertThrows(IllegalArgumentException::class.java) {
-        RenderScriptToolkit.blur(argb, other, 4)
+        RenderScriptToolkit.blur(argb, other, 4f)
       }
     }
-    for (radius in listOf(0, 26)) {
+    for (radius in listOf(0f, 26f)) {
       assertThrows(IllegalArgumentException::class.java) {
         RenderScriptToolkit.blur(argb, output, radius)
       }
@@ -239,7 +216,11 @@ internal class RenderScriptToolkitTest {
   private fun blurred(input: Bitmap, radius: Int): Bitmap {
     val output = Bitmap.createBitmap(input.width, input.height, Bitmap.Config.ARGB_8888)
     val success =
-      RenderScriptToolkit.blur(inputBitmap = input, outputBitmap = output, radius = radius)
+      RenderScriptToolkit.blur(
+        inputBitmap = input,
+        outputBitmap = output,
+        radius = radius.toFloat(),
+      )
     assertTrue("${input.width}x${input.height} r=$radius failed", success)
     return output
   }
