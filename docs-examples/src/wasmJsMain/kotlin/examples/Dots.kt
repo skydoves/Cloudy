@@ -53,7 +53,7 @@ val Dots = MirageShader.imageFilter("dots", ::DotUniforms) { content, xy ->
   val middle = (floor(xy / side) + 0.5f) * side
   val ink = content.eval(middle)
   val reach = length(xy - middle) / side
-  ink * half(smoothstep(0.06f, -0.06f, reach - float1(ink.a) * 0.6f))
+  ink * half(1f - smoothstep(-0.06f, 0.06f, reach - float1(ink.a) * 0.6f))
 }
 
 @OptIn(ExperimentalMirage::class)

@@ -11,7 +11,7 @@ status: experimental
 
 ::example[Halftone]
 
-`Duotone` comes with the library, and turns the picture into two colors. Then `dots` draws the result as dots. It is a shader of this site, and [Your first shader](first-shader.md) shows how it is written.
+`TwoInks` turns the picture into two colors, and then `dots` draws the result as dots. Both are shaders of this site. [Your first shader](first-shader.md) shows how `dots` is written.
 
 ## Opt in
 
@@ -57,13 +57,15 @@ Shaders in the shape of a lens read `lensCenter` and `lensSize`, in pixels of th
 | `MirageShaders.Foil` | Overlay | Glare, a flowing rainbow and sparkles. Does not read the content |
 | `MirageShaders.Duotone` | Color filter | Dark parts take one color and light parts another. Has no lens |
 
-::example[FilmAndFoil]
-
 For a lit glass edge, use [Liquid glass](../effects/liquid-glass.md). To write a shader, read [Your first shader](first-shader.md).
 
 ## Filters and overlays
 
-A `filter` changes the content. An `overlay` draws something new on top. Filters run in the order you declare them. The overlays are then drawn over the result, also in order, wherever they stand in the block:
+A `filter` changes the content. An `overlay` draws something new on top. Filters run in the order you declare them. The overlays are then drawn over the result, also in order, wherever they stand in the block. Here the light is an overlay:
+
+::example[Glint]
+
+Shaders can share values, such as the lens that both of these draw in:
 
 ```kotlin
 @OptIn(ExperimentalMirage::class)

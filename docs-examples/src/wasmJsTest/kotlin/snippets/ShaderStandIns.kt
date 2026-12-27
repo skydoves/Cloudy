@@ -15,6 +15,8 @@
  */
 package snippets.shaders
 
+import com.skydoves.cloudy.FilterShader
+import com.skydoves.cloudy.ShaderUniforms
 import com.skydoves.cloudy.edsl.ContentScope
 import com.skydoves.cloudy.edsl.Float2
 import com.skydoves.cloudy.edsl.Half4
@@ -23,3 +25,4 @@ val content: ContentScope get() = TODO()
 val src: Half4 get() = TODO()
 val tint: Half4 get() = TODO()
 val p: Float2 get() = TODO()
+val MyMosaic: FilterShader<ShaderUniforms> get() = TODO()
