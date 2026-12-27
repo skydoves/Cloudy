@@ -25,6 +25,9 @@ package demo.shader
  * cost of repeating after 2039 cells. The offsets keep cell 0 away from remainder 0, which cubing
  * leaves in place.
  *
+ * `wrap` takes the remainder nearest to zero, so the sum of two still fits and needs no `wrap` of its
+ * own. It multiplies by the inverse because a division can cost much more.
+ *
  * Each octave of `fbm` turns by 22.5 degrees, so that four of them spread evenly over the quarter
  * turn after which a square grid looks the same. It also shrinks the pattern by 1.9 and moves it, so
  * the octaves do not share a center.
@@ -32,16 +35,21 @@ package demo.shader
 internal const val NOISE_KERNEL: String = """
 const float PRIME = 2039.0;
 
+float wrap(float n) {
+    return n - PRIME * floor(n * (1.0 / PRIME) + 0.5);
+}
+
 float shuffle(float n) {
-    return mod(n * mod(n * n, PRIME), PRIME);
+    return wrap(n * wrap(n * n));
 }
 
 float hash1(float2 cell) {
-    float2 c = mod(cell + float2(823.0, 1291.0), PRIME);
-    float n = shuffle(c.x);
-    n = shuffle(mod(n + c.y, PRIME));
-    n = shuffle(mod(n + c.x, PRIME));
-    return n / PRIME;
+    float column = wrap(cell.x + 823.0);
+    float row = wrap(cell.y + 1291.0);
+    float n = shuffle(column);
+    n = shuffle(n + row);
+    n = shuffle(n + column);
+    return fract(n * (1.0 / PRIME));
 }
 
 float noise2(float2 p) {
