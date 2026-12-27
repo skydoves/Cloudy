@@ -172,6 +172,29 @@ internal class BackdropReplayTest {
     }
   }
 
+  /** API 28 captures by drawing again, which must not leave the glass out of the layers around it. */
+  @Test
+  fun glassBelowTwoLayersStaysVisible() = show(
+    layers = 2,
+    glass = { Canvas(Modifier.fillMaxSize()) { drawRect(Color.Red) } },
+    backdrop = {
+      Canvas(Modifier.fillMaxSize().graphicsLayer()) {
+        drawRect(if (tick.intValue % 2 == 0) Color.Black else Color.White)
+      }
+    },
+  ) { activity ->
+    repeat(6) { round ->
+      repeat(1 + round) {
+        onMain { tick.intValue++ }
+        Thread.sleep(17)
+      }
+      repeat(4) {
+        assertEquals("round $round", android.graphics.Color.RED, pixel(activity, 0.5f, 0.5f))
+        Thread.sleep(100)
+      }
+    }
+  }
+
   /** Such objects equal nothing but themselves. */
   @Test
   fun newPathEffectsStayStill() = show(
