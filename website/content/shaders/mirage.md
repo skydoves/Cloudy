@@ -9,6 +9,10 @@ status: experimental
 
 `Modifier.mirage { }` takes a list of shaders and runs them in order. A shader is a piece of GPU code together with the values it reads, which are called uniforms.
 
+::example[Halftone]
+
+`Duotone` comes with the library, and turns the picture into two colors. Then `dots` draws the result as dots. It is a shader of this site, and [Your first shader](first-shader.md) shows how it is written.
+
 ## Opt in
 
 `mirage` is experimental. It can change between versions and is not part of the stable binary interface. Every use needs an opt-in:
@@ -52,6 +56,8 @@ Shaders in the shape of a lens read `lensCenter` and `lensSize`, in pixels of th
 | `MirageShaders.ThinFilm` | Image filter | Colored rings that follow the edge of the lens, as on a soap bubble |
 | `MirageShaders.Foil` | Overlay | Glare, a flowing rainbow and sparkles. Does not read the content |
 | `MirageShaders.Duotone` | Color filter | Dark parts take one color and light parts another. Has no lens |
+
+::example[FilmAndFoil]
 
 For a lit glass edge, use [Liquid glass](../effects/liquid-glass.md). To write a shader, read [Your first shader](first-shader.md).
 
@@ -118,7 +124,7 @@ Modifier.mirage(
 
 ## Signatures
 
-```kotlin
+```kotlin signature
 @ExperimentalMirage
 fun Modifier.mirage(
   clock: MirageClock = MirageClock.Auto,

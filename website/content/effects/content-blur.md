@@ -26,7 +26,7 @@ To blur what is *behind* a composable instead, use [Backdrop blur](backdrop-blur
 Column(
   modifier = Modifier.cloudy(radius = 6.dp),
 ) {
-  Image(..)
+  Image(painter = painterResource(posterModel.image), contentDescription = null)
 
   Text(
     modifier = Modifier
@@ -34,7 +34,7 @@ Column(
       .padding(8.dp),
     text = posterModel.name,
     fontSize = 40.sp,
-    color = MaterialTheme.colors.onBackground,
+    color = MaterialTheme.colorScheme.onBackground,
     textAlign = TextAlign.Center,
   )
 
@@ -43,7 +43,7 @@ Column(
       .fillMaxWidth()
       .padding(8.dp),
     text = posterModel.description,
-    color = MaterialTheme.colors.onBackground,
+    color = MaterialTheme.colorScheme.onBackground,
     textAlign = TextAlign.Center,
   )
 }
@@ -51,7 +51,7 @@ Column(
 
 ## Parameters
 
-```kotlin
+```kotlin signature
 fun Modifier.cloudy(
   radius: Dp = CloudyDefaults.ContentBlurRadius,
   enabled: Boolean = true,
@@ -113,7 +113,7 @@ when (val state = blurState) {
 
 `CloudyState` is a sealed interface, so a `when` can cover every state:
 
-```kotlin
+```kotlin signature
 sealed interface CloudyState {
   data object Nothing : CloudyState
   data object Loading : CloudyState
@@ -133,29 +133,18 @@ sealed interface CloudyState {
 On Android 11 (API 30) and older, `Modifier.cloudy` captures a bitmap of the composable and blurs that. It also works on items of a lazy layout:
 
 ```kotlin
-LazyVerticalGrid(
-  state = rememberLazyGridState(),
-  columns = GridCells.Fixed(2),
-) {
-  itemsIndexed(key = { index, item -> item.id }, items = posters) { index, item ->
-    HomePoster(poster = item)
-  }
-}
-
 @Composable
-private fun HomePoster(poster: Poster) {
-  ConstraintLayout {
-    val (image, title, content) = createRefs()
-    GlideImage(
-      modifier = Modifier
-        .cloudy(radius = 6.dp)
-        .aspectRatio(0.8f)
-        .constrainAs(image) {
-          centerHorizontallyTo(parent)
-          top.linkTo(parent.top)
-        },
-      ..
-    )
+fun Posters(posters: List<Poster>) {
+  LazyVerticalGrid(columns = GridCells.Fixed(2)) {
+    items(posters, key = { it.id }) { poster ->
+      AsyncImage(
+        model = poster.imageUrl,
+        contentDescription = poster.name,
+        modifier = Modifier
+          .cloudy(radius = 6.dp)
+          .aspectRatio(0.8f),
+      )
+    }
   }
 }
 ```

@@ -170,7 +170,7 @@ fun GlassBar(sky: Sky) {
 
 ## Parameters
 
-```kotlin
+```kotlin signature
 @Composable
 fun rememberSky(): Sky
 
