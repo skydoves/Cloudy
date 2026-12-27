@@ -179,8 +179,8 @@ internal fun Modifier.mirageOrFallback(
  * result. The modified node's own content is drawn on top, so this is typically applied to an otherwise
  * empty surface.
  *
- * Backdrop capture requires a `Modifier.sky(sky)` ancestor to record the background. While that
- * backdrop scrolls, the effect refreshes automatically. Single commonMain implementation: the same
+ * Backdrop capture requires a `Modifier.sky(sky)` ancestor to record the background. The effect follows
+ * that backdrop by itself, see [Sky.invalidate] for the exceptions and `Modifier.sky` for the cost. Single commonMain implementation: the same
  * node runs on Android (AGSL) and every skiko target (SKSL). Below API 33 (no `RuntimeShader`) the
  * filters are skipped and the raw backdrop region is drawn, mirroring the radius-0 backdrop blur.
  *

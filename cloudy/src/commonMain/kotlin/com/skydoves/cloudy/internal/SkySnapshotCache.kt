@@ -132,6 +132,10 @@ internal class SkySnapshotCache(
     overlayScales.removeAll { it === scale }
   }
 
+  /** Whether an overlay samples a rasterized capture, which does not follow the sky on its own. */
+  val samplesCaptures: Boolean
+    get() = hasLayeredOverlays || overlayScales.any { it() != null }
+
   /** The last capture failure, cleared by the next success. */
   var error: Exception? = null
     private set
@@ -191,6 +195,22 @@ internal class SkySnapshotCache(
     }
   }
 
+  /**
+   * Whether a new capture of [layer] shows the same as the one the overlays have. Only for API 28, where
+   * rasterizing [layer] runs its recording again and so needs no frame in between.
+   */
+  fun DrawScope.isUpToDate(layer: GraphicsLayer, version: Long): Boolean {
+    val (scale, slot) = slots.entries.filter { it.value.snapshot != null }.minByOrNull { it.key }
+      ?: return false
+    val shown = slot.snapshot ?: return false
+    // A change that was signaled is on its way to the overlays already.
+    if (shown.version != version) return false
+    slot.snapshot = null
+    val fresh = capture(slot, layer, version, scale)
+    slot.snapshot = shown
+    return fresh != null && samePixels(fresh.bitmap.readable(), shown.bitmap.readable())
+  }
+
   private fun DrawScope.capture(
     slot: Slot,
     layer: GraphicsLayer,
@@ -205,6 +225,7 @@ internal class SkySnapshotCache(
 
     val source = if (scale > 1) downscale(slot, layer, skySize, scale) ?: return current else layer
     var suspended = false
+    var same = false
     // UNDISPATCHED runs the capture inline, so on a non-suspending platform it completes before launch
     // returns; on a suspending one the same coroutine finishes the job later.
     // Restoring the overlays right after launch is safe for a suspending capture too: it submits its
@@ -212,7 +233,11 @@ internal class SkySnapshotCache(
     val job = withoutLayeredOverlays {
       scope.launch(start = CoroutineStart.UNDISPATCHED) {
         try {
-          slot.snapshot = Snapshot(source.toImageBitmap(), skySize, version)
+          val fresh = Snapshot(source.toImageBitmap(), skySize, version)
+          // Without this, a redraw for a capture that shows nothing new would lead to the next capture.
+          same = suspended && current != null && current.skySize == skySize &&
+            samePixels(fresh.bitmap.readable(), current.bitmap.readable())
+          slot.snapshot = fresh
           error = null
         } catch (e: CancellationException) {
           throw e
@@ -221,7 +246,7 @@ internal class SkySnapshotCache(
         }
         if (suspended) {
           slot.job = null
-          invalidateOverlays()
+          if (!same) invalidateOverlays()
         }
       }
     }

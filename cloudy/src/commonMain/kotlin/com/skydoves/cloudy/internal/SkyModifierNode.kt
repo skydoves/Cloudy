@@ -18,6 +18,7 @@ package com.skydoves.cloudy.internal
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Canvas
+import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
@@ -35,6 +36,7 @@ import androidx.compose.ui.platform.InspectorInfo
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.toSize
 import com.skydoves.cloudy.Sky
+import kotlinx.coroutines.launch
 
 internal data class SkyModifierElement(val sky: Sky) : ModifierNodeElement<SkyModifierNode>() {
 
@@ -115,12 +117,50 @@ internal class SkyModifierNode(private var sky: Sky) :
     invalidateDraw()
   }
 
+  private var stopWatching: (() -> Unit)? = null
+
+  /** Whether [followBackdrop] still has to look at the frame being drawn. */
+  private var checkPending = false
+
+  /** Called before a frame that may show a change behind the glass. */
+  private fun followBackdrop(changes: StateChanges) {
+    if (!isAttached || !sky.snapshots.samplesCaptures || !changes.take()) return
+    if (!recordingCausesFrame) {
+      refreshCaptures()
+    } else if (!checkPending) {
+      // The backdrop is laid out and recorded in the frame itself, so it can only be compared afterwards.
+      checkPending = true
+      coroutineScope.launch {
+        checkPending = false
+        val layer = sky.backgroundLayer ?: return@launch
+        val same = with(sky.snapshots) { CanvasDrawScope().isUpToDate(layer, sky.contentVersion) }
+        if (!same) refreshCaptures()
+      }
+    }
+  }
+
+  /** Joins the frame that is about to be drawn, if there is one. */
+  private fun refreshCaptures() {
+    sky.contentMayHaveMoved()
+    invalidateDraw()
+    sky.frameDriver.invalidateOverlays()
+  }
+
   private fun attachToSky() {
+    val changes = StateChanges(sky.contentVersionState)
+    val stop = beforeEachFrame { followBackdrop(changes) }
+    stopWatching = {
+      stop()
+      changes.dispose()
+    }
     sky.frameDriver.attachRecorder(coroutineScope, recapture)
     sky.snapshots.attach(coroutineScope, requireGraphicsContext())
   }
 
   private fun detachFromSky() {
+    stopWatching?.invoke()
+    stopWatching = null
+    checkPending = false
     sky.frameDriver.detachRecorder(coroutineScope)
     sky.snapshots.detach(coroutineScope)
     sky.backgroundLayer = null

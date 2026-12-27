@@ -16,7 +16,6 @@
 package com.skydoves.cloudy.internal
 
 import android.graphics.Bitmap
-import android.os.Build
 import android.util.Log
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -74,11 +73,22 @@ internal class LegacyBackdropBlurrer {
   /** Everything a result depends on: a change in any of it makes the result stale. */
   private data class Key(val version: Long, val params: Params)
 
-  private class Blurred(val key: Key, val bitmap: PlatformBitmap, val region: SkyRegion)
+  /** [source] holds the software pixels of the capture that [bitmap] was made from. */
+  private class Blurred(
+    val key: Key,
+    val bitmap: PlatformBitmap,
+    val region: SkyRegion,
+    val source: Bitmap,
+    val ownsSource: Boolean,
+  )
 
   private var blurred: Blurred? = null
   private var failedKey: Key? = null
   private var blurJob: Job? = null
+
+  /** What [blurJob] works on, and whether a draw since then wanted something else. */
+  private var jobKey: Key? = null
+  private var outrun = false
 
   var lastState: CloudyState = CloudyState.Nothing
     private set
@@ -96,6 +106,11 @@ internal class LegacyBackdropBlurrer {
   ) {
     if (size.width < 1f || size.height < 1f) return
     if (!needsCapture) {
+      if (jobKey !=
+        Key(sky.contentVersion, Params(radius, progressive, node.sampleOffset(), size))
+      ) {
+        outrun = true
+      }
       drawBlurred()
       return
     }
@@ -121,29 +136,59 @@ internal class LegacyBackdropBlurrer {
     } else if (key != failedKey) {
       val region = snapshot.regionFor(params.offset, params.size)
       if (blurred == null) {
-        adopt(key, region, runCatching { blur(snapshot, region, params) })
+        val result = runCatching {
+          val source = snapshot.softwarePixels()
+          source to blur(source, region, params)
+        }
+        adopt(key, region, snapshot, result)
       } else {
-        lastState = CloudyState.Loading
+        // A change nobody signaled may turn out to be none. Reporting it would let a callback that writes
+        // state cause the next capture.
+        if (params != current?.key?.params || sky.signaledVersion > current.key.version) {
+          lastState = CloudyState.Loading
+        }
+        jobKey = key
+        outrun = false
         blurJob = node.coroutineScope.launch(Dispatchers.Main, CoroutineStart.UNDISPATCHED) {
           val result = runCatching {
-            withContext(Dispatchers.Default) { blur(snapshot, region, params) }
+            withContext(Dispatchers.Default) {
+              val source = snapshot.softwarePixels()
+              val same = params == current?.key?.params && source.sameAs(current.source)
+              source to if (same) current.bitmap.bitmap else blur(source, region, params)
+            }
           }
-          adopt(key, region, result)
+          val redraw = adopt(key, region, snapshot, result)
           blurJob = null
-          node.invalidate()
+          if (redraw || outrun) node.invalidate()
         }
       }
     }
     drawBlurred()
   }
 
-  private fun adopt(key: Key, region: SkyRegion, result: Result<Bitmap>) {
-    result.onSuccess { bitmap ->
-      blurred?.bitmap?.dispose()
-      val next = PlatformBitmap(bitmap)
-      blurred = Blurred(key, next, region)
+  private fun SkySnapshotCache.Snapshot.softwarePixels(): Bitmap =
+    checkNotNull(bitmap.readable()) { "HARDWARE bitmap copy failed" }.asAndroidBitmap()
+
+  /** Returns whether there is anything new to draw or to report. */
+  private fun adopt(
+    key: Key,
+    region: SkyRegion,
+    snapshot: SkySnapshotCache.Snapshot,
+    result: Result<Pair<Bitmap, Bitmap>>,
+  ): Boolean {
+    var redraw = true
+    result.onSuccess { (source, bitmap) ->
+      val previous = blurred
+      // The capture itself is shared with other overlays; only this call's software copy is ours to free.
+      val owned = source !== snapshot.bitmap.asAndroidBitmap()
+      val same = previous?.bitmap?.bitmap === bitmap
+      if (!same) previous?.bitmap?.dispose()
+      if (previous?.ownsSource == true) previous.source.recycle()
+      val next = if (same) previous.bitmap else PlatformBitmap(bitmap)
+      blurred = Blurred(key, next, region, source, owned)
       failedKey = null
-      lastState = CloudyState.Success.Captured(next)
+      redraw = !same || lastState !is CloudyState.Success
+      if (redraw) lastState = CloudyState.Success.Captured(next)
     }.onFailure { e ->
       // LinkageError means the native toolkit is missing or unloadable: report it, don't crash.
       if (e is CancellationException || (e !is Exception && e !is LinkageError)) throw e
@@ -152,24 +197,10 @@ internal class LegacyBackdropBlurrer {
       failedKey = key
       lastState = CloudyState.Error(e)
     }
+    return redraw
   }
 
-  private fun blur(
-    snapshot: SkySnapshotCache.Snapshot,
-    region: SkyRegion,
-    params: Params,
-  ): Bitmap {
-    val captured = snapshot.bitmap.asAndroidBitmap()
-    val source =
-      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
-        captured.config == Bitmap.Config.HARDWARE
-      ) {
-        checkNotNull(captured.copy(Bitmap.Config.ARGB_8888, false)) {
-          "HARDWARE bitmap copy failed"
-        }
-      } else {
-        captured
-      }
+  private fun blur(source: Bitmap, region: SkyRegion, params: Params): Bitmap {
     val reduction = cpuBlurReduction(params.radius)
     val output = Bitmap.createBitmap(
       (region.srcSize.width + reduction - 1) / reduction,
@@ -188,8 +219,6 @@ internal class LegacyBackdropBlurrer {
         reduce = reduction,
       )
     }
-    // The capture itself is shared with other overlays; only this call's software copy is ours to free.
-    if (source !== captured) source.recycle()
     check(success) { "Native blur processing failed" }
     params.progressive.fadeMask(region, params.size)?.let { mask ->
       // The mask is in pixels of the region, which may be larger than those of the output.
