@@ -59,7 +59,7 @@ internal expect class DrawingComparison() {
   /** Whether [layer] draws something else than in the last call. */
   fun hasChanged(layer: GraphicsLayer): Boolean
 
-  /** Whether the last layer draws something whose changes [hasChanged] cannot see at all. */
+  /** Whether the last layer draws something that can change without [hasChanged] seeing any of it. */
   val isBlind: Boolean
 }
 

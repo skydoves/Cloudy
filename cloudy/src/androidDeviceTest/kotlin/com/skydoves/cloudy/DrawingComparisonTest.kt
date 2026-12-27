@@ -166,14 +166,26 @@ internal class DrawingComparisonTest {
   }
 
   /** A new filter comes from recomposition here, so the drawing reads no state. */
-  @Test
-  fun colorMatrixFromComposition() = assertNoticed("color matrix") {
+  @Composable
+  private fun FilteredImage() {
     val saturation = if (on.value) 0f else 1f
     val filter = remember(saturation) {
       ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(saturation) })
     }
     val bitmap = remember { Bitmap.createBitmap(50, 50, Bitmap.Config.ARGB_8888).asImageBitmap() }
     Image(bitmap, null, colorFilter = filter)
+  }
+
+  @Test
+  fun colorMatrixFromComposition() = assertNoticed("color matrix") { FilteredImage() }
+
+  /** The gradient is another object each time it is drawn. */
+  @Test
+  fun colorMatrixBesideNewGradients() = assertNoticed("color matrix beside a gradient") {
+    Canvas(Modifier.fillMaxSize()) {
+      drawRect(Brush.verticalGradient(listOf(Color.Red, Color.Blue)))
+    }
+    FilteredImage()
   }
 
   /** What cannot be compared must not hide the rest. */

@@ -138,9 +138,15 @@ internal class SkyModifierNode(private var sky: Sky) :
   /** Whether the last frame refreshed the captures although nobody knew whether the backdrop changed. */
   private var guessed = false
 
-  /** Whether such a motion still needs a last refresh, and when the last one was made. */
+  /** Whether such a motion still needs a last refresh. */
   private var owed = false
-  private var settled: TimeMark? = null
+
+  /** How many frames the last refresh still causes, and when it or the last of them was. */
+  private var echoes = 0
+  private var lastEcho: TimeMark? = null
+
+  /** How many last refreshes were made since the last guess. */
+  private var repeats = 0
 
   /** When the backdrop last scrolled, and whether that scroll ended. */
   private var lastScroll: TimeMark? = null
@@ -170,27 +176,43 @@ internal class SkyModifierNode(private var sky: Sky) :
    */
   private fun followBackdrop(changes: StateChanges) {
     if (!isAttached || !sky.snapshots.samplesCaptures) return
+    val echo = takeEcho()
     if (!changes.take()) {
       guessed = false
       return
     }
-    guess()
+    guess(echo)
     if (moving || guessed || scrollRest() > Duration.ZERO) refreshCaptures()
     unchecked = true
     if (check?.isActive != true) check = coroutineScope.launch { checkFrames() }
   }
 
+  /** Whether the last refresh caused this frame. */
+  private fun takeEcho(): Boolean {
+    if (echoes == 0) return false
+    echoes--
+    val echo = lastEcho?.let { it.elapsedNow() < ECHO } ?: false
+    lastEcho = TimeSource.Monotonic.markNow()
+    return echo
+  }
+
   /** Decides whether this frame refreshes a backdrop that [comparison] cannot judge. */
-  private fun guess() {
-    // The frames of the last refresh do not start the next motion, or a still screen would keep drawing.
-    val settling = settled?.let { it.elapsedNow() < SETTLING } ?: false
-    if (!comparison.isBlind || settling) {
+  private fun guess(echo: Boolean) {
+    if (!comparison.isBlind) {
       guessed = false
+      return
+    }
+    if (echo) {
+      // It does not start the next motion, or a still screen would keep drawing. The backdrop may have
+      // changed in it all the same, so it gets another last refresh, a few times at most.
+      guessed = false
+      if (repeats < MAX_REPEATS) owed = true
       return
     }
     // A refresh for an overlay in a layer causes one more frame, which must not lead to the next guess.
     guessed = !(guessed && sky.snapshots.hasLayeredOverlays)
     owed = true
+    repeats = 0
   }
 
   private suspend fun checkFrames() {
@@ -201,7 +223,9 @@ internal class SkyModifierNode(private var sky: Sky) :
         delay(REST)
         if (unchecked) continue
         owed = false
-        settled = TimeSource.Monotonic.markNow()
+        repeats++
+        echoes = if (sky.snapshots.hasLayeredOverlays) 2 else 1
+        lastEcho = TimeSource.Monotonic.markNow()
         refreshCaptures()
         continue
       }
@@ -245,7 +269,9 @@ internal class SkyModifierNode(private var sky: Sky) :
     moving = false
     guessed = false
     owed = false
-    settled = null
+    echoes = 0
+    lastEcho = null
+    repeats = 0
     lastScroll = null
     sky.frameDriver.detachRecorder(coroutineScope)
     sky.snapshots.detach(coroutineScope)
@@ -310,7 +336,10 @@ internal class SkyModifierNode(private var sky: Sky) :
     /** A few frames. */
     val REST = 50.milliseconds
 
-    /** How long the frames of a last refresh take at most. */
-    val SETTLING = 150.milliseconds
+    /** How long a frame that a last refresh causes takes at most. */
+    val ECHO = 150.milliseconds
+
+    /** How many last refreshes there are at most for one motion. */
+    const val MAX_REPEATS = 3
   }
 }

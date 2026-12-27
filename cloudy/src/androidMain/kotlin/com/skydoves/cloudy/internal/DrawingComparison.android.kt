@@ -63,7 +63,7 @@ internal actual class DrawingComparison {
   private var canvas: HashingCanvas? = null
   private var size = IntSize.Zero
   private var lastDrawing = 0L
-  private var lastObjects = 0
+  private var lastObjects = IntArray(0)
   private var lastStates: List<Any?> = emptyList()
   private val scope = CanvasDrawScope()
   private val states = LinkedHashSet<Any>()
@@ -78,10 +78,11 @@ internal actual class DrawingComparison {
     }
     replay(layer, canvas)
     val drawing = canvas.hash
-    val objects = canvas.objects
+    val objects = canvas.objects()
     val values = states.stateValues()
     val drawingChanged = drawing != lastDrawing
-    val objectsChanged = objects != lastObjects
+    val previousObjects = lastObjects
+    val objectsChanged = !objects.contentEquals(previousObjects)
     val previous = lastStates
     if (!drawingChanged && !objectsChanged &&
       !(canvas.imprecise && values != previous)
@@ -96,7 +97,13 @@ internal actual class DrawingComparison {
     replay(layer, canvas)
     lastStates = states.stateValues()
     if (drawingChanged && canvas.hash == drawing) return true
-    if (objectsChanged && canvas.objects == objects) return true
+    if (objectsChanged) {
+      // One by one: an object made anew for each run must not hide another one that was replaced.
+      val again = canvas.objects()
+      for (i in 0 until minOf(objects.size, again.size, previousObjects.size)) {
+        if (objects[i] == again[i] && objects[i] != previousObjects[i]) return true
+      }
+    }
     return values != previous && lastStates == values
   }
 
@@ -143,9 +150,8 @@ private class HashingCanvas(size: IntSize) :
   var hash = 0L
     private set
 
-  /** The identities of what [hash] knows by its type only. */
-  var objects = 0
-    private set
+  private var identities = IntArray(16)
+  private var identityCount = 0
   var imprecise = false
     private set
 
@@ -163,10 +169,13 @@ private class HashingCanvas(size: IntSize) :
     // Drawing code may leave a save behind.
     if (saveCount > 1) super.restoreToCount(1)
     hash = 17L
-    objects = 0
+    identityCount = 0
     imprecise = false
     blind = false
   }
+
+  /** The identities of what [hash] knows by its type only, in the order it was drawn. */
+  fun objects(): IntArray = identities.copyOf(identityCount)
 
   private fun add(value: Long) {
     hash = (hash xor value) * -0x61c8864680b583ebL
@@ -253,7 +262,8 @@ private class HashingCanvas(size: IntSize) :
   }
 
   private fun addObject(value: Any) {
-    objects = 31 * objects + System.identityHashCode(value)
+    if (identityCount == identities.size) identities = identities.copyOf(identityCount * 2)
+    identities[identityCount++] = System.identityHashCode(value)
     imprecise = true
   }
 
