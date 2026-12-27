@@ -4,7 +4,7 @@
 
 To add an example:
 
-1. Add `src/wasmJsMain/kotlin/examples/Name.kt` with `@Composable fun Name(props: Props)`.
+1. Add `src/wasmJsMain/kotlin/examples/Name.kt` in `package examples`, with `@Composable fun Name(props: Props)`.
 2. Write `::example[Name]` on a line of its own in a page.
 
 There is no list to update. A wrong name fails the build of the site.
@@ -16,7 +16,7 @@ There is no list to update. A wrong name fails the build of the site.
   radius = props.number("radius", 14f, 0f..40f).dp, // the page shows: radius = 14.dp,
   ```
 
-  Write the arguments as literals, because the site reads them from the source.
+  Write the arguments as literals, because the site reads them from the source. A key has only letters, digits and `_`.
 - `Covers`, `PlayerBar` and `LocalMoving` in `stage/` are for all examples. Stop your own motion when `LocalMoving` is false.
 
 `./gradlew :docs-examples:wasmJsBrowserDistribution` builds all of them into `build/dist/wasmJs/productionExecutable`.
