@@ -125,8 +125,12 @@ internal class EffectNode(
   // Stable re-blur invalidator (a field, not a fresh lambda) so the frame driver can identity-match it.
   private val reblur: () -> Unit = { if (isAttached) invalidateDraw() }
 
+  /** Whether nothing of the sky ever shows here, so it needs no capture. */
+  private val showsOnlyCover: Boolean
+    get() = postProcess.cover.isSpecified && !pipelineRendersOverSky(stages)
+
   private val captureOverlay = object : SkySnapshotCache.Overlay {
-    private val draws get() = isAttached && enabled && stages.isNotEmpty()
+    private val draws get() = isAttached && enabled && stages.isNotEmpty() && !showsOnlyCover
 
     override val nextScale: Int?
       get() = if (draws) this@EffectNode.effect.captureScale(this@EffectNode) else null
@@ -336,8 +340,8 @@ internal class EffectNode(
       recordSource = { this@drawEffect.drawContent() }
     } else {
       val backgroundLayer = sky.backgroundLayer
-      if (backgroundLayer == null) {
-        // No captured backdrop yet: draw this node's own content and relay any state.
+      if (backgroundLayer == null || showsOnlyCover) {
+        // No captured backdrop yet, or none that shows: draw this node's own content and relay any state.
         drawCover()
         drawContent()
         relayState()
