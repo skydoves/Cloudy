@@ -12,7 +12,7 @@ Cloudy is a library of surface effects for Compose Multiplatform. It draws them 
 | Blur a composable's own content | `Modifier.cloudy(radius = …)` | [Content blur](../effects/content-blur.md) |
 | Blur what is behind a composable, for frosted glass | `Modifier.cloudy(sky = …)` | [Backdrop blur](../effects/backdrop-blur.md) |
 | Bend the content like a glass lens | `Modifier.liquidGlass(…)` | [Liquid glass](../effects/liquid-glass.md) |
-| Run a shader, a bundled one or your own | `Modifier.mirage { }` | [Shader effects](../shaders/mirage.md) |
+| Run a shader, a ready-made one or your own | `Modifier.mirage { }` | [Shader effects](../shaders/mirage.md) |
 
 ## Combine effects
 

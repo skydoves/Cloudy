@@ -1,7 +1,7 @@
 ---
 title: Your first shader
 symbol: MirageShader
-summary: Write a shader in Kotlin, give it values, and use it like a bundled one.
+summary: Write a shader in Kotlin, give it values, and use it like a ready-made one.
 section: Shaders
 order: 3
 status: experimental
@@ -24,7 +24,7 @@ val Vignette = MirageShader.imageFilter("vignette", ::VignetteUniforms) { conten
 }
 ```
 
-Use it like a bundled shader:
+Use it like a ready-made shader:
 
 ```kotlin
 Modifier.mirage {

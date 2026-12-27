@@ -183,7 +183,7 @@ private fun FeaturesSection() {
       FeatureCard(
         icon = Icons.Default.AutoAwesome,
         title = "Mirage",
-        description = "An open shader-effect pipeline — thin-film and specular presets, " +
+        description = "An open shader-effect pipeline — ready-made glass and mosaic shaders, " +
           "or author your own shader with no library change",
       )
 
