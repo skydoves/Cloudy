@@ -93,8 +93,8 @@ public interface MirageScope {
  * for a lens shader (a tint would be a different effect, not the one authored); instead the caller decides.
  *
  * A pipeline is considered unrenderable only when **no** stage produces any output on this platform. A
- * pipeline whose ColorFilter stage is reproduced by the color-grade path (Duotone below API 33) renders, so
- * its fallback is ignored.
+ * pipeline with a color filter that has a color matrix, such as Duotone, always renders, so its fallback is
+ * ignored.
  */
 @ExperimentalMirage
 public sealed interface MirageFallback {

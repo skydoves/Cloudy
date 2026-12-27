@@ -32,6 +32,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.skydoves.cloudy.internal.AndroidBackend
+import com.skydoves.cloudy.internal.GlProgram
 import com.skydoves.cloudy.internal.GlesBackdropKey
 import com.skydoves.cloudy.internal.MirageBackendProgram
 import com.skydoves.cloudy.internal.MirageGlesBackdrop
@@ -47,7 +48,7 @@ internal class MirageGlesBackdropRetryTest {
   val rule = createComposeRule()
 
   private val backdrop = MirageGlesBackdrop()
-  private val program = MirageBackendProgram(AndroidBackend.ColorGrade(FloatArray(20)))
+  private val program = MirageBackendProgram(AndroidBackend.Gles(GlProgram("unused", "")))
   private val input = Bitmap.createBitmap(4, 4, Bitmap.Config.ARGB_8888).asImageBitmap()
   private val filtered = Bitmap.createBitmap(4, 4, Bitmap.Config.ARGB_8888).asImageBitmap()
 

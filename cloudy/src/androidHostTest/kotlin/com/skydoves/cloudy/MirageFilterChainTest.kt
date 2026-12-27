@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.layer.GraphicsLayer
+import com.skydoves.cloudy.internal.FilterApplication
 import com.skydoves.cloudy.internal.MirageFilterChain
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -53,7 +54,10 @@ internal class MirageFilterChainTest {
       fakeContentDrawScope().draw(
         context = throwingGraphicsContext(),
         applicable = emptyList(),
-        bind = { _, _ -> bound = true },
+        bind = {
+          bound = true
+          FilterApplication.Blit { it }
+        },
         recordSource = { recorded = true },
       )
     }
@@ -72,7 +76,7 @@ internal class MirageFilterChainTest {
       fakeContentDrawScope().draw(
         context = throwingGraphicsContext(),
         applicable = emptyList(),
-        bind = { _, _ -> error("bind must not run for an empty pipeline") },
+        bind = { error("bind must not run for an empty pipeline") },
         recordSource = { /* no-op source */ },
       )
     }

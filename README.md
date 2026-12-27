@@ -585,8 +585,8 @@ Modifier.mirage {
 | Platform | Implementation | Behavior |
 |----------|----------------|----------|
 | Android 33+ | RuntimeShader (AGSL) | Full effect |
-| Android 29–32 | OpenGL ES 3.0 | `Modifier.mirage(sky = …)` only: one filter, without overlays, raw shaders, or shaders that read `mirageTime` or a texture other than the content |
-| Android 23–28 | ColorMatrix | `Duotone` only |
+| Android 29–32 | OpenGL ES 3.0, ColorMatrix | `Modifier.mirage(sky = …)`: one filter, without overlays, raw shaders, or shaders that read `mirageTime` or a texture other than the content. `Modifier.mirage { … }`: filters with a color matrix |
+| Android 23–28 | ColorMatrix | Filters with a color matrix |
 | iOS / macOS / Desktop (JVM) / WASM | Skia RuntimeEffect (SKSL) | Full effect |
 
 A stage that cannot render is skipped, and the content passes through unchanged. To draw something else when no stage renders, pass `fallback = MirageFallback.Content(modifier)` to `Modifier.mirage { … }`. The `Modifier.mirage(sky = …)` overload has no fallback.
@@ -677,6 +677,20 @@ Apply it exactly like a preset: `Modifier.mirage { filter(Vignette) { strength(0
 | `MirageShader.imageFilter` | `{ content, xy -> … }` | Reads any part of the content with `content.eval(position)` |
 | `MirageShader.colorFilter` | `{ src -> … }` | Changes the color of each pixel by itself |
 | `MirageShader.generate` | `{ xy -> … }` | An overlay, which does not read the content |
+
+A color filter can also run where its shader cannot: on Android 6 to 9, and on the node's own content on Android 10 to 12L. Pass a `colorMatrix` that gives the same colors, as `MirageShaders.Duotone` does. It reads the current uniform values with `value`:
+
+```kotlin
+val Gray = MirageShader.colorFilter(
+  name = "gray",
+  uniformsFactory = ::GrayUniforms,
+  colorMatrix = { ColorMatrix().apply { setToSaturation(1f - amount.value) } },
+) { src ->
+  half4(mix(src.rgb, half3(luma(src.rgb)), amount), src.a)
+}
+```
+
+The matrix works on colors that are not multiplied by alpha. To match it on translucent pixels, multiply what the body adds to a color by `src.a`.
 
 `content` exists only in an `imageFilter` body, so a color filter or an overlay that reads the content does not compile. Positions are in pixels. A body can also read `mirageResolution` and `mirageTime`.
 
