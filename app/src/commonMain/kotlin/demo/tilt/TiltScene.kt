@@ -59,8 +59,8 @@ fun TiltScene(art: WorldArt, onBack: () -> Unit) {
   val light = rememberGyroLightSource(tiltGain = sweep * MAX_TILT_GAIN)
   val recipe = remember {
     Recipe(
-      summary = "The light follows the tilt sensor. It needs Android 13 or later, or an iPhone. " +
-        "Everywhere else it stays still.",
+      summary = "The light follows the tilt sensor on Android 13 or later, iPhone and iPad. " +
+        "Elsewhere it stays still.",
       code = """
         var sweep by remember { mutableFloatStateOf(0.5f) }
         val light = rememberGyroLightSource(tiltGain = sweep * ${MAX_TILT_GAIN}f)
