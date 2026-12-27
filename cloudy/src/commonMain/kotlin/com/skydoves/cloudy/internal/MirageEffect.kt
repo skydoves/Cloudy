@@ -41,6 +41,9 @@ internal object MirageEffect : Effect, EffectFactory {
   /** Stateless, so every node shares it. */
   override fun create(): Effect = this
 
+  override fun captureScale(node: EffectNode): Int? =
+    if (backdropNeedsAcyclicSnapshot()) 1 else null
+
   override fun ContentDrawScope.draw(node: EffectNode, recordSource: DrawScope.() -> Unit) {
     val width = size.width
     val height = size.height

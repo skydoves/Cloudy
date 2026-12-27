@@ -26,3 +26,5 @@ include(":cloudy")
 include(":cloudy-native")
 include(":docs")
 include(":docs-examples")
+
+include(":cloudy-shaders")
