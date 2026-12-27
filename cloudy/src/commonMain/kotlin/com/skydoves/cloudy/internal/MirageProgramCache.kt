@@ -109,14 +109,13 @@ internal object MirageProgramCache {
 }
 
 /**
- * True when at least one of [stages]'s programs renders **on a self-lit content node** — i.e. the
- * pipeline produces some output there. False when every stage is unsupported (e.g. a lens shader on
- * Android below API 33, or any shader on the API 29-32 GLES band, which is backdrop-only), which is
- * when a [com.skydoves.cloudy.MirageFallback.Content] should stand in.
+ * True when at least one of [stages] renders **on a self-lit content node** — i.e. the pipeline
+ * produces some output there. False when every stage is unsupported (e.g. a lens shader on Android below
+ * API 33), which is when a [com.skydoves.cloudy.MirageFallback.Content] should stand in.
  *
  * A [FilterApplication.Blit] stage (the async GLES path) does **not** count as rendering here: only the
  * backdrop node drives that async capture (it has the `Sky.contentVersion` cache key a self-lit node
- * lacks — see [MirageGlesBackdrop]). So a self-lit GLES pipeline renders nothing and its fallback shows.
+ * lacks — see [MirageGlesBackdrop]). A shader with a color matrix renders there without its program.
  *
  * Only program stages count. A blur [Stage.PlatformFilter] renders on its own path and is never gated
  * by a fallback.

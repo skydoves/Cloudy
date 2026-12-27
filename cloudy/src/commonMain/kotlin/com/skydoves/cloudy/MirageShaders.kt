@@ -20,6 +20,7 @@ package com.skydoves.cloudy
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorMatrix
 import com.skydoves.cloudy.edsl.Float1
 import com.skydoves.cloudy.edsl.Half4
 import com.skydoves.cloudy.edsl.If
@@ -68,6 +69,7 @@ import com.skydoves.cloudy.edsl.unaryMinus
 import com.skydoves.cloudy.edsl.x
 import com.skydoves.cloudy.edsl.xyz
 import com.skydoves.cloudy.edsl.y
+import com.skydoves.cloudy.internal.duotoneMatrix
 
 /**
  * Bundled [MirageShader] presets, ready to apply.
@@ -218,7 +220,11 @@ public object MirageShaders {
    * reused for both dialects (AGSL and SkSL share this authoring surface).
    */
   public val Duotone: ColorFilterShader<DuotoneUniforms> =
-    MirageShader.colorFilter("duotone", ::DuotoneUniforms) { src ->
+    MirageShader.colorFilter(
+      name = "duotone",
+      uniformsFactory = ::DuotoneUniforms,
+      colorMatrix = { ColorMatrix(duotoneMatrix(shadow.value, highlight.value, amount.value)) },
+    ) { src ->
       val g = luma(src.rgb)
       val dz = mix(shadow.rgb, highlight.rgb, g)
       half4(mix(src.rgb, dz, amount), src.a)

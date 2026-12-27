@@ -40,9 +40,7 @@ import com.skydoves.cloudy.internal.Dialect
 import com.skydoves.cloudy.internal.GlProgram
 import com.skydoves.cloudy.internal.MirageCompiler
 import com.skydoves.cloudy.internal.UniformSink
-import com.skydoves.cloudy.internal.colorGradeMatrixOf
 import com.skydoves.cloudy.internal.glesSourceOf
-import com.skydoves.cloudy.internal.resetToDefaults
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -78,8 +76,8 @@ public class GlProgramMatchTest {
     val glOut = runBlocking { program.render(content, writes) }
     assertNotNull("GL render returned null on the GLES band", glOut)
 
-    val uniforms = defaultUniforms(compiled)
-    val matrix = colorGradeMatrixOf(compiled, uniforms)
+    // A new instance holds the defaults that its uniforms declare.
+    val matrix = TestShaders.Duotone.colorMatrix!!(DuotoneTestUniforms()).values
     val reference = applyMatrix(matrix, content)
 
     // Tolerance covers GL bilinear sampling at texel centers + sRGB round-trip on SwiftShader. The
@@ -238,14 +236,6 @@ private fun renderAgslToBitmap(shader: RuntimeShader, content: Bitmap): Bitmap {
     reader.close()
     node.discardDisplayList()
   }
-}
-
-/** A uniforms instance reset to [compiled]'s schema defaults — what colorGradeMatrixOf reads per draw. */
-@OptIn(ExperimentalMirage::class)
-private fun defaultUniforms(compiled: CompiledProgram): ShaderUniforms {
-  val uniforms = TestShaders.Duotone.uniformsFactory()
-  resetToDefaults(uniforms, compiled.schema)
-  return uniforms
 }
 
 private fun gradientContent(w: Int, h: Int): Bitmap {

@@ -13,87 +13,31 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-@file:OptIn(ExperimentalMirage::class)
-
 package com.skydoves.cloudy.internal
 
 import androidx.compose.ui.graphics.Color
-import com.skydoves.cloudy.ExperimentalMirage
-import com.skydoves.cloudy.MirageShaders
-import com.skydoves.cloudy.ShaderUniforms
-import com.skydoves.cloudy.UniformColor
-import com.skydoves.cloudy.UniformFloat
 
-/*
- * Below API 33 there is no `RuntimeShader`, so a lens shader cannot run. The one built-in ColorFilter
- * shader — Duotone — is nonetheless a **pure affine transform of the source pixel**, so it can be
- * reproduced exactly with a 4x5 color matrix (the thing a `ColorMatrixColorFilter` runs, available on
- * every API). This file derives that matrix from the shader's schema defaults; the Android ColorGrade
- * backend turns it into a `ColorMatrixColorFilter`.
+/** BT.709 luma weights — must match `luma` in the Duotone kernel. */
+private val LUMA = floatArrayOf(0.2126f, 0.7152f, 0.0722f)
+
+/**
+ * The 4x5 row-major color matrix (rows R,G,B,A; cols R,G,B,A,offset, with the offset in 0..255) that
+ * gives the colors of [MirageShaders.Duotone][com.skydoves.cloudy.MirageShaders.Duotone].
  *
- * ## Why this is exact
- * The Duotone kernel is (per-channel c, over unpremultiplied rgb):
+ * It is exact on opaque pixels, where the kernel is affine in the source color. The kernel gets
+ * premultiplied colors but adds the shadow unscaled, so translucent pixels differ:
  * ```
  *   g       = dot(rgb, LUMA)                              // BT.709 luminance
  *   dz_c    = shadow_c + g * (highlight_c - shadow_c)     // shadow->highlight ramp
  *   out_c   = (1 - amount) * rgb_c + amount * dz_c        // cross-fade toward the ramp
  *   out_a   = a                                           // alpha untouched
  * ```
- * Substituting `g` and grouping by input channel gives, for each output channel c:
+ * Substituting `g` and grouping by input channel gives one matrix row per output channel c:
  * ```
  *   out_c = amount*(highlight_c - shadow_c) * (LUMA·rgb)    // luminance mix
  *         + (1 - amount) * rgb_c                            // passthrough on channel c
  *         + amount * shadow_c                               // translation
  * ```
- * which is one 4x5 matrix row. A random-sample check (desktop test) confirms the reproduction is
- * bit-exact against the kernel formula.
- */
-
-/** BT.709 luma weights — must match the `dot(src.rgb, half3(...))` in the Duotone kernel. */
-private val LUMA = floatArrayOf(0.2126f, 0.7152f, 0.0722f)
-
-/** Schema-entry names of the Duotone uniforms. */
-private const val NAME_SHADOW = "shadow"
-private const val NAME_HIGHLIGHT = "highlight"
-private const val NAME_AMOUNT = "amount"
-
-/** The program [duotoneMatrix] stands in for. Its traced kernel reads the same in every dialect. */
-private val duotoneSource: String by lazy {
-  MirageCompiler.compile(MirageShaders.Duotone, Dialect.Agsl).source
-}
-
-/**
- * Whether [compiled] runs the Duotone kernel, the only one known to be affine. The uniform names alone
- * do not tell: another kernel may use the same ones for something a color matrix cannot do.
- */
-internal fun isColorGradeReproducible(compiled: CompiledProgram): Boolean =
-  compiled.source == duotoneSource
-
-/**
- * Builds the 4x5 row-major color matrix (android.graphics.ColorMatrix layout: rows R,G,B,A; cols
- * R,G,B,A,offset — offset column in 0..255 scale) reproducing the Duotone grade from the **current**
- * `shadow`/`highlight`/`amount` values in [uniforms] (per-draw, so a `filter(Duotone){ shadow(Red) }`
- * override is honored, matching 33+/skiko). Falls back to the schema default for any value the draw's
- * block left unset — the uniforms were reset to defaults before the block ran.
- */
-internal fun colorGradeMatrixOf(compiled: CompiledProgram, uniforms: ShaderUniforms): FloatArray {
-  val entries = compiled.schema.entries
-  var shadow = Color(0f, 0f, 0f)
-  var highlight = Color(1f, 1f, 1f)
-  var amount = 1f
-  for (handle in uniforms.handles) {
-    when (entries[handle.slot].name) {
-      NAME_SHADOW -> (handle as? UniformColor)?.let { shadow = it.value }
-      NAME_HIGHLIGHT -> (handle as? UniformColor)?.let { highlight = it.value }
-      NAME_AMOUNT -> (handle as? UniformFloat)?.let { amount = it.value }
-    }
-  }
-  return duotoneMatrix(shadow, highlight, amount)
-}
-
-/**
- * The affine matrix for one (shadow, highlight, amount) grade. Split out from the schema lookup so it
- * is directly unit-testable against the kernel formula.
  */
 internal fun duotoneMatrix(shadow: Color, highlight: Color, amount: Float): FloatArray {
   val s = floatArrayOf(shadow.red, shadow.green, shadow.blue)

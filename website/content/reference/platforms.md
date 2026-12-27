@@ -10,9 +10,9 @@ Cloudy runs on Android, iOS, macOS, desktop (JVM) and the web (Wasm). iOS, macOS
 | Android | [Content blur](../effects/content-blur.md) | [Backdrop blur](../effects/backdrop-blur.md) | [Liquid glass](../effects/liquid-glass.md) | [Shader effects](../shaders/mirage.md) |
 | --- | --- | --- | --- | --- |
 | 13 (API 33) and newer | GPU | GPU | Full effect | Full effect |
-| 12 and 12L (API 31–32) | GPU | GPU | Zoom, tint and rim. No refraction | One filter, over a `sky` only |
-| 10 and 11 (API 29–30) | CPU | Color, or CPU if you choose it | Zoom, tint and rim. No refraction | One filter, over a `sky` only |
-| 6 to 9 (API 23–28) | CPU | Color, or CPU if you choose it | Zoom, tint and rim. No refraction | `Duotone` only |
+| 12 and 12L (API 31–32) | GPU | GPU | Zoom, tint and rim. No refraction | Over a `sky`, one filter. Otherwise color filters with a `colorMatrix` |
+| 10 and 11 (API 29–30) | CPU | Color, or CPU if you choose it | Zoom, tint and rim. No refraction | Over a `sky`, one filter. Otherwise color filters with a `colorMatrix` |
+| 6 to 9 (API 23–28) | CPU | Color, or CPU if you choose it | Zoom, tint and rim. No refraction | Color filters with a `colorMatrix`, such as `Duotone` |
 
 ## What draws the effects
 
