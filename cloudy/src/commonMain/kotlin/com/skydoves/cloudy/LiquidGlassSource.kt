@@ -18,6 +18,23 @@ package com.skydoves.cloudy
 /** The shader that `liquidGlass` runs, in the subset that AGSL and SKSL share. */
 internal object LiquidGlassSource {
 
+  /** The dither of the highlight, on its own so that the shader corpus can check its values. */
+  const val GRAIN: String = """
+// The remainder of n by the prime 2039, from about -1020 to 1020.
+float grainRemainder(float n) {
+    return n - 2039.0 * floor(n * (1.0 / 2039.0) + 0.5);
+}
+
+// An even value in 0..1 for each pixel. Cubing shuffles the remainders of 2039 without merging any, so
+// this shuffles the column, adds the row and shuffles again. Up to 3000 px from the lens center every
+// product is a whole number below 2^24, which a 32-bit float holds exactly.
+float grain(float2 cell) {
+    float n = cell.x + 823.0;
+    n = grainRemainder(n * grainRemainder(n * n)) + cell.y;
+    return fract(n * grainRemainder(n * n) * (1.0 / 2039.0));
+}
+"""
+
   const val SOURCE: String = """
 uniform float2 resolution;
 uniform float2 lensCenter;
@@ -96,7 +113,7 @@ half3 processColor(half3 src, float vibrancy, float intensity, float4 overlay) {
     half3 adjusted = half3(clamp((vibrant - 0.5) * intensity + 0.5, 0.0, 1.0));
     return mix(adjusted, half3(overlay.rgb), overlay.a);
 }
-
+$GRAIN
 // Transform sample coordinates only; SDF, normals, and lighting stay in lens space.
 float2 zoomSample(float2 xy) {
     return zoom == 1.0 ? xy : lensCenter + (xy - lensCenter) / zoom;
@@ -200,10 +217,9 @@ half4 main(float2 xy) {
         float3 Lb   = normalize(float3(-lightVec, specLightZ));
         float  back  = pow(max(dot(N, Lb), 0.0), specPower) * specStrength * rimBand * 0.25;
 
-        // Ordered dither to break 8-bit Mach banding on the body ramp. fract-bound the coord before
-        // sin so the sin argument can't blow up on large lenses.
-        float2 hp = fract((p / minHalf) * 0.5 + 0.5);             // bounded ~[0,1)
-        float  dn = fract(sin(dot(hp, float2(12.9898, 78.233))) * 43758.5453) - 0.5;
+        // Dither to break 8-bit Mach banding on the body ramp. The center is rounded first, because p is
+        // a whole number around a center at half a pixel, where a tiny error would change its floor.
+        float dn = grain(floor(xy - floor(lensCenter))) - 0.5;
 
         // Linear body<->rim crossfade: rimMix=0 pure focal pool, rimMix=1 pure rim glint (legacy look).
         float body      = focalPool + bodySheen + dn * (1.0 / 255.0) * specStrength;

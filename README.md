@@ -907,7 +907,7 @@ Calls that use the 0.7.x argument names still compile, with a deprecation warnin
 
 A library compiled against 0.7.x that calls `liquidGlass` keeps working without a rebuild. One that calls `sky` or `cloudy` must be rebuilt, because these functions are no longer `@Composable`.
 
-`LiquidGlassShaderSource` is deprecated, because it is the source that the library runs and not an API. It keeps its text and its uniform names (`refraction`, `curve`, `specStrength`, `specPower`). To change the glass, copy the source into your own project.
+`LiquidGlassShaderSource` is deprecated, because it is the source that the library runs and not an API. Its text can change, but it keeps its uniform names (`refraction`, `curve`, `specStrength`, `specPower`). To change the glass, copy the source into your own project.
 
 ## Blur effect with network images
 
