@@ -19,14 +19,21 @@ package com.skydoves.cloudy
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.doubles.shouldBeGreaterThan
 import io.kotest.matchers.doubles.shouldBeLessThan
+import io.kotest.matchers.shouldBe
 
 /** What `mirage(sky)` shows without a capture. MirageSkyFallbackTest covers the Android versions. */
 internal class MirageSkyFallbackRasterTest :
@@ -50,6 +57,30 @@ internal class MirageSkyFallbackRasterTest :
       val content = MirageFallback.Content(Modifier.background(Color.Green))
       val card = renderScene { MirageCard(content, recording = false) }
       cardMeanAbsDiff(card, renderScene { StripedBackdrop() }).shouldBeLessThan(1.0)
+    }
+
+    for (layers in 0..3) {
+      test("a solid fallback hides the backdrop in every frame below $layers layers") {
+        var height by mutableIntStateOf(CARD_H / 2)
+        withScene({
+          Box(Modifier.size(SURFACE.dp)) {
+            val sky = rememberSky()
+            Box(Modifier.fillMaxSize().sky(sky).background(Color.Red), Alignment.Center) {
+              Layered(layers) {
+                Box(
+                  Modifier.size(CARD_W.dp, height.dp)
+                    .mirage(sky, fallback = MirageFallback.Solid(Color.Green)) { filter(Hide) },
+                )
+              }
+            }
+          }
+        }) {
+          val first = (1..3).map { redRows(pump(1), height) }
+          height = CARD_H
+          val grown = (1..3).map { redRows(pump(1), height) }
+          (first to grown) shouldBe (listOf(0, 0, 0) to listOf(0, 0, 0))
+        }
+      }
     }
 
     // Checking whether a pipeline draws must not build the effect of a filter for an overlay.
@@ -106,3 +137,21 @@ private const val RED = "half4 main(float2 xy) { return half4(1.0, 0.0, 0.0, 1.0
 private class OverlayOnlyUniforms : ShaderUniforms()
 
 private val Fill = MirageShader.generate("fill", ::OverlayOnlyUniforms, agsl = RED, sksl = RED)
+
+private const val BLUE =
+  "half4 main(float2 xy) { half4 c = content.eval(xy); return half4(0.0, 0.0, c.r, c.a); }"
+
+private val Hide = MirageShader.imageFilter("hide", ::OverlayOnlyUniforms, agsl = BLUE, sksl = BLUE)
+
+@Composable
+private fun Layered(layers: Int, content: @Composable () -> Unit) {
+  if (layers == 0) content() else Box(Modifier.graphicsLayer()) { Layered(layers - 1, content) }
+}
+
+/** How many rows of the middle column show red in a centered card of [height]. */
+private fun redRows(frame: ByteArray, height: Int): Int {
+  val top = (SURFACE - height) / 2
+  return (top + 1 until top + height - 1).count { y ->
+    (frame[(y * SURFACE + SURFACE / 2) * 4].toInt() and 0xFF) > 128
+  }
+}
