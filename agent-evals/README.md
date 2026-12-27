@@ -25,3 +25,11 @@ python3 agent-evals/grade.py $runs/today $runs/m2
 - `run.py` works on macOS only. It hides your repositories and your own agent instructions from the agent.
 - To add a task, add `tasks/<name>/` with `prompt.txt`, the starting file and `Check.kt`, and an answer in `solutions/`.
   Check that the answer passes and that the untouched starting file fails.
+
+## Limits
+
+- The pictures are drawn on desktop only. What Android 12L and below show is checked in the source text: `backdrop` looks for
+  `fallback = BlurFallback.CpuBlur` as an argument, and `android12` for a `mirage` call that takes the recorded `Sky`. A
+  submission that passes the value under another name fails, and one that passes it to an unused modifier is not noticed.
+- A draft cannot compile Kotlin or read the library, but Codex still has a shell for its file edits.
+- A few runs for each task show large differences only.
