@@ -73,7 +73,7 @@ internal actual fun rememberTiltSource(
 
   // Remembered outside the lifecycle effect (not re-created per register/unregister) so the owned
   // HandlerThread is created and torn down exactly once and does not leak.
-  val provider = remember(base, tiltGain, hz) {
+  val provider = remember(base, hz) {
     val sensorManager = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
     val mainHandler = Handler(Looper.getMainLooper())
     TiltLightProvider(
@@ -86,6 +86,8 @@ internal actual fun rememberTiltSource(
       onLight = { out.value = it },
     )
   }
+  // Not a key above: a new provider starts over from base, so the light would jump there.
+  SideEffect { provider.tiltGain = tiltGain }
 
   // Registration lifetime: start while STARTED (unless reduce-motion), stop on ON_STOP/dispose.
   DisposableEffect(provider, lifecycleOwner, reduceMotion) {
@@ -239,7 +241,7 @@ internal class TiltLightProvider(
   private val registrar: SensorRegistrar,
   private val currentRotation: () -> Int,
   private val base: Offset,
-  private val tiltGain: Float,
+  @Volatile var tiltGain: Float,
   hz: Int,
   private val mainHandler: Handler,
   private val nowNs: () -> Long = System::nanoTime,

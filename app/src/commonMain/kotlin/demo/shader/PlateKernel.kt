@@ -20,33 +20,8 @@ package demo.shader
  * R is nearness, G and B are the camera-space normal. The declaring uniforms must include a texture
  * named `geometry` and an offset named `tilt`.
  */
-internal const val PLATE_KERNEL: String = """
+internal const val PLATE_KERNEL: String = NOISE_KERNEL + """
 const float OVERSCAN = 0.93;
-
-float hash1(float2 p) {
-    float3 q = fract(float3(p.xyx) * 0.1031);
-    q += dot(q, q.yzx + 33.33);
-    return fract((q.x + q.y) * q.z);
-}
-
-float noise2(float2 p) {
-    float2 i = floor(p);
-    float2 f = p - i;
-    f = f * f * (3.0 - 2.0 * f);
-    return mix(mix(hash1(i), hash1(i + float2(1.0, 0.0)), f.x),
-               mix(hash1(i + float2(0.0, 1.0)), hash1(i + float2(1.0, 1.0)), f.x), f.y);
-}
-
-float fbm(float2 p) {
-    float v = 0.0;
-    float a = 0.5;
-    for (int i = 0; i < 4; i++) {
-        v += a * noise2(p);
-        p = float2(p.x * 1.6 - p.y * 1.2, p.x * 1.2 + p.y * 1.6) + 7.3;
-        a *= 0.5;
-    }
-    return v;
-}
 
 float plateScale() {
     return max(mirageResolution.x / 2.0, mirageResolution.y / 3.0);

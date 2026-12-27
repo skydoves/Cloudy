@@ -246,8 +246,12 @@ internal class EffectNode(
       if (sky.recorder != null && drawContext.canvas !== sky.captureCanvas) {
         // A layer sits between the sky and this node, and the screen shows the recording made here, so
         // drawing nothing would erase the overlay. Draw it as a layer the capture can hide, and
-        // refresh that layer when the capture is over.
-        drawLayer(overlayLayer(sky))
+        // refresh that layer when the capture is over. Below two layers the refresh misses this frame, see
+        // [Sky.finishRedraws], so a new layer starts with the cover.
+        val isNew = overlayLayer == null
+        val overlay = overlayLayer(sky)
+        if (isNew && enabled && postProcess.cover.isSpecified) overlay.record { drawCover() }
+        drawLayer(overlay)
         if (reblur !in sky.redrawAfterCapture) sky.redrawAfterCapture += reblur
       }
       return

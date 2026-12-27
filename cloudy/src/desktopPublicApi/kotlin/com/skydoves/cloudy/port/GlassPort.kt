@@ -42,6 +42,7 @@ import com.skydoves.cloudy.edsl.equalTo
 import com.skydoves.cloudy.edsl.float1
 import com.skydoves.cloudy.edsl.float2
 import com.skydoves.cloudy.edsl.float3
+import com.skydoves.cloudy.edsl.floor
 import com.skydoves.cloudy.edsl.fract
 import com.skydoves.cloudy.edsl.g
 import com.skydoves.cloudy.edsl.greaterThan
@@ -65,7 +66,6 @@ import com.skydoves.cloudy.edsl.rgb
 import com.skydoves.cloudy.edsl.sdRoundedBox
 import com.skydoves.cloudy.edsl.select
 import com.skydoves.cloudy.edsl.shaderFunction
-import com.skydoves.cloudy.edsl.sin
 import com.skydoves.cloudy.edsl.smoothstep
 import com.skydoves.cloudy.edsl.sqrt
 import com.skydoves.cloudy.edsl.times
@@ -151,6 +151,16 @@ private val adjustColor by shaderFunction(
   mix(adjusted, half3(tint.xyz), tint.w)
 }
 
+private val grainRemainder by shaderFunction(Float1, Float1) { n ->
+  n - 2039f * floor(n * (1f / 2039f) + 0.5f)
+}
+
+private val grain by shaderFunction(Float2, Float1) { cell ->
+  val column = cell.x + 823f
+  val n = grainRemainder(column * grainRemainder(column * column)) + cell.y
+  fract(n * grainRemainder(n * n) * (1f / 2039f))
+}
+
 public val Glass: ImageFilterShader<GlassUniforms> =
   MirageShader.imageFilter("glass", ::GlassUniforms) { content, xy ->
     val halfDim = lensSize * 0.5f
@@ -207,8 +217,7 @@ public val Glass: ImageFilterShader<GlassUniforms> =
       val rim = glint(toLight + float3(0f, 0f, 1f)) * rimBand
       val back = glint(float3(-light, specLightZ)) * rimBand * 0.25f
 
-      val cell = fract(p / minHalf * 0.5f + 0.5f)
-      val dither = fract(sin(dot(cell, float2(12.9898f, 78.233f))) * 43758.5453f) - 0.5f
+      val dither = grain(floor(xy - floor(lensCenter))) - 0.5f
       val body = focalPool + sheen + dither * (1f / 255f) * specStrength
       val highlight = mix(body, rim + back, clamp(specRimMix, 0f, 1f))
       pixel = half4(pixel.rgb + (1f - pixel.rgb) * clamp(highlight, 0f, 1f), pixel.a)
