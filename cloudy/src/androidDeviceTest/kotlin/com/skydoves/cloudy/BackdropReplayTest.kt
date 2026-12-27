@@ -83,7 +83,7 @@ internal class BackdropReplayTest {
 
   /** Shows [backdrop] behind a glass that samples captures on every version. */
   private fun show(
-    layered: Boolean = true,
+    layers: Int = 1,
     glass: @Composable () -> Unit = {},
     backdrop: @Composable () -> Unit,
     onSky: (Sky) -> Unit = {},
@@ -99,7 +99,7 @@ internal class BackdropReplayTest {
             Box(Modifier.fillMaxSize().background(Color.Black).sky(sky)) {
               backdrop()
               val placed = Modifier.align(Alignment.Center)
-              val blurred = placed.graphicsLayer().size(120.dp)
+              val blurred = Modifier.graphicsLayer().size(120.dp)
                 .cloudy(sky = sky, radius = 12.dp, fallback = BlurFallback.CpuBlur)
               val mapped = placed.size(120.dp).mirage(sky = sky) {
                 filter(MirageShaders.Duotone) {
@@ -108,7 +108,11 @@ internal class BackdropReplayTest {
                   amount(1f)
                 }
               }
-              Box(if (layered) blurred else mapped) { glass() }
+              when (layers) {
+                0 -> Box(mapped) { glass() }
+                1 -> Box(placed.then(blurred)) { glass() }
+                else -> Box(placed.graphicsLayer()) { Box(blurred) { glass() } }
+              }
             }
           }
         },
@@ -221,13 +225,17 @@ internal class BackdropReplayTest {
   /** The state is read where the drawing is prepared, which comparing does not run again. */
   @Test
   @SdkSuppress(minSdkVersion = 33)
-  fun shaderUniforms() = shaderUniforms(layered = true)
+  fun shaderUniforms() = shaderUniforms(layers = 1)
 
   @Test
   @SdkSuppress(minSdkVersion = 33)
-  fun shaderUniformsBehindAMirage() = shaderUniforms(layered = false)
+  fun shaderUniformsBehindTwoLayers() = shaderUniforms(layers = 2)
 
-  private fun shaderUniforms(layered: Boolean) {
+  @Test
+  @SdkSuppress(minSdkVersion = 33)
+  fun shaderUniformsBehindAMirage() = shaderUniforms(layers = 0)
+
+  private fun shaderUniforms(layers: Int) {
     val shader: Shader = RuntimeShader(
       "uniform float r; half4 main(float2 p) { return half4(r, r, r, 1); }",
     )
@@ -237,7 +245,7 @@ internal class BackdropReplayTest {
     }
     // Compose updates a layer inside an unchanged one after the sky was captured.
     show(
-      layered = layered,
+      layers = layers,
       backdrop = { Box(Modifier.fillMaxSize().graphicsLayer()) { Box(shaded) } },
     ) { activity ->
       repeat(8) { round ->
@@ -246,22 +254,30 @@ internal class BackdropReplayTest {
           onMain { tick.intValue++ }
           Thread.sleep(17)
         }
-        Thread.sleep(600)
-        val red = android.graphics.Color.red(pixel(activity, 0.5f, 0.5f))
-        assertEquals("round $round: $red", tick.intValue % 2 == 1, red > 127)
+        assertShowsLastValue(activity, "round $round")
       }
       // Values that arrive slowly, around the last refresh of the value before.
       for (pause in 40L..150L step 10) {
-        repeat(3) {
+        repeat(5) {
           onMain { tick.intValue++ }
           Thread.sleep(pause)
         }
-        Thread.sleep(600)
-        val red = android.graphics.Color.red(pixel(activity, 0.5f, 0.5f))
-        assertEquals("every $pause ms: $red", tick.intValue % 2 == 1, red > 127)
+        assertShowsLastValue(activity, "every $pause ms")
       }
       assertStandsStill(activity)
     }
+  }
+
+  /** A slow device shows it late. A lost value never shows. */
+  private fun assertShowsLastValue(activity: ComponentActivity, name: String) {
+    val bright = tick.intValue % 2 == 1
+    val end = SystemClock.uptimeMillis() + 3000
+    var red: Int
+    do {
+      Thread.sleep(300)
+      red = android.graphics.Color.red(pixel(activity, 0.5f, 0.5f))
+    } while (red > 127 != bright && SystemClock.uptimeMillis() < end)
+    assertEquals("$name: $red", bright, red > 127)
   }
 
   /** Scrolling to something reports no end of the scroll. */

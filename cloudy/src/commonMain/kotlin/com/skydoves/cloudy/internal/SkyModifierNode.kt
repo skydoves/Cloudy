@@ -145,6 +145,9 @@ internal class SkyModifierNode(private var sky: Sky) :
   private var echoes = 0
   private var lastEcho: TimeMark? = null
 
+  /** Whether the frame of the last refresh is still to be drawn. */
+  private var refreshing = false
+
   /** How many last refreshes were made since the last guess. */
   private var repeats = 0
 
@@ -220,11 +223,13 @@ internal class SkyModifierNode(private var sky: Sky) :
       if (!unchecked) {
         // The last frame of a motion can be missing: it was skipped, or Compose updated a layer inside an
         // unchanged one after the capture.
-        delay(REST)
+        // The last of them waits longer: values may arrive in step with the refreshes before.
+        delay(if (repeats < MAX_REPEATS - 1) REST else LONG_REST)
         if (unchecked) continue
         owed = false
         repeats++
-        echoes = if (sky.snapshots.hasLayeredOverlays) 2 else 1
+        echoes = 1
+        refreshing = true
         lastEcho = TimeSource.Monotonic.markNow()
         refreshCaptures()
         continue
@@ -270,6 +275,7 @@ internal class SkyModifierNode(private var sky: Sky) :
     guessed = false
     owed = false
     echoes = 0
+    refreshing = false
     lastEcho = null
     repeats = 0
     lastScroll = null
@@ -309,6 +315,9 @@ internal class SkyModifierNode(private var sky: Sky) :
       }
     }
     with(recordedSky.snapshots) { captureRequested(layer, recordedSky.contentVersion) }
+    // An overlay in a layer that was recorded with the sky redraws in one more frame.
+    if (refreshing && recordedSky.redrawAfterCapture.isNotEmpty()) echoes++
+    refreshing = false
     recordedSky.requestPendingRedraws()
 
     // Plain (non-snapshot) field: the overlay re-reads it each draw and the frame driver re-runs the
@@ -335,6 +344,7 @@ internal class SkyModifierNode(private var sky: Sky) :
 
     /** A few frames. */
     val REST = 50.milliseconds
+    val LONG_REST = 300.milliseconds
 
     /** How long a frame that a last refresh causes takes at most. */
     val ECHO = 150.milliseconds
