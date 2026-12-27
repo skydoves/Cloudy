@@ -1,0 +1,283 @@
+/*
+ * Designed and developed by 2022 skydoves (Jaewoong Eum)
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.skydoves.cloudy
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.RuntimeShader
+import android.graphics.Shader
+import androidx.activity.ComponentActivity
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PointMode
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.ShaderBrush
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.layer.GraphicsLayer
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.rememberGraphicsLayer
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.unit.dp
+import androidx.test.core.app.ActivityScenario
+import androidx.test.filters.SdkSuppress
+import androidx.test.platform.app.InstrumentationRegistry
+import com.skydoves.cloudy.internal.DrawingComparison
+import org.junit.Assert.assertEquals
+import org.junit.Test
+import kotlin.random.Random
+import kotlin.system.measureNanoTime
+
+/** What [DrawingComparison] notices below two layers, which is where Compose does not tell. */
+@SdkSuppress(minSdkVersion = 26)
+internal class DrawingComparisonTest {
+
+  private val on = mutableStateOf(false)
+  private lateinit var layer: GraphicsLayer
+
+  private fun onMain(block: () -> Unit) =
+    InstrumentationRegistry.getInstrumentation().runOnMainSync(block)
+
+  private fun compare(
+    change: () -> Unit = { on.value = true },
+    content: @Composable () -> Unit,
+  ): Pair<Boolean, Boolean> {
+    var still = true
+    var changed = false
+    ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
+      scenario.onActivity {
+        on.value = false
+        it.setContentView(
+          ComposeView(it).apply {
+            setContent {
+              layer = rememberGraphicsLayer()
+              val recorded = Modifier.drawWithContent {
+                layer.record { this@drawWithContent.drawContent() }
+                drawLayer(layer)
+              }
+              Box(Modifier.fillMaxSize().then(recorded)) {
+                Box(Modifier.fillMaxSize().graphicsLayer()) {
+                  Box(Modifier.size(200.dp).graphicsLayer()) { content() }
+                }
+              }
+            }
+          },
+        )
+      }
+      Thread.sleep(SETTLE_MS)
+      val comparison = DrawingComparison()
+      onMain {
+        comparison.hasChanged(layer)
+        still = comparison.hasChanged(layer)
+        change()
+      }
+      Thread.sleep(SETTLE_MS)
+      onMain { changed = comparison.hasChanged(layer) }
+    }
+    return still to changed
+  }
+
+  private fun assertNoticed(name: String, content: @Composable () -> Unit) =
+    assertEquals("$name: still, then changed", false to true, compare(content = content))
+
+  private fun assertNoticedDrawing(name: String, draw: DrawScope.() -> Unit) =
+    assertNoticed(name) { Canvas(Modifier.fillMaxSize()) { draw() } }
+
+  @Test
+  fun text() {
+    assertNoticed("characters") { BasicText(if (on.value) "one" else "two") }
+    assertNoticed("color") {
+      BasicText(
+        "one",
+        style = androidx.compose.ui.text.TextStyle(if (on.value) Color.Red else Color.Blue),
+      )
+    }
+  }
+
+  @Test
+  fun layerProperties() {
+    val white = Modifier.size(50.dp).background(Color.White)
+    assertNoticed("alpha") {
+      Box(Modifier.graphicsLayer { alpha = if (on.value) 0.5f else 1f }.then(white))
+    }
+    assertNoticed("translation") {
+      Box(Modifier.graphicsLayer { translationX = if (on.value) 9f else 0f }.then(white))
+    }
+    assertNoticed("rotation") {
+      Box(Modifier.graphicsLayer { rotationZ = if (on.value) 9f else 0f }.then(white))
+    }
+    assertNoticed("clip") {
+      Box(Modifier.clip(if (on.value) CircleShape else RectangleShape).then(white))
+    }
+    assertNoticed("layout") { Box(Modifier.offset(x = if (on.value) 9.dp else 0.dp).then(white)) }
+  }
+
+  @Test
+  fun drawing() {
+    val path = Path()
+    assertNoticedDrawing("reused path") {
+      path.rewind()
+      path.lineTo(if (on.value) 90f else 50f, 50f)
+      path.lineTo(0f, 50f)
+      drawPath(path, Color.Red)
+    }
+    assertNoticedDrawing("new gradient") {
+      drawRect(Brush.verticalGradient(listOf(Color.Red, if (on.value) Color.Red else Color.Blue)))
+    }
+    assertNoticedDrawing("points") {
+      drawPoints(listOf(Offset(if (on.value) 9f else 0f, 0f)), PointMode.Points, Color.Red, 4f)
+    }
+  }
+
+  /** Drawing into a bitmap goes through no state, but a frame for another reason notices it. */
+  @Test
+  fun sameBitmapWithOtherPixels() {
+    val bitmap = Bitmap.createBitmap(50, 50, Bitmap.Config.ARGB_8888)
+    val result = compare(change = { Canvas(bitmap).drawColor(android.graphics.Color.RED) }) {
+      Image(
+        bitmap.asImageBitmap(),
+        null,
+        colorFilter = ColorFilter.tint(Color.Red, androidx.compose.ui.graphics.BlendMode.Multiply),
+      )
+    }
+    assertEquals(false to true, result)
+  }
+
+  /** Nothing reads the vertices back, so the state that the drawing reads decides. */
+  @Test
+  fun drawingThatCannotBeCompared() {
+    val paint = android.graphics.Paint()
+    assertNoticedDrawing("vertices") {
+      val x = if (on.value) 90f else 50f
+      drawIntoCanvas {
+        it.nativeCanvas.drawVertices(
+          android.graphics.Canvas.VertexMode.TRIANGLES,
+          6,
+          floatArrayOf(0f, 0f, x, 0f, 0f, x),
+          0,
+          null,
+          0,
+          null,
+          0,
+          null,
+          0,
+          0,
+          paint,
+        )
+      }
+    }
+  }
+
+  @Test
+  @SdkSuppress(minSdkVersion = 33)
+  fun shaderUniforms() {
+    // Not a type a field or a lambda parameter shows, which the test runner would load below API 33.
+    val shader: Shader = RuntimeShader(
+      "uniform float r; half4 main(float2 p) { return half4(r, 0, 0, 1); }",
+    )
+    assertNoticedDrawing("uniform") {
+      (shader as RuntimeShader).setFloatUniform("r", if (on.value) 1f else 0f)
+      drawRect(ShaderBrush(shader))
+    }
+  }
+
+  @Test
+  fun randomDrawingIsNoChange() {
+    val result = compare(change = {}) {
+      Canvas(Modifier.fillMaxSize()) { drawCircle(Color.Red, Random.nextFloat() * 90f) }
+    }
+    assertEquals(false to false, result)
+  }
+
+  /** A canvas does not see these. `Sky.invalidate` documents it. */
+  @Test
+  @SdkSuppress(minSdkVersion = 31)
+  fun renderEffectsAndShadowsAreNotNoticed() {
+    val blurred = compare {
+      Box(Modifier.blur(if (on.value) 9.dp else 1.dp).size(50.dp).background(Color.White))
+    }
+    assertEquals("blur", false to false, blurred)
+    val shadow = compare {
+      Box(Modifier.shadow(if (on.value) 9.dp else 1.dp).size(50.dp).background(Color.White))
+    }
+    assertEquals("shadow", false to false, shadow)
+  }
+
+  /** Prints how long a comparison takes, and checks nothing: the time depends on the device. */
+  @Test
+  fun costOfManyShapes() {
+    val runs = mapOf<String, @Composable () -> Unit>(
+      "500 circles" to {
+        Canvas(Modifier.fillMaxSize()) {
+          repeat(500) { drawCircle(Color.Red, 9f, Offset(it.toFloat(), 9f)) }
+        }
+      },
+      "500 paths" to {
+        val paths = List(500) { i ->
+          Path().apply { addOval(androidx.compose.ui.geometry.Rect(Offset(i.toFloat(), 9f), 9f)) }
+        }
+        Canvas(Modifier.fillMaxSize()) { paths.forEach { drawPath(it, Color.Red) } }
+      },
+      "500 new gradients" to {
+        Canvas(Modifier.fillMaxSize()) {
+          repeat(500) { drawRect(Brush.verticalGradient(listOf(Color.Red, Color.Blue))) }
+        }
+      },
+      "300 layers" to {
+        repeat(300) { Box(Modifier.graphicsLayer().size(20.dp).background(Color.Red)) }
+      },
+      "300 texts" to { repeat(300) { BasicText("Row $it") } },
+    )
+    for ((name, content) in runs) {
+      compare(
+        change = {
+          val comparison = DrawingComparison()
+          repeat(20) { comparison.hasChanged(layer) }
+          val times = List(50) { measureNanoTime { comparison.hasChanged(layer) } / 1000 }.sorted()
+          println("COMPARE $name p50=${times[25]}us p90=${times[45]}us")
+        },
+        content = content,
+      )
+    }
+  }
+
+  private companion object {
+    const val SETTLE_MS = 400L
+  }
+}

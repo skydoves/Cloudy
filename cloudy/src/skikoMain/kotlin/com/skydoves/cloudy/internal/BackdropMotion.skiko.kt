@@ -24,7 +24,11 @@ internal actual fun DelegatableNode.beforeEachFrame(block: () -> Unit): () -> Un
 
 /** Unused, see [beforeEachFrame]. */
 internal actual class DrawingComparison {
-  actual fun hasChanged(layer: GraphicsLayer, ifUnknown: Boolean): Boolean = false
+  actual fun hasChanged(layer: GraphicsLayer): Boolean = false
 }
 
 internal actual val Canvas.isComparing: Boolean get() = false
+
+internal actual fun Canvas.compare(value: Any?) = Unit
+
+internal actual fun Canvas.withoutComparing(block: () -> Unit) = block()

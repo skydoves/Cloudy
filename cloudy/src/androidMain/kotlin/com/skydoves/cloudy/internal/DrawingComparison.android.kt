@@ -19,6 +19,7 @@ import android.graphics.Bitmap
 import android.graphics.BlendMode
 import android.graphics.Canvas
 import android.graphics.Matrix
+import android.graphics.Matrix44
 import android.graphics.Mesh
 import android.graphics.NinePatch
 import android.graphics.Paint
@@ -35,6 +36,7 @@ import android.graphics.fonts.Font
 import android.graphics.text.MeasuredText
 import android.os.Build
 import androidx.annotation.RequiresApi
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
@@ -48,34 +50,75 @@ import androidx.compose.ui.graphics.Canvas as ComposeCanvas
 /**
  * Compose runs the drawing of a layer and of all layers inside it again for a canvas without hardware
  * acceleration. This passes one that adds up what is drawn instead of drawing it.
+ *
+ * Some drawing cannot be judged that way: a shader with uniforms, or a block that draws something else each
+ * time it runs. For those, the values of the snapshot states that the drawing reads decide as well.
  */
 internal actual class DrawingComparison {
   private var canvas: HashingCanvas? = null
   private var size = IntSize.Zero
-  private var last = 0L
+  private var lastDrawing = 0L
+  private var lastStates: List<Any?> = emptyList()
   private val scope = CanvasDrawScope()
+  private val states = LinkedHashSet<Any>()
 
-  actual fun hasChanged(layer: GraphicsLayer, ifUnknown: Boolean): Boolean {
-    if (layer.size.width <= 0 || layer.size.height <= 0) return false
+  actual fun hasChanged(layer: GraphicsLayer): Boolean {
+    if (layer.isReleased || layer.size.width <= 0 || layer.size.height <= 0) return false
     val canvas = canvas?.takeIf { size == layer.size } ?: HashingCanvas(layer.size).also {
       canvas = it
       size = layer.size
     }
+    replay(layer, canvas)
+    val drawing = canvas.hash
+    val values = states.stateValues()
+    val drawingChanged = drawing != lastDrawing
+    if (!drawingChanged && !(canvas.imprecise && values != lastStates)) return false
+    lastDrawing = drawing
+    val previous = lastStates
+    lastStates = values
+
+    // A second run tells a change from a block that never draws the same twice. Following the latter would
+    // keep a still screen drawing.
+    replay(layer, canvas)
+    lastStates = states.stateValues()
+    if (drawingChanged && canvas.hash == drawing) return true
+    return values != previous && lastStates == values
+  }
+
+  private fun replay(layer: GraphicsLayer, canvas: HashingCanvas) {
     canvas.start()
-    scope.draw(Density(1f), LayoutDirection.Ltr, ComposeCanvas(canvas), size.toSize()) {
-      drawLayer(layer)
+    states.clear()
+    try {
+      Snapshot.observe(readObserver = { if (!canvas.ignoresStates) states += it }) {
+        scope.draw(Density(1f), LayoutDirection.Ltr, ComposeCanvas(canvas), size.toSize()) {
+          drawLayer(layer)
+        }
+      }
+    } catch (_: Exception) {
+      // Whatever does not run on this canvas may still run on the screen.
+      canvas.giveUp()
     }
-    val changed = canvas.hash != last || (canvas.unknown && ifUnknown)
-    last = canvas.hash
-    return changed
   }
 }
 
 internal actual val ComposeCanvas.isComparing: Boolean get() = nativeCanvas is HashingCanvas
 
+internal actual fun ComposeCanvas.compare(value: Any?) {
+  (nativeCanvas as? HashingCanvas)?.add(value)
+}
+
+internal actual fun ComposeCanvas.withoutComparing(block: () -> Unit) {
+  val canvas = nativeCanvas as? HashingCanvas ?: return block()
+  canvas.ignoresStates = true
+  try {
+    block()
+  } finally {
+    canvas.ignoresStates = false
+  }
+}
+
 /**
- * Hashes everything drawn on it. What it cannot compare sets [unknown], which costs a capture but never
- * hides a change. A render effect or the elevation of a layer does not reach a canvas at all.
+ * Hashes everything drawn on it. What it cannot compare exactly sets [imprecise]. A render effect or the elevation of a layer does not reach a canvas at all.
  *
  * The bitmap is never drawn on. It gives the drawing code the clip bounds it may ask for.
  */
@@ -84,16 +127,21 @@ private class HashingCanvas(size: IntSize) :
 
   var hash = 0L
     private set
-  var unknown = false
+  var imprecise = false
     private set
+
+  var ignoresStates = false
 
   private val matrixValues = FloatArray(9)
   private val shaderMatrix = Matrix()
+  private val pathBounds = RectF()
   private val shaders = ShaderSamples()
 
   fun start() {
+    // Drawing code may leave a save behind.
+    if (saveCount > 1) super.restoreToCount(1)
     hash = 17L
-    unknown = false
+    imprecise = false
   }
 
   private fun add(value: Long) {
@@ -104,7 +152,7 @@ private class HashingCanvas(size: IntSize) :
   private fun add(value: Int) = add(value.toLong())
   private fun add(value: Float) = add(value.toRawBits())
   private fun add(value: Boolean) = add(if (value) 1 else 0)
-  private fun add(value: Any?) = add(value.hashCode())
+  fun add(value: Any?) = add(value.hashCode())
 
   private fun add(a: Float, b: Float, c: Float, d: Float) {
     add(a)
@@ -138,7 +186,9 @@ private class HashingCanvas(size: IntSize) :
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
       path.approximate(PATH_ERROR).forEach(::add)
     } else {
-      unknown = true
+      path.computeBounds(pathBounds, true)
+      add(pathBounds)
+      imprecise = true
     }
   }
 
@@ -168,10 +218,12 @@ private class HashingCanvas(size: IntSize) :
   private fun add(shader: Shader) {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && shader is RuntimeShader) {
       // Its uniforms change in place, and nothing reads them back.
-      unknown = true
+      imprecise = true
       return
     }
     add(if (shader.getLocalMatrix(shaderMatrix)) shaderMatrix else null)
+    // The samples can miss a small detail.
+    imprecise = true
     add(shaders.hashOf(shader, width, height))
   }
 
@@ -699,8 +751,8 @@ private class HashingCanvas(size: IntSize) :
     add(font)
   }
 
-  private fun giveUp() {
-    unknown = true
+  fun giveUp() {
+    imprecise = true
   }
 
   override fun drawVertices(
@@ -731,6 +783,14 @@ private class HashingCanvas(size: IntSize) :
 
   @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
   override fun drawMesh(mesh: Mesh, blendMode: BlendMode?, paint: Paint) = giveUp()
+
+  override fun drawRegion(region: Region, paint: Paint) = giveUp()
+
+  override fun clipShader(shader: Shader) = giveUp()
+
+  override fun clipOutShader(shader: Shader) = giveUp()
+
+  override fun concat(m: Matrix44?) = giveUp()
 
   override fun drawPicture(picture: Picture) = giveUp()
 

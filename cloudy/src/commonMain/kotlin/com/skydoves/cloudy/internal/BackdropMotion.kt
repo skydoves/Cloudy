@@ -15,6 +15,7 @@
  */
 package com.skydoves.cloudy.internal
 
+import androidx.compose.runtime.State
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.layer.GraphicsLayer
@@ -55,9 +56,25 @@ internal expect fun DelegatableNode.beforeEachFrame(block: () -> Unit): () -> Un
  * layer when one inside it changed.
  */
 internal expect class DrawingComparison() {
-  /** Whether [layer] draws something else than in the last call, or [ifUnknown] where nobody can tell. */
-  fun hasChanged(layer: GraphicsLayer, ifUnknown: Boolean): Boolean
+  /** Whether [layer] draws something else than in the last call. */
+  fun hasChanged(layer: GraphicsLayer): Boolean
 }
 
 /** Whether what is drawn here is only compared by a [DrawingComparison]. */
 internal expect val Canvas.isComparing: Boolean
+
+/** Makes [value] part of what a [DrawingComparison] compares. */
+internal expect fun Canvas.compare(value: Any?)
+
+/** Runs [block] without comparing the states it reads. */
+internal expect fun Canvas.withoutComparing(block: () -> Unit)
+
+/** The values of these snapshot states. Reading them also subscribes the caller to them. */
+internal fun Collection<Any>.stateValues(): List<Any?> = map { state ->
+  when (state) {
+    is State<*> -> state.value
+    is List<*> -> state.toList()
+    is Map<*, *> -> state.toMap()
+    else -> null
+  }
+}

@@ -17,6 +17,7 @@
 
 package com.skydoves.cloudy.internal
 
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -236,11 +237,35 @@ internal class EffectNode(
     }
   }
 
+  /** The snapshot states that the last [draw] read. */
+  private val drawnStates = mutableSetOf<Any>()
+
   override fun ContentDrawScope.draw() {
+    if (drawContext.canvas.isComparing) return compareDrawing()
+    // The last drawing of a sky that is capturing stays on the screen, with what it read.
+    if (sky?.isCapturing != true) drawnStates.clear()
+    Snapshot.observe(readObserver = { drawnStates += it }) { drawNode() }
+  }
+
+  /**
+   * Stands in for [draw] while the sky around this node is compared. The layer around it unsubscribes from
+   * every state that this run does not read, so it reads what [draw] did.
+   */
+  private fun ContentDrawScope.compareDrawing() {
+    // A glass is no part of its own backdrop.
+    if (sky?.isCapturing == true) {
+      return drawContext.canvas.withoutComparing { drawnStates.stateValues() }
+    }
+    drawContext.canvas.compare(drawnStates.stateValues())
+    drawContext.canvas.compare(timeSeconds)
+    drawContent()
+  }
+
+  private fun ContentDrawScope.drawNode() {
     // #112: sample nothing while this sky is recording. Must be the first statement.
     val sky = sky
     if (sky != null && sky.isCapturing) {
-      if (sky.snapshots.isRasterizing || drawContext.canvas.isComparing) return
+      if (sky.snapshots.isRasterizing) return
       if (sky.recorder != null && drawContext.canvas !== sky.captureCanvas) {
         // A layer sits between the sky and this node, and the screen shows the recording made here, so
         // drawing nothing would erase the overlay. Draw it as a layer the capture can hide, and
@@ -257,8 +282,8 @@ internal class EffectNode(
       // While recording, this scope's density is the scope itself, so reading it would never return.
       val drawDensity = Density(density, fontScale)
       overlay.record {
-        this@draw.drawContext.density = drawDensity
-        this@draw.drawEffect()
+        this@drawNode.drawContext.density = drawDensity
+        this@drawNode.drawEffect()
       }
       drawLayer(overlay)
     } else {

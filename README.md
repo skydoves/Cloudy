@@ -336,6 +336,7 @@ Call `Sky.invalidate()` for changes Compose does not know about or Cloudy cannot
 
 - Content that redraws without a Compose state, such as a video in an `AndroidView`.
 - On Android, content where only a render effect or a shadow changes, such as an animated `Modifier.blur` or `liquidGlass`.
+- On Android, a draw block that draws something else each time it runs, such as random particles, unless a state it reads changes too.
 - On iOS, macOS, desktop and web, a glass inside the sky with a layer in between, such as a `cloudy(sky)` item of a `LazyColumn` in the sky. Only scroll gestures refresh it.
 
 `invalidate()` refreshes for a short moment. For a change that lasts longer, pass its duration, or the blur stops partway:
@@ -344,7 +345,7 @@ Call `Sky.invalidate()` for changes Compose does not know about or Cloudy cannot
 sky.invalidate(durationMillis = 240)
 ```
 
-> **Cost on Android:** some glasses draw a capture of the background: `cloudy(sky)` on Android 30 and below, `mirage(sky)` on every version, and `cloudy(sky)` on Android 31+ with a layer between it and its sky. They capture once or more for each frame the background changes in, which can drop frames on a slow device. While the background stands still nothing is captured, even if something on the glass moves. A background drawn with an AGSL `RuntimeShader`, `drawVertices` or a `Picture` cannot be compared, so it counts as changed whenever anything on the screen changes.
+> **Cost on Android:** some glasses draw a capture of the background: `cloudy(sky)` on Android 30 and below, `mirage(sky)` on every version, and `cloudy(sky)` on Android 31+ with a layer between it and its sky. They capture once or more for each frame the background changes in, which can drop frames on a slow device. While the background stands still nothing is captured, even if something on the glass moves. To tell, Cloudy runs the drawing of the background once or twice more after a frame in which any state of the app changed. Keep side effects and large allocations out of its draw blocks.
 
 ### Parameters (`Modifier.cloudy(sky = …)`)
 
@@ -904,7 +905,7 @@ Calls that use the 0.7.x argument names still compile, with a deprecation warnin
 
 A library compiled against 0.7.x that calls `liquidGlass` keeps working without a rebuild. One that calls `sky` or `cloudy` must be rebuilt, because these functions are no longer `@Composable`.
 
-`LiquidGlassShaderSource` is deprecated, because it is the source that the library runs and not an API. It keeps its text and its uniform names (`refraction`, `curve`, `specStrength`, `specPower`). To change the glass, copy the source into your own project.
+`LiquidGlassShaderSource` is deprecated, because it is the source that the library runs and not an API. Its text can change, but it keeps its uniform names (`refraction`, `curve`, `specStrength`, `specPower`). To change the glass, copy the source into your own project.
 
 ## Blur effect with network images
 

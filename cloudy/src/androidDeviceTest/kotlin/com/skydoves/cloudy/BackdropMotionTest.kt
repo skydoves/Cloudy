@@ -38,6 +38,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.toRect
 import androidx.compose.ui.graphics.Brush
@@ -61,6 +62,7 @@ import java.util.concurrent.atomic.AtomicInteger
 import kotlin.concurrent.thread
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlin.random.Random
 import android.graphics.Color as AndroidColor
 
 /**
@@ -82,6 +84,7 @@ internal class BackdropMotionTest {
     Fade,
     NewGradient,
     ReusedPath,
+    SideEffects,
   }
 
   private enum class Glass { Blur, Scrim, Mirage }
@@ -102,6 +105,10 @@ internal class BackdropMotionTest {
     val beside = mutableIntStateOf(0)
     val bounds = Rect()
     private val path = Path()
+    private val written = mutableIntStateOf(0)
+
+    @Volatile
+    var drawRuns = 0
 
     @Composable
     fun Screen() = Box(Modifier.fillMaxSize().background(Color.Gray)) {
@@ -136,6 +143,14 @@ internal class BackdropMotionTest {
             .graphicsLayer { translationY = if (moved.value) 0f else size.height }
             .background(Color.White),
         )
+      }
+
+      // Black at the glass, so that its color settles.
+      Motion.SideEffects -> Canvas(Modifier.fillMaxSize().graphicsLayer()) {
+        drawRuns++
+        written.intValue = drawRuns
+        drawRect(Color.Black)
+        drawCircle(Color.White, Random.nextFloat() * 9f, Offset(20f, size.height - 20f))
       }
 
       Motion.NewGradient -> Canvas(Modifier.fillMaxSize().graphicsLayer()) {
@@ -278,7 +293,7 @@ internal class BackdropMotionTest {
   }
 
   private fun check(glass: Glass, layered: Boolean) {
-    for (motion in Motion.entries) {
+    for (motion in Motion.entries - Motion.SideEffects) {
       val name = "$motion under $glass" + if (layered) " in a layer" else ""
       val scene = Scene(motion, glass, layered)
       scene.onScreen { activity ->
@@ -298,7 +313,9 @@ internal class BackdropMotionTest {
           assertEquals("$name: refreshes of a still screen", version, scene.sky.contentVersion)
         }
 
-        // Only the glass itself moves.
+        // Only the glass itself moves. The first frame after a motion still belongs to it.
+        scene.moveOnGlass(2)
+        Thread.sleep(200)
         val version = scene.sky.contentVersion
         val drawn = frames(activity) { scene.moveOnGlass(30) }
         assertTrue("$name: the test made $drawn frames", drawn > 10)
@@ -330,11 +347,17 @@ internal class BackdropMotionTest {
         ((AndroidColor.green(backdrop) - level) / 10).roundToInt()
       }
       println("LAG $glass layered=$layered $lags")
-      assertTrue("$glass: frames behind: $lags", lags.size > 12 && lags.all { it <= 0 })
+      // That a rest is over shows in the first frame of the motion only.
+      assertTrue(
+        "$glass: frames behind: $lags",
+        lags.size > 12 && lags.first() <= 1 && lags.drop(1).all { it <= 0 },
+      )
     }
   }
 
+  /** Below API 28 a capture ends after its frame. */
   @Test
+  @SdkSuppress(minSdkVersion = 28)
   fun scrimKeepsUp() = checkLag(Glass.Scrim, layered = false)
 
   /** The GL filter of the versions in between finishes a frame or two later. */
@@ -394,6 +417,33 @@ internal class BackdropMotionTest {
         }
         val color = scene.settledColor(activity)
         assertEquals("round $round", white, distance(black, color) > MOVED)
+      }
+    }
+  }
+
+  /**
+   * Comparing runs the draw blocks of the backdrop again. One that writes a state, or draws something else
+   * each time, must not keep the screen drawing.
+   */
+  @Test
+  fun drawBlocksWithSideEffectsStayStill() {
+    for (glass in Glass.entries) {
+      for (layered in listOf(false, true)) {
+        val name = "$glass layered=$layered"
+        val scene = Scene(Motion.SideEffects, glass, layered)
+        scene.onScreen { activity ->
+          scene.settledColor(activity)
+          scene.whileWritingState {
+            scene.moveOnGlass(10)
+            Thread.sleep(500)
+            val runs = scene.drawRuns
+            val frames = frames(activity) { Thread.sleep(1000) }
+            assertEquals("$name: frames of a still screen", 0, frames)
+            assertEquals("$name: runs of the draw block on a still screen", runs, scene.drawRuns)
+            val moved = frames(activity) { scene.moveOnGlass(30) }
+            println("RUNS $name frames=$moved runs=${scene.drawRuns - runs}")
+          }
+        }
       }
     }
   }

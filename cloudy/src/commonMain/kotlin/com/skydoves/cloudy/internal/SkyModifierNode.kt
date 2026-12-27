@@ -38,6 +38,10 @@ import com.skydoves.cloudy.Sky
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
 
 internal data class SkyModifierElement(val sky: Sky) : ModifierNodeElement<SkyModifierNode>() {
 
@@ -82,17 +86,17 @@ internal class SkyModifierNode(private var sky: Sky) :
   // this recorder's draw, so this is the "backdrop moving now" signal that triggers re-capture + re-blur.
   private val scrollConnection = object : NestedScrollConnection {
     override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-      sky.frameDriver.onScrollActivity()
+      onScroll(ended = false)
       return Offset.Zero
     }
 
     override suspend fun onPreFling(available: Velocity): Velocity {
-      sky.frameDriver.onScrollActivity()
+      onScroll(ended = false)
       return Velocity.Zero
     }
 
     override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity {
-      sky.frameDriver.onScrollActivity()
+      onScroll(ended = true)
       return Velocity.Zero
     }
   }
@@ -122,27 +126,60 @@ internal class SkyModifierNode(private var sky: Sky) :
 
   private val comparison = DrawingComparison()
 
-  private var restCheck: Job? = null
+  private var check: Job? = null
 
-  /** Called before a frame that may show a change behind the glass. */
+  /** Whether a frame was drawn that [check] has not looked at. */
+  private var unchecked = false
+
+  /** Whether the backdrop changed in the last frame [check] looked at. */
+  private var moving = false
+
+  /** Whether a finger or a fling scrolls the backdrop, and when that last did anything. */
+  private var scrolling = false
+  private var lastScroll: TimeMark? = null
+
+  /**
+   * How long a scroll still goes on. Overscroll ends at once when [comparison] draws it, so there is no
+   * comparing until it had the time to go back by itself.
+   */
+  private fun scrollRest(): Duration = when {
+    scrolling -> OVERSCROLL
+    else -> lastScroll?.let { OVERSCROLL - it.elapsedNow() } ?: Duration.ZERO
+  }
+
+  private fun onScroll(ended: Boolean) {
+    scrolling = !ended
+    lastScroll = TimeSource.Monotonic.markNow()
+    sky.frameDriver.onScrollActivity()
+  }
+
+  /**
+   * Called before a frame that may show a change behind the glass. The first frame of a motion only shows
+   * afterwards that the backdrop moves. From then on each frame refreshes the captures with it.
+   *
+   * Comparing before the frame would be too early: content may not be laid out yet.
+   */
   private fun followBackdrop(changes: StateChanges) {
     if (!isAttached || !sky.snapshots.samplesCaptures || !changes.take()) return
-    refreshIfChanged(ifUnknown = true)
-    // Compose lays out and updates some layers only while it draws the frame, after this look at it.
-    restCheck?.cancel()
-    restCheck = coroutineScope.launch {
-      delay(REST_MS)
-      // This one would cause a frame, so it takes a change that is certain.
-      refreshIfChanged(ifUnknown = false)
+    if (moving || scrollRest() > Duration.ZERO) refreshCaptures()
+    unchecked = true
+    if (check?.isActive == true) return
+    check = coroutineScope.launch {
+      while (unchecked) {
+        val rest = scrollRest()
+        if (rest > Duration.ZERO) {
+          delay(rest)
+          continue
+        }
+        unchecked = false
+        moving = comparison.hasChanged(sky.backgroundLayer ?: break)
+        if (moving) refreshCaptures()
+      }
     }
   }
 
-  /** Refreshes the captures if the backdrop changed. Joins the frame that is about to be drawn, if any. */
-  private fun refreshIfChanged(ifUnknown: Boolean) {
-    val changed = comparison.hasChanged(sky.backgroundLayer ?: return, ifUnknown)
-    // An overlay whose surrounding layer was recorded for the comparison still has to draw itself.
-    sky.requestPendingRedraws()
-    if (!changed) return
+  /** Joins the frame that is about to be drawn, if there is one. */
+  private fun refreshCaptures() {
     recapture()
     sky.frameDriver.invalidateOverlays()
   }
@@ -161,8 +198,12 @@ internal class SkyModifierNode(private var sky: Sky) :
   private fun detachFromSky() {
     stopWatching?.invoke()
     stopWatching = null
-    restCheck?.cancel()
-    restCheck = null
+    check?.cancel()
+    check = null
+    unchecked = false
+    moving = false
+    scrolling = false
+    lastScroll = null
     sky.frameDriver.detachRecorder(coroutineScope)
     sky.snapshots.detach(coroutineScope)
     sky.backgroundLayer = null
@@ -174,6 +215,11 @@ internal class SkyModifierNode(private var sky: Sky) :
   }
 
   override fun ContentDrawScope.draw() {
+    if (drawContext.canvas.isComparing) {
+      // A sky inside another one: comparing must not record or capture anything.
+      drawContent()
+      return
+    }
     val context = requireGraphicsContext()
     val layer = graphicsLayer ?: context.createGraphicsLayer().also {
       graphicsLayer = it
@@ -212,7 +258,7 @@ internal class SkyModifierNode(private var sky: Sky) :
   }
 
   private companion object {
-    /** How long after the last frame to look again: a few frames. */
-    const val REST_MS = 50L
+    /** How long overscroll takes to go back at most. */
+    val OVERSCROLL = 1.seconds
   }
 }

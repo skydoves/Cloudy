@@ -1,0 +1,252 @@
+/*
+ * Designed and developed by 2022 skydoves (Jaewoong Eum)
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.skydoves.cloudy
+
+import android.graphics.Bitmap
+import android.graphics.Rect
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import android.view.FrameMetrics
+import android.view.MotionEvent
+import android.view.PixelCopy
+import android.view.Window
+import androidx.activity.ComponentActivity
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.unit.dp
+import androidx.test.core.app.ActivityScenario
+import androidx.test.filters.SdkSuppress
+import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
+import kotlin.concurrent.thread
+
+/**
+ * Cloudy runs the drawing of the backdrop again to compare it, see
+ * [com.skydoves.cloudy.internal.DrawingComparison]. That must not show in the app.
+ */
+@SdkSuppress(minSdkVersion = 26) // PixelCopy
+internal class BackdropReplayTest {
+
+  private val main = Handler(Looper.getMainLooper())
+  private val tick = mutableIntStateOf(0)
+  private val unrelated = mutableIntStateOf(0)
+
+  private fun onMain(block: () -> Unit) =
+    InstrumentationRegistry.getInstrumentation().runOnMainSync(block)
+
+  /** Shows [backdrop] behind a mirage in a layer, which samples captures on every version. */
+  private fun show(
+    glass: @Composable () -> Unit = {},
+    backdrop: @Composable () -> Unit,
+    test: (ComponentActivity) -> Unit,
+  ) = ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
+    lateinit var activity: ComponentActivity
+    scenario.onActivity {
+      activity = it
+      val sky = Sky()
+      it.setContentView(
+        ComposeView(it).apply {
+          setContent {
+            Box(Modifier.fillMaxSize().background(Color.Black).sky(sky)) {
+              backdrop()
+              Box(
+                Modifier.align(Alignment.Center).graphicsLayer().size(120.dp)
+                  .cloudy(sky = sky, radius = 12.dp, fallback = BlurFallback.CpuBlur),
+              ) { glass() }
+            }
+          }
+        },
+      )
+    }
+    Thread.sleep(800)
+    test(activity)
+  }
+
+  private fun pixel(activity: ComponentActivity, x: Float, y: Float): Int {
+    val decor = activity.window.decorView
+    val left = (decor.width * x).toInt()
+    val top = (decor.height * y).toInt()
+    val bitmap = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)
+    val copied = CountDownLatch(1)
+    PixelCopy.request(activity.window, Rect(left, top, left + 1, top + 1), bitmap, {
+      copied.countDown()
+    }, main)
+    copied.await(5, TimeUnit.SECONDS)
+    return bitmap.getPixel(0, 0)
+  }
+
+  /** The new text has no layout until the frame that shows it. */
+  @Test
+  fun changingText() = show(
+    backdrop = { BasicText("Row ${tick.intValue}", Modifier.fillMaxSize()) },
+  ) {
+    repeat(20) {
+      onMain { tick.intValue++ }
+      Thread.sleep(32)
+    }
+  }
+
+  /** The layer around the glass has to stay subscribed to what the glass and its content read. */
+  @Test
+  fun contentOfTheGlassKeepsUpdating() = show(
+    glass = {
+      Canvas(Modifier.fillMaxSize()) {
+        drawRect(if (tick.intValue % 2 == 0) Color.Red else Color.Green)
+      }
+    },
+    backdrop = { Canvas(Modifier.fillMaxSize()) { drawRect(Color.Black) } },
+  ) { activity ->
+    repeat(8) { round ->
+      onMain { tick.intValue++ }
+      Thread.sleep(250)
+      val expected = if (tick.intValue % 2 ==
+        0
+      ) {
+        android.graphics.Color.RED
+      } else {
+        android.graphics.Color.GREEN
+      }
+      assertEquals("round $round", expected, pixel(activity, 0.5f, 0.5f))
+    }
+  }
+
+  /** Such objects equal nothing but themselves. */
+  @Test
+  fun newPathEffectsStayStill() = show(
+    backdrop = {
+      Canvas(Modifier.fillMaxSize().graphicsLayer()) {
+        tick.intValue
+        drawLine(
+          Color.White,
+          Offset.Zero,
+          Offset(size.width, 0f),
+          4f,
+          pathEffect = PathEffect.dashPathEffect(floatArrayOf(9f, 9f)),
+        )
+      }
+    },
+  ) { activity ->
+    val done = AtomicBoolean()
+    val writer = thread {
+      while (!done.get()) {
+        onMain { unrelated.intValue++ }
+        Thread.sleep(16)
+      }
+    }
+    try {
+      onMain { tick.intValue++ }
+      Thread.sleep(700)
+      val count = AtomicInteger()
+      val listener = Window.OnFrameMetricsAvailableListener { _, _: FrameMetrics, _ ->
+        count.incrementAndGet()
+      }
+      onMain { activity.window.addOnFrameMetricsAvailableListener(listener, main) }
+      Thread.sleep(1000)
+      onMain { activity.window.removeOnFrameMetricsAvailableListener(listener) }
+      assertEquals("frames of a still screen", 0, count.get())
+    } finally {
+      done.set(true)
+      writer.join()
+    }
+  }
+
+  /** Overscroll ends itself on a canvas without hardware acceleration. */
+  @Test
+  @SdkSuppress(minSdkVersion = 31)
+  fun overscrollKeepsItsStretch() = show(
+    glass = {
+      Canvas(Modifier.size(8.dp)) {
+        drawRect(
+          if (tick.intValue % 2 ==
+            0
+          ) {
+            Color.Red
+          } else {
+            Color.Blue
+          },
+        )
+      }
+    },
+    backdrop = {
+      Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        Box(Modifier.fillMaxWidth().height(200.dp).background(Color.White))
+        Box(Modifier.fillMaxWidth().height(2000.dp).background(Color.Black))
+      }
+    },
+  ) { activity ->
+    val decor = activity.window.decorView
+    fun whiteRows(): Int {
+      val bitmap = Bitmap.createBitmap(1, decor.height, Bitmap.Config.ARGB_8888)
+      val copied = CountDownLatch(1)
+      PixelCopy.request(activity.window, Rect(9, 0, 10, decor.height), bitmap, {
+        copied.countDown()
+      }, main)
+      copied.await(5, TimeUnit.SECONDS)
+      return (0 until decor.height).count {
+        android.graphics.Color.red(bitmap.getPixel(0, it)) > 127
+      }
+    }
+    val before = whiteRows()
+    val start = SystemClock.uptimeMillis()
+    fun touch(action: Int, y: Float) = onMain {
+      decor.dispatchTouchEvent(
+        MotionEvent.obtain(start, SystemClock.uptimeMillis(), action, 30f, y, 0),
+      )
+    }
+    val top = decor.height * 0.3f
+    touch(MotionEvent.ACTION_DOWN, top)
+    for (step in 1..20) {
+      touch(MotionEvent.ACTION_MOVE, top + step * decor.height * 0.025f)
+      Thread.sleep(16)
+    }
+    val pulled = whiteRows()
+    // The finger rests while something on the glass moves on.
+    repeat(90) {
+      onMain { tick.intValue++ }
+      Thread.sleep(16)
+    }
+    val held = whiteRows()
+    touch(MotionEvent.ACTION_UP, top + decor.height * 0.5f)
+    println("STRETCH before=$before pulled=$pulled held=$held")
+    assertTrue("nothing stretched: $before then $pulled", pulled > before + 5)
+    assertTrue("the stretch ended under the finger: $pulled then $held", held > before + 5)
+  }
+}

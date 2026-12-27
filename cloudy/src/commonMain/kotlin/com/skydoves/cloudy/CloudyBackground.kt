@@ -52,7 +52,8 @@ import androidx.compose.ui.unit.Dp
  * - Nothing is recorded or drawn while the screen stands still
  * - On Android, `cloudy(sky)` on API 30 and below, `mirage(sky)`, and `cloudy(sky)` with a layer between it
  *   and its sky draw a capture of the content. They capture once or more for each frame in which
- *   the content changes, and not at all while it stands still, even if something on the glass moves
+ *   the content changes, and not at all while it stands still, even if something on the glass moves.
+ *   To tell, the drawing of the content runs once or twice more after a frame in which any state changed
  * - The original content is still drawn to screen after capture
  * - Layer is released when the modifier leaves composition
  *

@@ -183,6 +183,7 @@ public class Sky internal constructor() {
    *
    * - Content that redraws without a Compose state, such as a video in an `AndroidView`.
    * - On Android, content where only a render effect or a shadow changes, such as an animated `Modifier.blur`.
+   * - On Android, a draw block that draws something else each time it runs, unless a state it reads changes too.
    * - On platforms other than Android, any change but a scroll gesture, when the overlay sits inside the sky
    *   with a layer in between, such as an item of a `LazyColumn` in the sky.
    *
