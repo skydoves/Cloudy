@@ -345,7 +345,7 @@ Call `Sky.invalidate()` for changes Compose does not know about or Cloudy cannot
 sky.invalidate(durationMillis = 240)
 ```
 
-> **Cost on Android:** some glasses draw a capture of the background: `cloudy(sky)` on Android 30 and below, `mirage(sky)` on every version, and `cloudy(sky)` on Android 31+ with a layer between it and its sky. They capture once or more for each frame the background changes in, which can drop frames on a slow device. While the background stands still nothing is captured, even if something on the glass moves. Exceptions are the moment after a scroll or an animation of the background, and a background with an AGSL `RuntimeShader`: there, every frame in which any state of the app changed counts. To tell, Cloudy runs the drawing of the background once or twice more after a frame in which any state of the app changed. Keep side effects and large allocations out of its draw blocks.
+> **Cost on Android:** some glasses draw a capture of the background: `cloudy(sky)` on Android 30 and below, `mirage(sky)` on every version, and `cloudy(sky)` on Android 31+ with a layer between it and its sky. They capture once or more for each frame the background changes in, which can drop frames on a slow device. While the background stands still nothing is captured, even if something on the glass moves. Exceptions are the first seconds after a scroll of the background, the frame after an animation, and a background with an AGSL `RuntimeShader`: there, every frame in which any state of the app changed counts. To tell, Cloudy runs the drawing of the background once or twice more after a frame in which any state of the app changed. Keep side effects and large allocations out of its draw blocks.
 
 ### Parameters (`Modifier.cloudy(sky = …)`)
 

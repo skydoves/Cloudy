@@ -35,8 +35,6 @@ internal class StateChanges(private val ignored: Any) {
     if (!changed && states.any { it !== ignored }) changed = true
   }
 
-  val isPending: Boolean get() = changed
-
   fun take(): Boolean {
     // Cleared only when set, or a change that arrives in between would be lost.
     if (!changed) return false

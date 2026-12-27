@@ -138,8 +138,9 @@ internal class SkyModifierNode(private var sky: Sky) :
   /** Whether the last frame refreshed the captures although nobody knew whether the backdrop changed. */
   private var guessed = false
 
-  /** Whether a frame since then went without. */
+  /** Whether such a motion still needs a last refresh, and when the last one was made. */
   private var owed = false
+  private var settled: TimeMark? = null
 
   /** When the backdrop last scrolled, and whether that scroll ended. */
   private var lastScroll: TimeMark? = null
@@ -173,33 +174,48 @@ internal class SkyModifierNode(private var sky: Sky) :
       guessed = false
       return
     }
-    // A refresh for an overlay in a layer causes one more frame, which must not lead to the next guess.
-    val skipped = comparison.isBlind && guessed && sky.snapshots.hasLayeredOverlays
-    guessed = comparison.isBlind && !skipped
-    if (skipped) owed = true
+    guess()
     if (moving || guessed || scrollRest() > Duration.ZERO) refreshCaptures()
     unchecked = true
-    if (check?.isActive == true) return
-    check = coroutineScope.launch {
-      while (unchecked) {
-        val rest = scrollRest()
-        if (rest > Duration.ZERO) {
-          delay(rest)
-          continue
-        }
-        unchecked = false
-        moving = comparison.hasChanged(sky.backgroundLayer ?: break)
-        // Comparing records a layer that waits for a redraw, with the last drawing of the overlay in it. The
-        // overlay may have been what it waited for.
-        sky.requestPendingRedraws()
-        if (moving) refreshCaptures()
-        if (owed && !unchecked) {
-          delay(REST)
-          // The skipped frame may have been the last one of a motion.
-          if (!unchecked && !changes.isPending) refreshCaptures()
-          owed = false
-        }
+    if (check?.isActive != true) check = coroutineScope.launch { checkFrames() }
+  }
+
+  /** Decides whether this frame refreshes a backdrop that [comparison] cannot judge. */
+  private fun guess() {
+    // The frames of the last refresh do not start the next motion, or a still screen would keep drawing.
+    val settling = settled?.let { it.elapsedNow() < SETTLING } ?: false
+    if (!comparison.isBlind || settling) {
+      guessed = false
+      return
+    }
+    // A refresh for an overlay in a layer causes one more frame, which must not lead to the next guess.
+    guessed = !(guessed && sky.snapshots.hasLayeredOverlays)
+    owed = true
+  }
+
+  private suspend fun checkFrames() {
+    while (unchecked || owed) {
+      if (!unchecked) {
+        // The last frame of a motion can be missing: it was skipped, or Compose updated a layer inside an
+        // unchanged one after the capture.
+        delay(REST)
+        if (unchecked) continue
+        owed = false
+        settled = TimeSource.Monotonic.markNow()
+        refreshCaptures()
+        continue
       }
+      val rest = scrollRest()
+      if (rest > Duration.ZERO) {
+        delay(rest)
+        continue
+      }
+      unchecked = false
+      moving = comparison.hasChanged(sky.backgroundLayer ?: return)
+      // Comparing records a layer that waits for a redraw, with the last drawing of the overlay in it. The
+      // overlay may have been what it waited for.
+      sky.requestPendingRedraws()
+      if (moving) refreshCaptures()
     }
   }
 
@@ -229,6 +245,7 @@ internal class SkyModifierNode(private var sky: Sky) :
     moving = false
     guessed = false
     owed = false
+    settled = null
     lastScroll = null
     sky.frameDriver.detachRecorder(coroutineScope)
     sky.snapshots.detach(coroutineScope)
@@ -292,5 +309,8 @@ internal class SkyModifierNode(private var sky: Sky) :
 
     /** A few frames. */
     val REST = 50.milliseconds
+
+    /** How long the frames of a last refresh take at most. */
+    val SETTLING = 150.milliseconds
   }
 }

@@ -315,8 +315,14 @@ internal class BackdropMotionTest {
             distance(before, after) > MOVED,
           )
 
-          val version = scene.sky.contentVersion
-          val frames = frames(activity) { Thread.sleep(1000) }
+          // The last frames may take a while. A loop never ends.
+          var version = 0L
+          var frames = 0
+          for (attempt in 1..6) {
+            version = scene.sky.contentVersion
+            frames = frames(activity) { Thread.sleep(1000) }
+            if (frames == 0) break
+          }
           assertEquals("$name: frames of a still screen", 0, frames)
           assertEquals("$name: refreshes of a still screen", version, scene.sky.contentVersion)
         }

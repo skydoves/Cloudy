@@ -30,6 +30,7 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
@@ -39,6 +40,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.PointMode
@@ -161,6 +163,17 @@ internal class DrawingComparisonTest {
     assertNoticedDrawing("points") {
       drawPoints(listOf(Offset(if (on.value) 9f else 0f, 0f)), PointMode.Points, Color.Red, 4f)
     }
+  }
+
+  /** A new filter comes from recomposition here, so the drawing reads no state. */
+  @Test
+  fun colorMatrixFromComposition() = assertNoticed("color matrix") {
+    val saturation = if (on.value) 0f else 1f
+    val filter = remember(saturation) {
+      ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(saturation) })
+    }
+    val bitmap = remember { Bitmap.createBitmap(50, 50, Bitmap.Config.ARGB_8888).asImageBitmap() }
+    Image(bitmap, null, colorFilter = filter)
   }
 
   /** What cannot be compared must not hide the rest. */

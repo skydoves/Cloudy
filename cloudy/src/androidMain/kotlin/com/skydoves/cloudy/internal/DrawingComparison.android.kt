@@ -54,13 +54,16 @@ import androidx.compose.ui.graphics.Canvas as ComposeCanvas
  * Compose runs the drawing of a layer and of all layers inside it again for a canvas without hardware
  * acceleration. This passes one that adds up what is drawn instead of drawing it.
  *
- * Some drawing cannot be judged that way: a shader with uniforms, or a block that draws something else each
- * time it runs. For those, the values of the snapshot states that the drawing reads decide as well.
+ * Some objects cannot be read back, such as a dash effect, and a drawing may make a new one each time it
+ * runs. They count by their identity where two runs agree on it, and by their type otherwise. Then, and
+ * for a block that draws something else each time, the values of the snapshot states that the drawing
+ * reads decide as well.
  */
 internal actual class DrawingComparison {
   private var canvas: HashingCanvas? = null
   private var size = IntSize.Zero
   private var lastDrawing = 0L
+  private var lastObjects = 0
   private var lastStates: List<Any?> = emptyList()
   private val scope = CanvasDrawScope()
   private val states = LinkedHashSet<Any>()
@@ -75,18 +78,25 @@ internal actual class DrawingComparison {
     }
     replay(layer, canvas)
     val drawing = canvas.hash
+    val objects = canvas.objects
     val values = states.stateValues()
     val drawingChanged = drawing != lastDrawing
-    if (!drawingChanged && !(canvas.imprecise && values != lastStates)) return false
-    lastDrawing = drawing
+    val objectsChanged = objects != lastObjects
     val previous = lastStates
-    lastStates = values
+    if (!drawingChanged && !objectsChanged &&
+      !(canvas.imprecise && values != previous)
+    ) {
+      return false
+    }
+    lastDrawing = drawing
+    lastObjects = objects
 
     // A second run tells a change from a block that never draws the same twice. Following the latter would
     // keep a still screen drawing.
     replay(layer, canvas)
     lastStates = states.stateValues()
     if (drawingChanged && canvas.hash == drawing) return true
+    if (objectsChanged && canvas.objects == objects) return true
     return values != previous && lastStates == values
   }
 
@@ -132,6 +142,10 @@ private class HashingCanvas(size: IntSize) :
 
   var hash = 0L
     private set
+
+  /** The identities of what [hash] knows by its type only. */
+  var objects = 0
+    private set
   var imprecise = false
     private set
 
@@ -149,6 +163,7 @@ private class HashingCanvas(size: IntSize) :
     // Drawing code may leave a save behind.
     if (saveCount > 1) super.restoreToCount(1)
     hash = 17L
+    objects = 0
     imprecise = false
     blind = false
   }
@@ -234,17 +249,23 @@ private class HashingCanvas(size: IntSize) :
   private fun addType(value: Any?) {
     if (value == null) return add(0)
     add(value.javaClass.name)
+    addObject(value)
+  }
+
+  private fun addObject(value: Any) {
+    objects = 31 * objects + System.identityHashCode(value)
     imprecise = true
   }
 
   private fun add(shader: Shader) {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && shader is RuntimeShader) {
       blind = true
+      addObject(shader)
       return
     }
     add(if (shader.getLocalMatrix(shaderMatrix)) shaderMatrix else null)
     // The samples can miss a small detail.
-    imprecise = true
+    addObject(shader)
     add(shaders.hashOf(shader, width, height))
   }
 

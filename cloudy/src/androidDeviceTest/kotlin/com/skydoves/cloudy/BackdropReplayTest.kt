@@ -195,9 +195,13 @@ internal class BackdropReplayTest {
       }
       // A frame to start from.
       onMain { activity.window.decorView.invalidate() }
-      Thread.sleep(700)
       onMain { activity.window.addOnFrameMetricsAvailableListener(listener, main) }
-      Thread.sleep(1000)
+      // The last frames may take a while. A loop never ends.
+      repeat(6) {
+        count.set(0)
+        Thread.sleep(1000)
+        if (count.get() == 0) return
+      }
       onMain { activity.window.removeOnFrameMetricsAvailableListener(listener) }
       assertEquals("frames of a still screen", 0, count.get())
     } finally {
@@ -217,10 +221,15 @@ internal class BackdropReplayTest {
       (shader as RuntimeShader).setFloatUniform("r", if (tick.intValue % 2 == 0) 0f else 1f)
       onDrawBehind { drawRect(ShaderBrush(shader)) }
     }
-    show(backdrop = { Box(shaded) }) { activity ->
-      repeat(4) { round ->
-        onMain { tick.intValue++ }
-        Thread.sleep(400)
+    // Compose updates a layer inside an unchanged one after the sky was captured.
+    show(backdrop = { Box(Modifier.fillMaxSize().graphicsLayer()) { Box(shaded) } }) { activity ->
+      repeat(8) { round ->
+        // The last of several frames in a row counts, whatever happens to those before.
+        repeat(1 + round) {
+          onMain { tick.intValue++ }
+          Thread.sleep(17)
+        }
+        Thread.sleep(600)
         val red = android.graphics.Color.red(pixel(activity, 0.5f, 0.5f))
         assertEquals("round $round: $red", tick.intValue % 2 == 1, red > 127)
       }
