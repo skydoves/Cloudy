@@ -44,6 +44,9 @@ internal interface Effect {
    */
   fun captureScale(node: EffectNode): Int? = null
 
+  /** Whether [draw] shows captures of the sky, also while it needs no new one. */
+  fun samplesCaptures(node: EffectNode): Boolean = captureScale(node) != null
+
   /** Releases effect-owned caches (blur layer/effect, legacy bitmap machines). Called on detach and structural update. */
   fun detach(node: EffectNode) {}
 

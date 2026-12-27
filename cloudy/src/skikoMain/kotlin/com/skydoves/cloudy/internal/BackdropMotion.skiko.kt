@@ -21,7 +21,7 @@ import androidx.compose.ui.node.DelegatableNode
 /** Compose offers no such signal here. Only an overlay below another layer needs it, see [SkySnapshotCache]. */
 internal actual fun DelegatableNode.beforeEachFrame(block: () -> Unit): () -> Unit = {}
 
-internal actual val recordingCausesFrame: Boolean = false
+internal actual val refreshCausesFrame: Boolean = false
 
 internal actual fun ImageBitmap.readable(): ImageBitmap? = this
 

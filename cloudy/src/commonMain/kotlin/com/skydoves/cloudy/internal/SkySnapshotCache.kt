@@ -32,8 +32,12 @@ import androidx.compose.ui.unit.LayoutDirection
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlin.math.ceil
 import kotlin.math.floor
 
@@ -74,6 +78,10 @@ internal class SkySnapshotCache(
     var liveSource: GraphicsLayer? = null
     var liveSkySize: IntSize = IntSize.Zero
     var job: Job? = null
+    var jobVersion = -1L
+
+    /** Whether the sky changed while [job] was running, so that its capture is outdated already. */
+    var outrun = false
 
     /** Whether an overlay asked for this scale since [captureRequested] last captured it. */
     var requested = false
@@ -118,23 +126,29 @@ internal class SkySnapshotCache(
     }
   }
 
-  private val overlayScales = mutableListOf<() -> Int?>()
+  /** An overlay of the sky, as far as captures go. */
+  interface Overlay {
+    /** The scale it asks for in its next draw, or `null` when it cannot tell or needs no capture. */
+    val nextScale: Int?
 
-  /**
-   * Registers an overlay by the scale it is going to ask for, or `null` when it cannot tell or needs no
-   * capture. See [captureRequested].
-   */
-  fun addOverlay(scale: () -> Int?) {
-    if (overlayScales.none { it === scale }) overlayScales += scale
+    /** Whether it shows captures, which do not follow the sky on their own. */
+    val samplesCaptures: Boolean
   }
 
-  fun removeOverlay(scale: () -> Int?) {
-    overlayScales.removeAll { it === scale }
+  private val overlays = mutableListOf<Overlay>()
+
+  /** Registers [overlay], see [captureRequested]. */
+  fun addOverlay(overlay: Overlay) {
+    if (overlays.none { it === overlay }) overlays += overlay
   }
 
-  /** Whether an overlay samples a rasterized capture, which does not follow the sky on its own. */
+  fun removeOverlay(overlay: Overlay) {
+    overlays.removeAll { it === overlay }
+  }
+
+  /** Whether any overlay shows captures. */
   val samplesCaptures: Boolean
-    get() = hasLayeredOverlays || overlayScales.any { it() != null }
+    get() = hasLayeredOverlays || overlays.any { it.samplesCaptures }
 
   /** The last capture failure, cleared by the next success. */
   var error: Exception? = null
@@ -184,8 +198,8 @@ internal class SkySnapshotCache(
    * here is safe: drawing the content next records them again.
    */
   fun DrawScope.captureRequested(layer: GraphicsLayer, version: Long) {
-    for (scaleOf in overlayScales) {
-      val scale = scaleOf() ?: continue
+    for (overlay in overlays) {
+      val scale = overlay.nextScale ?: continue
       slots.getOrPut(scale) { Slot() }.requested = true
     }
     for ((scale, slot) in slots) {
@@ -196,19 +210,32 @@ internal class SkySnapshotCache(
   }
 
   /**
-   * Whether a new capture of [layer] shows the same as the one the overlays have. Only for API 28, where
-   * rasterizing [layer] runs its recording again and so needs no frame in between.
+   * Whether the overlays show [layer] as it is now, between two frames. Draws nothing and leaves the
+   * captures alone.
    */
-  fun DrawScope.isUpToDate(layer: GraphicsLayer, version: Long): Boolean {
-    val (scale, slot) = slots.entries.filter { it.value.snapshot != null }.minByOrNull { it.key }
-      ?: return false
-    val shown = slot.snapshot ?: return false
-    // A change that was signaled is on its way to the overlays already.
-    if (shown.version != version) return false
-    slot.snapshot = null
-    val fresh = capture(slot, layer, version, scale)
-    slot.snapshot = shown
-    return fresh != null && samePixels(fresh.bitmap.readable(), shown.bitmap.readable())
+  suspend fun isUpToDate(layer: GraphicsLayer, version: Long): Boolean {
+    // The finest one shows the smallest change. An older one is on its way out already.
+    val (scale, slot) = slots.entries.filter { it.value.snapshot?.version == version }
+      .minByOrNull { it.key } ?: return error != null
+    val shown = slot.snapshot ?: return true
+    val source = if (scale > 1) slot.scaledLayer ?: return true else layer
+    val same = try {
+      // The scaled layer refers to [layer], so it shows the current content without a new recording.
+      val fresh = coroutineScope {
+        // As in [capture], the overlays only have to be hidden until the capture first suspends.
+        withoutLayeredOverlays {
+          async(start = CoroutineStart.UNDISPATCHED) { source.toImageBitmap() }
+        }.await()
+      }
+      withContext(Dispatchers.Default) { samePixels(fresh.readable(), shown.bitmap.readable()) }
+    } catch (e: CancellationException) {
+      throw e
+    } catch (_: Exception) {
+      // The next capture reports it, if it fails as well.
+      return true
+    }
+    // A capture made in the meantime is newer than this comparison.
+    return same || slot.snapshot !== shown
   }
 
   private fun DrawScope.capture(
@@ -218,12 +245,18 @@ internal class SkySnapshotCache(
     scale: Int,
   ): Snapshot? {
     val current = slot.snapshot
-    if (current?.version == version || slot.job?.isActive == true) return current
+    if (current?.version == version) return current
+    if (slot.job?.isActive == true) {
+      if (slot.jobVersion != version) slot.outrun = true
+      return current
+    }
     val scope = scope ?: return current
     val skySize = layer.size
     if (skySize.width <= 0 || skySize.height <= 0) return current
 
     val source = if (scale > 1) downscale(slot, layer, skySize, scale) ?: return current else layer
+    slot.jobVersion = version
+    slot.outrun = false
     var suspended = false
     var same = false
     // UNDISPATCHED runs the capture inline, so on a non-suspending platform it completes before launch
@@ -246,7 +279,7 @@ internal class SkySnapshotCache(
         }
         if (suspended) {
           slot.job = null
-          if (!same) invalidateOverlays()
+          if (!same || slot.outrun) invalidateOverlays()
         }
       }
     }

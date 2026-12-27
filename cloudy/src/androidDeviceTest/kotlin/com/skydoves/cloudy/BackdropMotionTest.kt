@@ -52,7 +52,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
+import kotlin.concurrent.thread
 import kotlin.math.abs
 import android.graphics.Color as AndroidColor
 
@@ -66,7 +68,7 @@ import android.graphics.Color as AndroidColor
 internal class BackdropMotionTest {
 
   /** What turns the backdrop behind the glass from black to white. */
-  private enum class Motion { Draw, DrawInLayer, Layer, Scroll }
+  private enum class Motion { Draw, DrawInLayer, DrawInNestedLayer, Layer, Scroll }
 
   private enum class Glass { Blur, Scrim, Mirage }
 
@@ -93,15 +95,8 @@ internal class BackdropMotionTest {
         if (!layered) Card(Modifier.align(Alignment.Center))
       }
       Canvas(Modifier.size(8.dp)) {
-        drawRect(
-          if (beside.intValue % 2 ==
-            0
-          ) {
-            Color.Red
-          } else {
-            Color.Blue
-          },
-        )
+        val even = beside.intValue % 2 == 0
+        drawRect(if (even) Color.Red else Color.Blue)
       }
     }
 
@@ -111,6 +106,10 @@ internal class BackdropMotionTest {
 
       Motion.DrawInLayer -> Canvas(Modifier.fillMaxSize().graphicsLayer()) {
         drawRect(shade(moved.value))
+      }
+
+      Motion.DrawInNestedLayer -> Box(Modifier.fillMaxSize().graphicsLayer()) {
+        Canvas(Modifier.fillMaxSize().graphicsLayer()) { drawRect(shade(moved.value)) }
       }
 
       Motion.Layer -> Box(Modifier.fillMaxSize().background(Color.Black)) {
@@ -243,24 +242,39 @@ internal class BackdropMotionTest {
       val scene = Scene(motion, glass, layered)
       scene.onScreen { activity ->
         val before = scene.settledColor(activity)
-        onMain(scene::move)
-        val after = scene.settledColor(activity)
-        assertTrue(
-          "$name: the glass kept ${Integer.toHexString(before)}",
-          distance(before, after) > MOVED,
-        )
+        // A state that changes all the time must not keep the refreshes going once the motion ended.
+        scene.whileWritingState {
+          onMain(scene::move)
+          val after = scene.settledColor(activity)
+          assertTrue(
+            "$name: the glass kept ${Integer.toHexString(before)}",
+            distance(before, after) > MOVED,
+          )
 
-        // A state that changes all the time must not keep the refreshes going.
-        val version = scene.sky.contentVersion
-        val frames = frames(activity) {
-          repeat(60) {
-            onMain { scene.unrelated.intValue++ }
-            Thread.sleep(16)
-          }
+          val version = scene.sky.contentVersion
+          val frames = frames(activity) { Thread.sleep(1000) }
+          assertEquals("$name: frames of a still screen", 0, frames)
+          assertEquals("$name: refreshes of a still screen", version, scene.sky.contentVersion)
         }
-        assertEquals("$name: frames of a still screen", 0, frames)
-        assertEquals("$name: refreshes of a still screen", version, scene.sky.contentVersion)
       }
+    }
+  }
+
+  /** Runs [block] while another thread keeps writing a state that nothing draws. */
+  private fun Scene.whileWritingState(block: () -> Unit) {
+    // Not an interrupt: runOnMainSync swallows it.
+    val done = AtomicBoolean()
+    val writer = thread {
+      while (!done.get()) {
+        onMain { unrelated.intValue++ }
+        Thread.sleep(16)
+      }
+    }
+    try {
+      block()
+    } finally {
+      done.set(true)
+      writer.join()
     }
   }
 
@@ -278,6 +292,29 @@ internal class BackdropMotionTest {
 
   @Test
   fun mirageInALayer() = check(Glass.Mirage, layered = true)
+
+  /** A change that arrives while the blur of the frame before it still runs. */
+  @Test
+  fun blurCatchesTheLastChange() {
+    val scene = Scene(Motion.DrawInLayer, Glass.Blur, layered = false)
+    scene.onScreen { activity ->
+      val black = scene.settledColor(activity)
+      repeat(8) { round ->
+        val white = round % 2 == 0
+        repeat(5) {
+          onMain { scene.beside.intValue++ }
+          Thread.sleep(16)
+        }
+        // From within a frame, so that the next one comes while the blur of this one runs.
+        onMain {
+          scene.beside.intValue++
+          main.postDelayed({ scene.moved.value = white }, 16)
+        }
+        val color = scene.settledColor(activity)
+        assertEquals("round $round", white, distance(black, color) > MOVED)
+      }
+    }
+  }
 
   @Test
   fun stopsWatchingWithTheSky() {

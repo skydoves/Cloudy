@@ -144,6 +144,7 @@ internal class MirageGlesBackdrop {
       } finally {
         context.releaseGraphicsLayer(layer)
       }
+      var hopeless = false
       if (output != null) {
         result = Result(key, output, source)
         failures = 0
@@ -152,6 +153,8 @@ internal class MirageGlesBackdrop {
         if (failures < MAX_RETRIES) {
           failures++
         } else {
+          // Only the content changed since this was given up on, and there is nothing left to take away.
+          hopeless = result == null && abandoned?.copy(contentVersion = key.contentVersion) == key
           abandoned = key
           // Nothing will replace it, so it would show content that is long gone.
           if (result?.key?.contentVersion != key.contentVersion) result = null
@@ -160,7 +163,8 @@ internal class MirageGlesBackdrop {
         // attempts of a shader that never works while its request changes every frame.
         delay(RETRY_DELAY_MS * failures)
       }
-      invalidate()
+      // A redraw could lead to the next capture, and so to the next failure.
+      if (!hopeless || outrun) invalidate()
     }
   }
 

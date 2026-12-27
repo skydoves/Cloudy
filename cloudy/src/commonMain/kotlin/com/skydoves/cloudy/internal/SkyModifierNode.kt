@@ -18,7 +18,6 @@ package com.skydoves.cloudy.internal
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Canvas
-import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
@@ -36,6 +35,8 @@ import androidx.compose.ui.platform.InspectorInfo
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.toSize
 import com.skydoves.cloudy.Sky
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 internal data class SkyModifierElement(val sky: Sky) : ModifierNodeElement<SkyModifierNode>() {
@@ -119,23 +120,35 @@ internal class SkyModifierNode(private var sky: Sky) :
 
   private var stopWatching: (() -> Unit)? = null
 
-  /** Whether [followBackdrop] still has to look at the frame being drawn. */
-  private var checkPending = false
+  private var check: Job? = null
+
+  /** Whether anything changed that [check] has not looked at. */
+  private var unchecked = false
 
   /** Called before a frame that may show a change behind the glass. */
   private fun followBackdrop(changes: StateChanges) {
     if (!isAttached || !sky.snapshots.samplesCaptures || !changes.take()) return
-    if (!recordingCausesFrame) {
-      refreshCaptures()
-    } else if (!checkPending) {
-      // The backdrop is laid out and recorded in the frame itself, so it can only be compared afterwards.
-      checkPending = true
-      coroutineScope.launch {
-        checkPending = false
-        val layer = sky.backgroundLayer ?: return@launch
-        val same = with(sky.snapshots) { CanvasDrawScope().isUpToDate(layer, sky.contentVersion) }
-        if (!same) refreshCaptures()
+    if (!refreshCausesFrame) refreshCaptures()
+    unchecked = true
+    if (check?.isActive != true) check = coroutineScope.launch { checkCaptures() }
+  }
+
+  /**
+   * Compares the captures with the backdrop once it came to rest, and refreshes them if they missed the
+   * end of a motion. A capture made in a frame can be one step behind: Compose updates a layer inside an
+   * unchanged layer last, after the sky was captured.
+   *
+   * Where a refresh causes a frame, this runs after every frame and is all that follows the backdrop.
+   */
+  private suspend fun checkCaptures() {
+    while (unchecked) {
+      unchecked = false
+      if (!refreshCausesFrame) {
+        delay(REST_MS)
+        if (unchecked) continue
       }
+      val layer = sky.backgroundLayer ?: return
+      if (!sky.snapshots.isUpToDate(layer, sky.contentVersion)) refreshCaptures()
     }
   }
 
@@ -160,7 +173,9 @@ internal class SkyModifierNode(private var sky: Sky) :
   private fun detachFromSky() {
     stopWatching?.invoke()
     stopWatching = null
-    checkPending = false
+    check?.cancel()
+    check = null
+    unchecked = false
     sky.frameDriver.detachRecorder(coroutineScope)
     sky.snapshots.detach(coroutineScope)
     sky.backgroundLayer = null
@@ -207,5 +222,10 @@ internal class SkyModifierNode(private var sky: Sky) :
     contentCanvas = null
     graphicsLayer?.let { requireGraphicsContext().releaseGraphicsLayer(it) }
     graphicsLayer = null
+  }
+
+  private companion object {
+    /** How long nothing may change for the backdrop to be at rest: a few frames. */
+    const val REST_MS = 50L
   }
 }

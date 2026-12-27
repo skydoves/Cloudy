@@ -195,7 +195,9 @@ internal class LegacyBackdropBlurrer {
       Log.e(TAG, "Background blur failed", e)
       // Remember the failed input so an unrecoverable failure is not retried on every frame.
       failedKey = key
-      lastState = CloudyState.Error(e)
+      // Another failure has nothing new to show or report, and a redraw could lead to the next one.
+      redraw = lastState !is CloudyState.Error
+      if (redraw) lastState = CloudyState.Error(e)
     }
     return redraw
   }

@@ -46,10 +46,11 @@ internal class StateChanges(private val ignored: Any) {
 internal expect fun DelegatableNode.beforeEachFrame(block: () -> Unit): () -> Unit
 
 /**
- * Whether recording a layer makes the window draw one more frame, so that a frame does not prove that
- * anything changed. [block][beforeEachFrame] would then follow its own refreshes forever.
+ * Whether a refresh of the captures is followed by one more frame. A refresh before every frame would
+ * then keep a still screen drawing for as long as any state changes, so only a comparison of the pixels
+ * may cause one.
  */
-internal expect val recordingCausesFrame: Boolean
+internal expect val refreshCausesFrame: Boolean
 
 /** This image, or a copy of it when its pixels are out of reach for [samePixels]. `null` when copying fails. */
 internal expect fun ImageBitmap.readable(): ImageBitmap?

@@ -17,6 +17,7 @@ package com.skydoves.cloudy.internal
 
 import android.graphics.Bitmap
 import android.os.Build
+import android.view.View
 import android.view.ViewTreeObserver
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
@@ -26,23 +27,32 @@ import androidx.compose.ui.node.requireView
 
 internal actual fun DelegatableNode.beforeEachFrame(block: () -> Unit): () -> Unit {
   val view = requireView()
-  val observer = view.viewTreeObserver
   val listener = ViewTreeObserver.OnPreDrawListener {
     // Invalidating here schedules another pass, which finds nothing to draw. Compose reports a moved layer
     // to the parents of its view only, so the view alone does not tell.
     if (view.isDirty || view.rootView.isDirty) block()
     true
   }
-  observer.addOnPreDrawListener(listener)
+  // Every window has an observer of its own, and a composition can outlive the move to another one.
+  val windows = object : View.OnAttachStateChangeListener {
+    override fun onViewAttachedToWindow(v: View) = v.viewTreeObserver.addOnPreDrawListener(listener)
+
+    override fun onViewDetachedFromWindow(v: View) =
+      v.viewTreeObserver.removeOnPreDrawListener(listener)
+  }
+  view.addOnAttachStateChangeListener(windows)
+  if (view.isAttachedToWindow) windows.onViewAttachedToWindow(view)
   return {
-    // The observer of a view changes when the view joins or leaves a window.
-    val current = if (observer.isAlive) observer else view.viewTreeObserver
-    current.removeOnPreDrawListener(listener)
+    view.removeOnAttachStateChangeListener(windows)
+    view.viewTreeObserver.removeOnPreDrawListener(listener)
   }
 }
 
-/** On API 28 a layer is a View, and recording it toggles its visibility. */
-internal actual val recordingCausesFrame: Boolean = Build.VERSION.SDK_INT == Build.VERSION_CODES.P
+/**
+ * On API 28 a layer is a View, and recording it toggles its visibility. Below, a capture ends after its
+ * frame, and the overlays take one more to show it.
+ */
+internal actual val refreshCausesFrame: Boolean = Build.VERSION.SDK_INT <= Build.VERSION_CODES.P
 
 internal actual fun ImageBitmap.readable(): ImageBitmap? {
   val bitmap = asAndroidBitmap()

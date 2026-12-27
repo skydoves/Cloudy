@@ -122,8 +122,14 @@ internal class EffectNode(
   // Stable re-blur invalidator (a field, not a fresh lambda) so the frame driver can identity-match it.
   private val reblur: () -> Unit = { if (isAttached) invalidateDraw() }
 
-  private val captureScale: () -> Int? = {
-    if (isAttached && enabled && stages.isNotEmpty()) this.effect.captureScale(this) else null
+  private val captureOverlay = object : SkySnapshotCache.Overlay {
+    private val draws get() = isAttached && enabled && stages.isNotEmpty()
+
+    override val nextScale: Int?
+      get() = if (draws) this@EffectNode.effect.captureScale(this@EffectNode) else null
+
+    override val samplesCaptures: Boolean
+      get() = draws && this@EffectNode.effect.samplesCaptures(this@EffectNode)
   }
 
   // Last state relayed to onStateChanged, so a steady-state frame does not re-notify the same state.
@@ -465,7 +471,7 @@ internal class EffectNode(
 
   private fun joinSky(sky: Sky) {
     sky.frameDriver.addOverlay(reblur)
-    sky.snapshots.addOverlay(captureScale)
+    sky.snapshots.addOverlay(captureOverlay)
   }
 
   /** Unregisters from [sky], freeing its captures when this was the last overlay sampling it. */
@@ -473,7 +479,7 @@ internal class EffectNode(
     sky.redrawAfterCapture.remove(reblur)
     releaseOverlayLayer()
     sky.frameDriver.removeOverlay(reblur)
-    sky.snapshots.removeOverlay(captureScale)
+    sky.snapshots.removeOverlay(captureOverlay)
     if (!sky.frameDriver.hasOverlays) sky.snapshots.clear()
   }
 
