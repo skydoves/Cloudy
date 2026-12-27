@@ -62,6 +62,16 @@ class ShowcaseTest {
   }
 
   @Test
+  fun theSunOpensTheTiltLightAndBackReturns() = play(null) {
+    tap(Offset(496f, 38f))
+    advance(0.4f)
+    capture("tilt_light")
+    assertEquals(Route.TiltLight, backStack.last())
+    tap(Offset(38f, 38f))
+    assertEquals(listOf<Route>(Route.Shelf), backStack.toList())
+  }
+
+  @Test
   fun fireworksLightTheCastle() = compare(World.Castle, "castle_burst", atLeast = 0.01f) {
     tap(Offset(170f, 260f))
     advance(0.95f)
