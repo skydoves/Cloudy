@@ -38,6 +38,12 @@ internal interface Effect {
    */
   fun ContentDrawScope.draw(node: EffectNode, recordSource: DrawScope.() -> Unit)
 
+  /**
+   * The scale of the sky capture that the next [draw] asks for, or `null` when it asks for none. Lets the
+   * recorder capture before the content is on screen, see [SkySnapshotCache.captureRequested].
+   */
+  fun captureScale(node: EffectNode): Int? = null
+
   /** Releases effect-owned caches (blur layer/effect, legacy bitmap machines). Called on detach and structural update. */
   fun detach(node: EffectNode) {}
 

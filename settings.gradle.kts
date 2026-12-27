@@ -25,3 +25,5 @@ include(":app-android")
 include(":cloudy")
 include(":cloudy-native")
 include(":docs")
+
+include(":cloudy-shaders")

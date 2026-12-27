@@ -141,14 +141,14 @@ internal class MirageBandScreenshotTest {
     CardEffect.Off -> Modifier
 
     is CardEffect.Duotone -> Modifier.mirage(sky = sky) {
-      filter(MirageShaders.Duotone) {
+      filter(TestShaders.Duotone) {
         shadow(effect.shadow)
         highlight(effect.highlight)
         amount(effect.amount)
       }
     }
 
-    CardEffect.ThinFilm -> Modifier.mirage(sky = sky) { filter(MirageShaders.ThinFilm) }
+    CardEffect.ThinFilm -> Modifier.mirage(sky = sky) { filter(TestShaders.ThinFilm) }
 
     // fallback = BlurFallback.CpuBlur so API < 31 runs the real legacy CPU blur (not the scrim fallback); on
     // 31+ RenderEffect is used and this flag is a no-op, so every band captures an actual blur.
@@ -328,9 +328,9 @@ internal class MirageBandScreenshotTest {
 
   // --- Oracle + metrics -------------------------------------------------------------------------
 
-  /** [MirageShaders.Duotone]'s schema-default shadow/highlight/amount — the grade the card applies. */
+  /** [TestShaders.Duotone]'s schema-default shadow/highlight/amount — the grade the card applies. */
   private fun duotoneDefaults(): Triple<ComposeColor, ComposeColor, Float> {
-    val uniforms = MirageShaders.Duotone.uniformsFactory()
+    val uniforms = TestShaders.Duotone.uniformsFactory()
     return Triple(uniforms.shadow.value, uniforms.highlight.value, uniforms.amount.value)
   }
 

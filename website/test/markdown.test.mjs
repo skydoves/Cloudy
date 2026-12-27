@@ -1,0 +1,39 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { linkPages, outsideCode } from '../src/lib/markdown.mjs';
+import { parseVersion } from '../src/lib/version.mjs';
+
+const href = (id, hash) => `/${id}/${hash}`;
+
+test('links to other pages are resolved from the file they are in', () => {
+  assert.equal(linkPages('[a](../b/c.md#d) [e](f.md)', 'x/y', href), '[a](/b/c/#d) [e](/x/f/)');
+});
+
+test('links to headings of the page get its address', () => {
+  assert.equal(linkPages('[a](#b)', 'x/y', href), '[a](/x/y/#b)');
+});
+
+test('links to other sites stay', () => {
+  const source = '[a](https://example.com/README.md)';
+  assert.equal(linkPages(source, 'x/y', href), source);
+});
+
+test('code blocks stay, also with a shorter fence inside', () => {
+  const source = '[a](b.md)\n````md\n```\n[a](b.md)\n```\n[a](b.md)\n````\n[a](b.md)';
+  assert.equal(
+    linkPages(source, 'x', href),
+    '[a](/b/)\n````md\n```\n[a](b.md)\n```\n[a](b.md)\n````\n[a](/b/)',
+  );
+  assert.equal(outsideCode('a\n\nb', (text) => text), 'a\n\nb');
+});
+
+test('the version comes from the constants of the build', () => {
+  const source = (pre) => `const val majorVersion = 1
+  const val minorVersion = 2
+  const val patchVersion = 3
+  const val preRelease = "${pre}"`;
+  assert.equal(parseVersion(source('-alpha01')), '1.2.3-alpha01');
+  assert.equal(parseVersion(source('')), '1.2.3');
+  assert.equal(parseVersion(source('-alpha01').replaceAll('\n', '\r\n')), '1.2.3-alpha01');
+  assert.throws(() => parseVersion('const val versionName = "1.2.3"'));
+});

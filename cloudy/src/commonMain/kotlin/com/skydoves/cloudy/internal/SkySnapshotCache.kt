@@ -118,6 +118,20 @@ internal class SkySnapshotCache(
     }
   }
 
+  private val overlayScales = mutableListOf<() -> Int?>()
+
+  /**
+   * Registers an overlay by the scale it is going to ask for, or `null` when it cannot tell or needs no
+   * capture. See [captureRequested].
+   */
+  fun addOverlay(scale: () -> Int?) {
+    if (overlayScales.none { it === scale }) overlayScales += scale
+  }
+
+  fun removeOverlay(scale: () -> Int?) {
+    overlayScales.removeAll { it === scale }
+  }
+
   /** The last capture failure, cleared by the next success. */
   var error: Exception? = null
     private set
@@ -158,9 +172,18 @@ internal class SkySnapshotCache(
     return slot.snapshot
   }
 
-  /** Called by the recorder once its layer is complete, see [obtain]. */
+  /**
+   * Called by the recorder once its layer is complete, and before it draws its content on screen.
+   *
+   * The order matters on Android. Rasterizing drops the display lists of layers that no window has shown
+   * yet, so a capture made after the content was drawn leaves those layers blank on screen. A capture made
+   * here is safe: drawing the content next records them again.
+   */
   fun DrawScope.captureRequested(layer: GraphicsLayer, version: Long) {
-    if (!hasLayeredOverlays) return
+    for (scaleOf in overlayScales) {
+      val scale = scaleOf() ?: continue
+      slots.getOrPut(scale) { Slot() }.requested = true
+    }
     for ((scale, slot) in slots) {
       if (!slot.requested) continue
       slot.requested = false

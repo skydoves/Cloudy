@@ -48,7 +48,7 @@ import kotlin.coroutines.cancellation.CancellationException
 private const val TAG = "LegacyBackdropBlur"
 
 /** The native blur always worked at 1/4 resolution, so the sky is captured at that size directly. */
-private const val CAPTURE_SCALE = 4
+internal const val CAPTURE_SCALE = 4
 
 /**
  * The API < 31 CPU blurrer for the backdrop (non-null sky) path. Blurs the overlay's region of the
@@ -83,6 +83,9 @@ internal class LegacyBackdropBlurrer {
   var lastState: CloudyState = CloudyState.Nothing
     private set
 
+  /** Whether [draw] asks for a capture. While a blur runs it shows the last result instead. */
+  val needsCapture: Boolean get() = blurJob?.isActive != true
+
   /** Draws the newest blurred backdrop and refreshes it if [sky] or a parameter moved on. */
   fun ContentDrawScope.draw(
     node: EffectNode,
@@ -92,7 +95,7 @@ internal class LegacyBackdropBlurrer {
     progressive: CloudyProgressive,
   ) {
     if (size.width < 1f || size.height < 1f) return
-    if (blurJob?.isActive == true) {
+    if (!needsCapture) {
       drawBlurred()
       return
     }
