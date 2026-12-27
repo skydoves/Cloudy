@@ -37,7 +37,7 @@ internal class DuotoneTest {
 
   @Test
   fun theMatrixGivesTheColorsOfTheShader() {
-    for (amount in listOf(0f, 0.4f, 1f)) {
+    for (amount in listOf(-0.5f, 0f, 0.4f, 1f, 1.5f)) {
       val shader = render(COLUMNS, ROWS, Density(1f)) {
         Canvas(
           Modifier.fillMaxSize().mirage {

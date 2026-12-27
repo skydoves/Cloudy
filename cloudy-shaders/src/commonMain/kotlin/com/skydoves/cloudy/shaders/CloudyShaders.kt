@@ -185,6 +185,6 @@ public object CloudyShaders {
     ) { src ->
       // The colors of src are multiplied by its alpha, so the shadow has to be too.
       val tone = shadow.rgb * src.a + (highlight.rgb - shadow.rgb) * luma(src.rgb)
-      half4(mix(src.rgb, tone, amount), src.a)
+      half4(mix(src.rgb, tone, clamp(amount, 0f, 1f)), src.a)
     }
 }

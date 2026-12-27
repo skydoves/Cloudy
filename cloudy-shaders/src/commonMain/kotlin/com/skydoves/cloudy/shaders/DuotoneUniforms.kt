@@ -25,7 +25,8 @@ import com.skydoves.cloudy.UniformFloat
 /**
  * The parameters of [CloudyShaders.Duotone].
  *
- * @property amount the strength, from `0` for the plain backdrop to `1`.
+ * @property amount the strength, from `0` for the plain backdrop to `1`. Values outside that range count as its
+ *   nearest end.
  * @property shadow the color that black turns into. Default a deep indigo.
  * @property highlight the color that white turns into. Default a warm cream.
  */
@@ -40,14 +41,15 @@ public class DuotoneUniforms : ShaderUniforms() {
 internal fun duotoneMatrix(shadow: Color, highlight: Color, amount: Float): ColorMatrix {
   val from = floatArrayOf(shadow.red, shadow.green, shadow.blue)
   val to = floatArrayOf(highlight.red, highlight.green, highlight.blue)
+  val strength = amount.coerceIn(0f, 1f)
   val matrix = ColorMatrix()
   for (channel in 0..2) {
-    val ramp = (to[channel] - from[channel]) * amount
+    val ramp = (to[channel] - from[channel]) * strength
     matrix[channel, 0] = ramp * 0.2126f
     matrix[channel, 1] = ramp * 0.7152f
     matrix[channel, 2] = ramp * 0.0722f
-    matrix[channel, channel] += 1f - amount
-    matrix[channel, 4] = from[channel] * amount * 255f
+    matrix[channel, channel] += 1f - strength
+    matrix[channel, 4] = from[channel] * strength * 255f
   }
   return matrix
 }
