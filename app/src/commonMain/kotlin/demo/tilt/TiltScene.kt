@@ -17,6 +17,7 @@ package demo.tilt
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -62,17 +63,22 @@ fun TiltScene(art: WorldArt, onBack: () -> Unit) {
         "Everywhere else it stays still.",
       code = """
         var sweep by remember { mutableFloatStateOf(0.5f) }
-        val light = rememberGyroLightSource(tiltGain = sweep * 6f)
+        val light = rememberGyroLightSource(tiltGain = sweep * ${MAX_TILT_GAIN}f)
         Modifier.cloudy(sky, light = light)
       """.trimIndent(),
       dials = listOf(Dial("Light sweep", { sweep }) { sweep = it }),
     )
   }
 
-  Box(Modifier.fillMaxSize()) {
+  BoxWithConstraints(Modifier.fillMaxSize()) {
+    // The disc fills most of a short window, so an open recipe goes beside it instead of over it.
+    val sideBySide = maxWidth > maxHeight
     Plate(art.plate, Modifier.sky(sky))
     BoxWithConstraints(
-      Modifier.fillMaxSize().safeDrawingPadding(),
+      Modifier
+        .safeDrawingPadding()
+        .fillMaxHeight()
+        .fillMaxWidth(if (sideBySide) 1f - RECIPE_SHARE else 1f),
       contentAlignment = Alignment.Center,
     ) {
       Box(
@@ -94,8 +100,18 @@ fun TiltScene(art: WorldArt, onBack: () -> Unit) {
         )
       }
     }
-    GlassChrome(sky, light, recipe, Palette.Gold, onBack)
+    GlassChrome(
+      sky,
+      light,
+      recipe,
+      Palette.Gold,
+      onBack,
+      recipeShare = if (sideBySide) RECIPE_SHARE else 1f,
+    )
   }
 }
 
 private const val MAX_TILT_GAIN = 6f
+
+/** How much of a landscape window's width the recipe card and its button take. */
+private const val RECIPE_SHARE = 0.6f
