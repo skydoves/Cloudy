@@ -106,8 +106,8 @@ internal class LiquidGlassTest :
 
     context("LiquidGlassShaderSource.AGSL") {
       test("the published text stays the same") {
-        LiquidGlassShaderSource.AGSL.length.shouldBe(9792)
-        LiquidGlassShaderSource.AGSL.hashCode().shouldBe(1864509803)
+        LiquidGlassShaderSource.AGSL.length.shouldBe(9958)
+        LiquidGlassShaderSource.AGSL.hashCode().shouldBe(1848217635)
         LiquidGlassShaderSource.SKSL.shouldBe(LiquidGlassShaderSource.AGSL)
       }
 

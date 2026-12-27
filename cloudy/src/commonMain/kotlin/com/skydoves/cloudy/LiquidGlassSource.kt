@@ -18,9 +18,9 @@ package com.skydoves.cloudy
 /** The shader that `liquidGlass` runs, in the subset that AGSL and SKSL share. */
 internal object LiquidGlassSource {
 
-  /** The dither of the highlight. The shader corpus draws it on its own on every platform. */
+  /** The dither of the highlight, on its own so that the shader corpus can check its values. */
   const val GRAIN: String = """
-// The remainder of n by the prime 2039, the one nearest to zero.
+// The remainder of n by the prime 2039, from about -1020 to 1020.
 float grainRemainder(float n) {
     return n - 2039.0 * floor(n * (1.0 / 2039.0) + 0.5);
 }
@@ -217,8 +217,9 @@ half4 main(float2 xy) {
         float3 Lb   = normalize(float3(-lightVec, specLightZ));
         float  back  = pow(max(dot(N, Lb), 0.0), specPower) * specStrength * rimBand * 0.25;
 
-        // Dither to break 8-bit Mach banding on the body ramp.
-        float dn = grain(floor(p)) - 0.5;
+        // Dither to break 8-bit Mach banding on the body ramp. The center is rounded first, because p is
+        // a whole number around a center at half a pixel, where a tiny error would change its floor.
+        float dn = grain(floor(xy - floor(lensCenter))) - 0.5;
 
         // Linear body<->rim crossfade: rimMix=0 pure focal pool, rimMix=1 pure rim glint (legacy look).
         float body      = focalPool + bodySheen + dn * (1.0 / 255.0) * specStrength;

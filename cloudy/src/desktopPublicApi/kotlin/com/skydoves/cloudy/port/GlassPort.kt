@@ -217,7 +217,7 @@ public val Glass: ImageFilterShader<GlassUniforms> =
       val rim = glint(toLight + float3(0f, 0f, 1f)) * rimBand
       val back = glint(float3(-light, specLightZ)) * rimBand * 0.25f
 
-      val dither = grain(floor(p)) - 0.5f
+      val dither = grain(floor(xy - floor(lensCenter))) - 0.5f
       val body = focalPool + sheen + dither * (1f / 255f) * specStrength
       val highlight = mix(body, rim + back, clamp(specRimMix, 0f, 1f))
       pixel = half4(pixel.rgb + (1f - pixel.rgb) * clamp(highlight, 0f, 1f), pixel.a)
