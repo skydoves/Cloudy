@@ -114,7 +114,15 @@ Modifier.mirage(
 }
 ```
 
-`Modifier.mirage(sky = …)` has no `fallback`.
+With a `sky`, an effect that hides the background, such as a mosaic, would show it sharp whenever the effect cannot be drawn. Pass an opaque color to cover it:
+
+```kotlin
+Modifier.mirage(sky = sky, fallback = MirageFallback.Solid(Color.DarkGray)) {
+  filter(MyMosaic)
+}
+```
+
+The color also shows on a device that can run the shader, while there is no result yet: on Android 10 to 12L before the first result and after a change of size, and anywhere without a capture of the background.
 
 ## Signatures
 
@@ -132,6 +140,7 @@ fun Modifier.mirage(
   sky: Sky,
   clock: MirageClock = MirageClock.Auto,
   enabled: Boolean = true,
+  fallback: MirageFallback = MirageFallback.None,
   pipeline: MirageScope.() -> Unit,
 ): Modifier
 

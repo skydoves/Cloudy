@@ -24,6 +24,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.GraphicsContext
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.isSpecified
+import androidx.compose.ui.graphics.isUnspecified
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.layout.LayoutCoordinates
@@ -190,6 +192,8 @@ internal class EffectNode(
 
     if (isAttached) {
       chain.release(requireGraphicsContext())
+      // The result of another pipeline may show what the new one has to hide.
+      if (postProcess.cover.isSpecified) glesBackdrop.release()
       warmAndSchedule()
       invalidateDraw()
     }
@@ -270,8 +274,12 @@ internal class EffectNode(
       if (sky.recorder != null && drawContext.canvas !== sky.captureCanvas) {
         // A layer sits between the sky and this node, and the screen shows the recording made here, so
         // drawing nothing would erase the overlay. Draw it as a layer the capture can hide, and
-        // refresh that layer when the capture is over.
-        drawLayer(overlayLayer(sky))
+        // refresh that layer when the capture is over. Below two layers the refresh misses this frame, see
+        // [Sky.finishRedraws], so a new layer starts with the cover.
+        val isNew = overlayLayer == null
+        val overlay = overlayLayer(sky)
+        if (isNew && enabled && postProcess.cover.isSpecified) overlay.record { drawCover() }
+        drawLayer(overlay)
         if (reblur !in sky.redrawAfterCapture) sky.redrawAfterCapture += reblur
       }
       return
@@ -311,7 +319,7 @@ internal class EffectNode(
 
   private fun ContentDrawScope.drawEffect() {
     val sky = sky
-    if (!enabled || stages.isEmpty()) {
+    if (!enabled || (stages.isEmpty() && postProcess.cover.isUnspecified)) {
       drawContent()
       return
     }
@@ -330,6 +338,7 @@ internal class EffectNode(
       val backgroundLayer = sky.backgroundLayer
       if (backgroundLayer == null) {
         // No captured backdrop yet: draw this node's own content and relay any state.
+        drawCover()
         drawContent()
         relayState()
         return
@@ -340,6 +349,7 @@ internal class EffectNode(
         positionInRoot.y - skyBounds.top,
       )
 
+      var captured = true
       val layered = overlayLayer != null
       if (layered || backdropNeedsAcyclicSnapshot()) {
         // Android: sample the sky's shared rasterized capture rather than a live
@@ -352,6 +362,7 @@ internal class EffectNode(
           val scale = if (blur != null) captureScaleFor(radiusPx(blur)) else 1
           with(sky.snapshots) { obtain(backgroundLayer, sky.contentVersion, scale) }
         }
+        captured = snapshot != null && snapshot.covers(backgroundLayer, backdropOffset, size)
         recordSource = { snapshot?.let { drawSnapshotRegion(it, backdropOffset) } }
       } else {
         // Skiko: the capture reaches no overlay that draws here, so sample the live sky layer directly,
@@ -369,7 +380,15 @@ internal class EffectNode(
       // cannot express a suspend blit. Returns true if it handled this frame. Android-only (GLES is
       // never resolved on skiko: prepareGlesBlit returns null there), backdrop-only, and mirage-only
       // (blur is never a Blit); every other band falls through to the generic path below.
-      if (drawBackdropGles(sky, backgroundLayer, backdropOffset, width, height, recordSource)) {
+      val covers = postProcess.cover.isSpecified
+      val placeholder: DrawScope.() -> Unit = if (covers) ({ drawCover() }) else recordSource
+      if (drawBackdropGles(sky, backgroundLayer, backdropOffset, width, height, placeholder)) {
+        drawContent()
+        relayState()
+        return
+      }
+      if (covers && (!captured || !pipelineRenders(stages))) {
+        drawCover()
         drawContent()
         relayState()
         return
@@ -412,8 +431,8 @@ internal class EffectNode(
    *
    * The blit INPUT is captured off-screen from a live `drawLayer` and released within the runner, never
    * reachable from the on-screen tree, so it does not cycle under PixelCopy — and staying live keeps the
-   * version-keyed blit from caching a not-yet-ready snapshot. The on-screen placeholder is the acyclic
-   * snapshot ([recordRaw]).
+   * version-keyed blit from caching a not-yet-ready snapshot. The on-screen placeholder ([recordRaw]) is
+   * the acyclic snapshot or the [PostProcess.cover].
    */
   private fun ContentDrawScope.drawBackdropGles(
     sky: com.skydoves.cloudy.Sky,
@@ -432,7 +451,7 @@ internal class EffectNode(
     for (candidate in stages) {
       if (candidate !is Stage.ProgramFilter) continue
       val program = candidate.program ?: continue
-      if (program.backend.filterApplication() is FilterApplication.Blit) {
+      if (program.backend.isBlit) {
         stage = candidate
         cached = program
         break
@@ -480,6 +499,10 @@ internal class EffectNode(
       )
     }
     return true
+  }
+
+  private fun DrawScope.drawCover() {
+    if (postProcess.cover.isSpecified) drawRect(postProcess.cover)
   }
 
   /** Draws the region of the sky at [offset] from [snapshot]. */

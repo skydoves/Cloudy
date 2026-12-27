@@ -64,7 +64,20 @@ internal class SkySnapshotCache(
 ) {
 
   /** A capture of the whole sky. [skySize] is the full-resolution size [bitmap] stands for. */
-  internal class Snapshot(val bitmap: ImageBitmap, val skySize: IntSize, val version: Long)
+  internal class Snapshot(val bitmap: ImageBitmap, val skySize: IntSize, val version: Long) {
+
+    /** Whether it still shows [layer] at [version]. A resize alone does not raise the version. */
+    fun isCurrent(layer: GraphicsLayer, version: Long): Boolean =
+      this.version == version && skySize == layer.size
+
+    /**
+     * Whether it has pixels for all of an overlay of [size] at [offset] that lies inside [layer]. A
+     * capture of a sky that has grown since then does not.
+     */
+    fun covers(layer: GraphicsLayer, offset: Offset, size: Size): Boolean =
+      minOf(offset.x + size.width, layer.size.width.toFloat()) <= skySize.width &&
+        minOf(offset.y + size.height, layer.size.height.toFloat()) <= skySize.height
+  }
 
   private class Slot {
     var snapshot: Snapshot? = null
@@ -176,7 +189,8 @@ internal class SkySnapshotCache(
     if (!hasLayeredOverlays) return capture(slot, layer, version, scale)
     slot.requested = true
     // A failing capture must not keep the frames coming.
-    if (slot.snapshot?.version != version && slot.job?.isActive != true && error == null) {
+    val current = slot.snapshot?.isCurrent(layer, version) == true
+    if (!current && slot.job?.isActive != true && error == null) {
       requestRefresh()
     }
     return slot.snapshot
@@ -208,7 +222,7 @@ internal class SkySnapshotCache(
     scale: Int,
   ): Snapshot? {
     val current = slot.snapshot
-    if (current?.version == version || slot.job?.isActive == true) return current
+    if (current?.isCurrent(layer, version) == true || slot.job?.isActive == true) return current
     val scope = scope ?: return current
     val skySize = layer.size
     if (skySize.width <= 0 || skySize.height <= 0) return current

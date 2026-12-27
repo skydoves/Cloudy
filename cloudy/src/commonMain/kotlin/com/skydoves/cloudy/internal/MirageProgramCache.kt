@@ -122,3 +122,10 @@ internal object MirageProgramCache {
  */
 internal fun pipelineRenders(stages: List<Stage>): Boolean =
   stages.any { it is Stage.Program && it.rendersInPlace }
+
+/**
+ * True when at least one of [stages] renders over a sky: in place, or through the asynchronous
+ * [MirageGlesBackdrop], which can run every program that exists.
+ */
+internal fun pipelineRendersOverSky(stages: List<Stage>): Boolean =
+  stages.any { it is Stage.Program && (it.rendersInPlace || it.program != null) }

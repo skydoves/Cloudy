@@ -591,7 +591,16 @@ Modifier.mirage {
 | Android 23–28 | ColorMatrix | Filters with a color matrix |
 | iOS / macOS / Desktop (JVM) / WASM | Skia RuntimeEffect (SKSL) | Full effect |
 
-A stage that cannot render is skipped, and the content passes through unchanged. To draw something else when no stage renders, pass `fallback = MirageFallback.Content(modifier)` to `Modifier.mirage { … }`. The `Modifier.mirage(sky = …)` overload has no fallback.
+A stage that cannot render is skipped, and the content passes through unchanged. To draw something else when no stage renders, pass a `fallback`:
+
+- `MirageFallback.Content(modifier)` applies another modifier in place of the pipeline on a device that renders none of its stages.
+- `MirageFallback.Solid(color)` fills the node with a color. With `Modifier.mirage(sky = …)` it also shows while the effect is not ready, for example until the first result on Android 10 to 12L. Use it with an opaque color for an effect that has to hide the backdrop:
+
+```kotlin
+Modifier.mirage(sky = sky, fallback = MirageFallback.Solid(Color.DarkGray)) {
+  filter(MyMosaic)
+}
+```
 
 > Want to write your own preset instead of using the bundled ones? See [Authoring your own Mirage shader](#authoring-your-own-mirage-shader) in Part II.
 
