@@ -69,6 +69,21 @@ internal class BlurStrategy(private val fallback: BlurFallback, private val tint
   private fun stageOf(node: EffectNode): Stage.PlatformFilter? =
     node.stages.firstOrNull { it is Stage.PlatformFilter } as? Stage.PlatformFilter
 
+  override fun captureScale(node: EffectNode): Int? {
+    val stage = stageOf(node) ?: return null
+    val sky = node.sky ?: return null
+    val radius = node.radiusPx(stage)
+    if (radius <= 0) return captureScaleFor(0)
+    return when (BlurTier.resolve(Build.VERSION.SDK_INT >= Build.VERSION_CODES.S, fallback)) {
+      // Samples the live layer unless another sky's capture can reach it, see [canSampleLive].
+      BlurTier.Gpu -> if (sky.isForeignTo(node)) captureScaleFor(radius) else null
+
+      BlurTier.Cpu -> if (legacyBackdrop.needsCapture) CAPTURE_SCALE else null
+
+      BlurTier.Scrim -> captureScaleFor(0)
+    }
+  }
+
   override fun ContentDrawScope.draw(node: EffectNode, recordSource: DrawScope.() -> Unit) {
     val stage = stageOf(node) ?: return
     val sky = node.sky
