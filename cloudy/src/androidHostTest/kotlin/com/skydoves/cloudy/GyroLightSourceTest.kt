@@ -17,6 +17,7 @@ package com.skydoves.cloudy
 
 import android.os.Build
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -46,6 +47,7 @@ internal class GyroLightSourceTest {
 
   private val owner = ResumedOwner()
   private var base by mutableStateOf(Offset(-1f, -1f))
+  private var tiltGain by mutableStateOf(1.2f)
   private lateinit var light: LiquidGlassLight
 
   private fun runGyroTest(hz: Int = 30, block: EffectComposition.() -> Unit) = runEffectTest(
@@ -54,7 +56,7 @@ internal class GyroLightSourceTest {
         LocalContext provides RuntimeEnvironment.getApplication(),
         LocalLifecycleOwner provides owner,
       ) {
-        light = rememberGyroLightSource(hz = hz, base = base)
+        light = rememberGyroLightSource(hz = hz, base = base, tiltGain = tiltGain)
       }
     },
     block = block,
@@ -66,6 +68,15 @@ internal class GyroLightSourceTest {
     base = Offset(1f, 0f)
     recompose()
     assertEquals(Offset(1f, 0f), light.direction.value)
+  }
+
+  @Test
+  fun `a changed tilt gain keeps the current light`() = runGyroTest {
+    val tilted = Offset(0f, 1f)
+    (light.direction as MutableState<Offset>).value = tilted
+    tiltGain = 3f
+    recompose()
+    assertEquals(tilted, light.direction.value)
   }
 
   @Test

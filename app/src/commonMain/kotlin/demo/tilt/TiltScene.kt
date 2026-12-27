@@ -61,7 +61,8 @@ fun TiltScene(art: WorldArt, onBack: () -> Unit) {
       summary = "The light follows the tilt sensor. It needs Android 13 or later, or an iPhone. " +
         "Everywhere else it stays still.",
       code = """
-        val light = rememberGyroLightSource()
+        var sweep by remember { mutableFloatStateOf(0.5f) }
+        val light = rememberGyroLightSource(tiltGain = sweep * 6f)
         Modifier.cloudy(sky, light = light)
       """.trimIndent(),
       dials = listOf(Dial("Light sweep", { sweep }) { sweep = it }),
