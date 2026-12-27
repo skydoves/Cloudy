@@ -330,24 +330,20 @@ Modifier.cloudy(
 
 ### Refreshing the Blur
 
-The backdrop refreshes automatically while the background **scrolls or animates**, and parks at zero frames once it settles. When the background changes outside of a scroll/animation (for example, an image finishes loading or you swap content), call `Sky.invalidate()` to re-capture:
+The blur follows the background by itself: scrolls, animations, and content that changes, whether or not a gesture drives them. Once nothing on the screen moves, it draws no more frames.
+
+Call `Sky.invalidate()` for changes Compose does not know about or Cloudy cannot see:
+
+- Content that redraws without a Compose state, such as a video in an `AndroidView`.
+- On iOS, macOS, desktop and web, a glass inside the sky with a layer in between, such as a `cloudy(sky)` item of a `LazyColumn` in the sky. Only scroll gestures refresh it.
+
+`invalidate()` refreshes for a short moment. For a change that lasts longer, pass its duration, or the blur stops partway:
 
 ```kotlin
-AsyncImage(
-  model = imageUrl,
-  contentDescription = null,
-  modifier = Modifier.sky(sky),
-  onSuccess = { sky.invalidate() },
-)
+sky.invalidate(durationMillis = 240)
 ```
 
-For an animated change that lasts a known duration (e.g. a tab cross-fade), pass the duration so the blur tracks the whole transition instead of freezing once the short settle tail elapses:
-
-```kotlin
-LaunchedEffect(selectedTab) {
-  sky.invalidate(durationMillis = 240) // matches the cross-fade duration
-}
-```
+> **Cost on Android:** some glasses draw a capture of the background: `cloudy(sky)` on Android 30 and below, `mirage(sky)` on every version, and `cloudy(sky)` on Android 31+ with a layer between it and its sky. They capture once for each frame that something on the screen changes in, even if only a progress indicator on the glass moves and the background stands still. Nothing is captured while the screen is still.
 
 ### Parameters (`Modifier.cloudy(sky = …)`)
 

@@ -110,24 +110,20 @@ On Android 11 (API 30) and older, this needs `fallback = BlurFallback.CpuBlur`. 
 
 ## Refresh the blur
 
-The blur follows the background while it scrolls. Once the scroll ends, it draws no more frames. Tell the `sky` about other changes, such as an image that finishes loading:
+The blur follows the background by itself, whether it scrolls, animates or changes its content. Once nothing on the screen moves, it draws no more frames.
+
+Call `invalidate()` for the changes it cannot see:
+
+- Content that redraws without a Compose state, such as a video in an `AndroidView`.
+- On iOS, macOS, desktop and web, a glass inside the sky with a layer in between, such as a `cloudy(sky)` item of a `LazyColumn` in the sky. Only scroll gestures refresh it.
+
+`invalidate()` refreshes only for a short time. For a longer change, pass its duration. Otherwise the blur stops partway:
 
 ```kotlin
-AsyncImage(
-  model = imageUrl,
-  contentDescription = null,
-  modifier = Modifier.sky(sky),
-  onSuccess = { sky.invalidate() },
-)
+sky.invalidate(durationMillis = 240)
 ```
 
-`invalidate()` refreshes only for a short time. For an animation, such as a cross-fade between tabs, pass its duration. Otherwise the blur stops partway:
-
-```kotlin
-LaunchedEffect(selectedTab) {
-  sky.invalidate(durationMillis = 240) // the duration of the cross-fade
-}
-```
+> **Cost on Android:** some glasses draw a capture of the background. These are `cloudy(sky)` on Android 11 (API 30) and older, `mirage(sky)` on every version, and `cloudy(sky)` on Android 12 (API 31) and newer with a layer between it and its sky. They capture once for each frame in which something on the screen changes. This includes frames where only a progress indicator on the glass moves and the background stands still. Nothing is captured while the screen is still.
 
 ## Older Android devices
 
