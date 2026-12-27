@@ -1,0 +1,13 @@
+// Klib ABI Dump
+// Targets: [iosArm64, iosSimulatorArm64, macosArm64, wasmJs]
+// Rendering settings:
+// - Signature version: 2
+// - Show manifest properties: true
+// - Show declarations: true
+
+// Library unique name: <com.github.skydoves:cloudy-shaders>
+final val com.skydoves.cloudy.shaders/com_skydoves_cloudy_shaders_CloudyShaders$stableprop // com.skydoves.cloudy.shaders/com_skydoves_cloudy_shaders_CloudyShaders$stableprop|#static{}com_skydoves_cloudy_shaders_CloudyShaders$stableprop[0]
+final val com.skydoves.cloudy.shaders/com_skydoves_cloudy_shaders_ReededUniforms$stableprop // com.skydoves.cloudy.shaders/com_skydoves_cloudy_shaders_ReededUniforms$stableprop|#static{}com_skydoves_cloudy_shaders_ReededUniforms$stableprop[0]
+
+final fun com.skydoves.cloudy.shaders/com_skydoves_cloudy_shaders_CloudyShaders$stableprop_getter(): kotlin/Int // com.skydoves.cloudy.shaders/com_skydoves_cloudy_shaders_CloudyShaders$stableprop_getter|com_skydoves_cloudy_shaders_CloudyShaders$stableprop_getter(){}[0]
+final fun com.skydoves.cloudy.shaders/com_skydoves_cloudy_shaders_ReededUniforms$stableprop_getter(): kotlin/Int // com.skydoves.cloudy.shaders/com_skydoves_cloudy_shaders_ReededUniforms$stableprop_getter|com_skydoves_cloudy_shaders_ReededUniforms$stableprop_getter(){}[0]

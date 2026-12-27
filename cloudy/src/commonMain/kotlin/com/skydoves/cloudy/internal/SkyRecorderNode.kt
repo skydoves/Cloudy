@@ -50,6 +50,16 @@ internal enum class OverlayPlacement {
   Foreign,
 }
 
+/** Whether [node] sits inside a sky other than this one. */
+internal fun Sky.isForeignTo(node: EffectNode): Boolean {
+  var foreign = false
+  node.traverseAncestors(SkyRecorderKey) {
+    if ((it as SkyRecorderNode).recordedSky !== this) foreign = true
+    !foreign
+  }
+  return foreign
+}
+
 /**
  * Compose hands a node its parent's canvas unless a layer sits in between, so sharing the recorder's
  * [canvas] tells [OverlayPlacement.Inline] from [OverlayPlacement.Layered].

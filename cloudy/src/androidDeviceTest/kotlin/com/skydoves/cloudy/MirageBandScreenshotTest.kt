@@ -39,7 +39,6 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.dp
@@ -142,14 +141,14 @@ internal class MirageBandScreenshotTest {
     CardEffect.Off -> Modifier
 
     is CardEffect.Duotone -> Modifier.mirage(sky = sky) {
-      filter(MirageShaders.Duotone) {
+      filter(TestShaders.Duotone) {
         shadow(effect.shadow)
         highlight(effect.highlight)
         amount(effect.amount)
       }
     }
 
-    CardEffect.ThinFilm -> Modifier.mirage(sky = sky) { filter(MirageShaders.ThinFilm) }
+    CardEffect.ThinFilm -> Modifier.mirage(sky = sky) { filter(TestShaders.ThinFilm) }
 
     // fallback = BlurFallback.CpuBlur so API < 31 runs the real legacy CPU blur (not the scrim fallback); on
     // 31+ RenderEffect is used and this flag is a no-op, so every band captures an actual blur.
@@ -292,7 +291,7 @@ internal class MirageBandScreenshotTest {
   private fun captureCard(): Bitmap = cropCard(captureRoot())
 
   private fun captureRoot(): Bitmap =
-    composeTestRule.onNodeWithTag("root").captureToImage().asAndroidBitmap()
+    composeTestRule.onNodeWithTag("root").captureFrame().asAndroidBitmap()
 
   /** Crops [root] to the card's pixel bounds, read from the card node's root-relative layout rect. */
   private fun cropCard(root: Bitmap): Bitmap {
@@ -329,9 +328,9 @@ internal class MirageBandScreenshotTest {
 
   // --- Oracle + metrics -------------------------------------------------------------------------
 
-  /** [MirageShaders.Duotone]'s schema-default shadow/highlight/amount — the grade the card applies. */
+  /** [TestShaders.Duotone]'s schema-default shadow/highlight/amount — the grade the card applies. */
   private fun duotoneDefaults(): Triple<ComposeColor, ComposeColor, Float> {
-    val uniforms = MirageShaders.Duotone.uniformsFactory()
+    val uniforms = TestShaders.Duotone.uniformsFactory()
     return Triple(uniforms.shadow.value, uniforms.highlight.value, uniforms.amount.value)
   }
 

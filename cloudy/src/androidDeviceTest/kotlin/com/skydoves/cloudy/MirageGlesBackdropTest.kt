@@ -31,7 +31,6 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.IntOffset
@@ -55,7 +54,7 @@ internal class MirageGlesBackdropTest {
 
   private var highlight by mutableStateOf(Color.Red)
   private var cardX by mutableStateOf(0)
-  private var shader by mutableStateOf<FilterShader<DuotoneUniforms>>(MirageShaders.Duotone)
+  private var shader by mutableStateOf<FilterShader<DuotoneTestUniforms>>(TestShaders.Duotone)
 
   /** A backdrop that is white on the left half and black on the right, under a card half as wide. */
   private fun setCard() {
@@ -116,7 +115,7 @@ internal class MirageGlesBackdropTest {
     awaitCard(Color.Red)
     shader = MirageShader.colorFilter(
       name = "solid-green",
-      uniformsFactory = ::DuotoneUniforms,
+      uniformsFactory = ::DuotoneTestUniforms,
       agsl = SOLID_GREEN,
       sksl = SOLID_GREEN,
     )
@@ -139,7 +138,7 @@ internal class MirageGlesBackdropTest {
   }
 
   private fun cardCenter(): Int {
-    val root = rule.onNodeWithTag("root").captureToImage().asAndroidBitmap()
+    val root = rule.onNodeWithTag("root").captureFrame().asAndroidBitmap()
     val x = root.width * (if (cardX == 0) 1 else 3) / 4
     return root.getPixel(x, root.height / 4)
   }

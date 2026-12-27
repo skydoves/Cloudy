@@ -80,12 +80,12 @@ internal class MirageThinFilmRasterTest :
     // go through the REAL library binder (bindUniforms), the exact path both mirage nodes take.
     test("unset lens framing auto-binds as the full node frame, not an origin-pinned lens") {
       val size = 512
-      val auto = renderThroughLibraryBinder(MirageShaders.ThinFilm, size)
-      val explicitFullBleed = renderThroughLibraryBinder(MirageShaders.ThinFilm, size) {
+      val auto = renderThroughLibraryBinder(TestShaders.ThinFilm, size)
+      val explicitFullBleed = renderThroughLibraryBinder(TestShaders.ThinFilm, size) {
         lensCenter(Offset(size / 2f, size / 2f))
         lensSize(Size(size.toFloat(), size.toFloat()))
       }
-      val originPinned = renderThroughLibraryBinder(MirageShaders.ThinFilm, size) {
+      val originPinned = renderThroughLibraryBinder(TestShaders.ThinFilm, size) {
         lensCenter(Offset.Zero)
         lensSize(Size(350f, 350f))
       }
@@ -102,8 +102,8 @@ internal class MirageThinFilmRasterTest :
     // fraction shapes the rainbow — a widened pool must change the render.
     test("thinFilmPoolFrac changes the render when the pool modulates the effect") {
       val size = 512
-      val defaultPool = renderThroughLibraryBinder(MirageShaders.ThinFilm, size)
-      val widePool = renderThroughLibraryBinder(MirageShaders.ThinFilm, size) {
+      val defaultPool = renderThroughLibraryBinder(TestShaders.ThinFilm, size)
+      val widePool = renderThroughLibraryBinder(TestShaders.ThinFilm, size) {
         thinFilmPoolFrac(1.5f)
       }
 
@@ -212,16 +212,16 @@ private fun <P : MirageLensUniforms> renderThinFilm(shader: ImageFilterShader<P>
  */
 @OptIn(ExperimentalMirage::class)
 private fun renderThroughLibraryBinder(
-  shader: ImageFilterShader<ThinFilmUniforms>,
+  shader: ImageFilterShader<ThinFilmTestUniforms>,
   size: Int,
-  frame: (ThinFilmUniforms.() -> Unit)? = null,
+  frame: (ThinFilmTestUniforms.() -> Unit)? = null,
 ): ByteArray {
   val cached = MirageProgramCache.obtain(shader, Dialect.Sksl).shouldNotBeNull()
   val uniforms = shader.uniformsFactory()
   bindLibraryUniforms(
     cached = cached,
     uniforms = uniforms,
-    uniformsBlock = frame?.let { block -> { (this as ThinFilmUniforms).block() } },
+    uniformsBlock = frame?.let { block -> { (this as ThinFilmTestUniforms).block() } },
     width = size.toFloat(),
     height = size.toFloat(),
     density = 1f,
@@ -292,7 +292,7 @@ private fun boxBevelSource(): String {
     "1.0 - clamp(max(-sdf, 0.0) / max(min(halfDim.x, halfDim.y), 1.0), 0.0, 1.0);"
   val source = kernel.replace(direction, Regex.escapeReplacement(box))
     .replace(depth, Regex.escapeReplacement(boxDepth))
-  val shader = MirageShader.imageFilter("boxBevel", ::ThinFilmUniforms, agsl = source)
+  val shader = MirageShader.imageFilter("boxBevel", ::ThinFilmTestUniforms, agsl = source)
   return MirageCompiler.compile(shader, Dialect.Sksl).source
 }
 

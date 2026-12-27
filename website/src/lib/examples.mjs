@@ -72,7 +72,7 @@ export function readExamples(folder) {
   return new Map(
     files.sort().map((file) => {
       const name = file.slice(0, -'.kt'.length);
-      return [name, parseExample(name, readFileSync(join(folder, file), 'utf8'))];
+      return [name, parseExample(name, readFileSync(join(folder, file), 'utf8').replaceAll('\r\n', '\n'))];
     }),
   );
 }

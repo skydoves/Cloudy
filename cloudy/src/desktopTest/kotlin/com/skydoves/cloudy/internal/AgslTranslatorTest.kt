@@ -19,7 +19,7 @@ package com.skydoves.cloudy.internal
 
 import com.skydoves.cloudy.ExperimentalMirage
 import com.skydoves.cloudy.FilterShader
-import com.skydoves.cloudy.MirageShaders
+import com.skydoves.cloudy.TestShaders
 import com.skydoves.cloudy.corpus.CORPUS_SIZE
 import com.skydoves.cloudy.corpus.Glslang
 import com.skydoves.cloudy.corpus.KnownDefect
@@ -48,7 +48,7 @@ internal class AgslTranslatorTest :
   FunSpec({
 
     val corpus = agslCases + edgeCases + tracedCases
-    val presets = listOf(MirageShaders.ThinFilm, MirageShaders.Duotone)
+    val presets = listOf(TestShaders.ThinFilm, TestShaders.Duotone)
 
     test("the corpus translates to GLSL ES that compiles").config(enabled = Glslang.isUsable) {
       corpus.mapNotNull { case ->

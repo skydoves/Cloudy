@@ -81,7 +81,7 @@ internal class GlesRoundtripBenchmark(private val case: Case) {
       // is negligible next to the GL roundtrip and the sink is what render() replays on the GL thread.
       val (sink, writes) = program.uniformSink()
       bindSchemaDefaults(sink, compiled)
-      if (case.shader === MirageShaders.ThinFilm) frameLens(sink, case.width, case.height)
+      if (case.shader === TestShaders.ThinFilm) frameLens(sink, case.width, case.height)
       // render() is suspend (GlEnv pins it to its GL-thread dispatcher); runBlocking drives it from the
       // non-suspend measure block. Its cost is negligible next to the GL roundtrip this measures.
       runBlocking { program.render(content, writes) }
@@ -100,10 +100,10 @@ internal class GlesRoundtripBenchmark(private val case: Case) {
       // Duotone = simplest color filter kernel; ThinFilm = lens kernel (does real per-pixel work). Card
       // ~= a floating backdrop card region; fullscreen ~= a full-bleed pane, where the bandwidth-bound
       // copy dominates.
-      Case("duotone_card_720x480", MirageShaders.Duotone, 720, 480),
-      Case("duotone_fullscreen_1080x2400", MirageShaders.Duotone, 1080, 2400),
-      Case("thinFilm_card_720x480", MirageShaders.ThinFilm, 720, 480),
-      Case("thinFilm_fullscreen_1080x2400", MirageShaders.ThinFilm, 1080, 2400),
+      Case("duotone_card_720x480", TestShaders.Duotone, 720, 480),
+      Case("duotone_fullscreen_1080x2400", TestShaders.Duotone, 1080, 2400),
+      Case("thinFilm_card_720x480", TestShaders.ThinFilm, 720, 480),
+      Case("thinFilm_fullscreen_1080x2400", TestShaders.ThinFilm, 1080, 2400),
     )
   }
 }

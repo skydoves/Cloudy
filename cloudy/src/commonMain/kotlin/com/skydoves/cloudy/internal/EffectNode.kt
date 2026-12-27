@@ -122,6 +122,10 @@ internal class EffectNode(
   // Stable re-blur invalidator (a field, not a fresh lambda) so the frame driver can identity-match it.
   private val reblur: () -> Unit = { if (isAttached) invalidateDraw() }
 
+  private val captureScale: () -> Int? = {
+    if (isAttached && enabled && stages.isNotEmpty()) this.effect.captureScale(this) else null
+  }
+
   // Last state relayed to onStateChanged, so a steady-state frame does not re-notify the same state.
   private var lastNotifiedState: CloudyState? = null
 
@@ -141,7 +145,7 @@ internal class EffectNode(
     val previous = this.sky
     if (previous !== sky && isAttached) {
       previous?.let(::leaveSky)
-      sky?.frameDriver?.addOverlay(reblur)
+      sky?.let(::joinSky)
       // The cached snapshot / GLES blit came from the old sky's layer and key on contentVersion + size;
       // any real sky change (including a drop to null) makes them stale, so drop both. Only when there
       // was actually an old sky to invalidate from.
@@ -186,7 +190,7 @@ internal class EffectNode(
 
   override fun onAttach() {
     warmAndSchedule()
-    sky?.frameDriver?.addOverlay(reblur)
+    sky?.let(::joinSky)
   }
 
   override fun onGloballyPositioned(coordinates: LayoutCoordinates) {
@@ -459,11 +463,17 @@ internal class EffectNode(
     }
   }
 
+  private fun joinSky(sky: Sky) {
+    sky.frameDriver.addOverlay(reblur)
+    sky.snapshots.addOverlay(captureScale)
+  }
+
   /** Unregisters from [sky], freeing its captures when this was the last overlay sampling it. */
   private fun leaveSky(sky: Sky) {
     sky.redrawAfterCapture.remove(reblur)
     releaseOverlayLayer()
     sky.frameDriver.removeOverlay(reblur)
+    sky.snapshots.removeOverlay(captureScale)
     if (!sky.frameDriver.hasOverlays) sky.snapshots.clear()
   }
 
