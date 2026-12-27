@@ -171,6 +171,8 @@ internal actual fun MirageBackendProgram.filterApplication(): FilterApplication 
     is AndroidBackend.Gles -> FilterApplication.Blit { it }
   }
 
+internal actual val MirageBackendProgram.isBlit: Boolean get() = backend is AndroidBackend.Gles
+
 /**
  * Builds the GLES transform with this draw's uniforms bound into a **fresh** recording list (never a
  * shared field — the GLES program is process-wide, so a shared record would race concurrent nodes /

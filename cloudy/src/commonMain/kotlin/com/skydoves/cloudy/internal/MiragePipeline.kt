@@ -116,7 +116,7 @@ private fun Stage.Program.resolveProgram(): CachedProgram? =
   MirageProgramCache.obtain(shader, currentDialect(), UniformSchema(uniforms.schemaEntries))
 
 private fun Stage.Program.resolveProgramInPlace(): CachedProgram? =
-  program?.takeIf { it.backend.filterApplication() !is FilterApplication.Blit }
+  program?.takeUnless { it.backend.isBlit }
 
 /**
  * Builds the immutable stage list for a pipeline by running the caller's `pipeline` block once. Each
@@ -169,13 +169,14 @@ internal fun mirageElement(
 ): EffectElement =
   mirageElement(sky, clock, enabled, MiragePipelineBuilder().apply(pipeline).stages)
 
-/** The [EffectElement] over already-built [stages]. */
+/** The [EffectElement] over already-built [stages]. See [PostProcess.cover] for [cover]. */
 @OptIn(ExperimentalMirage::class)
 internal fun mirageElement(
   sky: com.skydoves.cloudy.Sky?,
   clock: com.skydoves.cloudy.MirageClock,
   enabled: Boolean,
   stages: List<Stage>,
+  cover: androidx.compose.ui.graphics.Color = androidx.compose.ui.graphics.Color.Unspecified,
 ): EffectElement = EffectElement(
   effectFactory = MirageEffect,
   sky = sky,
@@ -186,6 +187,7 @@ internal fun mirageElement(
     androidx.compose.ui.graphics.RectangleShape,
     androidx.compose.ui.graphics.Color.Transparent,
     null,
+    cover,
   ),
   onStateChanged = null,
 )

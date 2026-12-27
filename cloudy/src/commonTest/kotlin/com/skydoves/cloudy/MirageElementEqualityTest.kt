@@ -17,6 +17,7 @@
 
 package com.skydoves.cloudy.internal
 
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.TileMode
 import com.skydoves.cloudy.DuotoneUniforms
@@ -141,6 +142,16 @@ internal class MirageElementEqualityTest :
         MiragePipelineBuilder().apply { filter(first) }.stages,
         MiragePipelineBuilder().apply { filter(second) }.stages,
       ).shouldBe(true)
+    }
+
+    test("a new cover color updates the node but keeps its effect") {
+      val sky = Sky()
+      fun covered(color: Color) = mirageElement(sky, MirageClock.Auto, true, emptyList(), color)
+      val first = covered(Color.Red)
+
+      (first == covered(Color.Red)).shouldBe(true)
+      (first == covered(Color.Blue)).shouldBe(false)
+      first.create().effect.shouldBe(covered(Color.Blue).create().effect)
     }
 
     test("a pipeline whose captured default changes is unequal even when it reuses one shader") {

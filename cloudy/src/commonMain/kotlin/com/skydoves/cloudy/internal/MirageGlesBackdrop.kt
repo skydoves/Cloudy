@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.unit.IntSize
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -119,6 +120,10 @@ internal class MirageGlesBackdrop {
       val output = try {
         val input = captureInput(layer)
         blit(input).takeIf { it !== input }
+      } catch (e: CancellationException) {
+        throw e
+      } catch (_: Exception) {
+        null // Counts as a failed blit.
       } finally {
         context.releaseGraphicsLayer(layer)
       }

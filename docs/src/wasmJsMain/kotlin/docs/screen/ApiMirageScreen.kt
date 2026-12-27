@@ -104,6 +104,7 @@ fun ApiMirageScreen() {
           sky: Sky,
           clock: MirageClock = MirageClock.Auto,
           enabled: Boolean = true,
+          fallback: MirageFallback = MirageFallback.None,
           pipeline: MirageScope.() -> Unit,
         ): Modifier
 
@@ -279,7 +280,9 @@ fun ApiMirageScreen() {
     Text(
       text = "When no stage can render on the device, the content passes through unchanged. Pass " +
         "MirageFallback.Content to apply another modifier in place of the pipeline. It is " +
-        "ignored if any stage renders. The sky overload has no fallback parameter.",
+        "ignored if any stage renders. MirageFallback.Solid fills the node with a color " +
+        "instead. Over a sky it also shows while the effect is not ready, so use it with an " +
+        "opaque color for an effect that has to hide the backdrop.",
       style = DocsTheme.typography.body,
       color = DocsTheme.colors.onSurfaceVariant,
     )
@@ -292,6 +295,10 @@ fun ApiMirageScreen() {
           fallback = MirageFallback.Content(Modifier.background(Color.White.copy(alpha = 0.2f))),
         ) {
           filter(MirageShaders.ThinFilm)
+        }
+
+        Modifier.mirage(sky = sky, fallback = MirageFallback.Solid(Color.DarkGray)) {
+          filter(MyMosaic)
         }
       """,
     )
