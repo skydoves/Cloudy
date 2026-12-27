@@ -258,6 +258,7 @@ internal class EffectNode(
     }
     drawContext.canvas.compare(drawnStates.stateValues())
     drawContext.canvas.compare(timeSeconds)
+    drawContext.canvas.compare(stages.filterIsInstance<Stage.PlatformFilter>().map { it.radius })
     drawContent()
   }
 

@@ -222,8 +222,9 @@ fun ApiSkyScreen() {
     Text(
       text = "The blur follows scrolls, animations and changed content by itself. Call " +
         "invalidate() for a change that has no Compose state behind it, such as a View that " +
-        "redraws. On platforms other than Android, also call it when the glass sits inside the " +
-        "sky with a layer in between, where only scroll gestures refresh it.",
+        "redraws, or where only a render effect or a shadow changes. On platforms other than " +
+        "Android, also call it when the glass sits inside the sky with a layer in between, " +
+        "where only scroll gestures refresh it.",
       style = DocsTheme.typography.body,
       color = DocsTheme.colors.onSurfaceVariant,
     )

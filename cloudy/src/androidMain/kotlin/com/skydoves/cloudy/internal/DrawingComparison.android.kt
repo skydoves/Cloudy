@@ -17,7 +17,9 @@ package com.skydoves.cloudy.internal
 
 import android.graphics.Bitmap
 import android.graphics.BlendMode
+import android.graphics.BlendModeColorFilter
 import android.graphics.Canvas
+import android.graphics.ColorFilter
 import android.graphics.Matrix
 import android.graphics.Matrix44
 import android.graphics.Mesh
@@ -26,6 +28,7 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Picture
 import android.graphics.PorterDuff
+import android.graphics.PorterDuffColorFilter
 import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Region
@@ -61,6 +64,8 @@ internal actual class DrawingComparison {
   private var lastStates: List<Any?> = emptyList()
   private val scope = CanvasDrawScope()
   private val states = LinkedHashSet<Any>()
+
+  actual val isBlind: Boolean get() = canvas?.blind == true
 
   actual fun hasChanged(layer: GraphicsLayer): Boolean {
     if (layer.isReleased || layer.size.width <= 0 || layer.size.height <= 0) return false
@@ -130,6 +135,9 @@ private class HashingCanvas(size: IntSize) :
   var imprecise = false
     private set
 
+  /** Whether a shader with uniforms was drawn. They change in place, and nothing reads them back. */
+  var blind = false
+    private set
   var ignoresStates = false
 
   private val matrixValues = FloatArray(9)
@@ -142,6 +150,7 @@ private class HashingCanvas(size: IntSize) :
     if (saveCount > 1) super.restoreToCount(1)
     hash = 17L
     imprecise = false
+    blind = false
   }
 
   private fun add(value: Long) {
@@ -201,7 +210,7 @@ private class HashingCanvas(size: IntSize) :
       add(paint.shadowLayerColorLong)
     } else {
       add(paint.color)
-      add(paint.xfermode)
+      addType(paint.xfermode)
     }
     add(paint.flags)
     add(paint.style)
@@ -209,16 +218,28 @@ private class HashingCanvas(size: IntSize) :
     add(paint.strokeMiter)
     add(paint.strokeCap)
     add(paint.strokeJoin)
-    add(paint.colorFilter)
-    add(paint.maskFilter)
-    add(paint.pathEffect)
+    when (val filter = paint.colorFilter) {
+      null, is PorterDuffColorFilter -> add(filter)
+      else -> if (isBlendModeFilter(filter)) add(filter) else addType(filter)
+    }
+    addType(paint.maskFilter)
+    addType(paint.pathEffect)
     paint.shader?.let(::add)
+  }
+
+  private fun isBlendModeFilter(filter: ColorFilter) =
+    Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && filter is BlendModeColorFilter
+
+  /** For objects that equal nothing but themselves, and are often made anew for each drawing. */
+  private fun addType(value: Any?) {
+    if (value == null) return add(0)
+    add(value.javaClass.name)
+    imprecise = true
   }
 
   private fun add(shader: Shader) {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && shader is RuntimeShader) {
-      // Its uniforms change in place, and nothing reads them back.
-      imprecise = true
+      blind = true
       return
     }
     add(if (shader.getLocalMatrix(shaderMatrix)) shaderMatrix else null)

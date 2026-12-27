@@ -17,8 +17,6 @@ package com.skydoves.cloudy
 
 import android.graphics.Bitmap
 import android.graphics.Canvas
-import android.graphics.RuntimeShader
-import android.graphics.Shader
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -42,9 +40,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.PointMode
 import androidx.compose.ui.graphics.RectangleShape
-import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
@@ -165,6 +163,19 @@ internal class DrawingComparisonTest {
     }
   }
 
+  /** What cannot be compared must not hide the rest. */
+  @Test
+  fun changeBesideNewPathEffects() = assertNoticed("layer beside a dashed line") {
+    Canvas(Modifier.fillMaxSize()) {
+      val dashes = PathEffect.dashPathEffect(floatArrayOf(9f, 9f))
+      drawLine(Color.Red, Offset.Zero, Offset(90f, 90f), 4f, pathEffect = dashes)
+    }
+    Box(
+      Modifier.graphicsLayer { translationX = if (on.value) 9f else 0f }
+        .size(50.dp).background(Color.White),
+    )
+  }
+
   /** Drawing into a bitmap goes through no state, but a frame for another reason notices it. */
   @Test
   fun sameBitmapWithOtherPixels() {
@@ -201,19 +212,6 @@ internal class DrawingComparisonTest {
           paint,
         )
       }
-    }
-  }
-
-  @Test
-  @SdkSuppress(minSdkVersion = 33)
-  fun shaderUniforms() {
-    // Not a type a field or a lambda parameter shows, which the test runner would load below API 33.
-    val shader: Shader = RuntimeShader(
-      "uniform float r; half4 main(float2 p) { return half4(r, 0, 0, 1); }",
-    )
-    assertNoticedDrawing("uniform") {
-      (shader as RuntimeShader).setFloatUniform("r", if (on.value) 1f else 0f)
-      drawRect(ShaderBrush(shader))
     }
   }
 

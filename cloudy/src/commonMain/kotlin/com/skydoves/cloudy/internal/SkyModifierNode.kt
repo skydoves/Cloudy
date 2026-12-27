@@ -39,6 +39,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeMark
 import kotlin.time.TimeSource
@@ -134,21 +135,28 @@ internal class SkyModifierNode(private var sky: Sky) :
   /** Whether the backdrop changed in the last frame [check] looked at. */
   private var moving = false
 
-  /** Whether a finger or a fling scrolls the backdrop, and when that last did anything. */
-  private var scrolling = false
+  /** Whether the last frame refreshed the captures although nobody knew whether the backdrop changed. */
+  private var guessed = false
+
+  /** Whether a frame since then went without. */
+  private var owed = false
+
+  /** When the backdrop last scrolled, and whether that scroll ended. */
   private var lastScroll: TimeMark? = null
+  private var scrollEnded = false
 
   /**
    * How long a scroll still goes on. Overscroll ends at once when [comparison] draws it, so there is no
-   * comparing until it had the time to go back by itself.
+   * comparing until it had the time to go back by itself. Not every scroll reports its end, and a finger
+   * may hold still, so one without an end counts for longer.
    */
-  private fun scrollRest(): Duration = when {
-    scrolling -> OVERSCROLL
-    else -> lastScroll?.let { OVERSCROLL - it.elapsedNow() } ?: Duration.ZERO
+  private fun scrollRest(): Duration {
+    val since = lastScroll?.elapsedNow() ?: return Duration.ZERO
+    return (if (scrollEnded) OVERSCROLL else HELD_SCROLL) - since
   }
 
   private fun onScroll(ended: Boolean) {
-    scrolling = !ended
+    scrollEnded = ended
     lastScroll = TimeSource.Monotonic.markNow()
     sky.frameDriver.onScrollActivity()
   }
@@ -160,8 +168,16 @@ internal class SkyModifierNode(private var sky: Sky) :
    * Comparing before the frame would be too early: content may not be laid out yet.
    */
   private fun followBackdrop(changes: StateChanges) {
-    if (!isAttached || !sky.snapshots.samplesCaptures || !changes.take()) return
-    if (moving || scrollRest() > Duration.ZERO) refreshCaptures()
+    if (!isAttached || !sky.snapshots.samplesCaptures) return
+    if (!changes.take()) {
+      guessed = false
+      return
+    }
+    // A refresh for an overlay in a layer causes one more frame, which must not lead to the next guess.
+    val skipped = comparison.isBlind && guessed && sky.snapshots.hasLayeredOverlays
+    guessed = comparison.isBlind && !skipped
+    if (skipped) owed = true
+    if (moving || guessed || scrollRest() > Duration.ZERO) refreshCaptures()
     unchecked = true
     if (check?.isActive == true) return
     check = coroutineScope.launch {
@@ -173,7 +189,16 @@ internal class SkyModifierNode(private var sky: Sky) :
         }
         unchecked = false
         moving = comparison.hasChanged(sky.backgroundLayer ?: break)
+        // Comparing records a layer that waits for a redraw, with the last drawing of the overlay in it. The
+        // overlay may have been what it waited for.
+        sky.requestPendingRedraws()
         if (moving) refreshCaptures()
+        if (owed && !unchecked) {
+          delay(REST)
+          // The skipped frame may have been the last one of a motion.
+          if (!unchecked && !changes.isPending) refreshCaptures()
+          owed = false
+        }
       }
     }
   }
@@ -202,7 +227,8 @@ internal class SkyModifierNode(private var sky: Sky) :
     check = null
     unchecked = false
     moving = false
-    scrolling = false
+    guessed = false
+    owed = false
     lastScroll = null
     sky.frameDriver.detachRecorder(coroutineScope)
     sky.snapshots.detach(coroutineScope)
@@ -260,5 +286,11 @@ internal class SkyModifierNode(private var sky: Sky) :
   private companion object {
     /** How long overscroll takes to go back at most. */
     val OVERSCROLL = 1.seconds
+
+    /** How long a finger is taken to hold a scroll that did not end. */
+    val HELD_SCROLL = 5.seconds
+
+    /** A few frames. */
+    val REST = 50.milliseconds
   }
 }

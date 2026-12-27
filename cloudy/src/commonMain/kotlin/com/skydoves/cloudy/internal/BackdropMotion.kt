@@ -35,6 +35,8 @@ internal class StateChanges(private val ignored: Any) {
     if (!changed && states.any { it !== ignored }) changed = true
   }
 
+  val isPending: Boolean get() = changed
+
   fun take(): Boolean {
     // Cleared only when set, or a change that arrives in between would be lost.
     if (!changed) return false
@@ -58,6 +60,9 @@ internal expect fun DelegatableNode.beforeEachFrame(block: () -> Unit): () -> Un
 internal expect class DrawingComparison() {
   /** Whether [layer] draws something else than in the last call. */
   fun hasChanged(layer: GraphicsLayer): Boolean
+
+  /** Whether the last layer draws something whose changes [hasChanged] cannot see at all. */
+  val isBlind: Boolean
 }
 
 /** Whether what is drawn here is only compared by a [DrawingComparison]. */
@@ -74,6 +79,7 @@ internal fun Collection<Any>.stateValues(): List<Any?> = map { state ->
   when (state) {
     is State<*> -> state.value
     is List<*> -> state.toList()
+    is Set<*> -> state.toSet()
     is Map<*, *> -> state.toMap()
     else -> null
   }

@@ -17,6 +17,8 @@ package com.skydoves.cloudy
 
 import android.graphics.Bitmap
 import android.graphics.Rect
+import android.graphics.RuntimeShader
+import android.graphics.Shader
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -33,22 +35,29 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ActivityScenario
 import androidx.test.filters.SdkSuppress
 import androidx.test.platform.app.InstrumentationRegistry
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -76,12 +85,13 @@ internal class BackdropReplayTest {
   private fun show(
     glass: @Composable () -> Unit = {},
     backdrop: @Composable () -> Unit,
+    onSky: (Sky) -> Unit = {},
     test: (ComponentActivity) -> Unit,
   ) = ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
     lateinit var activity: ComponentActivity
     scenario.onActivity {
       activity = it
-      val sky = Sky()
+      val sky = Sky().also(onSky)
       it.setContentView(
         ComposeView(it).apply {
           setContent {
@@ -164,6 +174,13 @@ internal class BackdropReplayTest {
       }
     },
   ) { activity ->
+    onMain { tick.intValue++ }
+    Thread.sleep(700)
+    assertStandsStill(activity)
+  }
+
+  /** Counts the frames of a second in which only a state changes that nothing draws. */
+  private fun assertStandsStill(activity: ComponentActivity) {
     val done = AtomicBoolean()
     val writer = thread {
       while (!done.get()) {
@@ -172,12 +189,13 @@ internal class BackdropReplayTest {
       }
     }
     try {
-      onMain { tick.intValue++ }
-      Thread.sleep(700)
       val count = AtomicInteger()
       val listener = Window.OnFrameMetricsAvailableListener { _, _: FrameMetrics, _ ->
         count.incrementAndGet()
       }
+      // A frame to start from.
+      onMain { activity.window.decorView.invalidate() }
+      Thread.sleep(700)
       onMain { activity.window.addOnFrameMetricsAvailableListener(listener, main) }
       Thread.sleep(1000)
       onMain { activity.window.removeOnFrameMetricsAvailableListener(listener) }
@@ -185,6 +203,65 @@ internal class BackdropReplayTest {
     } finally {
       done.set(true)
       writer.join()
+    }
+  }
+
+  /** The state is read where the drawing is prepared, which comparing does not run again. */
+  @Test
+  @SdkSuppress(minSdkVersion = 33)
+  fun shaderUniforms() {
+    val shader: Shader = RuntimeShader(
+      "uniform float r; half4 main(float2 p) { return half4(r, r, r, 1); }",
+    )
+    val shaded = Modifier.fillMaxSize().graphicsLayer().drawWithCache {
+      (shader as RuntimeShader).setFloatUniform("r", if (tick.intValue % 2 == 0) 0f else 1f)
+      onDrawBehind { drawRect(ShaderBrush(shader)) }
+    }
+    show(backdrop = { Box(shaded) }) { activity ->
+      repeat(4) { round ->
+        onMain { tick.intValue++ }
+        Thread.sleep(400)
+        val red = android.graphics.Color.red(pixel(activity, 0.5f, 0.5f))
+        assertEquals("round $round: $red", tick.intValue % 2 == 1, red > 127)
+      }
+      assertStandsStill(activity)
+    }
+  }
+
+  /** Scrolling to something reports no end of the scroll. */
+  @Test
+  fun scrollWithoutAnEnd() {
+    val target = BringIntoViewRequester()
+    lateinit var scope: CoroutineScope
+    var sky: Sky? = null
+    show(
+      glass = {
+        Canvas(Modifier.size(8.dp)) {
+          drawRect(if (tick.intValue % 2 == 0) Color.Red else Color.Blue)
+        }
+      },
+      backdrop = {
+        scope = rememberCoroutineScope()
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+          Box(Modifier.fillMaxWidth().height(2000.dp).background(Color.White))
+          Box(Modifier.size(9.dp).bringIntoViewRequester(target))
+        }
+      },
+      onSky = { sky = it },
+    ) { activity ->
+      onMain { scope.launch { target.bringIntoView() } }
+      Thread.sleep(6500)
+      repeat(3) {
+        onMain { tick.intValue++ }
+        Thread.sleep(50)
+      }
+      val version = sky!!.contentVersion
+      repeat(20) {
+        onMain { tick.intValue++ }
+        Thread.sleep(20)
+      }
+      assertEquals("refreshes after the scroll", version, sky!!.contentVersion)
+      assertStandsStill(activity)
     }
   }
 
@@ -239,7 +316,8 @@ internal class BackdropReplayTest {
     }
     val pulled = whiteRows()
     // The finger rests while something on the glass moves on.
-    repeat(90) {
+    val rest = SystemClock.uptimeMillis() + 2000
+    while (SystemClock.uptimeMillis() < rest) {
       onMain { tick.intValue++ }
       Thread.sleep(16)
     }
