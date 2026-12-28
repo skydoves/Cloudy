@@ -18,7 +18,10 @@
 package com.skydoves.cloudy.shaders
 
 import android.os.Build
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -33,9 +36,12 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import androidx.test.filters.SdkSuppress
 import com.skydoves.cloudy.ExperimentalMirage
 import com.skydoves.cloudy.Sky
 import com.skydoves.cloudy.cloudy
+import com.skydoves.cloudy.rememberSky
+import com.skydoves.cloudy.sky
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -88,6 +94,33 @@ internal class HiddenBackdropDeviceTest {
     repeat(FRAMES_AFTER) {
       assertNull(detailIn(capture(), 120, 80))
       rule.mainClock.advanceTimeByFrame()
+    }
+  }
+
+  /** No scroll and no `Sky.invalidate()` tells the panel that the backdrop changed. */
+  @Test
+  @SdkSuppress(minSdkVersion = 29)
+  fun aMosaicFollowsTheBackdrop() {
+    var color by mutableStateOf(Color.Red)
+    SceneActivity.scene = {
+      val sky = rememberSky()
+      Box(Modifier.testTag("scene").size(80.dp).sky(sky)) {
+        Canvas(Modifier.fillMaxSize()) { drawRect(color) }
+        Box(Modifier.size(40.dp).cloudy(sky, CloudyTextures.Mosaic { cellSize(10.dp) }))
+      }
+    }
+    for (next in listOf(Color.Red, Color.Green, Color.Blue)) {
+      color = next
+      val deadline = System.currentTimeMillis() + TIMEOUT_MS
+      var shown: Int
+      do {
+        rule.mainClock.advanceTimeByFrame()
+        rule.waitForIdle()
+        val image = rule.onNodeWithTag("scene").captureFrame().asAndroidBitmap()
+          .copy(android.graphics.Bitmap.Config.ARGB_8888, false)
+        shown = image.getPixel(image.width / 4, image.height / 4)
+      } while (shown != next.toArgb() && System.currentTimeMillis() < deadline)
+      assertEquals(Integer.toHexString(next.toArgb()), Integer.toHexString(shown))
     }
   }
 

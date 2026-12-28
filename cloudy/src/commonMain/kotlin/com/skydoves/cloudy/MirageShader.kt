@@ -103,21 +103,26 @@ public sealed class MirageShader<P : ShaderUniforms> protected constructor(
      * A body that reads a few points out of a large area picks up single strokes of a text, and its colors
      * jump while the content scrolls. Pass [contentBlur] to let every point stand for the area around it:
      * ```kotlin
+     * // `cell` is a uniform with a size in dp
      * val Cells = MirageShader.imageFilter(
      *   name = "cells",
      *   uniformsFactory = ::CellUniforms,
-     *   contentBlur = { (size.value / 2).dp },
+     *   contentBlur = { (cell.value / 2).dp },
      * ) { content, xy ->
-     *   content.eval((floor(xy / size) + 0.5f) * size)
+     *   val size = cell * mirageDensity
+     *   val middle = (floor(xy / size) + 0.5f) * size
+     *   content.eval(clamp(middle, float2(0.5f), mirageResolution - 0.5f))
      * }
      * ```
      *
      * @param name Stable identifier for cache keys and error messages.
      * @param uniformsFactory Creates the shader's [ShaderUniforms]; see [MirageShader.uniformsFactory].
      * @param contentBlur The radius of a blur that the content gets before [body] reads it, on the same scale
-     *   as the radius of [cloudy]. It runs on every draw, after the uniforms are set. A radius that is not
-     *   above `0` does not blur, and one above 920 px counts as 920 px. At its edges the content goes on with its outermost pixels. The blur costs
-     *   GPU time in every frame that draws the filter again.
+     *   as the radius of [cloudy]. It runs on every draw, after the uniforms are set. It does not know the
+     *   density of the screen, so keep the size that it depends on in dp. A radius that is not above `0` does
+     *   not blur, and one above 920 px counts as 920 px. At its edges the content goes on with its outermost
+     *   pixels, or on Android 10 to 12L with the average of a few of them for a wide blur. The blur costs GPU
+     *   time in every frame that draws the filter again.
      */
     public fun <P : ShaderUniforms> imageFilter(
       name: String,
