@@ -238,4 +238,13 @@ internal class ReportedStateLoopTest {
       Result()
     }
   }
+
+  @Test
+  fun resultOfBlurredContentBehindAGlass() = check {
+    Box(Modifier.fillMaxSize().sky(sky)) {
+      Box(Modifier.fillMaxSize().cloudy(radius = 20.dp, onStateChanged = onState)) { Background() }
+      Result()
+      Box(Modifier.align(Alignment.Center).size(100.dp).cloudy(sky = sky, radius = 20.dp, fallback = BlurFallback.CpuBlur))
+    }
+  }
 }
