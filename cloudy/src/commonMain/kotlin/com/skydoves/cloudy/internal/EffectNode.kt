@@ -257,6 +257,15 @@ internal class EffectNode(
 
     override val samplesCaptures: Boolean
       get() = draws && this@EffectNode.effect.samplesCaptures(this@EffectNode)
+
+    private var askedFor = -1L
+
+    override fun catchUp(version: Long): Boolean {
+      if (!samplesCaptures || !placed || drawnVersion == version || askedFor == version) return false
+      askedFor = version
+      invalidateDraw()
+      return true
+    }
   }
 
   // Last state relayed to onStateChanged, so a steady-state frame does not re-notify the same state.

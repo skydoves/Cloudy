@@ -133,11 +133,11 @@ internal class PicturesInPicturesTest {
     for (sky in 0 until count) {
       Box(Modifier.at(0, 0, 3, count).sky(skies[sky])) {
         Box(Modifier.at(0, sky, 2)) { Number({ if (sky == 0) number else other }, 2, layer = true) }
-        // The one in the last sky is on top, and also covers the glass in the first sky.
-        val rows = if (sky == count - 1) 2 else 1
-        Box(Modifier.at(1, (sky + 1) % count, rows = rows).glass(glass, skies[(sky + 1) % count]))
+        Box(Modifier.at(1, (sky + 1) % count).glass(glass, skies[(sky + 1) % count]))
       }
     }
+    // In no sky, so that it does not mirror itself. It shows the glass in the first sky.
+    Box(Modifier.at(1, 1).glass(glass, skies[0]))
   }
 
   private fun copy(activity: ComponentActivity): Bitmap {
@@ -311,8 +311,8 @@ internal class PicturesInPicturesTest {
   fun aSlowGlassShowsAFastAndASlowOne() = mixed(Glass.Blur, Glass.Mark)
 
   /**
-   * Only the glass in the last sky is not covered. It shows the number of the first one, and the glass there with
-   * the number of the second one. A glass that is missing there would leave a black place.
+   * The glass in the last sky shows the number of the first one. The one in no sky shows the glass in the first
+   * one, with the number of the second one. A glass that is missing there would leave a black place.
    */
   private fun circle(count: Int) {
     for (glass in Glass.entries) {
