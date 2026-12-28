@@ -34,6 +34,9 @@ import com.skydoves.cloudy.Sky
 import com.skydoves.cloudy.overlayColor
 import androidx.compose.ui.graphics.RenderEffect as ComposeRenderEffect
 
+/** One object, because errors with different exceptions differ, and each draw would report a new state. */
+private val NoBackdrop = CloudyState.Error(RuntimeException("Background layer not available"))
+
 /**
  * Android blur strategy for both the content-source foreground and the backdrop. Resolves a [BlurTier]
  * each draw:
@@ -163,7 +166,7 @@ internal class BlurStrategy(private val fallback: BlurFallback, private val tint
   ) {
     val layer = sky.backgroundLayer
     if (layer == null) {
-      lastState = CloudyState.Error(RuntimeException("Background layer not available"))
+      lastState = NoBackdrop
       return
     }
     with(backdropClear) { draw(node, sky, layer, node.radiusPx(stage), stage.progressive) }
@@ -189,7 +192,7 @@ internal class BlurStrategy(private val fallback: BlurFallback, private val tint
       if (layer == null) {
         // Should not happen: the node returns before draw() when the backdrop layer is null. Kept as
         // a defensive echo of the old node's Error state.
-        CloudyState.Error(RuntimeException("Background layer not available"))
+        NoBackdrop
       } else {
         with(legacyBackdrop) { draw(node, sky, layer, node.radiusPx(stage), stage.progressive) }
         legacyBackdrop.lastState
@@ -234,9 +237,7 @@ internal class BlurStrategy(private val fallback: BlurFallback, private val tint
     // The node returns before draw() when a backdrop's captured layer is not ready; echo the old
     // node's cold-start Error state there, matching the former CloudyBackgroundModifierNode.
     val sky = node.sky
-    if (sky != null && sky.backgroundLayer == null) {
-      return CloudyState.Error(RuntimeException("Background layer not available"))
-    }
+    if (sky != null && sky.backgroundLayer == null) return NoBackdrop
     return lastState
   }
 
