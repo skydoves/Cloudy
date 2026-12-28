@@ -303,6 +303,7 @@ internal class DrawingComparisonTest {
 
   /** A glass over another sky is part of the backdrop. Its texture comes from recomposition. */
   @Test
+  @SdkSuppress(minSdkVersion = 29) // Older versions run no shader.
   fun textureOverAnotherSky() {
     assertNoticed("shader") {
       Box(Modifier.size(50.dp).cloudy(rememberSky(), if (on.value) Fill else OtherFill))
@@ -311,6 +312,15 @@ internal class DrawingComparisonTest {
       val level = if (on.value) 1f else 0f
       Box(Modifier.size(50.dp).cloudy(rememberSky(), Fill { level(level) }))
     }
+    val same = compare {
+      val level = on.value.let { 1f }
+      Box(Modifier.size(50.dp).cloudy(rememberSky(), Fill { level(level) }))
+    }
+    assertEquals("the same parameter in a new block", false to false, same)
+  }
+
+  @Test
+  fun colorMatrixOverAnotherSky() {
     assertNoticed("color matrix") {
       val saturation = if (on.value) 1f else 0f
       val shader = MirageShader.colorFilter(
@@ -321,11 +331,6 @@ internal class DrawingComparisonTest {
       )
       Box(Modifier.size(50.dp).cloudy(rememberSky(), shader))
     }
-    val same = compare {
-      val level = on.value.let { 1f }
-      Box(Modifier.size(50.dp).cloudy(rememberSky(), Fill { level(level) }))
-    }
-    assertEquals("the same parameter in a new block", false to false, same)
   }
 
   /** Noticing it would capture a backdrop for nothing. */
