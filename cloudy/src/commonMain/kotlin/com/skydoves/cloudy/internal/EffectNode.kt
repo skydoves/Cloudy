@@ -563,10 +563,11 @@ internal class EffectNode(
     if (!postProcess.coverLiesUnder) return effect()
     // At an edge each drawing blends on its own, so the cover would show there as a line around the effect. A
     // layer blends once. A rectangle needs it too: a clip around the node or a rotation blends its edges.
-    drawContext.canvas.saveLayer(size.toRect(), Paint())
+    val asLayer = LayerCost.layer
+    if (asLayer) drawContext.canvas.saveLayer(size.toRect(), Paint())
     drawRect(postProcess.cover)
     effect()
-    drawContext.canvas.restore()
+    if (asLayer) drawContext.canvas.restore()
   }
 
   private fun ContentDrawScope.drawCover() {
@@ -667,4 +668,9 @@ private fun colorMatrixOf(stage: Stage.Program): ColorMatrix? {
   @Suppress("UNCHECKED_CAST")
   val matrix = shader.colorMatrix as (ShaderUniforms.() -> ColorMatrix)?
   return matrix?.invoke(stage.uniforms)
+}
+
+/** For the measurement only. */
+internal object LayerCost {
+  var layer = true
 }
