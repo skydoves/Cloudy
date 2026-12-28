@@ -78,6 +78,9 @@ internal expect class DrawingComparison() {
 /** Temporary: switches for the rules of the prototype. */
 internal object Rules {
   var skipsUnplaced = true
+
+  /** Makes a blur as slow as on a slow device. */
+  var blurDelay = 0L
 }
 
 /**

@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
+import com.skydoves.cloudy.internal.Rules
 import org.junit.Assert.assertEquals
 import org.junit.Assume.assumeTrue
 import org.junit.Test
@@ -352,7 +353,13 @@ internal class PicturesInPicturesTest {
    * The glass draws something of its own with each change, so its layer waits for a redraw before the sky does. The
    * last change of a motion is the one that nothing comes after.
    */
-  private fun lastOfAMotion(name: String, skyCount: Int, places: Map<Pair<Int, Int>, Int>, content: @Composable () -> Unit) {
+  private fun lastOfAMotion(
+    name: String,
+    skyCount: Int,
+    places: Map<Pair<Int, Int>, Int>,
+    wait: Long = 1200,
+    content: @Composable () -> Unit,
+  ) {
     val problems = mutableListOf<String>()
     var lost = 0
     scene(skyCount, content) {
@@ -364,7 +371,7 @@ internal class PicturesInPicturesTest {
           }
           Thread.sleep(if (round % 2 == 0) 16 else 40)
         }
-        Thread.sleep(1200)
+        Thread.sleep(wait)
         val (wrong, _) = look(places.mapValues { number to it.value })
         if (wrong.isNotEmpty()) {
           lost++
@@ -421,6 +428,25 @@ internal class PicturesInPicturesTest {
           Box(Modifier.at(2, 0).zIndex(2f).graphicsLayer().glass(Glass.Overlay, skies[1])) { Dot() }
         }
       }
+    }
+  }
+
+  /** On a device that takes longer for a blur than for some frames. */
+  @Test(timeout = 400_000)
+  fun aBlurThatTakesLong() {
+    assumeTrue(Build.VERSION.SDK_INT < 31)
+    try {
+      for (delay in listOf(60L, 150L, 400L)) {
+        Rules.blurDelay = delay
+        lastOfAMotion("Blur of $delay ms in its own sky", 1, mapOf((1 to 0) to 191), wait = 1200 + delay * 3) {
+          Box(Modifier.at(0, 0, 2).graphicsLayer().sky(skies[0])) {
+            Number({ number }, 2, layer = true)
+            Box(Modifier.at(1, 0).graphicsLayer().glass(Glass.Blur, skies[0])) { Dot() }
+          }
+        }
+      }
+    } finally {
+      Rules.blurDelay = 0
     }
   }
 

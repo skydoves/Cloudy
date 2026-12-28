@@ -75,7 +75,8 @@ internal class LegacyBackdropBlurrer {
   private data class Key(val version: Long, val params: Params)
 
   private class Blurred(
-    val key: Key,
+    /** The version in it only counts recordings: one that shows the same outdates nothing. */
+    var key: Key,
     val bitmap: PlatformBitmap,
     val region: SkyRegion,
     val picture: Picture?,
@@ -132,6 +133,13 @@ internal class LegacyBackdropBlurrer {
       if (lastState !is CloudyState.Success) {
         lastState = CloudyState.Success.Captured(current.bitmap)
       }
+    } else if (current != null && key.params == current.key.params && current.picture != null &&
+      snapshot.picture == current.picture
+    ) {
+      current.key = key
+      if (lastState !is CloudyState.Success) {
+        lastState = CloudyState.Success.Captured(current.bitmap)
+      }
     } else if (key != failedKey) {
       val region = snapshot.regionFor(params.offset, params.size)
       if (blurred == null) {
@@ -173,6 +181,7 @@ internal class LegacyBackdropBlurrer {
     region: SkyRegion,
     params: Params,
   ): Bitmap {
+    if (Rules.blurDelay > 0) Thread.sleep(Rules.blurDelay)
     val captured = snapshot.bitmap.asAndroidBitmap()
     val source =
       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&

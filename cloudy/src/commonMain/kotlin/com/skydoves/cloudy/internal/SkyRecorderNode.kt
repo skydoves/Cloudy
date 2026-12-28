@@ -24,6 +24,11 @@ import com.skydoves.cloudy.Sky
 internal interface SkyRecorderNode : TraversableNode, PictureHolder {
   val recordedSky: Sky
 
+  /**
+   * Records the sky once more, for an overlay that found no capture of the last recording. Called while drawing.
+   */
+  fun requestCapture()
+
   /** The canvas this recorder last drew its own content into. */
   val contentCanvas: Canvas?
 
