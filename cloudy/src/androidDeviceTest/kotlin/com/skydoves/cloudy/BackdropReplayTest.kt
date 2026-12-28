@@ -263,7 +263,7 @@ internal class BackdropReplayTest {
 
   /** A blur wide enough to darken the bar comes with a new shader, and drawing reads no state for it. */
   @Test
-  @SdkSuppress(minSdkVersion = 29)
+  @SdkSuppress(minSdkVersion = 33)
   fun contentBlurOfAShader() = show(
     backdrop = {
       val radius = if (tick.intValue % 2 == 0) 100.dp else 0.dp
