@@ -141,6 +141,13 @@ internal class LegacyForegroundBlurrer(private val blur: BitmapBlur = NativeBlur
 
   /** Draws the blurred (or interim) content, capturing [recordSource] at scale when it is outdated. */
   fun ContentDrawScope.draw(node: EffectNode, radius: Int, recordSource: DrawScope.() -> Unit) {
+    if (DrawingReplay.isOn(drawContext.canvas)) {
+      // A capture of the sky around it. It shows what the screen does, and must not start a blur: the
+      // redraw after it would be asked for in the middle of a frame, and get lost.
+      val shown = blurred?.takeUnless { it.bitmap.bitmap.isRecycled }
+      if (radius > 0 && shown != null) drawCachedUpscaled(shown) else drawContent()
+      return
+    }
     this@LegacyForegroundBlurrer.node = node
 
     // Radius change → route through the same debounce + gate as a content change.
@@ -445,7 +452,8 @@ private class ContentProbeNode :
 
   override fun ContentDrawScope.draw() {
     val owner = findNearestAncestor(EffectNode.TraverseKey) as? EffectNode
-    owner?.effect?.onContentDrawn()
+    // A replay draws the content again without a change.
+    if (!DrawingReplay.isOn(drawContext.canvas)) owner?.effect?.onContentDrawn()
     drawContent()
   }
 }

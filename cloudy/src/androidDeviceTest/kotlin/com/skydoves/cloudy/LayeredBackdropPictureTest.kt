@@ -158,6 +158,7 @@ internal class LayeredBackdropPictureTest {
   /**
    * [most] is how far one channel of one pixel may differ. The capture for a glass in a layer is drawn on
    * another canvas, which smooths edges a little differently. The values were measured, not chosen.
+   * A difference of 1 also comes from two captures of the same kind.
    */
   private fun assertSamePicture(
     name: String,
@@ -245,7 +246,7 @@ internal class LayeredBackdropPictureTest {
     "shadow",
     most = { mirage ->
       when {
-        SDK_INT != 29 -> 0
+        SDK_INT != 29 -> 1
         mirage -> 6
         else -> 2
       }
@@ -290,7 +291,7 @@ internal class LayeredBackdropPictureTest {
     "clip",
     most = { mirage ->
       when {
-        SDK_INT != 29 -> 0
+        SDK_INT != 29 -> 1
         mirage -> 65
         else -> 18
       }
@@ -299,6 +300,14 @@ internal class LayeredBackdropPictureTest {
     Box(Modifier.offset(60.dp, 60.dp).size(200.dp).clip(RoundedCornerShape(48.dp))) {
       Stripes(Modifier.size(300.dp))
     }
+  }
+
+  /** On the canvas of a replay, Compose sizes the buffer of such a layer before it moves it. */
+  @Test
+  fun translucentLayersThatMoved() = assertSamePicture("translucentLayersThatMoved") {
+    val card = Modifier.offset(50.dp, 50.dp).size(90.dp)
+    Stripes(card.graphicsLayer(translationX = 70f, alpha = 0.5f))
+    Stripes(card.offset(y = 110.dp).graphicsLayer(scaleX = 1.6f, alpha = 0.7f))
   }
 
   @Test

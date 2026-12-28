@@ -345,8 +345,9 @@ internal class EffectNode(
       overlayLayer?.let { drawLayer(it) }
       drawnStates.stateValues()
     } else {
-      drawnStates.clear()
-      Snapshot.observe(readObserver = { drawnStates += it }) { drawEffect() }
+      // It may draw less than on the screen, such as a finished blur without the content below it.
+      drawEffect()
+      drawnStates.stateValues()
     }
   }
 
@@ -642,7 +643,7 @@ internal class EffectNode(
             ),
             recordRaw = placeholder,
             recordInput = recordInput,
-            captureInput = { input -> sky.snapshots.withoutLayeredOverlays { it(input) } },
+            captureInput = { input -> sky.snapshots.withoutLayeredOverlays(input) { it(input) } },
             invalidate = { if (isAttached) invalidateDraw() },
           )
         }

@@ -121,7 +121,7 @@ internal class SkySnapshotCache(
   }
 
   /**
-   * Runs [capture] with a way to rasterize a layer without the layered overlays, or each blur would sample
+   * Runs [capture] with a way to rasterize [layer] without the layered overlays, or each blur would sample
    * its own last frame.
    *
    * It makes them invisible. Alpha is a render node property, so it takes effect without re-recording the
@@ -129,9 +129,10 @@ internal class SkySnapshotCache(
    * a [DrawingReplay].
    */
   inline fun <T> withoutLayeredOverlays(
+    layer: GraphicsLayer,
     capture: (rasterize: suspend (GraphicsLayer) -> ImageBitmap) -> T,
   ): T {
-    if (hasLayeredOverlays && replaysDrawings()) {
+    if (hasLayeredOverlays && replaysDrawings() && canReplay(layer)) {
       return capture { DrawingReplay.rasterize(it, this) }
     }
     for (overlay in layeredOverlays) overlay.alpha = 0f
@@ -143,6 +144,11 @@ internal class SkySnapshotCache(
       for (overlay in layeredOverlays) overlay.alpha = 1f
     }
   }
+
+  private var replayCheck: ReplayCheck? = null
+
+  fun canReplay(layer: GraphicsLayer): Boolean =
+    DrawingReplay.canRasterize(layer, this, replayCheck ?: ReplayCheck().also { replayCheck = it })
 
   /** An overlay of the sky, as far as captures go. */
   interface Overlay {
@@ -252,7 +258,7 @@ internal class SkySnapshotCache(
     // returns; on a suspending one the same coroutine finishes the job later.
     // Restoring the overlays right after launch is safe for a suspending capture too: it submits its
     // frame before it suspends and only waits for the result.
-    val job = withoutLayeredOverlays { rasterize ->
+    val job = withoutLayeredOverlays(source) { rasterize ->
       scope.launch(start = CoroutineStart.UNDISPATCHED) {
         try {
           slot.snapshot = Snapshot(rasterize(source), skySize, version)
@@ -354,6 +360,8 @@ internal class SkySnapshotCache(
       }
     }
     slots.clear()
+    // It holds a bitmap of the size of the sky.
+    replayCheck = null
     error = null
   }
 }

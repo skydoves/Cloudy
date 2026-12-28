@@ -24,3 +24,7 @@ internal actual fun DelegatableNode.capturesReplayDrawings(): Boolean = false
 
 internal actual fun GraphicsLayer.replayToImageBitmap(onCanvas: (Canvas) -> Unit): ImageBitmap =
   error("a capture does not replay here")
+
+internal actual class ReplayCheck {
+  actual fun canReplay(layer: GraphicsLayer, onCanvas: (Canvas) -> Unit): Boolean = false
+}

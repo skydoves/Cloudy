@@ -326,7 +326,14 @@ internal class SkyModifierNode(private var sky: Sky) :
       }
     }
     recordedSky.markRecorded()
+    val canvas = drawContext.canvas
+    val size = drawContext.size
+    val parentLayer = drawContext.graphicsLayer
     with(recordedSky.snapshots) { captureRequested(layer, recordedSky.recordedVersion) }
+    // A capture runs draw blocks again. One that throws there leaves this scope with the canvas it had.
+    drawContext.canvas = canvas
+    drawContext.size = size
+    drawContext.graphicsLayer = parentLayer
     // An overlay in a layer that was recorded with the sky redraws in one more frame.
     if (refreshing && recordedSky.redrawAfterCapture.isNotEmpty()) echoes++
     refreshing = false

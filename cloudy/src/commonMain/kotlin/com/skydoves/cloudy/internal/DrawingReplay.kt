@@ -50,8 +50,15 @@ internal object DrawingReplay {
     if (redraws.none { it === redraw }) redraws += redraw
   }
 
+  /** Whether [rasterize] shows [layer] as the screen does. It runs the drawing once to find out. */
+  fun canRasterize(layer: GraphicsLayer, cache: SkySnapshotCache, check: ReplayCheck): Boolean =
+    run(cache) { check.canReplay(layer) { canvas = it } }
+
   /** Rasterizes [layer] without the overlays of [cache]. */
-  fun rasterize(layer: GraphicsLayer, cache: SkySnapshotCache): ImageBitmap {
+  fun rasterize(layer: GraphicsLayer, cache: SkySnapshotCache): ImageBitmap =
+    run(cache) { layer.replayToImageBitmap { canvas = it } }
+
+  private inline fun <T> run(cache: SkySnapshotCache, replay: () -> T): T {
     // A sky inside another one can capture while that one does.
     val outerCanvas = canvas
     val outerOwner = owner
@@ -61,7 +68,7 @@ internal object DrawingReplay {
     owner = cache
     redraws = recorded
     try {
-      return layer.replayToImageBitmap { canvas = it }
+      return replay()
     } finally {
       canvas = outerCanvas
       owner = outerOwner
@@ -83,6 +90,15 @@ internal object DrawingReplay {
  * hardware accelerated, and a `TextureView` draws nothing there. The answer can change with every frame.
  */
 internal expect fun DelegatableNode.capturesReplayDrawings(): Boolean
+
+/**
+ * Tells whether the drawing of a layer comes out the same on the canvas of a replay. It does not when a
+ * translucent layer in it moved, because Compose cuts that one off there, nor when it needs a hardware canvas.
+ */
+internal expect class ReplayCheck() {
+  /** Runs the drawing of [layer] without a result to see. [onCanvas] gets the canvas before that. */
+  fun canReplay(layer: GraphicsLayer, onCanvas: (Canvas) -> Unit): Boolean
+}
 
 /**
  * Rasterizes this layer by running its drawing again, and that of every layer in it. [onCanvas] gets the

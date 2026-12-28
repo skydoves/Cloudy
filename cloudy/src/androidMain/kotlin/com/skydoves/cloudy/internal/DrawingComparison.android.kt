@@ -141,6 +141,30 @@ internal actual fun ComposeCanvas.withoutComparing(block: () -> Unit) {
   }
 }
 
+internal actual class ReplayCheck {
+  private var canvas: HashingCanvas? = null
+  private var size = IntSize.Zero
+
+  actual fun canReplay(layer: GraphicsLayer, onCanvas: (ComposeCanvas) -> Unit): Boolean {
+    val canvas = canvas?.takeIf { size == layer.size } ?: HashingCanvas(layer.size).also {
+      canvas = it
+      size = layer.size
+    }
+    canvas.start()
+    val wrapper = ComposeCanvas(canvas)
+    onCanvas(wrapper)
+    return try {
+      CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, wrapper, size.toSize()) {
+        drawLayer(layer)
+      }
+      !canvas.needsHardware
+    } catch (_: Exception) {
+      // It may still run on the canvas of the screen.
+      false
+    }
+  }
+}
+
 /**
  * Hashes everything drawn on it. What it cannot compare exactly sets [imprecise]. A render effect or the elevation of a layer does not reach a canvas at all.
  *
@@ -162,6 +186,17 @@ private class HashingCanvas(size: IntSize) :
     private set
   var ignoresStates = false
 
+  /**
+   * Whether something was drawn that comes out differently on a canvas without hardware acceleration, see
+   * [ReplayCheck].
+   */
+  var needsHardware = false
+    private set
+
+  /** The bounds of a layer that was just saved. Compose moves the canvas next. */
+  private val layerBounds = RectF()
+  private var layerMayMove = false
+
   private val matrixValues = FloatArray(9)
   private val shaderMatrix = Matrix()
   private val pathBounds = RectF()
@@ -174,6 +209,8 @@ private class HashingCanvas(size: IntSize) :
     identityCount = 0
     imprecise = false
     blind = false
+    needsHardware = false
+    layerMayMove = false
   }
 
   /** The identities of what [hash] knows by its type only, in the order it was drawn. */
@@ -332,7 +369,22 @@ private class HashingCanvas(size: IntSize) :
     add(l, t, r, b)
     add(alpha)
     add(paint)
+    layerBounds.set(0f, 0f, r - l, b - t)
+    layerMayMove = !layerBounds.isEmpty
     return super.save()
+  }
+
+  /**
+   * A translucent layer that Compose draws on such a canvas gets a buffer with the bounds it has before
+   * [matrix] moves it. What it draws outside of them is cut off.
+   */
+  private fun checkBuffer(matrix: Matrix?) {
+    if (!layerMayMove) return
+    layerMayMove = false
+    val moved = RectF(layerBounds)
+    matrix?.mapRect(moved)
+    moved.inset(ROUNDING, ROUNDING)
+    if (!layerBounds.contains(moved)) needsHardware = true
   }
 
   override fun saveLayer(bounds: RectF?, paint: Paint?): Int {
@@ -407,6 +459,7 @@ private class HashingCanvas(size: IntSize) :
   }
 
   override fun concat(matrix: Matrix?) {
+    checkBuffer(matrix)
     add(9)
     add(matrix)
     super.concat(matrix)
@@ -855,7 +908,10 @@ private class HashingCanvas(size: IntSize) :
 
   override fun drawPicture(picture: Picture, dst: RectF) = giveUp()
 
-  override fun drawRenderNode(renderNode: RenderNode) = giveUp()
+  override fun drawRenderNode(renderNode: RenderNode) {
+    needsHardware = true
+    giveUp()
+  }
 
   @Deprecated("Deprecated in Java")
   override fun drawPosText(text: String, pos: FloatArray, paint: Paint) = giveUp()
@@ -867,6 +923,9 @@ private class HashingCanvas(size: IntSize) :
   private companion object {
     /** In pixels. A path that moves less looks the same. */
     const val PATH_ERROR = 0.25f
+
+    /** How far rounding may move a layer. */
+    const val ROUNDING = 0.01f
   }
 }
 

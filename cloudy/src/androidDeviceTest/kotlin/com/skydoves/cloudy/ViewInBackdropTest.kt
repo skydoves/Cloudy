@@ -38,12 +38,14 @@ import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.test.core.app.ActivityScenario
+import androidx.test.filters.SdkSuppress
 import androidx.test.platform.app.InstrumentationRegistry
 import com.skydoves.cloudy.internal.mayHoldViews
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
 /** A capture that runs the drawing again must notice every View, or the glass would not show it. */
+@SdkSuppress(minSdkVersion = 29, maxSdkVersion = 30) // Only these versions ask.
 internal class ViewInBackdropTest {
 
   private var shown by mutableStateOf(false)
