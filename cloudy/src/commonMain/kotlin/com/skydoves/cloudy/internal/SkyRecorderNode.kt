@@ -60,6 +60,16 @@ internal fun Sky.isForeignTo(node: EffectNode): Boolean {
   return foreign
 }
 
+/** Whether a sky around this node is recording its content, so that a draw may not reach the screen. */
+internal fun EffectNode.isInsideRecording(): Boolean {
+  var recording = false
+  traverseAncestors(SkyRecorderKey) {
+    recording = (it as SkyRecorderNode).recordedSky.isCapturing
+    !recording
+  }
+  return recording
+}
+
 /**
  * Compose hands a node its parent's canvas unless a layer sits in between, so sharing the recorder's
  * [canvas] tells [OverlayPlacement.Inline] from [OverlayPlacement.Layered].

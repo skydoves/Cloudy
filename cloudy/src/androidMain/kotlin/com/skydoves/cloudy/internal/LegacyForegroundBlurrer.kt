@@ -180,6 +180,14 @@ internal class LegacyForegroundBlurrer(private val blur: BitmapBlur = NativeBlur
       return
     }
 
+    // A glass in the content that is captured during the recording of its sky waits for one more redraw, and
+    // that redraw would ask for the next capture. Capture when the content draws on the screen instead.
+    if (node.isInsideRecording()) {
+      if (validCache != null) drawCachedUpscaled(validCache) else recordSource()
+      requestCaptureAfterDraw(node)
+      return
+    }
+
     // We are going to capture. Record ONCE, at the SMALL capture size (PATH A: record-at-scale).
     val nodeWidth = size.width.roundToInt().coerceAtLeast(1)
     val nodeHeight = size.height.roundToInt().coerceAtLeast(1)
@@ -306,9 +314,13 @@ internal class LegacyForegroundBlurrer(private val blur: BitmapBlur = NativeBlur
     emptyCaptureRetries = 0
     val node = node ?: return
     if (lastSeenRadius <= 0 || !node.isAttached) return
-    // An invalidation made while drawing is lost, so request the capture after this draw pass. It skips
-    // the debounce, which would freeze the blur for as long as the content keeps changing: the content
-    // draws after the node, so a blur that lands before the next change starts no capture of its own.
+    // It skips the debounce, which would freeze the blur for as long as the content keeps changing: the
+    // content draws after the node, so a blur that lands before the next change starts no capture of its own.
+    requestCaptureAfterDraw(node)
+  }
+
+  /** An invalidation made while drawing is lost, so this makes it after the draw pass. */
+  private fun requestCaptureAfterDraw(node: EffectNode) {
     node.coroutineScope.launch(Dispatchers.Main) { requestCapture(node) }
   }
 
