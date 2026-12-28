@@ -186,10 +186,32 @@ fun TiltCard() {
 
 The rotations are lambdas, so a new value redraws the glass without a recomposition.
 
+### Light your own drawing
+
+`direction` is where a light stands now. Read it while drawing, and your own shapes and shaders follow the same light as the glass.
+
+```kotlin
+@OptIn(ExperimentalLiquidGlassMotion::class)
+val light = rememberGyroLightSource()
+
+Canvas(Modifier.size(200.dp)) {
+  val length = light.direction.getDistance()
+  if (length > 0f) {
+    val toLight = light.direction / length
+    drawCircle(Color.White, radius = 8.dp.toPx(), center = center + toLight * 80.dp.toPx())
+  }
+}
+```
+
+The value points toward the light in screen space, with y pointing down. Its length has no meaning, so normalize it first, unless it is zero. It stays at `base` when the light reads no sensor: below Android 13, on desktop and web, with reduced motion, when it is disabled, or without the sensor.
+
 ### Signatures
 
 ```kotlin signature
-class LiquidGlassLight
+class LiquidGlassLight {
+  // From the surface toward the light, in screen space, with y pointing down
+  val direction: Offset
+}
 
 // A fixed light. The direction is in screen space, with y pointing down
 fun LiquidGlassLight(direction: Offset): LiquidGlassLight

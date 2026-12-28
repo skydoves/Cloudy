@@ -231,6 +231,7 @@ public final class com/skydoves/cloudy/LiquidGlassKt {
 
 public final class com/skydoves/cloudy/LiquidGlassLight {
 	public static final field $stable I
+	public final fun getDirection-F1C5BW0 ()J
 }
 
 public final class com/skydoves/cloudy/LiquidGlassShaderSource {

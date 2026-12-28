@@ -156,7 +156,10 @@ final class com.skydoves.cloudy/LiquidGlassGlow { // com.skydoves.cloudy/LiquidG
     }
 }
 
-final class com.skydoves.cloudy/LiquidGlassLight // com.skydoves.cloudy/LiquidGlassLight|null[0]
+final class com.skydoves.cloudy/LiquidGlassLight { // com.skydoves.cloudy/LiquidGlassLight|null[0]
+    final val direction // com.skydoves.cloudy/LiquidGlassLight.direction|{}direction[0]
+        final fun <get-direction>(): androidx.compose.ui.geometry/Offset // com.skydoves.cloudy/LiquidGlassLight.direction.<get-direction>|<get-direction>(){}[0]
+}
 
 final class com.skydoves.cloudy/LiquidGlassSpecular { // com.skydoves.cloudy/LiquidGlassSpecular|null[0]
     final val intensity // com.skydoves.cloudy/LiquidGlassSpecular.intensity|{}intensity[0]

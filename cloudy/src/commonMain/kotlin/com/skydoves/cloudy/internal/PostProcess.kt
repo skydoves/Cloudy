@@ -141,7 +141,7 @@ private fun DrawScope.drawHighlight(
 ) {
   if (minOf(size.width, size.height) <= 0) return
   // Pure geometry lives in commonMain so the shipped path is the unit-tested path.
-  val center = highlightPoolCenter(size, light.direction.value, HIGHLIGHT_FOCAL_K)
+  val center = highlightPoolCenter(size, light.direction, HIGHLIGHT_FOCAL_K)
   val radius = highlightPoolRadius(size, HIGHLIGHT_POOL_FRAC)
   val brush = if (center != cache.highlightCenter || radius != cache.highlightRadius) {
     Brush.radialGradient(
