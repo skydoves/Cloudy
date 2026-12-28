@@ -155,9 +155,9 @@ jobs:
           - run: rest
             tests: (RestFromTheStartTest|RedrawInEveryPlaceTest)
           - run: moment
-            tests: OneMomentTest
+            tests: (OneMomentTest|DepthOfTheBackdropTest|LagBelowLayersTest)
           - run: suite
-            tests: ^(?!.*(probeAnimations|RestFromTheStart|RedrawInEveryPlace|DepthOfTheBackdrop|GlassItems|BlurredContent|OneMoment|ColorErrorProbe)).*Test.*
+            tests: ^(?!.*(probeAnimations|RestFromTheStart|RedrawInEveryPlace|DepthOfTheBackdrop|GlassItems|BlurredContent|OneMoment|LagBelowLayers|ColorErrorProbe)).*Test.*
     steps:
       - name: Check out code
         uses: actions/checkout@v6.0.1
