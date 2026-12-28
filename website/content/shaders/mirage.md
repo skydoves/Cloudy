@@ -50,7 +50,7 @@ The uniforms of a shader in the shape of a lens extend `MirageLensUniforms`, whi
 
 ## Ready-made shaders
 
-`CloudyTextures` has reeded glass, frosted glass, a mosaic and a duotone. They are in a package of their own, see [Cloudy Textures](../effects/cloudy-textures.md).
+`CloudyTextures` has reeded glass, frosted glass, a mosaic and a duotone. They are in a package of their own, see the [texture gallery](../effects/texture-gallery.md).
 
 For a lit glass edge, use [Liquid glass](../effects/liquid-glass.md). To write a shader, read [Your first shader](first-shader.md).
 
