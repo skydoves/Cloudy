@@ -79,6 +79,7 @@ internal class MirageGlesBackdropRetryTest {
               },
               key = GlesBackdropKey(
                 contentVersion = version.toLong(),
+                skySize = IntSize(4, 4),
                 size = IntSize(4, 4),
                 offset = Offset.Zero,
                 density = 1f,

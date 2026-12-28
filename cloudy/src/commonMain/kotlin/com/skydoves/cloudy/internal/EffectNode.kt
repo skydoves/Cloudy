@@ -497,6 +497,7 @@ internal class EffectNode(
         blit = glesBlit,
         key = GlesBackdropKey(
           contentVersion = sky.contentVersion,
+          skySize = backgroundLayer.size,
           size = IntSize(
             width.roundToInt().coerceAtLeast(1),
             height.roundToInt().coerceAtLeast(1),

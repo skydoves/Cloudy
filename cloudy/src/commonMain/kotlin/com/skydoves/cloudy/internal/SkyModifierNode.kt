@@ -32,6 +32,7 @@ import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.node.invalidateDraw
 import androidx.compose.ui.node.requireGraphicsContext
 import androidx.compose.ui.platform.InspectorInfo
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.toSize
 import com.skydoves.cloudy.Sky
@@ -351,6 +352,7 @@ internal class SkyModifierNode(private var sky: Sky) :
     sky.recorder = this@SkyModifierNode
     contentCanvas = drawContext.canvas
     val recordedSky = sky
+    val lastSize = layer.size
     layer.record {
       recordedSky.capturing {
         recordedSky.captureCanvas = drawContext.canvas
@@ -369,6 +371,8 @@ internal class SkyModifierNode(private var sky: Sky) :
 
     drawContent()
     recordedSky.finishRedraws()
+    // An overlay in a layer of its own does not draw again just because the sky around it did.
+    if (lastSize != IntSize.Zero && lastSize != layer.size) recordedSky.frameDriver.redrawOverlays()
   }
 
   override fun onDetach() {
