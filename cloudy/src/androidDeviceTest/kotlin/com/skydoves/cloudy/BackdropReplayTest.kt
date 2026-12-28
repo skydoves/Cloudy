@@ -29,6 +29,7 @@ import android.view.PixelCopy
 import android.view.Window
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -260,6 +261,108 @@ internal class BackdropReplayTest {
   @SdkSuppress(minSdkVersion = 33)
   fun shaderUniformsBehindAMirage() = shaderUniforms(layers = 0)
 
+  /** The blur of the inner glass lands some frames after the change that caused it, but not always. */
+  @Test
+  fun lateBlurOfAGlassInTheBackdrop() = show(
+    backdrop = {
+      val inner = rememberSky()
+      Box(Modifier.fillMaxSize()) {
+        Canvas(Modifier.fillMaxSize().sky(inner).graphicsLayer()) {
+          drawRect(if (tick.intValue % 2 == 0) Color.Black else Color.White)
+        }
+        Box(
+          Modifier.fillMaxSize().graphicsLayer()
+            .cloudy(sky = inner, radius = 20.dp, fallback = BlurFallback.CpuBlur),
+        )
+      }
+    },
+  ) { activity ->
+    repeat(24) { round ->
+      onMain { tick.intValue++ }
+      assertShowsLastValue(activity, "round $round")
+    }
+    assertStandsStill(activity)
+  }
+
+  /** On Android 10 to 12L a filter runs outside the frame, like the CPU blur. */
+  @Test
+  @SdkSuppress(minSdkVersion = 29)
+  fun lateFilterOfAGlassInTheBackdrop() = show(
+    backdrop = {
+      val inner = rememberSky()
+      Box(Modifier.fillMaxSize()) {
+        Canvas(Modifier.fillMaxSize().sky(inner).graphicsLayer()) {
+          drawRect(if (tick.intValue % 2 == 0) Color.Black else Color.White)
+        }
+        Box(
+          Modifier.fillMaxSize().graphicsLayer().mirage(sky = inner) {
+            filter(MirageShaders.Duotone) {
+              shadow(Color.Black)
+              highlight(Color.White)
+              amount(1f)
+            }
+          },
+        )
+      }
+    },
+  ) { activity ->
+    repeat(24) { round ->
+      onMain { tick.intValue++ }
+      assertShowsLastValue(activity, "round $round")
+    }
+    assertStandsStill(activity)
+  }
+
+  /** Until its blur lands, blurred content draws as it is. Nothing else changes after the first frame here. */
+  @Test
+  fun lateBlurOfContentInTheBackdrop() = repeat(3) {
+    show(
+      backdrop = {
+        Box(Modifier.fillMaxSize().graphicsLayer().cloudy(radius = 100.dp)) {
+          Canvas(Modifier.fillMaxSize()) {
+            drawRect(Color.Black)
+            val bar = 40.dp.toPx()
+            drawRect(Color.White, Offset((size.width - bar) / 2, 0f), size.copy(width = bar))
+          }
+        }
+      },
+    ) { activity ->
+      assertShowsLastValue(activity, "start $it")
+      assertStandsStill(activity)
+    }
+  }
+
+  /** While a scroll may still go on, any change refreshes the captures. The result of a filter is none. */
+  @Test
+  @SdkSuppress(minSdkVersion = 29, maxSdkVersion = 32)
+  fun lateResultOfAFilterAfterAScroll() {
+    val target = BringIntoViewRequester()
+    val scroll = ScrollState(0)
+    lateinit var scope: CoroutineScope
+    var sky: Sky? = null
+    show(
+      layers = 0,
+      backdrop = {
+        scope = rememberCoroutineScope()
+        Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
+          Box(Modifier.fillMaxWidth().height(2000.dp).background(Color.White))
+          Box(Modifier.size(9.dp).bringIntoViewRequester(target))
+        }
+      },
+      onSky = { sky = it },
+    ) {
+      onMain { scope.launch { target.bringIntoView() } }
+      val end = SystemClock.uptimeMillis() + 10_000
+      while ((scroll.value == 0 || scroll.isScrollInProgress) && SystemClock.uptimeMillis() < end) {
+        Thread.sleep(20)
+      }
+      Thread.sleep(1000)
+      val version = sky!!.contentVersion
+      Thread.sleep(2000)
+      assertEquals("refreshes after the scroll", version, sky!!.contentVersion)
+    }
+  }
+
   private fun shaderUniforms(layers: Int) {
     val shader: Shader = RuntimeShader(
       "uniform float r; half4 main(float2 p) { return half4(r, r, r, 1); }",
@@ -296,7 +399,7 @@ internal class BackdropReplayTest {
   /** A slow device shows it late. A lost value never shows. */
   private fun assertShowsLastValue(activity: ComponentActivity, name: String) {
     val bright = tick.intValue % 2 == 1
-    val end = SystemClock.uptimeMillis() + 3000
+    val end = SystemClock.uptimeMillis() + 10_000
     var red: Int
     do {
       Thread.sleep(300)

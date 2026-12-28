@@ -160,6 +160,12 @@ public class Sky internal constructor() {
   internal val contentVersionState: MutableState<Long> = mutableStateOf(0L)
 
   /**
+   * Changes when an overlay shows a result that took longer than its frame. Another sky around the overlay
+   * has to notice that, while this one ignores it: what an overlay shows is no part of its own backdrop.
+   */
+  internal val lateResultsState: MutableState<Long> = mutableStateOf(0L)
+
+  /**
    * Content version counter that increments every time [invalidate] (or the legacy capture path)
    * signals a background change. Used by the API < 31 bitmap blur to key its cache.
    *

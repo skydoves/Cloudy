@@ -15,7 +15,9 @@
  */
 package com.skydoves.cloudy.internal
 
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.State
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.layer.GraphicsLayer
@@ -24,15 +26,15 @@ import kotlin.concurrent.Volatile
 
 /**
  * Tells whether the app changed any snapshot state since the last [take]. Whatever moves in Compose goes
- * through such a state. [ignored] is the state Cloudy writes itself.
+ * through such a state. [ignored] are the states Cloudy writes itself.
  */
-internal class StateChanges(private val ignored: Any) {
+internal class StateChanges(private vararg val ignored: Any) {
   // Apply observers run on the thread that applied the snapshot.
   @Volatile
   private var changed = false
 
   private val observer = Snapshot.registerApplyObserver { states, _ ->
-    if (!changed && states.any { it !== ignored }) changed = true
+    if (!changed && states.any { it !in ignored }) changed = true
   }
 
   fun take(): Boolean {
@@ -44,6 +46,13 @@ internal class StateChanges(private val ignored: Any) {
 
   fun dispose() = observer.dispose()
 }
+
+/**
+ * Changes when an effect on its own content shows a result that took longer than its frame. Every sky
+ * looks at that, because the content does not know which of them it is in. See also
+ * [com.skydoves.cloudy.Sky.lateResultsState].
+ */
+internal val lateContentResultsState: MutableState<Long> = mutableStateOf(0L)
 
 /**
  * Runs [block] right before the window of this node draws a frame with something new in it, early enough

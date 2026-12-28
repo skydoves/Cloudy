@@ -255,7 +255,7 @@ internal class SkyModifierNode(private var sky: Sky) :
   }
 
   private fun attachToSky() {
-    val changes = StateChanges(sky.contentVersionState)
+    val changes = StateChanges(sky.contentVersionState, sky.lateResultsState)
     val stop = beforeEachFrame { followBackdrop(changes) }
     stopWatching = {
       stop()
