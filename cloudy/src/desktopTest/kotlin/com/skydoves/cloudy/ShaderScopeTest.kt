@@ -59,6 +59,7 @@ import com.skydoves.cloudy.edsl.shaderFunction
 import com.skydoves.cloudy.edsl.times
 import com.skydoves.cloudy.edsl.x
 import com.skydoves.cloudy.internal.Dialect
+import com.skydoves.cloudy.internal.MirageCompiler
 import com.skydoves.cloudy.internal.MiragePipelineBuilder
 import com.skydoves.cloudy.internal.MirageProgramCache
 import com.skydoves.cloudy.internal.Stage
@@ -70,6 +71,9 @@ import io.kotest.matchers.ints.shouldBeLessThan
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
+import io.kotest.matchers.string.shouldContain
+import java.io.ByteArrayOutputStream
+import java.io.PrintStream
 import java.util.concurrent.Callable
 import java.util.concurrent.Executors
 import kotlin.random.Random
@@ -297,6 +301,35 @@ internal class ShaderScopeTest :
       }
     }
 
+    test("an unrolled blur stays below the uniforms that each Android device allows") {
+      for (taps in listOf(9, 55, 81, 220)) {
+        withClue("$taps taps") {
+          blur(taps, spread = 1f).vectors() shouldBe 1
+          blur(taps, spread = 2f).vectors() shouldBeLessThan 224
+        }
+      }
+    }
+
+    test("a blur whose numbers change is compiled twice") {
+      blur(taps = 30, spread = 1f)
+      val written = KernelCache.written
+      for (step in 2..40) blur(taps = 30, spread = step * 0.37f)
+      KernelCache.written shouldBe written + 1
+    }
+
+    test("a body with more changed numbers than each device allows logs it") {
+      val printed = ByteArrayOutputStream()
+      val console = System.out
+      System.setOut(PrintStream(printed))
+      try {
+        blur(taps = 230, spread = 1f)
+        blur(taps = 230, spread = 2f)
+      } finally {
+        System.setOut(console)
+      }
+      printed.toString() shouldContain "needs 230 uniform vectors"
+    }
+
     test("a sum of zeros is found without following each path") {
       MirageShader.imageFilter {
         var v = float2(0f, 0f)
@@ -404,6 +437,24 @@ internal class ShaderScopeTest :
   })
 
 private class ClockUniforms : ShaderUniforms()
+
+/** Ends in a division by a variable, like most blurs. */
+private fun blur(taps: Int, spread: Float) = MirageShader.imageFilter {
+  var sum by local(half4(0f))
+  var weights by local(float1(0f))
+  for (i in 0 until taps) {
+    val weight = 1f / (1f + i * spread)
+    sum += content(xy + float2(i * 0.3f * spread, i * 0.2f * spread)) * weight
+    weights += weight
+  }
+  sum / weights
+}
+
+/** How many vectors the uniforms of this shader take in OpenGL ES, which gives one to each element of an array. */
+private fun MirageFilter.vectors(): Int =
+  MirageCompiler.compile(shader, Dialect.Sksl).schema.entries.sumOf {
+    it.glslType.substringAfter('[', "1").removeSuffix("]").toInt()
+  }
 
 private data class Holder(var value: Float)
 
