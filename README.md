@@ -46,7 +46,7 @@ implementation("com.github.skydoves:cloudy:1.0.0-alpha02")
 
 The ready-made [textures](https://skydoves.github.io/Cloudy/effects/texture-gallery/) are in a package of their own, `com.github.skydoves:cloudy-shaders`. Use the same version of both.
 
-<a name="requirements"></a>It needs Kotlin 2.4.0 and Compose Multiplatform 1.11.1 or newer. See [Requirements](https://skydoves.github.io/Cloudy/start/quick-start/#requirements) for each platform.
+<a name="requirements"></a>Cloudy needs Kotlin 2.4.0 and Compose Multiplatform 1.11.1 or newer. See [Requirements](https://skydoves.github.io/Cloudy/start/quick-start/#requirements) for each platform.
 
 ## First example
 
