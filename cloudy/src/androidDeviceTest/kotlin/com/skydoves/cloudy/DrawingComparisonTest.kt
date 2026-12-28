@@ -22,6 +22,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
@@ -300,7 +301,133 @@ internal class DrawingComparisonTest {
     }
   }
 
+  /** A glass over another sky is part of the backdrop. Its texture comes from recomposition. */
+  @Test
+  @SdkSuppress(minSdkVersion = 29) // Older versions run no shader.
+  fun textureOverAnotherSky() {
+    assertNoticed("shader") {
+      Box(Modifier.size(50.dp).cloudy(rememberSky(), if (on.value) Fill else OtherFill))
+    }
+    assertNoticed("parameter") {
+      val level = if (on.value) 1f else 0f
+      Box(Modifier.size(50.dp).cloudy(rememberSky(), Fill { level(level) }))
+    }
+    val same = compare {
+      val level = on.value.let { 1f }
+      Box(Modifier.size(50.dp).cloudy(rememberSky(), Fill { level(level) }))
+    }
+    assertEquals("the same parameter in a new block", false to false, same)
+  }
+
+  @Test
+  fun colorMatrixOverAnotherSky() {
+    assertNoticed("color matrix") {
+      val saturation = if (on.value) 1f else 0f
+      val shader = MirageShader.colorFilter(
+        "saturation",
+        ::FillUniforms,
+        agsl = "half4 kernel(float2 p, half4 src) { return src; }",
+        colorMatrix = { ColorMatrix().apply { setToSaturation(saturation) } },
+      )
+      Box(Modifier.size(50.dp).cloudy(rememberSky(), shader))
+    }
+  }
+
+  /** A lambda brings its values in itself, also those that no state holds. */
+  @Test
+  @SdkSuppress(minSdkVersion = 29) // Older versions run no shader.
+  fun aLambdaShaderOverAnotherSky() {
+    assertNoticed("another body") {
+      val filter = if (on.value) {
+        MirageShader.imageFilter { half4(1f) }
+      } else {
+        MirageShader.imageFilter { half4(0f, 0f, 0f, 1f) }
+      }
+      Box(Modifier.size(50.dp).cloudy(rememberSky(), filter))
+    }
+    assertNoticed("a value of the composition") {
+      val level = if (on.value) 1f else 0f
+      val filter = MirageShader.imageFilter { half4(uniform(level), 0f, 0f, 1f) }
+      Box(Modifier.size(50.dp).cloudy(rememberSky(), filter))
+    }
+    assertNoticed("a number without a uniform") {
+      val level = if (on.value) 1f else 0f
+      Box(
+        Modifier.size(50.dp).cloudy(
+          rememberSky(),
+          MirageShader.imageFilter {
+            half4(level, 0f, 0f, 1f)
+          },
+        ),
+      )
+    }
+    assertNoticed("a state that the shader reads") {
+      val level = { if (on.value) 1f else 0f }
+      val filter = MirageShader.imageFilter { half4(uniform(level), 0f, 0f, 1f) }
+      Box(Modifier.size(50.dp).cloudy(rememberSky(), filter))
+    }
+    val same = compare {
+      val level = on.value.let { 1f }
+      val filter = MirageShader.imageFilter { half4(uniform { level }, 0f, 0f, 1f) }
+      Box(Modifier.size(50.dp).cloudy(rememberSky(), filter))
+    }
+    assertEquals("the same value in a new lambda", false to false, same)
+  }
+
+  @Test
+  fun theColorMatrixOfALambdaOverAnotherSky() {
+    assertNoticed("color matrix") {
+      val saturation = if (on.value) 1f else 0f
+      val matrix = { ColorMatrix().apply { setToSaturation(saturation) } }
+      Box(Modifier.size(50.dp).cloudy(rememberSky(), MirageShader.colorFilter(matrix) { src }))
+    }
+  }
+
+  /** Noticing it would capture a backdrop for nothing. */
+  @Test
+  fun aDisabledTextureIsNoChange() {
+    val result = compare {
+      val level = if (on.value) 1f else 0f
+      Box(Modifier.size(50.dp).cloudy(rememberSky(), Fill { level(level) }, enabled = false))
+    }
+    assertEquals(false to false, result)
+  }
+
+  /** Drawing that differs each time hides other changes, and `asImageBitmap` makes a new wrapper. */
+  @Test
+  fun aBitmapWrappedInEachDrawHidesNoChange() {
+    val bitmap = Bitmap.createBitmap(4, 4, Bitmap.Config.ARGB_8888)
+    assertNoticed("a box beside the texture") {
+      Row {
+        Box(Modifier.size(50.dp).cloudy(rememberSky(), Pattern { image(bitmap.asImageBitmap()) }))
+        Box(Modifier.size(50.dp).background(if (on.value) Color.Red else Color.Blue))
+      }
+    }
+  }
+
+  private class FillUniforms : ShaderUniforms() {
+    val level by uniform(0.5f)
+  }
+
+  private class PatternUniforms : ShaderUniforms() {
+    val image by texture()
+  }
+
   private companion object {
     const val SETTLE_MS = 400L
+
+    fun fill(name: String, color: String) = MirageShader.imageFilter(
+      name,
+      ::FillUniforms,
+      agsl = "half4 main(float2 p) { return $color; }",
+    )
+
+    val Fill = fill("fill", "half4(level, 0.0, 0.0, 1.0)")
+    val Pattern = MirageShader.imageFilter(
+      "pattern",
+      ::PatternUniforms,
+      agsl = "half4 main(float2 p) { return image.eval(p); }",
+    )
+    val OtherFill = fill("otherFill", "half4(0.0, level, 0.0, 1.0)")
   }
 }

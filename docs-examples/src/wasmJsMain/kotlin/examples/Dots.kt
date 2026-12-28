@@ -23,41 +23,21 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.skydoves.cloudy.ExperimentalMirage
 import com.skydoves.cloudy.MirageScope
-import com.skydoves.cloudy.MirageShader
-import com.skydoves.cloudy.ShaderUniforms
-import com.skydoves.cloudy.edsl.a
-import com.skydoves.cloudy.edsl.div
-import com.skydoves.cloudy.edsl.float1
-import com.skydoves.cloudy.edsl.floor
-import com.skydoves.cloudy.edsl.half
-import com.skydoves.cloudy.edsl.length
-import com.skydoves.cloudy.edsl.minus
-import com.skydoves.cloudy.edsl.mirageDensity
-import com.skydoves.cloudy.edsl.plus
-import com.skydoves.cloudy.edsl.smoothstep
-import com.skydoves.cloudy.edsl.times
 import com.skydoves.cloudy.mirage
 import stage.Lines
 import stage.Props
 
 // docs:start
+// One dot for each cell.
+// It is large where the content is opaque
 @OptIn(ExperimentalMirage::class)
-class DotUniforms : ShaderUniforms() {
-  val cell by uniform(11f)
-}
-
-// One dot for each cell. It is large where the content is opaque
-@OptIn(ExperimentalMirage::class)
-val Dots = MirageShader.imageFilter("dots", ::DotUniforms) { content, xy ->
-  val side = cell * mirageDensity
+fun MirageScope.dots(cell: Dp) = imageFilter {
+  val side = uniform(cell)
   val middle = (floor(xy / side) + 0.5f) * side
-  val ink = content.eval(middle)
+  val ink = content(middle)
   val reach = length(xy - middle) / side
-  ink * half(1f - smoothstep(-0.06f, 0.06f, reach - float1(ink.a) * 0.6f))
+  ink * (1f - smoothstep(-0.06f, 0.06f, reach - float1(ink.a) * 0.6f))
 }
-
-@OptIn(ExperimentalMirage::class)
-fun MirageScope.dots(cell: Dp) = filter(Dots) { cell(cell.value) }
 // docs:end
 
 @OptIn(ExperimentalMirage::class)

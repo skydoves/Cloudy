@@ -81,8 +81,8 @@ internal class DisplayRotationTest {
         shadowOf(Looper.getMainLooper()).idle()
       }
       val expected = normalizeOr(pose.light(base, 1.2f), base)
-      assertEquals("$pose x", expected.x, light.direction.value.x, 0.02f)
-      assertEquals("$pose y", expected.y, light.direction.value.y, 0.02f)
+      assertEquals("$pose x", expected.x, light.direction.x, 0.02f)
+      assertEquals("$pose y", expected.y, light.direction.y, 0.02f)
     }
 
     runEffectTest(

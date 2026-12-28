@@ -74,7 +74,14 @@ internal class LegacyBackdropBlurrer {
   /** Everything a result depends on: a change in any of it makes the result stale. */
   private data class Key(val version: Long, val params: Params)
 
-  private class Blurred(val key: Key, val bitmap: PlatformBitmap, val region: SkyRegion)
+  private class Blurred(val key: Key, val bitmap: PlatformBitmap, val region: SkyRegion) {
+    /** Whether the app has [bitmap], which it may keep. */
+    var isReported = false
+
+    fun release() {
+      if (!isReported) bitmap.dispose()
+    }
+  }
 
   private var blurred: Blurred? = null
   private var failedKey: Key? = null
@@ -100,7 +107,8 @@ internal class LegacyBackdropBlurrer {
       return
     }
 
-    val snapshot = with(sky.snapshots) { obtain(layer, sky.contentVersion, CAPTURE_SCALE) }
+    val snapshot =
+      with(sky.snapshots) { obtain(layer, sky.observeRecordedVersion(), CAPTURE_SCALE) }
     if (snapshot == null || !node.shownContent.accept(sky, snapshot)) {
       // No usable capture yet (API < 28 captures asynchronously): draw nothing until it lands.
       val error = sky.snapshots.error
@@ -139,7 +147,7 @@ internal class LegacyBackdropBlurrer {
 
   private fun adopt(key: Key, region: SkyRegion, result: Result<Bitmap>) {
     result.onSuccess { bitmap ->
-      blurred?.bitmap?.dispose()
+      blurred?.release()
       val next = PlatformBitmap(bitmap)
       blurred = Blurred(key, next, region)
       failedKey = null
@@ -218,10 +226,15 @@ internal class LegacyBackdropBlurrer {
     }
   }
 
+  /** The app got [bitmap]. */
+  fun onReported(bitmap: PlatformBitmap) {
+    blurred?.let { if (it.bitmap === bitmap) it.isReported = true }
+  }
+
   fun dispose() {
     blurJob?.cancel()
     blurJob = null
-    blurred?.bitmap?.dispose()
+    blurred?.release()
     blurred = null
     failedKey = null
     lastState = CloudyState.Idle

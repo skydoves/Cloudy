@@ -23,16 +23,20 @@ import java.io.File
 internal class ShaderMathSourceTest :
   FunSpec({
 
-    test("ShaderMath.kt matches its table") {
-      val file = File("src/commonMain/kotlin/com/skydoves/cloudy/edsl/ShaderMath.kt")
-      val license = File(
-        "src/commonMain/kotlin/com/skydoves/cloudy/edsl/ShaderValues.kt",
-      ).readText()
-        .substringBefore("@file:")
-      val generated = shaderMathSource(license)
-      if (System.getenv("UPDATE_SHADER_MATH") != null) file.writeText(generated)
-      withClue("the table changed; see the header of ShaderMath.kt for how to update it") {
-        file.readText() shouldBe generated
+    val folder = File("src/commonMain/kotlin/com/skydoves/cloudy/edsl")
+    val license = File(folder, "ShaderValues.kt").readText().substringBefore("@file:")
+    val sources = mapOf(
+      "ShaderMath.kt" to shaderMathSource(license),
+      "ShaderFunctions.kt" to shaderFunctionsSource(license),
+    )
+
+    for ((name, generated) in sources) {
+      test("$name matches its table") {
+        val file = File(folder, name)
+        if (System.getenv("UPDATE_SHADER_MATH") != null) file.writeText(generated)
+        withClue("the table changed; see the header of ShaderMath.kt for how to update it") {
+          file.readText() shouldBe generated
+        }
       }
     }
   })

@@ -13,6 +13,12 @@ test('links to headings of the page get its address', () => {
   assert.equal(linkPages('[a](#b)', 'x/y', href), '[a](/x/y/#b)');
 });
 
+test('pictures are files of the site', () => {
+  const shown = (source) => linkPages(source, 'x/y', href, (file) => `/site/${file}`);
+  assert.equal(shown('![a](../../public/pictures/b.png)'), '![a](/site/pictures/b.png)');
+  assert.equal(shown('![a](../../public/b.png "c d")'), '![a](/site/b.png "c d")');
+});
+
 test('links to other sites stay', () => {
   const source = '[a](https://example.com/README.md)';
   assert.equal(linkPages(source, 'x/y', href), source);

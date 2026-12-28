@@ -19,8 +19,11 @@ import androidx.compose.foundation.background
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorMatrix
+import com.skydoves.cloudy.edsl.Half4
 import com.skydoves.cloudy.internal.MiragePipelineBuilder
 import com.skydoves.cloudy.internal.mirageElement
+import com.skydoves.cloudy.internal.mirageOnly
 import com.skydoves.cloudy.internal.pipelineRenders
 import com.skydoves.cloudy.internal.pipelineRendersOverSky
 
@@ -61,9 +64,12 @@ public sealed interface MirageClock {
  *
  * This scope *declares* the shaders of a pipeline; it does not write uniforms — a stage's uniforms are
  * bound each draw from its `uniforms` block against the shader's [ShaderUniforms].
+ *
+ * Only Cloudy implements it, so that a later version can add functions to it.
  */
+@ShaderDsl
 @ExperimentalMirage
-public interface MirageScope {
+public sealed interface MirageScope {
   /**
    * Declares a content-transforming stage (a [ColorFilterShader] / [ImageFilterShader] / raw filter). The
    * content pixels feed the shader and its output replaces them. Declared filters apply in the order
@@ -74,6 +80,37 @@ public interface MirageScope {
    *   and reuses (no per-draw allocation). `null` leaves every uniform at its declared default.
    */
   public fun <P : ShaderUniforms> filter(shader: FilterShader<P>, uniforms: (P.() -> Unit)? = null)
+
+  /** Declares a stage for a filter that brings its own values, such as one that a function returns. */
+  public fun filter(filter: MirageFilter)
+
+  /**
+   * Declares a content-transforming stage with a shader that is written in place. [body] returns the color of
+   * the pixel at `xy`:
+   * ```kotlin
+   * fun Modifier.vignette(strength: () -> Float) = mirage {
+   *   imageFilter {
+   *     val edge = smoothstep(0.3f, 0.75f, length(xy / resolution - 0.5f))
+   *     val src = content(xy)
+   *     src.copy(rgb = src.rgb * (1f - uniform(strength) * edge))
+   *   }
+   * }
+   * ```
+   * [body] runs with the pipeline block. Use [uniform][ShaderScope.uniform] for a value that changes.
+   */
+  public fun imageFilter(body: ImageFilterScope.() -> Half4)
+
+  /**
+   * Declares a content-transforming stage that gives each pixel another color, from its color `src`. See
+   * [imageFilter].
+   *
+   * @param colorMatrix draws the filter where the shader cannot run, see [MirageShader.colorFilter]. It runs
+   *   on every draw that needs it.
+   */
+  public fun colorFilter(
+    colorMatrix: (() -> ColorMatrix)? = null,
+    body: ColorFilterScope.() -> Half4,
+  )
 
   /**
    * Declares an overlay stage (a [GeneratorShader]) drawn over the content without sampling it. Overlay
@@ -88,11 +125,18 @@ public interface MirageScope {
     blendMode: BlendMode = BlendMode.SrcOver,
     uniforms: (P.() -> Unit)? = null,
   )
+
+  /** Declares an overlay stage with a shader that is written in place, from the position `xy`. */
+  public fun overlay(blendMode: BlendMode = BlendMode.SrcOver, body: OverlayScope.() -> Half4)
 }
+
+/** The part of [MirageScope] that other packages of the library can implement. */
+@ExperimentalMirage
+internal interface MirageScopeImplementation : MirageScope
 
 /**
  * What to draw when a mirage pipeline cannot render on the current device — e.g. a lens shader on
- * Android below API 33, where no runtime shader is available. The library never invents a degraded look
+ * Android 9 and older, or without a [Sky] on Android 10 to 12L. The library never invents a degraded look
  * for a lens shader (a tint would be a different effect, not the one authored); instead the caller decides.
  *
  * A pipeline is considered unrenderable only when **no** stage produces any output on this platform. A
@@ -195,7 +239,7 @@ internal fun Modifier.mirageOrFallback(
 /**
  * Applies a mirage effect [pipeline] to the [sky] **backdrop** behind the modified node, instead of to the
  * node's own content. Use it to grade, tint, or overlay the captured background — e.g.
- * `Modifier.mirage(sky = sky) { filter(MirageShaders.Duotone) }` renders a duotone "material" from the
+ * `Modifier.mirage(sky = sky) { filter(Duotone) }` renders a duotone "material" from the
  * backdrop, the mirage counterpart of `Modifier.cloudy(sky = sky)`'s blur.
  *
  * The node samples the region of [sky]'s captured backdrop directly behind it (tracked via its layout
@@ -213,8 +257,8 @@ internal fun Modifier.mirageOrFallback(
  *   shaders, nor shaders that read `mirageTime` or a texture other than the content. The result arrives a
  *   few frames late: the backdrop shows without the effect until the first one, and again after a change
  *   of size. When no filter can run that way, the color filters with a color matrix draw instead.
- * - **Android 6 to 9** (API 23 to 28) only draw color filters with a color matrix, such as
- *   [MirageShaders.Duotone].
+ * - **Android 6 to 9** (API 23 to 28) only draw color filters with a color matrix, see
+ *   [MirageShader.colorFilter].
  *
  * A stage that is skipped leaves the backdrop as it is. Pass a [fallback] to draw something else.
  *
@@ -246,5 +290,5 @@ public fun Modifier.mirage(
     return this.then(fallback.modifier)
   }
   val cover = (fallback as? MirageFallback.Solid)?.color ?: Color.Unspecified
-  return this.then(mirageElement(sky, clock, enabled, stages, cover))
+  return this.then(mirageElement(sky, clock, enabled, stages, mirageOnly.copy(cover = cover)))
 }

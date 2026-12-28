@@ -45,6 +45,7 @@ internal data class GlesBackdropKey(
   val density: Float,
   val program: MirageBackendProgram,
   val uniforms: List<Any?>,
+  val contentBlur: Float,
 )
 
 /**
@@ -78,18 +79,18 @@ internal class MirageGlesBackdrop {
    * region when there is none for this size. Unless the cache matches [key] exactly, an async
    * capture + blit runs (single-slot gate, latest key wins).
    *
-   * Two sources by design: [recordRaw] is drawn on-screen, so it must be acyclic (a snapshot bitmap, not
-   * a live `drawLayer` of the sky) or `captureToImage`/`PixelCopy` cycles the RenderNode graph (issue
-   * #112). [recordInput] is recorded into an offscreen layer that is captured to a bitmap and released
-   * within this call — never reachable from the on-screen tree, so it stays a live `drawLayer` to keep
-   * the blit input the freshest possible backdrop pixels (a version-keyed cache must not blit a stale or
-   * not-yet-ready snapshot, which would stick until the next content change).
+   * Both [recordRaw] and [recordInput] draw bitmaps, not a live layer of the sky. On screen a live layer
+   * would let `captureToImage`/`PixelCopy` cycle the RenderNode graph (issue #112). As the input it comes
+   * out empty once another glass captured it. The result is cached under [key], so nothing may run before
+   * the bitmap shows what [key] says: it would stick until the next content change. [hasInput] tells that.
    *
    * @param blit the GLES filter transform, uniforms already recorded. It returns its input itself when
    *   the render failed; that is never cached, and retried a few times before giving up on [key].
    * @param key what this draw wants rendered.
+   * @param hasInput whether [recordInput] draws the backdrop of [key]. Without it nothing new is rendered, and
+   *   the caller draws again once it has one.
    * @param recordRaw records the offset backdrop region for the on-screen placeholder (acyclic).
-   * @param recordInput records the offset backdrop region for the offscreen blit input (may be live).
+   * @param recordInput records the offset backdrop region for the offscreen blit input.
    * @param captureInput rasterizes the recorded blit input.
    * @param invalidate schedules a redraw when a capture completes.
    */
@@ -98,6 +99,7 @@ internal class MirageGlesBackdrop {
     scope: CoroutineScope,
     blit: suspend (ImageBitmap) -> ImageBitmap,
     key: GlesBackdropKey,
+    hasInput: Boolean,
     recordRaw: DrawScope.() -> Unit,
     recordInput: DrawScope.() -> Unit,
     captureInput: suspend (GraphicsLayer) -> ImageBitmap,
@@ -108,6 +110,7 @@ internal class MirageGlesBackdrop {
     // Showing the previous result until the next one lands keeps an animated uniform, a moving node or a
     // scrolling backdrop, which changes every frame, from showing the unfiltered backdrop on every step.
     if (current != null) drawImage(current.image, dstSize = size) else recordRaw()
+    if (!hasInput) return
     if (current?.key == key || abandoned == key || job?.isActive == true) return
 
     val layer = context.createGraphicsLayer()

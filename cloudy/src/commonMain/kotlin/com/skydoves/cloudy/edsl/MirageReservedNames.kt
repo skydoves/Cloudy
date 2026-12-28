@@ -15,6 +15,8 @@
  */
 package com.skydoves.cloudy.edsl
 
+import com.skydoves.cloudy.internal.CONTENT_EDGE_NAMES
+import com.skydoves.cloudy.internal.FORBIDDEN_IDENTIFIER_TOKENS
 import com.skydoves.cloudy.internal.PREAMBLE_HELPER_NAMES
 
 /**
@@ -27,16 +29,14 @@ import com.skydoves.cloudy.internal.PREAMBLE_HELPER_NAMES
 internal object MirageReservedNames {
 
   /**
-   * The GLSL intrinsic/type-constructor names that `ShaderValues` and `ShaderMath` print, plus
-   * `foilHash` — a trace-registered helper, not a GLSL builtin or a [PREAMBLE_HELPER_NAMES] preamble
-   * constant, so it has no other single source to draw from. Kept in sync with the emitter by
+   * The GLSL intrinsic/type-constructor names that `ShaderValues` and `ShaderMath` print. Kept in sync with the emitter by
    * [MirageReservedNamesTest]'s divergence gate. Preamble helpers (`sdRoundedBox`, ...) are *also*
    * emitted this way but are reserved via [PREAMBLE_HELPER_NAMES] instead — listing them here too would
    * be a second source for the same name.
    */
   val BUILTIN_FUNCTIONS: Set<String> = setOf(
     "abs", "acos", "asin", "atan", "ceil", "clamp", "cos", "cross", "degrees", "distance",
-    "dot", "exp", "exp2", "float", "float2", "float3", "float4", "floor", "foilHash", "fract",
+    "dot", "exp", "exp2", "float", "float2", "float3", "float4", "floor", "fract",
     "half", "half3", "half4", "inversesqrt", "length", "log", "log2", "max", "min",
     "mirage_luma", "mix", "mod", "normalize", "pow", "radians", "reflect", "refract", "sign",
     "sin", "smoothstep", "sqrt", "step", "tan",
@@ -83,10 +83,12 @@ internal object MirageReservedNames {
   private val EMITTED_NAMES: Set<String> = setOf(
     "xy", "p", "src", "p0", "p1", "p2", "p3", "p4", "content",
     "mirageTime", "mirageResolution", "mirageDensity", "SMOOTH_EDGE_PX", "SEAM_BLEND_PX",
-  )
+  ) + CONTENT_EDGE_NAMES
 
-  /** Trace locals (`_v0`), hoisted locals (`_t0`), the loop counter, and GLSL's own `gl_` prefix. */
-  private val GENERATED_NAME = Regex("_[vt][0-9]+|_i[0-9]*|gl_.*")
+  private val IDENTIFIER = Regex("[A-Za-z_][A-Za-z0-9_]*")
+
+  /** Trace locals (`_v0`), hoisted locals (`_t0`), uniforms without a name (`_u0`), the loop counter, and GLSL's own `gl_` prefix. */
+  private val GENERATED_NAME = Regex("_[vtu][0-9]+|_i[0-9]*|gl_.*")
 
   /** The GLSL/SkSL keywords a helper name must not collide with. */
   val GLSL_KEYWORDS: Set<String> = setOf(
@@ -96,17 +98,26 @@ internal object MirageReservedNames {
   )
 
   val RESERVED: Set<String> = BUILTIN_FUNCTIONS + OTHER_INTRINSICS + TYPE_NAMES + RESERVED_WORDS +
-    EMITTED_NAMES + PREAMBLE_HELPER_NAMES + GLSL_KEYWORDS
+    EMITTED_NAMES + PREAMBLE_HELPER_NAMES + GLSL_KEYWORDS + FORBIDDEN_IDENTIFIER_TOKENS
 
   /**
    * Names no uniform can have in an emitted shader, whatever its body: the language already defines them
    * at the scope uniforms are declared in. The removed ones are only taken when a shader emits them.
    */
   val UNUSABLE_AS_UNIFORM: Set<String> = BUILTIN_FUNCTIONS + OTHER_INTRINSICS + TYPE_NAMES +
-    RESERVED_WORDS + GLSL_KEYWORDS - setOf("foilHash", "mirage_luma", "premul", "kernel")
+    RESERVED_WORDS + GLSL_KEYWORDS - setOf("mirage_luma", "premul", "kernel")
 
   fun isUnusableAsUniform(name: String): Boolean =
-    name in UNUSABLE_AS_UNIFORM || name.startsWith("gl_")
+    name in UNUSABLE_AS_UNIFORM || name in FORBIDDEN_IDENTIFIER_TOKENS || name.startsWith("gl_")
+
+  /** Whether the shader languages can read [name], which Kotlin writes in any script and in backticks. */
+  fun isIdentifier(name: String): Boolean = IDENTIFIER.matches(name)
 
   fun isReserved(name: String): Boolean = name in RESERVED || GENERATED_NAME.matches(name)
 }
+
+internal fun notAnIdentifier(kind: String, name: String) = MirageShaderException(
+  MirageDiagnosticCode.RESERVED_IDENTIFIER,
+  "$kind name '$name' is not a name in the shader language",
+  "use only the letters A to Z, digits and _, and do not start with a digit",
+)

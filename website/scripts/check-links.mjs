@@ -44,7 +44,7 @@ for (const file of files) {
     for (const [, link] of read(file).matchAll(/\s(?:href|src)="([^"]*)"/g)) check(file, link);
   } else if (/\.(md|txt)$/.test(file)) {
     outsideCode(read(file), (text) => {
-      for (const [, link] of text.matchAll(/\]\(([^)\s]+)\)/g)) check(file, link);
+      for (const [, link] of text.matchAll(/\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g)) check(file, link);
       return text;
     });
   }

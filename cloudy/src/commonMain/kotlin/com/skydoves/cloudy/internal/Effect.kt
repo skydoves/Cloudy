@@ -64,6 +64,9 @@ internal interface Effect {
 
   /** The [CloudyState] this effect is in after the last draw, relayed by the node (deduped). Null = no state to report. */
   fun currentState(node: EffectNode): CloudyState? = null
+
+  /** The app gets [state], so a bitmap in it is the app's to keep: the effect must not recycle it. */
+  fun onStateReported(state: CloudyState) {}
 }
 
 /**

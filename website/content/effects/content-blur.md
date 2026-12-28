@@ -114,6 +114,8 @@ when (val state = blurState) {
 | `Success.ColorOverlay` | A color was drawn over the sharp background instead of a blur | Backdrop blur only, on Android 11 (API 30) and older with `BlurFallback.ColorOverlay` | No |
 | `Error` | The blur failed. The reason is in `state.throwable` | An unexpected error | No |
 
+You can keep `state.bitmap` and draw it later, even after a newer state. Do not change or recycle it, because the blur may still draw it.
+
 Only Cloudy defines states, and a later version can add more. Give a `when` an `else` branch:
 
 ```kotlin signature

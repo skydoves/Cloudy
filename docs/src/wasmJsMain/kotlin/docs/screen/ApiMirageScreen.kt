@@ -59,8 +59,8 @@ fun ApiMirageScreen() {
       text = "Mirage applies an open shader-effect pipeline to any content through a single " +
         "modifier. One Modifier.mirage { } block declares an ordered list of shaders — a " +
         "shader pairs an AGSL (Android) / SKSL (Skia) kernel with the uniforms it reads. The " +
-        "library ships thin-film, specular, and foil presets, and consumers can author their " +
-        "own shaders through the same public API with no library change.",
+        "cloudy-shaders package has ready-made ones, and you can author your own through the " +
+        "same public API with no library change.",
       style = DocsTheme.typography.body,
       color = DocsTheme.colors.onSurfaceVariant,
     )
@@ -109,7 +109,7 @@ fun ApiMirageScreen() {
         ): Modifier
 
         // Declared inside the pipeline block:
-        interface MirageScope {
+        sealed interface MirageScope {
           // Content-transforming stage; chains in declared order (content -> f1 -> f2 -> screen).
           fun <P : ShaderUniforms> filter(shader: FilterShader<P>, uniforms: (P.() -> Unit)? = null)
 
@@ -135,12 +135,12 @@ fun ApiMirageScreen() {
     Spacer(modifier = Modifier.height(12.dp))
 
     Text(
-      text = "Declare one filter stage with a preset. Lens-shaped presets (ThinFilm " +
-        "and Foil) read a shared lens framing: lensCenter defaults to the " +
-        "node center and lensSize to the node size, so a preset with no uniforms block covers " +
-        "the whole node. Set them for a smaller or pointer-tracked lens. " +
-        "The uniforms block runs per draw, so reading snapshot state inside it invalidates only " +
-        "the draw — never a recomposition.",
+      text = "Declare one filter stage with a shader, here Duotone from the cloudy-shaders " +
+        "package. The uniforms block runs per draw, so reading snapshot state inside it " +
+        "invalidates only the draw — never a recomposition. The uniforms of a lens shader " +
+        "extend MirageLensUniforms: lensCenter defaults to the node center and lensSize to " +
+        "the node size. The shader itself has to limit its effect to that lens, as the " +
+        "ThinFilm example does.",
       style = DocsTheme.typography.body,
       color = DocsTheme.colors.onSurfaceVariant,
     )
@@ -151,13 +151,12 @@ fun ApiMirageScreen() {
       code = """
         @OptIn(ExperimentalMirage::class)
         @Composable
-        fun ThinFilmPoster(image: Painter) {
+        fun DuotonePoster(image: Painter) {
           Box(
             modifier = Modifier.mirage {
-              filter(MirageShaders.ThinFilm) {
-                // lensCenter is left unset, so the lens stays centered.
-                lensSize(Size(350f, 350f))
-                cornerRadius(50f)
+              filter(CloudyTextures.Duotone) {
+                shadow(Color(0xFF1B1B3A))
+                highlight(Color(0xFFFFE8C7))
               }
             },
           ) {
@@ -169,9 +168,9 @@ fun ApiMirageScreen() {
 
     Spacer(modifier = Modifier.height(32.dp))
 
-    // Preset gallery
+    // Ready-made shaders
     Text(
-      text = "Preset gallery",
+      text = "Ready-made shaders",
       style = DocsTheme.typography.h2,
       color = DocsTheme.colors.onBackground,
     )
@@ -183,8 +182,9 @@ fun ApiMirageScreen() {
     Spacer(modifier = Modifier.height(12.dp))
 
     Callout(
-      text = "A lens-shaped preset with no uniforms block frames the whole node. Its look " +
-        "comes from uniforms, so changing one never recompiles the shader.",
+      text = "CloudyTextures is in the separate package com.github.skydoves:cloudy-shaders. Use " +
+        "the same version as cloudy. Modifier.cloudy(sky, texture) makes a panel out of " +
+        "one, with a shape, a tint and a fallback color.",
       type = CalloutType.INFO,
     )
 
@@ -234,8 +234,8 @@ fun ApiMirageScreen() {
     Spacer(modifier = Modifier.height(12.dp))
 
     Text(
-      text = "A filter transforms the content; an overlay (a content-free generator such as " +
-        "Foil) is drawn over the filtered result. Filters chain in declared order, then " +
+      text = "A filter transforms the content; an overlay (a generator, which does not read the " +
+        "content) is drawn over the filtered result. Filters chain in declared order, then " +
         "overlays composite over them in declared order under blendMode. The pipeline " +
         "orders them correctly regardless of which you declare first.",
       style = DocsTheme.typography.body,
@@ -246,20 +246,23 @@ fun ApiMirageScreen() {
 
     CodeBlock(
       code = """
+        class VignetteUniforms : ShaderUniforms() {
+          val amount by uniform(0.6f)
+        }
+
+        val Vignette = MirageShader.generate("vignette", ::VignetteUniforms) { xy ->
+          val d = distance(xy / mirageResolution, float2(0.5f, 0.5f))
+          half4(half3(0f), half(smoothstep(0.4f, 0.75f, d) * amount))
+        }
+
         @OptIn(ExperimentalMirage::class)
         @Composable
-        fun ChainedPoster(center: Offset) {
-          val framing: MirageLensUniforms.() -> Unit = {
-            lensCenter(center)
-            lensSize(Size(350f, 350f))
-            cornerRadius(50f)
-          }
-
+        fun ChainedPoster() {
           Box(
             modifier = Modifier.mirage {
-              // Tint the content, then composite the foil sparkle over it (Screen blend).
-              filter(MirageShaders.ThinFilm) { framing() }
-              overlay(MirageShaders.Foil, blendMode = BlendMode.Screen) { framing() }
+              // Grade the content, then darken its corners.
+              filter(CloudyTextures.Duotone)
+              overlay(Vignette)
             },
           ) { /* ... */ }
         }
@@ -294,11 +297,11 @@ fun ApiMirageScreen() {
         Modifier.mirage(
           fallback = MirageFallback.Content(Modifier.background(Color.White.copy(alpha = 0.2f))),
         ) {
-          filter(MirageShaders.ThinFilm)
+          filter(MyLens)
         }
 
         Modifier.mirage(sky = sky, fallback = MirageFallback.Solid(Color.DarkGray)) {
-          filter(MyMosaic)
+          filter(CloudyTextures.Mosaic)
         }
       """,
     )
@@ -373,7 +376,7 @@ fun ApiMirageScreen() {
 
     CodeBlock(
       code = """
-        // Apply the authored shader exactly like a preset.
+        // Apply the authored shader exactly like a ready-made one.
         Modifier.mirage {
           filter(TintVignette) {
             tint(Color(0xFF7E57C2))
@@ -430,7 +433,7 @@ fun ApiMirageScreen() {
         • Android API 23-28 renders filters with a color matrix only.
         • The pipeline block runs once (its stage list is the node's equality key); each stage's uniforms block runs per draw.
         • Compiled programs are cached process-wide by shader source, so reusing a shader or toggling enabled never recompiles.
-        • Preset defaults live in the uniforms, not as shader constants, so every value is animatable and changing one never recompiles.
+        • Defaults live in the uniforms, not as shader constants, so every value is animatable and changing one never recompiles.
         • enabled = false bypasses the whole pipeline and passes the content through unmodified.
       """.trimIndent(),
       style = DocsTheme.typography.body,
@@ -460,7 +463,7 @@ private fun PresetTable() {
       horizontalArrangement = Arrangement.SpaceBetween,
     ) {
       Text(
-        text = "Preset",
+        text = "Shader",
         style = DocsTheme.typography.bodySmall,
         fontWeight = FontWeight.SemiBold,
         color = DocsTheme.colors.onSurface,
@@ -483,20 +486,24 @@ private fun PresetTable() {
     }
 
     PresetRow(
-      "ThinFilm",
+      "Reeded",
       "Image filter",
-      "Thin-film iridescence: colored rings that follow the edge of the lens. Lens-shaped.",
+      "Reeded or fluted glass: ribs that split the backdrop into stripes.",
     )
     PresetRow(
-      "Foil",
-      "Overlay",
-      "A content-free generator (glare + flowing rainbow + sparkle). Declare via overlay(...).",
+      "Frosted",
+      "Image filter",
+      "Sand-blasted glass: a blur that keeps a fine grain.",
+    )
+    PresetRow(
+      "Mosaic",
+      "Image filter",
+      "Flat cells that hide the detail of the backdrop. This is not a security feature.",
     )
     PresetRow(
       "Duotone",
       "Color filter",
-      "A point-wise duotone grade mapping luminance onto a shadow -> highlight gradient. " +
-        "No lens framing.",
+      "Two colors in place of all others. It also draws on Android 6 to 9.",
     )
   }
 }
@@ -511,7 +518,7 @@ private fun PresetRow(name: String, family: String, description: String) {
     horizontalArrangement = Arrangement.SpaceBetween,
   ) {
     Text(
-      text = "MirageShaders.$name",
+      text = "CloudyTextures.$name",
       style = DocsTheme.typography.code,
       color = DocsTheme.colors.primary,
       modifier = Modifier.weight(1f),

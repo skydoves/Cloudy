@@ -43,13 +43,15 @@ import com.skydoves.cloudy.highlightPoolRadius
  * code was byte-for-byte duplicated between androidMain and skikoMain.
  *
  * [cover] is drawn over a sky in place of the raw backdrop in the frames that cannot draw the effect.
- * Unspecified draws the backdrop.
+ * Unspecified draws the backdrop. With [coverLiesUnder] it also lies under a drawn effect, where that is
+ * transparent.
  */
 internal data class PostProcess(
   val shape: Shape,
   val tint: Color,
   val light: LiquidGlassLight?,
   val cover: Color = Color.Unspecified,
+  val coverLiesUnder: Boolean = false,
 )
 
 /**
@@ -139,7 +141,7 @@ private fun DrawScope.drawHighlight(
 ) {
   if (minOf(size.width, size.height) <= 0) return
   // Pure geometry lives in commonMain so the shipped path is the unit-tested path.
-  val center = highlightPoolCenter(size, light.direction.value, HIGHLIGHT_FOCAL_K)
+  val center = highlightPoolCenter(size, light.direction, HIGHLIGHT_FOCAL_K)
   val radius = highlightPoolRadius(size, HIGHLIGHT_POOL_FRAC)
   val brush = if (center != cache.highlightCenter || radius != cache.highlightRadius) {
     Brush.radialGradient(

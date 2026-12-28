@@ -18,46 +18,25 @@ package examples
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import com.skydoves.cloudy.ExperimentalMirage
-import com.skydoves.cloudy.MirageShader
-import com.skydoves.cloudy.ShaderUniforms
-import com.skydoves.cloudy.edsl.a
-import com.skydoves.cloudy.edsl.div
-import com.skydoves.cloudy.edsl.float2
-import com.skydoves.cloudy.edsl.half
-import com.skydoves.cloudy.edsl.half4
-import com.skydoves.cloudy.edsl.length
-import com.skydoves.cloudy.edsl.minus
-import com.skydoves.cloudy.edsl.mirageResolution
-import com.skydoves.cloudy.edsl.rgb
-import com.skydoves.cloudy.edsl.smoothstep
-import com.skydoves.cloudy.edsl.times
 import com.skydoves.cloudy.mirage
 import stage.Covers
 import stage.Props
 
 // docs:start
 @OptIn(ExperimentalMirage::class)
-class VignetteUniforms : ShaderUniforms() {
-  val strength by uniform(0.6f)
-}
-
-@OptIn(ExperimentalMirage::class)
-val Vignette = MirageShader.imageFilter("vignette", ::VignetteUniforms) { content, xy ->
-  val src = content.eval(xy)
-  val fromCenter = length(xy / mirageResolution - float2(0.5f, 0.5f))
-  val shade = 1f - strength * smoothstep(0.3f, 0.75f, fromCenter)
-  half4(src.rgb * half(shade), src.a)
+fun Modifier.vignette(strength: () -> Float) = mirage {
+  imageFilter {
+    val fromCenter = length(xy / resolution - 0.5f)
+    val shade = 1f - uniform(strength) * smoothstep(0.3f, 0.75f, fromCenter)
+    val src = content(xy)
+    src.copy(rgb = src.rgb * shade)
+  }
 }
 // docs:end
 
-@OptIn(ExperimentalMirage::class)
 @Composable
 fun Vignette(props: Props) {
   // docs:start
-  Covers(
-    Modifier.mirage {
-      filter(Vignette) { strength(props.number("strength", 0.8f, 0f..1f)) }
-    },
-  )
+  Covers(Modifier.vignette { props.number("strength", 0.8f, 0f..1f) })
   // docs:end
 }

@@ -27,6 +27,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import docs.component.CodeBlock
+import docs.component.VersionNotice
 import docs.theme.DocsTheme
 
 @Composable
@@ -53,6 +54,10 @@ fun GettingStartedScreen() {
       style = DocsTheme.typography.body,
       color = DocsTheme.colors.onSurfaceVariant,
     )
+
+    Spacer(modifier = Modifier.height(32.dp))
+
+    VersionNotice()
 
     Spacer(modifier = Modifier.height(32.dp))
 
@@ -241,9 +246,9 @@ fun GettingStartedScreen() {
 
     Text(
       text =
-      "Apply an open shader-effect pipeline through Modifier.mirage { }. It ships a few " +
-        "presets, and consumers can author their own shaders with no library " +
-        "change. Mirage is experimental — opt in with @OptIn(ExperimentalMirage::class):",
+      "Apply an open shader-effect pipeline through Modifier.mirage { }. The " +
+        "cloudy-shaders package has ready-made shaders, and you can write your own with no " +
+        "library change. Mirage is experimental — opt in with @OptIn(ExperimentalMirage::class):",
       style = DocsTheme.typography.body,
       color = DocsTheme.colors.onSurfaceVariant,
     )
@@ -257,7 +262,7 @@ fun GettingStartedScreen() {
         fun Poster() {
           Box(
             modifier = Modifier.mirage {
-              filter(MirageShaders.ThinFilm) // The lens covers the whole node by default
+              filter(CloudyTextures.Duotone) // From the cloudy-shaders package
             },
           ) {
             Image(painter = painterResource(Res.drawable.photo), contentDescription = null)
@@ -269,7 +274,7 @@ fun GettingStartedScreen() {
     Spacer(modifier = Modifier.height(12.dp))
 
     Text(
-      text = "See the Mirage reference for the full preset gallery and how to author " +
+      text = "See the Mirage reference for the ready-made shaders and how to author " +
         "your own shader.",
       style = DocsTheme.typography.bodySmall,
       color = DocsTheme.colors.onSurfaceVariant,

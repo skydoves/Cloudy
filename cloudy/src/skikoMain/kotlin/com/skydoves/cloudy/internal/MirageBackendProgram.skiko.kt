@@ -15,6 +15,7 @@
  */
 package com.skydoves.cloudy.internal
 
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.RenderEffect
@@ -26,10 +27,17 @@ import androidx.compose.ui.graphics.asSkiaBitmap
 import androidx.compose.ui.graphics.colorspace.ColorSpaces
 import com.skydoves.cloudy.ShaderUniforms
 import org.jetbrains.skia.FilterTileMode
+import org.jetbrains.skia.IRect
 import org.jetbrains.skia.Image
 import org.jetbrains.skia.ImageFilter
+import org.jetbrains.skia.Rect
 import org.jetbrains.skia.RuntimeEffect
 import org.jetbrains.skia.RuntimeShaderBuilder
+import org.jetbrains.skiko.kotlinBackend
+import kotlin.concurrent.atomics.AtomicReference
+import kotlin.concurrent.atomics.ExperimentalAtomicApi
+import kotlin.math.ceil
+import kotlin.math.max
 import org.jetbrains.skia.Shader as SkShader
 
 /**
@@ -98,14 +106,29 @@ internal actual fun createBackendProgram(compiled: CompiledProgram): MirageBacke
   return MirageBackendProgram(RuntimeShaderBuilder(effect), effect)
 }
 
+@OptIn(ExperimentalAtomicApi::class)
+private val warnings = AtomicReference<Set<String>>(emptySet())
+
+@OptIn(ExperimentalAtomicApi::class)
+internal actual fun warn(message: String) {
+  while (true) {
+    val known = warnings.load()
+    if (message in known) return
+    if (warnings.compareAndSet(known, known + message)) break
+  }
+  println("Cloudy: $message")
+}
+
 /** Skiko runs every stage. */
 internal actual fun warnSkippedStage(stage: Stage.Program, overSky: Boolean) = Unit
 
 internal actual fun MirageBackendProgram.uniformSink(): UniformSink = SkikoUniformSink(this)
 
 /** Skiko always runs a content-bound RenderEffect — there is no blit-back path. */
-internal actual fun MirageBackendProgram.filterApplication(): FilterApplication =
-  FilterApplication.Effect(asContentRenderEffect())
+internal actual fun MirageBackendProgram.filterApplication(
+  contentBlur: Float,
+  size: Size,
+): FilterApplication = FilterApplication.Effect(asContentRenderEffect(contentBlur, size))
 
 internal actual val MirageBackendProgram.isBlit: Boolean get() = false
 
@@ -118,19 +141,59 @@ internal actual fun MirageBackendProgram.prepareGlesBlit(
   height: Float,
   density: Float,
   time: Float,
+  contentBlur: () -> Float,
 ): (suspend (ImageBitmap) -> ImageBitmap)? = null
 
 /**
- * makeRuntimeShader with input = null feeds the layer's own content as the `content` child, matching
- * the Android createRuntimeShaderEffect(shader, "content") path.
+ * An input of null feeds the layer's own content as the `content` child, matching the Android
+ * createRuntimeShaderEffect(shader, "content") path. A blur in its place reads that content.
  */
-internal actual fun MirageBackendProgram.asContentRenderEffect(): RenderEffect = ImageFilter
-  .makeRuntimeShader(
-    runtimeShaderBuilder = builder,
-    shaderName = "content",
-    input = null,
-  )
-  .asComposeRenderEffect()
+internal actual fun MirageBackendProgram.asContentRenderEffect(
+  contentBlur: Float,
+  size: Size,
+): RenderEffect = builder.contentFilter(size, contentBlur).asComposeRenderEffect()
+
+/**
+ * The filter that runs this shader over a layer of [size], see [asContentRenderEffect].
+ *
+ * Skia assumes that a shader reads its content only where it draws, and skiko cannot tell it otherwise. In
+ * a clip, such as a glass that draws its part of the sky, it would then leave out the content that the
+ * shader reads from elsewhere. A tile over the whole layer asks for all of it.
+ *
+ * A layer beyond [maxWholeSide] or [maxWholeArea] keeps what Skia does, so there a shader still finds
+ * only the content in the clip.
+ */
+internal fun RuntimeShaderBuilder.contentFilter(size: Size, contentBlur: Float = 0f): ImageFilter {
+  val blur = if (contentBlur > 0f) {
+    val nothing = ImageFilter.makeOffset(0f, 0f, null, IRect.makeWH(0, 0))
+    // In a clip a shader would read the last pixel of a blur everywhere around it. A merge draws the blur
+    // into an image that is transparent there.
+    ImageFilter.makeMerge(
+      arrayOf(ImageFilter.makeBlur(contentBlur, contentBlur, FilterTileMode.CLAMP), nothing),
+      null,
+    )
+  } else {
+    null
+  }
+  if (max(size.width, size.height) > maxWholeSide || size.width * size.height > maxWholeArea) {
+    return ImageFilter.makeRuntimeShader(this, "content", blur)
+  }
+  // The blur draws up to three standard deviations around the layer.
+  val around = ceil(contentBlur * 3)
+  val all = Rect.makeLTRB(-around, -around, size.width + around, size.height + around)
+  return ImageFilter.makeRuntimeShader(this, "content", ImageFilter.makeTile(all, all, blur))
+}
+
+/**
+ * The longest side, in px, of a layer that is drawn whole for its shader. Only a scrolled layer is longer, as
+ * an 8K screen has 7680 px. Skia draws nothing at all for a layer that exceeds the largest texture of the GPU,
+ * which is 16384 px on current Apple devices and 8192 px on older GPUs.
+ */
+// WebGL on some phones has no texture over 4096 px, which still fits a 4K screen of 3840 px.
+internal val maxWholeSide: Float = if (kotlinBackend.isWeb()) 4096f else 8192f
+
+/** The same for the area: a screen fits, while a canvas of 8192 px both ways would take 256 MB. */
+private val maxWholeArea = maxWholeSide * maxWholeSide / 2
 
 internal actual val contentRenderEffectNeedsClip: Boolean = false
 
