@@ -88,7 +88,7 @@ public sealed class MirageShader<P : ShaderUniforms> protected constructor(
     /**
      * Creates a shader that draws each pixel from any part of the content.
      *
-     * [body] runs once, when the shader is built, and records the shader that every platform then runs.
+     * [body] runs once, when the shader is built, and records the shader.
      * Its receiver is the shader's [ShaderUniforms]. It gets the content to sample with
      * `content.eval(position)` and the position `xy` of the pixel in px, and returns the color:
      * ```kotlin
@@ -255,7 +255,7 @@ public sealed class MirageShader<P : ShaderUniforms> protected constructor(
      * Creates a raw [FilterShader] — an escape hatch with **no codegen**.
      *
      * The dialect sources are used verbatim: the author owns the uniform declarations and must keep
-     * them in sync with [P] by hand (a later debug lint cross-checks the two). Always
+     * them in sync with [P] by hand. The library does not check that the two match. Always
      * [ImageFilter][ShaderCategory.ImageFilter], since a raw kernel is assumed to access content.
      *
      * @param name Stable identifier for cache keys / diagnostics.
