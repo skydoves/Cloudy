@@ -837,8 +837,8 @@ These mistakes in a shader body now throw it too: `==` between two shader values
 A shader body also throws for mistakes that used to draw a wrong picture, or that failed only when the shader was drawn:
 
 - **Uniforms of another object.** A body reads only the uniforms of its receiver. Those of another `ShaderUniforms` object, even one of the same class, were read as whichever uniform has the same position.
-- **A division by the number 0**, in any component, such as `xy / float2(1f, 0f)`. A divisor that is known only when the shader runs is not checked.
-- **`==` between two int, array or texture uniforms.** It compared the Kotlin objects.
+- **A division by the number 0**, in any component, such as `xy / float2(1f, 0f)`. Arithmetic on numbers counts too. Another divisor that turns out to be zero, such as `max(0f, 0f)`, is not checked.
+- **`==` between two int uniforms.** It compared the Kotlin objects. Use `equalTo` on their `toFloat1()`.
 - **Names that the shader languages cannot read:** a uniform or a `shaderFunction` with letters other than A to Z, a name in backticks with a space, `sk_FragCoord`, or two uniforms with one name. A private property of a superclass counts as well.
 - **The names `_mirageContentSize` and `_mirageReadContent`,** which Cloudy uses on Android 13 and 14.
 
