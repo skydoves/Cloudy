@@ -84,7 +84,10 @@ internal object MirageReservedNames {
    * sampler, the standard uniforms and the preamble constants.
    */
   private val EMITTED_NAMES: Set<String> = setOf(
-    MAIN_POSITION, KERNEL_POSITION, KERNEL_COLOR, CONTENT_NAME,
+    MAIN_POSITION,
+    KERNEL_POSITION,
+    KERNEL_COLOR,
+    CONTENT_NAME,
   ) + HELPER_PARAMETERS + FRAME_UNIFORM_NAMES + PREAMBLE_CONSTANT_NAMES + CONTENT_EDGE_NAMES
 
   private val IDENTIFIER = Regex("[A-Za-z_][A-Za-z0-9_]*")

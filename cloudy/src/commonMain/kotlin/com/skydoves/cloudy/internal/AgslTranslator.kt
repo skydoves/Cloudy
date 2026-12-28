@@ -194,7 +194,9 @@ private class AgslTranslator(private val source: String) {
       type != AgslType.Shader && name in CALLED_BY_OUTPUT ->
         unsupported("a uniform called '$name'")
 
-      type != AgslType.Float2 && name == FrameUniform.Resolution.uniformName -> unsupported("the type of '$name'")
+      type != AgslType.Float2 && name == FrameUniform.Resolution.uniformName -> unsupported(
+        "the type of '$name'",
+      )
 
       // Both are declared together with the function that samples the content.
       type == AgslType.Shader || name == FrameUniform.Resolution.uniformName -> {

@@ -274,8 +274,13 @@ private fun differenceOf(expected: (Int, Int) -> Int, actual: (Int, Int) -> Int)
 
 /** Writes each uniform under the name that the translation gave it. */
 private class RenamedUniforms(private val sink: UniformSink) : UniformSink by sink {
-  private fun rename(name: String) =
-    if (name == FrameUniform.Resolution.uniformName) "_glesResolution" else MirageGlslEs.glslName(name)
+  private fun rename(name: String) = if (name ==
+    FrameUniform.Resolution.uniformName
+  ) {
+    "_glesResolution"
+  } else {
+    MirageGlslEs.glslName(name)
+  }
 
   override fun float(name: String, v: Float) = sink.float(rename(name), v)
 

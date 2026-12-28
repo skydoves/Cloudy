@@ -74,12 +74,11 @@ public fun <A, B, R> shaderFunction(
   param1: ShaderValueType<B>,
   returns: ShaderValueType<R>,
   body: (A, B) -> R,
-): PropertyDelegateProvider<Any?, ReadOnlyProperty<Any?, (A, B) -> R>> =
-  helperProperty(
-    returns,
-    listOf(param0, param1),
-    body = { (a, b) -> body(param0.wrap(a), param1.wrap(b)) },
-  ) { call -> { a, b -> call(listOf(param0.unwrap(a), param1.unwrap(b))) } }
+): PropertyDelegateProvider<Any?, ReadOnlyProperty<Any?, (A, B) -> R>> = helperProperty(
+  returns,
+  listOf(param0, param1),
+  body = { (a, b) -> body(param0.wrap(a), param1.wrap(b)) },
+) { call -> { a, b -> call(listOf(param0.unwrap(a), param1.unwrap(b))) } }
 
 @ExperimentalMirage
 public fun <A, B, C, R> shaderFunction(
@@ -88,12 +87,11 @@ public fun <A, B, C, R> shaderFunction(
   param2: ShaderValueType<C>,
   returns: ShaderValueType<R>,
   body: (A, B, C) -> R,
-): PropertyDelegateProvider<Any?, ReadOnlyProperty<Any?, (A, B, C) -> R>> =
-  helperProperty(
-    returns,
-    listOf(param0, param1, param2),
-    body = { (a, b, c) -> body(param0.wrap(a), param1.wrap(b), param2.wrap(c)) },
-  ) { call -> { a, b, c -> call(listOf(param0.unwrap(a), param1.unwrap(b), param2.unwrap(c))) } }
+): PropertyDelegateProvider<Any?, ReadOnlyProperty<Any?, (A, B, C) -> R>> = helperProperty(
+  returns,
+  listOf(param0, param1, param2),
+  body = { (a, b, c) -> body(param0.wrap(a), param1.wrap(b), param2.wrap(c)) },
+) { call -> { a, b, c -> call(listOf(param0.unwrap(a), param1.unwrap(b), param2.unwrap(c))) } }
 
 @ExperimentalMirage
 public fun <A, B, C, D, R> shaderFunction(
@@ -103,12 +101,15 @@ public fun <A, B, C, D, R> shaderFunction(
   param3: ShaderValueType<D>,
   returns: ShaderValueType<R>,
   body: (A, B, C, D) -> R,
-): PropertyDelegateProvider<Any?, ReadOnlyProperty<Any?, (A, B, C, D) -> R>> =
-  helperProperty(
-    returns,
-    listOf(param0, param1, param2, param3),
-    body = { (a, b, c, d) -> body(param0.wrap(a), param1.wrap(b), param2.wrap(c), param3.wrap(d)) },
-  ) { call -> { a, b, c, d -> call(listOf(param0.unwrap(a), param1.unwrap(b), param2.unwrap(c), param3.unwrap(d))) } }
+): PropertyDelegateProvider<Any?, ReadOnlyProperty<Any?, (A, B, C, D) -> R>> = helperProperty(
+  returns,
+  listOf(param0, param1, param2, param3),
+  body = { (a, b, c, d) -> body(param0.wrap(a), param1.wrap(b), param2.wrap(c), param3.wrap(d)) },
+) { call ->
+  { a, b, c, d ->
+    call(listOf(param0.unwrap(a), param1.unwrap(b), param2.unwrap(c), param3.unwrap(d)))
+  }
+}
 
 @ExperimentalMirage
 public fun <A, B, C, D, E, R> shaderFunction(
@@ -119,12 +120,25 @@ public fun <A, B, C, D, E, R> shaderFunction(
   param4: ShaderValueType<E>,
   returns: ShaderValueType<R>,
   body: (A, B, C, D, E) -> R,
-): PropertyDelegateProvider<Any?, ReadOnlyProperty<Any?, (A, B, C, D, E) -> R>> =
-  helperProperty(
-    returns,
-    listOf(param0, param1, param2, param3, param4),
-    body = { (a, b, c, d, e) -> body(param0.wrap(a), param1.wrap(b), param2.wrap(c), param3.wrap(d), param4.wrap(e)) },
-  ) { call -> { a, b, c, d, e -> call(listOf(param0.unwrap(a), param1.unwrap(b), param2.unwrap(c), param3.unwrap(d), param4.unwrap(e))) } }
+): PropertyDelegateProvider<Any?, ReadOnlyProperty<Any?, (A, B, C, D, E) -> R>> = helperProperty(
+  returns,
+  listOf(param0, param1, param2, param3, param4),
+  body = { (a, b, c, d, e) ->
+    body(param0.wrap(a), param1.wrap(b), param2.wrap(c), param3.wrap(d), param4.wrap(e))
+  },
+) { call ->
+  { a, b, c, d, e ->
+    call(
+      listOf(
+        param0.unwrap(a),
+        param1.unwrap(b),
+        param2.unwrap(c),
+        param3.unwrap(d),
+        param4.unwrap(e),
+      ),
+    )
+  }
+}
 
 /** What the parameters of a shader function are called in the source. */
 internal val HELPER_PARAMETERS: List<String> = List(5) { "p$it" }

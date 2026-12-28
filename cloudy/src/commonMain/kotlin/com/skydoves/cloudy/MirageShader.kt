@@ -344,7 +344,9 @@ public sealed class MirageShader<P : ShaderUniforms> protected constructor(
     private val SRC_ARGUMENT: Half4 get() = Half4(functionArgument(KERNEL_COLOR, ShaderType.Half4))
 
     /** The `xy` fragment-position argument an image filter or overlay body receives. */
-    private val XY_ARGUMENT: Float2 get() = Float2(functionArgument(MAIN_POSITION, ShaderType.Float2))
+    private val XY_ARGUMENT: Float2 get() = Float2(
+      functionArgument(MAIN_POSITION, ShaderType.Float2),
+    )
 
     /**
      * Creates a raw [FilterShader] — an escape hatch with **no codegen**.
