@@ -67,6 +67,7 @@ import com.skydoves.cloudy.edsl.plus
 import com.skydoves.cloudy.edsl.pow
 import com.skydoves.cloudy.edsl.r
 import com.skydoves.cloudy.edsl.rgb
+import com.skydoves.cloudy.edsl.sdRoundedBox
 import com.skydoves.cloudy.edsl.select
 import com.skydoves.cloudy.edsl.shaderFunction
 import com.skydoves.cloudy.edsl.times
@@ -159,6 +160,27 @@ internal val tracedCases: List<ShaderCase> = listOf(
     }
     half4(c, half(1f))
   },
+  traced("When with 32 cases", expected = { x, y ->
+    Rgb(x / 32f, if (y >= 16) x / 32f else 0f, 0f)
+  }) { _, xy ->
+    var before by local(float1(0f))
+    val column = When {
+      for (i in 0 until 31) (xy.x lessThan i + 1f) then { float1(i / 32f) }
+      otherwise { float1(31 / 32f) }
+    }
+    // The first case that is true wins, and only its block runs.
+    val row = When {
+      (xy.y lessThan 16f) then { float1(0f) }
+      for (i in 0 until 31) {
+        (xy.x lessThan i + 1f) then {
+          before = before + 1f
+          column * before
+        }
+      }
+      otherwise { column }
+    }
+    half4(half3(float3(column, row, float1(0f))), half(1f))
+  },
   traced("guard", expected = { x, _ -> if (x >= 16) BLUE else RED }) { _, xy ->
     guard(xy.x greaterThan 16f) { blue }
     red
@@ -182,6 +204,25 @@ internal val tracedCases: List<ShaderCase> = listOf(
   }) { content, xy ->
     val mirrored by shaderFunction(Float2, Half4) { p -> content.eval(float2(32f - p.x, p.y)) }
     mirrored(xy)
+  },
+  traced("shaderFunction in its own argument", expected = { _, _ ->
+    Rgb(0.6f, 0.55f, 0f)
+  }) { _, xy ->
+    val tone by shaderFunction(Float1, Float1, Float1) { a, b ->
+      val part = branch(a greaterThan 0.6f) { b } Else { b * 0.5f }
+      a * 0.5f + part * 0.25f
+    }
+    val small = xy.x * 0f + 0.2f
+    val inSum = tone(float1(1f), tone(small, float1(0.4f)) + 0.25f)
+    val inSelect = tone(float1(1f), select(xy.x greaterThan 0f, tone(small, float1(0.8f)), small))
+    half4(half3(float3(inSum, inSelect, float1(0f))), half(1f))
+  },
+  traced("sdRoundedBox in its own argument", expected = { _, _ -> Rgb(0.5f, 0f, 0f) }) { _, xy ->
+    val center = xy * 0f
+    // 3 px inside of the edge, so the radius is 2.
+    val radius = sdRoundedBox(center, float2(3f, 4f), float1(1f)) + 5f
+    val distance = sdRoundedBox(center + float2(10f, 0f), float2(4f, 4f), radius)
+    half4(half3(float3(distance / 12f, float1(0f), float1(0f))), half(1f))
   },
   traced("copy with another channel", expected = { x, y ->
     corpusContent(x, y) * 0.5f
