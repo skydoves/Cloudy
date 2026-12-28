@@ -44,6 +44,7 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -59,6 +60,7 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.filters.SdkSuppress
 import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -262,6 +264,102 @@ internal class BackdropReplayTest {
   @SdkSuppress(minSdkVersion = 33)
   fun shaderUniformsBehindAMirage() = shaderUniforms(layers = 0)
 
+  /** The blur of the inner glass lands some frames after the change that caused it. */
+  @Test
+  fun lateBlurOfAGlassInTheBackdrop() = show(
+    backdrop = {
+      val inner = rememberSky()
+      Box(Modifier.fillMaxSize()) {
+        Canvas(Modifier.fillMaxSize().sky(inner).graphicsLayer()) {
+          drawRect(if (tick.intValue % 2 == 0) Color.Black else Color.White)
+        }
+        Box(
+          Modifier.fillMaxSize().graphicsLayer()
+            .cloudy(sky = inner, radius = 20.dp, fallback = BlurFallback.CpuBlur),
+        )
+      }
+    },
+  ) { activity ->
+    repeat(6) { round ->
+      // The blur waits for one of these threads, until long after the last refresh of the change.
+      repeat(Runtime.getRuntime().availableProcessors()) {
+        CoroutineScope(Dispatchers.Default).launch { Thread.sleep(700) }
+      }
+      onMain { tick.intValue++ }
+      assertShowsLastValue(activity, "round $round")
+    }
+    assertStandsStill(activity)
+  }
+
+  /** On Android 10 to 12L a filter runs outside the frame, like the CPU blur. */
+  @Test
+  @SdkSuppress(minSdkVersion = 29)
+  fun lateFilterOfAGlassInTheBackdrop() = show(
+    backdrop = {
+      val inner = rememberSky()
+      Box(Modifier.fillMaxSize()) {
+        Canvas(Modifier.fillMaxSize().sky(inner).graphicsLayer()) {
+          drawRect(if (tick.intValue % 2 == 0) Color.Black else Color.White)
+        }
+        Box(
+          Modifier.fillMaxSize().graphicsLayer().mirage(sky = inner) {
+            filter(MirageShaders.Duotone) {
+              shadow(Color.Black)
+              highlight(Color.White)
+              amount(1f)
+            }
+          },
+        )
+      }
+    },
+  ) { activity ->
+    repeat(24) { round ->
+      onMain { tick.intValue++ }
+      assertShowsLastValue(activity, "round $round")
+    }
+    assertStandsStill(activity)
+  }
+
+  /** Until its blur lands, blurred content draws as it is. Nothing else changes after the first frame here. */
+  @Test
+  fun lateBlurOfContentInTheBackdrop() = repeat(3) {
+    show(
+      backdrop = {
+        Box(Modifier.fillMaxSize().graphicsLayer().cloudy(radius = 100.dp)) {
+          Canvas(Modifier.fillMaxSize()) {
+            drawRect(Color.Black)
+            val bar = 40.dp.toPx()
+            drawRect(Color.White, Offset((size.width - bar) / 2, 0f), size.copy(width = bar))
+          }
+        }
+      },
+    ) { activity ->
+      assertShowsLastValue(activity, "start $it")
+      assertStandsStill(activity)
+    }
+  }
+
+  /** Each of the two glasses is in the backdrop of the other one. */
+  @Test
+  fun glassesInTheBackdropOfEachOtherStandStill() = show(
+    backdrop = {
+      val skies = remember { listOf(Sky(), Sky()) }
+      for ((own, other) in listOf(skies, skies.reversed())) {
+        Box(Modifier.fillMaxSize().sky(own).background(Color.White)) {
+          Box(
+            Modifier.size(120.dp)
+              .cloudy(sky = other, radius = 12.dp, fallback = BlurFallback.CpuBlur),
+          )
+        }
+      }
+    },
+  ) { activity -> assertStandsStill(activity) }
+
+  /** While a scroll may still go on, any change refreshes the captures. The result of a filter is none. */
+  @Test
+  @SdkSuppress(minSdkVersion = 29, maxSdkVersion = 32)
+  fun lateResultOfAFilterAfterAScroll() = restsAfterAScroll(layers = 0) {}
+
   @Test
   fun glassInBlurredContent() = glassInBlurredContent(Modifier)
 
@@ -387,7 +485,8 @@ internal class BackdropReplayTest {
       Thread.sleep(300)
       red = android.graphics.Color.red(pixel(activity, 0.5f, 0.5f))
     } while (red > 127 != bright && SystemClock.uptimeMillis() < end)
-    assertEquals("$name: $red", bright, red > 127)
+    val beside = android.graphics.Color.red(pixel(activity, 0.5f, 0.1f))
+    assertEquals("$name: $red, and $beside beside the glass", bright, red > 127)
   }
 
   /** Scrolling to something reports no end of the scroll. */
