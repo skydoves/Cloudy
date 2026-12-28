@@ -294,11 +294,7 @@ internal class BackdropReplayTest {
   /** On Android 10 to 12L a filter runs outside the frame, like the CPU blur. */
   @Test
   @SdkSuppress(minSdkVersion = 29)
-  fun lateFilterOfAGlassInTheBackdrop() = repeat(6) {
-    lateFilter()
-  } // TODO once: only to look for flakes in CI
-
-  private fun lateFilter() = show(
+  fun lateFilterOfAGlassInTheBackdrop() = show(
     backdrop = {
       val inner = rememberSky()
       Box(Modifier.fillMaxSize()) {
