@@ -75,8 +75,9 @@ const failed = (event: Event) => {
   // The browser rejects a page transition that it skips with a DOMException.
   if (event instanceof PromiseRejectionEvent && event.reason instanceof DOMException) return;
   if (!drawn) tell('The live examples did not start.');
-  else tell('This example did not start. Reload the page to try again.', false, [...started]);
+  else tellStarted();
 };
+const tellStarted = () => tell('This example did not start. Reload the page to try again.', false, [...started]);
 
 let script: HTMLScriptElement | undefined;
 function load() {
@@ -122,11 +123,17 @@ if (stages.length) {
   );
   for (const { frame, notice } of stages) {
     watch.observe(frame);
-    notice.querySelector('button')!.addEventListener('click', load);
+    // An element that an example has started in cannot start another one, so only a new page can try again.
+    notice.querySelector('button')!.addEventListener('click', () => (started.size ? location.reload() : load()));
     frame.addEventListener('example-ready', () => {
-      drawn = true;
       frame.classList.add('live');
       notice.hidden = true;
+      if (drawn) return;
+      drawn = true;
+      // An error before this was about one example, but every example of the page shows it.
+      if (stages.every((stage) => stage.notice.hidden)) return;
+      for (const stage of stages) stage.notice.hidden = true;
+      tellStarted();
     });
   }
   addEventListener('examples-loaded', () => {
