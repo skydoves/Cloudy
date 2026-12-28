@@ -35,6 +35,8 @@ import com.skydoves.cloudy.ExperimentalMirage
  * - An expression that is nested too deeply for the parser of Skia is split.
  * - A function call inside a later argument of a function call gets a local. The CPU renderer of Skia keeps the
  *   earlier arguments where the inner call may write its own.
+ * - `p = float2(1f, p.x)` gets a local for the new value. The CPU renderer of Skia writes the components one
+ *   after another, and `p.x` would already be the new one. The same goes for `p = swap(p)`.
  */
 internal fun shareValues(
   statements: List<Statement>,
@@ -66,6 +68,21 @@ private class Value(
   var uses = 0
   var isDeclared = false
   var name: String? = null
+
+  /** The locals that get the value. */
+  val writtenTo = mutableSetOf<String>()
+
+  /** Whether the value is a vector with parts from different places, or may be one in a declared function. */
+  private val isVectorOfParts: Boolean
+    get() = node is Call && node.type.components > 1 &&
+      (isFunctionCall || (children.size > 1 && node.functionName == node.type.name.lowercase()))
+
+  /** Whether printing the value prints such a vector made from [local]. */
+  fun rearranges(local: String, inVector: Boolean = false): Boolean = if (node is VarRef) {
+    inVector && node.name == local
+  } else {
+    children.any { !it.isDeclared && it.rearranges(local, inVector || isVectorOfParts) }
+  }
 
   /** Where the value is needed first: before [index] in [block]. */
   var block: Block? = null
@@ -146,6 +163,7 @@ private class ValueGraph {
 
         is Reassign -> {
           val value = use(statement.value, block, index)
+          value.writtenTo += statement.name
           versions = versions + (statement.name to Version(block.depth))
           Entry(statement, value, emptyList())
         }
@@ -254,7 +272,11 @@ private class ValueGraph {
       value.printsFunctionCall = value.isFunctionCall ||
         value.children.any { it.printsFunctionCall && !it.isDeclared }
       depths[value.id] = 1 + value.children.maxOf { if (it.isDeclared) 0 else depths[it.id] }
-      if (value.uses > 1 || depths[value.id] >= maxDepth) value.isDeclared = true
+      if (value.uses > 1 || depths[value.id] >= maxDepth ||
+        value.writtenTo.any(value::rearranges)
+      ) {
+        value.isDeclared = true
+      }
     }
 
     // A value comes after its children in the list, so backwards every user is placed before the used.

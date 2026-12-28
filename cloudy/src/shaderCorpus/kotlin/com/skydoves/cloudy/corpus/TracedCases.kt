@@ -248,6 +248,14 @@ internal val tracedCases: List<ShaderCase> = listOf(
     color = half4(color.g, color.r, color.b, color.a)
     half4(p.x, p.y, select(xy.x greaterThan 16f, float1(color.r), turned.x), 1f)
   },
+  traced("local written with a shaderFunction of itself", expected = { x, y ->
+    Rgb((y + 0.5f) / 32f, (x + 0.5f) / 32f, 0f)
+  }) { _, xy ->
+    val swap by shaderFunction(Float2, Float2) { p -> float2(p.y, p.x) }
+    var p by local(xy / 32f)
+    p = swap(p)
+    half4(p.x, p.y, 0f, 1f)
+  },
   traced("sdRoundedBox in its own argument", expected = { _, _ -> Rgb(0.5f, 0f, 0f) }) { _, xy ->
     val center = xy * 0f
     // 3 px inside of the edge, so the radius is 2.
