@@ -21,6 +21,7 @@ import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.graphics.GraphicsContext
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -29,7 +30,9 @@ import androidx.compose.ui.graphics.isUnspecified
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.layout.positionOnScreen
 import androidx.compose.ui.node.CompositionLocalConsumerModifierNode
 import androidx.compose.ui.node.DrawModifierNode
 import androidx.compose.ui.node.GlobalPositionAwareModifierNode
@@ -109,6 +112,28 @@ internal class EffectNode(
 
   /** Backdrop-only: this node's root position, from which the backdrop sample offset is derived. */
   private var positionInRoot: Offset = Offset.Zero
+
+  private var coordinates: LayoutCoordinates? = null
+
+  /** The offset of the last draw, unspecified if it did not show the sky. */
+  private var drawnOffset: Offset = Offset.Unspecified
+
+  /** The [Sky.recordedVersion] of the last draw, or -1 if there was none yet. */
+  private var drawnVersion: Long = -1L
+
+  /**
+   * Redraws for a sky in another window. Either window can move while nothing moves inside it, and this
+   * one may have drawn before the sky was recorded.
+   */
+  private val followWindows: () -> Unit = {
+    val sky = sky
+    if (sky != null && isAttached && drawnOffset.isSpecified) {
+      val offset = offsetAcrossWindows()
+      if (offset != null && (offset != drawnOffset || sky.recordedVersion != drawnVersion)) {
+        invalidateDraw()
+      }
+    }
+  }
 
   /** mirageTime, in seconds. Plain field (not snapshot state); the clock loop invalidateDraw()s. */
   private var timeSeconds: Float = 0f
@@ -209,11 +234,14 @@ internal class EffectNode(
   }
 
   override fun onGloballyPositioned(coordinates: LayoutCoordinates) {
+    this.coordinates = coordinates
     if (sky == null) return
     val newPosition = coordinates.positionInRoot()
     if (newPosition != positionInRoot) {
       positionInRoot = newPosition
       if (isAttached) invalidateDraw()
+    } else {
+      followWindows()
     }
   }
 
@@ -327,6 +355,7 @@ internal class EffectNode(
 
   private fun ContentDrawScope.drawEffect() {
     val sky = sky
+    drawnOffset = Offset.Unspecified
     if (!enabled || (stages.isEmpty() && postProcess.cover.isUnspecified)) {
       drawContent()
       return
@@ -344,6 +373,11 @@ internal class EffectNode(
       recordSource = { this@drawEffect.drawContent() }
     } else {
       val backgroundLayer = sky.backgroundLayer
+      val backdropOffset = sampleOffset()
+      if (!showsOnlyCover) {
+        drawnOffset = backdropOffset
+        drawnVersion = if (backgroundLayer == null) -1L else sky.observeRecordedVersion()
+      }
       if (backgroundLayer == null || showsOnlyCover) {
         // No captured backdrop yet, or none that shows: draw this node's own content and relay any state.
         drawCover()
@@ -351,11 +385,6 @@ internal class EffectNode(
         relayState()
         return
       }
-      val skyBounds = sky.sourceBounds
-      val backdropOffset = Offset(
-        positionInRoot.x - skyBounds.left,
-        positionInRoot.y - skyBounds.top,
-      )
 
       var captured = true
       val layered = overlayLayer != null
@@ -368,7 +397,7 @@ internal class EffectNode(
           null
         } else {
           val scale = if (blur != null) captureScaleFor(radiusPx(blur)) else 1
-          with(sky.snapshots) { obtain(backgroundLayer, sky.contentVersion, scale) }
+          with(sky.snapshots) { obtain(backgroundLayer, sky.observeRecordedVersion(), scale) }
         }
         captured = snapshot != null && snapshot.covers(backgroundLayer, backdropOffset, size)
         recordSource = { snapshot?.let { drawSnapshotRegion(it, backdropOffset) } }
@@ -490,7 +519,7 @@ internal class EffectNode(
         scope = coroutineScope,
         blit = glesBlit,
         key = GlesBackdropKey(
-          contentVersion = sky.contentVersion,
+          contentVersion = sky.observeRecordedVersion(),
           size = IntSize(
             width.roundToInt().coerceAtLeast(1),
             height.roundToInt().coerceAtLeast(1),
@@ -528,6 +557,7 @@ internal class EffectNode(
 
   private fun joinSky(sky: Sky) {
     sky.frameDriver.addOverlay(reblur)
+    sky.onSourceChanged += followWindows
     sky.snapshots.addOverlay(captureOverlay)
   }
 
@@ -536,6 +566,7 @@ internal class EffectNode(
     sky.redrawAfterCapture.remove(reblur)
     releaseOverlayLayer()
     sky.frameDriver.removeOverlay(reblur)
+    sky.onSourceChanged -= followWindows
     sky.snapshots.removeOverlay(captureOverlay)
     if (!sky.frameDriver.hasOverlays) sky.snapshots.clear()
   }
@@ -575,8 +606,18 @@ internal class EffectNode(
   /** Backdrop-relative sample offset for this draw; Zero for a content source. Read by the legacy blur machines. */
   fun sampleOffset(): Offset {
     val sky = sky ?: return Offset.Zero
-    val skyBounds = sky.sourceBounds
-    return Offset(positionInRoot.x - skyBounds.left, positionInRoot.y - skyBounds.top)
+    return offsetAcrossWindows() ?: (positionInRoot - sky.sourceBounds.topLeft)
+  }
+
+  /**
+   * The offset to a sky in another window, or null for one in the same window. A popup and a dialog have
+   * a root of their own, so only the screen relates their positions to those of the sky.
+   */
+  private fun offsetAcrossWindows(): Offset? {
+    val source = sky?.sourceCoordinates?.takeIf { it.isAttached } ?: return null
+    val own = coordinates?.takeIf { it.isAttached } ?: return null
+    if (own.findRootCoordinates() === source.findRootCoordinates()) return null
+    return own.positionOnScreen() - source.positionOnScreen()
   }
 
   override fun onDetach() {

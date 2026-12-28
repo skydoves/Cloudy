@@ -25,6 +25,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.layer.GraphicsLayer
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.node.TraversableNode
 import com.skydoves.cloudy.internal.SkySnapshotCache
 
@@ -89,6 +90,15 @@ public class Sky internal constructor() {
    * already re-runs each frame, so no snapshot observation is needed.
    */
   internal var sourceBounds: Rect = Rect.Zero
+
+  /** Where the sky container is, once it is placed. */
+  internal var sourceCoordinates: LayoutCoordinates? = null
+
+  /**
+   * Tells the overlays that the sky container was placed or recorded. One in another window may have to
+   * redraw then: its window moves and draws on its own.
+   */
+  internal val onSourceChanged: MutableList<() -> Unit> = mutableListOf()
 
   /**
    * `true` while this sky's [Modifier.sky] recorder is recording the blur source.
@@ -174,6 +184,21 @@ public class Sky internal constructor() {
   internal fun incrementContentVersion() {
     contentVersion++
   }
+
+  /** The [contentVersion] that [backgroundLayer] shows. */
+  internal var recordedVersion: Long = 0L
+    private set
+
+  /** Called once [backgroundLayer] is recorded. */
+  internal fun markRecorded() {
+    recordedVersion = contentVersion
+  }
+
+  /**
+   * The version to key captures of [backgroundLayer] with. It differs from [contentVersion] while an
+   * overlay in another window draws before the sky does. The reader still redraws with [contentVersion].
+   */
+  internal fun observeRecordedVersion(): Long = contentVersionState.value.let { recordedVersion }
 
   /**
    * Invalidates the captured background content.
