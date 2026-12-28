@@ -246,7 +246,7 @@ internal class TiltLightEffectTest {
   fun lightSourceComposesWithoutAHostView() {
     lateinit var light: LiquidGlassLight
     runEffectTest(content = { light = rememberGyroLightSource(base = base) }) {
-      assertEquals(base, light.direction.value)
+      assertEquals(base, light.direction)
     }
   }
 
