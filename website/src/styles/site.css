@@ -156,11 +156,14 @@ dialog li a { display: block; padding: 0.7rem 0.4rem; text-decoration: none; }
 dialog li a:hover, dialog li a:focus { background: var(--cream); }
 dialog li span { display: block; font-size: 0.95rem; }
 
+@media (max-width: 1200px) {
+  .imports .code pre { padding: 3rem 1.4rem 1.2rem; } /* the copy button is above the first line */
+}
 @media (max-width: 1100px) {
   .prose .head { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 860px) {
-  .code pre { padding: 3rem 1.4rem 1.2rem; } /* the copy button is above the first line */
+  .code pre { padding: 3rem 1.4rem 1.2rem; }
   .wide { display: none; }
   .bands .band:not(.open) a span { display: none; }
   .menu > div { left: 0; right: 0; grid-template-columns: 1fr 1fr; padding-inline: var(--edge); }
