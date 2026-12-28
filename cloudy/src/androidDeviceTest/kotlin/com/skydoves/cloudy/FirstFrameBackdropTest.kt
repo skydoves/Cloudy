@@ -95,7 +95,7 @@ internal class FirstFrameBackdropTest {
   }
 
   private fun Modifier.duotone(sky: Sky): Modifier = mirage(sky = sky) {
-    filter(MirageShaders.Duotone) {
+    filter(TestShaders.Duotone) {
       shadow(Color.Blue)
       highlight(Color.Green)
       amount(1f)

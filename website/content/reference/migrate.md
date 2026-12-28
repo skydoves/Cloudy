@@ -108,7 +108,7 @@ The experimental Mirage API now uses shader and uniform terminology. Update impo
 
 | Previous name | Current name |
 | --- | --- |
-| `MirageOptics` | `MirageShaders` |
+| `MirageOptics`, `MirageShaders` | Removed: see [Moving from MirageShaders](#moving-from-mirageshaders) |
 | `RainyWindowOptic`, `RainyWindowParams` | Removed, with no replacement |
 | `MirageParams`, preset `*Params` | `ShaderUniforms`, preset `*Uniforms` |
 | `paramsFactory`, modifier `params` argument | `uniformsFactory`, `uniforms` |
@@ -128,10 +128,7 @@ The experimental Mirage API now uses shader and uniform terminology. Update impo
 | `processColor`, `lensNormalDirection`, `foilHash` | Removed: copy the code that you need into a `shaderFunction` |
 | `iLight` uniform | `lightDir` |
 | `MirageDiagnosticCode.CONTENT_IN_COLORIZE` | `CONTENT_NOT_AVAILABLE` |
-| `MirageShaders.Chromatic`, `ChromaticParams` | `MirageShaders.ThinFilm`, `ThinFilmUniforms` |
-| `chromatic*` uniforms | `thinFilm*` |
-| `MirageShaders.OilSlick`, `SoapBubble`, `MetallicFoil`, `Pearl` | `MirageShaders.ThinFilm` with the values below |
-| `MirageShaders.Specular`, `SpecularParams` | Removed: use `Modifier.liquidGlass` with a `LiquidGlassSpecular` |
+| `chromatic*` uniforms | `thinFilm*`, in the [ThinFilm example](https://github.com/skydoves/Cloudy/blob/main/docs/src/wasmJsMain/kotlin/docs/example/ThinFilm.kt) |
 
 If you upgrade from 0.7.x, also apply these renames, which first shipped in `1.0.0-alpha01`:
 
@@ -148,27 +145,6 @@ These changes in a shader body are not caught by the compiler:
 - **A value keeps the color it was read with.** After `val old = pixel`, a later `pixel = …` no longer changes `old`. A shader that relied on the change draws another picture.
 - **`If` and `loop` need an effect.** A block that neither writes to a `local` from outside it nor has a `guard` throws a `MirageShaderException`. It usually assigned to an ordinary Kotlin variable, which ignored the condition: declare the variable with `var c by local(…)`.
 - **A value stays in its block and function.** A `shaderFunction` that uses `xy` or a `local` of the shader now throws with an explanation. Before, the shader failed to compile on the device. Pass the value as a parameter.
-
-`MirageShaders.ThinFilm` has the look that `Chromatic` had. Set these uniforms for the other looks:
-
-| Look | `thinFilmGain` | `thinFilmKRGB` | `thinFilmFloor` | `thinFilmWashout` | `thinFilmModulate` | `thinFilmRimBoost` |
-| --- | --- | --- | --- | --- | --- | --- |
-| `OilSlick` | 5.5 | 1, 1.30, 1.72 | 0.05 | 0.07 | 0.75 | 0 |
-| `SoapBubble` | 1.7 | 1, 1.11, 1.26 | 0.22 | 0.50 | 0.22 | 0 |
-| `MetallicFoil` | 3.6 | 1, 1.26, 1.62 | 0.03 | 0.05 | 0.82 | 0.45 |
-| `Pearl` | 2.4 | 1, 1.07, 1.18 | 0.46 | 0.58 | 0.20 | 0.45 |
-
-```kotlin
-Modifier.mirage {
-  filter(MirageShaders.ThinFilm) { // OilSlick
-    thinFilmGain(5.5f)
-    thinFilmKRGB(1f, 1.30f, 1.72f, 0f)
-    thinFilmFloor(0.05f)
-    thinFilmWashout(0.07f)
-    thinFilmModulate(0.75f)
-  }
-}
-```
 
 If one assignment reads the result of the one before it, such as `color.rgb = …` and then `color.a = color.rgb.r`, use two `copy` calls. A helper that changed its `Half4` argument now has to return the new color.
 
@@ -199,3 +175,45 @@ On Android 10 to 14, `content.eval` used to repeat the color of the edge outside
 `MirageScope` is now a sealed interface. An app that implements it no longer compiles; call `Modifier.mirage` and use the scope of its block instead.
 
 `UniformInt1` retains the scalar suffix and represents a signed integer. Read it in a body with `toFloat1()`. `Bool` represents a shader expression; the `Uniform` prefix is reserved for uniform handles. `lensCenter` and `lensSize` retain their names.
+
+## Moving from MirageShaders
+
+`MirageShaders` is gone. Only `Duotone` moved to the [Cloudy Textures](../effects/cloudy-textures.md) package, and the core library has no ready-made shaders any more. Shaders of your own that extend `ShaderUniforms` or `MirageLensUniforms` need no new dependency.
+
+| Before | Now |
+| --- | --- |
+| `MirageShaders.Duotone`, `DuotoneUniforms` | `CloudyTextures.Duotone` and `DuotoneUniforms` in `com.skydoves.cloudy.shaders` |
+| `MirageShaders.ThinFilm`, `Chromatic` | Removed: copy the [ThinFilm example](https://github.com/skydoves/Cloudy/blob/main/docs/src/wasmJsMain/kotlin/docs/example/ThinFilm.kt) into your app |
+| `MirageShaders.OilSlick`, `SoapBubble`, `MetallicFoil`, `Pearl` | Removed: the same example, with the values below |
+| `MirageShaders.Specular` | Removed: use `Modifier.liquidGlass` with a `LiquidGlassSpecular`. The picture is not the same |
+| `MirageShaders.Foil` | Removed, with no replacement |
+
+On translucent pixels `Duotone` is now a little darker, because the shadow color is scaled by the alpha. On opaque content, and over a `sky` whose content is opaque, it looks the same. On Android 6 to 9, a `shadow` or `highlight` that is not in sRGB now has the same color as everywhere else.
+
+To replace `Specular` over a backdrop, lay an empty glass panel over it. It needs no `sky`. On Android 12L and older a glass has no such highlight, only a fixed translucent rim:
+
+```kotlin
+val size = DpSize(260.dp, 220.dp)
+val center = with(LocalDensity.current) { Offset(size.width.toPx() / 2, size.height.toPx() / 2) }
+
+Box(
+  Modifier
+    .size(size)
+    .liquidGlass(
+      lensCenter = center,
+      lensSize = size,
+      cornerRadius = 24.dp,
+      refractionAmount = 0f, // Only the highlight
+      specular = LiquidGlassSpecular(intensity = 0.5f),
+    ),
+)
+```
+
+The ThinFilm example has the look of `Chromatic`. For the other looks, set these uniforms in the block of `filter(ThinFilm)`:
+
+| Look | `thinFilmGain` | `thinFilmKRGB` | `thinFilmFloor` | `thinFilmWashout` | `thinFilmModulate` | `thinFilmRimBoost` |
+| --- | --- | --- | --- | --- | --- | --- |
+| `OilSlick` | 5.5 | 1, 1.30, 1.72 | 0.05 | 0.07 | 0.75 | 0 |
+| `SoapBubble` | 1.7 | 1, 1.11, 1.26 | 0.22 | 0.50 | 0.22 | 0 |
+| `MetallicFoil` | 3.6 | 1, 1.26, 1.62 | 0.03 | 0.05 | 0.82 | 0.45 |
+| `Pearl` | 2.4 | 1, 1.07, 1.18 | 0.46 | 0.58 | 0.20 | 0.45 |

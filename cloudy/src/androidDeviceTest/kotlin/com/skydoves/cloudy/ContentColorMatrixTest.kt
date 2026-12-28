@@ -41,7 +41,6 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.dp
 import androidx.test.filters.SdkSuppress
-import com.skydoves.cloudy.internal.duotoneMatrix
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
@@ -64,7 +63,7 @@ internal class ContentColorMatrixTest {
     var highlight by mutableStateOf(Color.Green)
     setBars(
       Modifier.mirage {
-        filter(MirageShaders.Duotone) {
+        filter(TestShaders.Duotone) {
           shadow(Color.Blue)
           highlight(highlight)
           amount(0.8f)
@@ -108,7 +107,7 @@ internal class ContentColorMatrixTest {
     setBars(
       Modifier.mirage {
         filter(matrixFilter("invert", INVERT))
-        filter(MirageShaders.ThinFilm)
+        filter(TestShaders.ThinFilm)
         filter(matrixFilter("dim", DIM))
       },
     )
@@ -122,7 +121,7 @@ internal class ContentColorMatrixTest {
     // Android 10 to 12L cannot run a shader that reads mirageTime.
     val timed = MirageShader.colorFilter(
       "timed",
-      ::DuotoneUniforms,
+      ::DuotoneTestUniforms,
       "half4 kernel(float2 p, half4 src) { return src * half(fract(mirageTime)); }",
       colorMatrix = { ColorMatrix(INVERT) },
     )
@@ -137,7 +136,7 @@ internal class ContentColorMatrixTest {
   }
 
   private fun matrixFilter(name: String, matrix: FloatArray) =
-    MirageShader.colorFilter(name, ::DuotoneUniforms, { ColorMatrix(matrix) }) { it }
+    MirageShader.colorFilter(name, ::DuotoneTestUniforms, { ColorMatrix(matrix) }) { it }
 
   private fun setBars(top: Modifier, bottom: Modifier = Modifier) = rule.setContent {
     Column {

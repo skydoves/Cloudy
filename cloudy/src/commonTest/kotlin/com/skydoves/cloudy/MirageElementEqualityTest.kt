@@ -21,7 +21,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.unit.dp
-import com.skydoves.cloudy.DuotoneUniforms
+import com.skydoves.cloudy.DuotoneTestUniforms
 import com.skydoves.cloudy.ExperimentalMirage
 import com.skydoves.cloudy.FilterShader
 import com.skydoves.cloudy.MirageClock
@@ -130,7 +130,7 @@ internal class MirageElementEqualityTest :
       // What an inline call site does on each recomposition: the lambda captures, so it is a new one.
       fun shader(scale: Float) = MirageShader.colorFilter(
         "graded",
-        ::DuotoneUniforms,
+        ::DuotoneTestUniforms,
         "half4 kernel(float2 p, half4 src) { return src; }",
         colorMatrix = { ColorMatrix().apply { setToScale(scale, scale, scale, 1f) } },
       )
@@ -148,7 +148,7 @@ internal class MirageElementEqualityTest :
     test("a new content blur updates the node but keeps the pipeline structure") {
       fun shader(radius: Int) = MirageShader.imageFilter(
         "soft",
-        ::DuotoneUniforms,
+        ::DuotoneTestUniforms,
         contentBlur = { radius.dp },
       ) { content, xy -> content.eval(xy) }
       val first = shader(2)

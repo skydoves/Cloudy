@@ -16,8 +16,8 @@
 package com.skydoves.cloudy.internal
 
 /*
- * Hand-written kernel bodies the compiler and program cache tests feed to [MirageCompiler]. The bundled
- * [MirageShaders][com.skydoves.cloudy.MirageShaders] are traced from Kotlin and do not read them.
+ * Hand-written kernel bodies the compiler and program cache tests feed to [MirageCompiler]. The
+ * [TestShaders][com.skydoves.cloudy.TestShaders] are traced from Kotlin and do not read them.
  *
  * ## Uniforms are declared by the paired uniforms, not inline
  * A image filter / Generate body names its uniforms (`lensCenter`, `lightDir`, `spec*`, `thin-film*`,

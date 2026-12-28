@@ -29,16 +29,14 @@ import com.skydoves.cloudy.internal.PREAMBLE_HELPER_NAMES
 internal object MirageReservedNames {
 
   /**
-   * The GLSL intrinsic/type-constructor names that `ShaderValues` and `ShaderMath` print, plus
-   * `foilHash` — a trace-registered helper, not a GLSL builtin or a [PREAMBLE_HELPER_NAMES] preamble
-   * constant, so it has no other single source to draw from. Kept in sync with the emitter by
+   * The GLSL intrinsic/type-constructor names that `ShaderValues` and `ShaderMath` print. Kept in sync with the emitter by
    * [MirageReservedNamesTest]'s divergence gate. Preamble helpers (`sdRoundedBox`, ...) are *also*
    * emitted this way but are reserved via [PREAMBLE_HELPER_NAMES] instead — listing them here too would
    * be a second source for the same name.
    */
   val BUILTIN_FUNCTIONS: Set<String> = setOf(
     "abs", "acos", "asin", "atan", "ceil", "clamp", "cos", "cross", "degrees", "distance",
-    "dot", "exp", "exp2", "float", "float2", "float3", "float4", "floor", "foilHash", "fract",
+    "dot", "exp", "exp2", "float", "float2", "float3", "float4", "floor", "fract",
     "half", "half3", "half4", "inversesqrt", "length", "log", "log2", "max", "min",
     "mirage_luma", "mix", "mod", "normalize", "pow", "radians", "reflect", "refract", "sign",
     "sin", "smoothstep", "sqrt", "step", "tan",
@@ -107,7 +105,7 @@ internal object MirageReservedNames {
    * at the scope uniforms are declared in. The removed ones are only taken when a shader emits them.
    */
   val UNUSABLE_AS_UNIFORM: Set<String> = BUILTIN_FUNCTIONS + OTHER_INTRINSICS + TYPE_NAMES +
-    RESERVED_WORDS + GLSL_KEYWORDS - setOf("foilHash", "mirage_luma", "premul", "kernel")
+    RESERVED_WORDS + GLSL_KEYWORDS - setOf("mirage_luma", "premul", "kernel")
 
   fun isUnusableAsUniform(name: String): Boolean =
     name in UNUSABLE_AS_UNIFORM || name in FORBIDDEN_IDENTIFIER_TOKENS || name.startsWith("gl_")

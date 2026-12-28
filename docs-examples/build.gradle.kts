@@ -230,6 +230,7 @@ kotlin {
       kotlin.srcDir(listExamples)
       dependencies {
         implementation(project(":cloudy"))
+        implementation(project(":cloudy-shaders"))
         implementation(libs.compose.foundation)
         implementation(libs.compose.ui)
       }
@@ -239,7 +240,6 @@ kotlin {
       languageSettings.optIn("com.skydoves.cloudy.ExperimentalMirage")
       languageSettings.optIn("com.skydoves.cloudy.ExperimentalLiquidGlassMotion")
       dependencies {
-        implementation(project(":cloudy-shaders"))
         implementation(libs.compose.material3)
       }
     }

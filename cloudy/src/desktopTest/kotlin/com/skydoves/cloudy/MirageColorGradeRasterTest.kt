@@ -57,9 +57,9 @@ private const val RASTER = 64
 internal class MirageColorGradeRasterTest :
   FunSpec({
 
-    // Build a Duotone uniforms reset to defaults; the .apply receiver is the public DuotoneUniforms (its
-    // type is never named to avoid the same-package private DuotoneUniforms in the compiler test).
-    fun duotoneUniforms() = MirageShaders.Duotone.uniformsFactory()
+    // Build a Duotone uniforms reset to defaults; the .apply receiver is the public DuotoneTestUniforms (its
+    // type is never named to avoid the same-package private DuotoneTestUniforms in the compiler test).
+    fun duotoneUniforms() = TestShaders.Duotone.uniformsFactory()
       .apply { resetToDefaults(this, duotoneCompiled().schema) }
 
     test(
@@ -98,7 +98,7 @@ internal class MirageColorGradeRasterTest :
       val identity: ShaderUniforms.() -> ColorMatrix = { ColorMatrix() }
       val gray: ShaderUniforms.() -> ColorMatrix = { ColorMatrix().apply { setToSaturation(0f) } }
       fun shader(matrix: ShaderUniforms.() -> ColorMatrix) =
-        MirageShader.colorFilter("same", ::DuotoneUniforms, colorMatrix = matrix) { it }
+        MirageShader.colorFilter("same", ::DuotoneTestUniforms, colorMatrix = matrix) { it }
 
       shader(identity) shouldBe shader(identity)
       shader(identity) shouldNotBe shader(gray)
@@ -115,13 +115,13 @@ internal class MirageColorGradeRasterTest :
 
 /** The matrix that Duotone draws with for the current values of [uniforms]. */
 @OptIn(ExperimentalMirage::class)
-private fun duotoneMatrixOf(uniforms: DuotoneUniforms): FloatArray =
-  MirageShaders.Duotone.colorMatrix!!(uniforms).values
+private fun duotoneMatrixOf(uniforms: DuotoneTestUniforms): FloatArray =
+  TestShaders.Duotone.colorMatrix!!(uniforms).values
 
 /** The compiled Duotone program (skiko dialect). */
 @OptIn(ExperimentalMirage::class)
 private fun duotoneCompiled() =
-  MirageProgramCache.obtain(MirageShaders.Duotone, Dialect.Sksl)!!.compiled
+  MirageProgramCache.obtain(TestShaders.Duotone, Dialect.Sksl)!!.compiled
 
 /** Deterministic diagonal-gradient content, opaque — the same shape the thin-film raster test uses. */
 private fun contentShader(): Shader = RuntimeEffect.makeForShader(

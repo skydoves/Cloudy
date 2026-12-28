@@ -16,8 +16,8 @@
 package com.skydoves.cloudy
 
 /**
- * Marks the open shader-effect API ([Modifier.mirage], [MirageShader], [ShaderUniforms], [MirageScope],
- * [MirageShaders]) as experimental.
+ * Marks the open shader-effect API ([Modifier.mirage], [MirageShader], [ShaderUniforms], [MirageScope])
+ * as experimental.
  *
  * This API lets callers author arbitrary AGSL / SKSL shaders and bind their typed uniforms, so its
  * surface (the shader author contract, the pipeline scope, the modifier parameters) may still change.

@@ -121,7 +121,7 @@ internal class CloudyModifierTest {
   fun `a pipeline that replaces a blur brings its own effect`() {
     val (old, new) = effectsAcrossUpdate(
       Modifier.cloudy(4.dp),
-      Modifier.mirage { filter(MirageShaders.Duotone) },
+      Modifier.mirage { filter(TestShaders.Duotone) },
     )
     assertNotSame(old, new)
   }

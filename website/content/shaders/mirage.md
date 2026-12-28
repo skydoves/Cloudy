@@ -1,7 +1,7 @@
 ---
 title: Shader effects
 symbol: Modifier.mirage
-summary: Run shaders over a composable or over its background, bundled ones or your own.
+summary: Run shaders over a composable or over its background, ready-made ones or your own.
 section: Shaders
 order: 1
 status: experimental
@@ -23,7 +23,7 @@ status: experimental
 fun Poster() {
   Box(
     modifier = Modifier.mirage {
-      filter(MirageShaders.ThinFilm)
+      filter(CloudyTextures.Duotone)
     },
   ) {
     Image(painter = painterResource(Res.drawable.photo), contentDescription = null)
@@ -37,25 +37,20 @@ A block after the shader sets its uniforms:
 
 ```kotlin
 Modifier.mirage {
-  filter(MirageShaders.ThinFilm) {
-    // lensCenter is not set, so the lens stays in the center
-    lensSize(Size(520f, 520f))
-    cornerRadius(120f)
+  filter(CloudyTextures.Duotone) {
+    shadow(Color(0xFF1B1B3A))
+    highlight(Color(0xFFFFE8C7))
   }
 }
 ```
 
 The outer block runs when the modifier is made, and its list of shaders is then fixed. The block of a shader runs again for each draw. State that you read there redraws the effect without a recomposition, and never compiles the shader again.
 
-Shaders in the shape of a lens read `lensCenter` and `lensSize`, in pixels of the content. By default the lens is in the center and covers the whole composable.
+The uniforms of a shader in the shape of a lens extend `MirageLensUniforms`, which has a `lensCenter` and a `lensSize` in pixels of the content. By default the lens is in the center and covers the whole composable.
 
-## Bundled shaders
+## Ready-made shaders
 
-| Shader | Kind | Look |
-| --- | --- | --- |
-| `MirageShaders.ThinFilm` | Image filter | Colored rings that follow the edge of the lens, as on a soap bubble |
-| `MirageShaders.Foil` | Overlay | Glare, a flowing rainbow and sparkles. Does not read the content |
-| `MirageShaders.Duotone` | Color filter | Dark parts take one color and light parts another. Has no lens |
+`CloudyTextures` has reeded glass, frosted glass, a mosaic and a duotone. They are in a package of their own, see [Cloudy Textures](../effects/cloudy-textures.md).
 
 For a lit glass edge, use [Liquid glass](../effects/liquid-glass.md). To write a shader, read [Your first shader](first-shader.md).
 
@@ -68,21 +63,20 @@ A `filter` changes the content. An `overlay` draws something new on top. Filters
 Shaders can share values, such as the lens that both of these draw in:
 
 ```kotlin
-@OptIn(ExperimentalMirage::class)
-@Composable
-fun ChainedPoster(center: Offset) {
-  val framing: MirageLensUniforms.() -> Unit = {
-    lensCenter(center)
-    lensSize(Size(350f, 350f))
-    cornerRadius(50f)
-  }
+class VignetteUniforms : ShaderUniforms() {
+  val amount by uniform(0.6f)
+}
 
-  Box(
-    modifier = Modifier.mirage {
-      filter(MirageShaders.ThinFilm) { framing() }
-      overlay(MirageShaders.Foil, blendMode = BlendMode.Screen) { framing() }
-    },
-  ) { /* ... */ }
+val Vignette = MirageShader.generate("vignette", ::VignetteUniforms) { xy ->
+  val d = distance(xy / mirageResolution, float2(0.5f, 0.5f))
+  half4(half3(0f), half(smoothstep(0.4f, 0.75f, d) * amount))
+}
+```
+
+```kotlin
+Modifier.mirage {
+  filter(CloudyTextures.Duotone)
+  overlay(Vignette)
 }
 ```
 
@@ -92,13 +86,13 @@ Pass a `sky` to run the shaders on what is *behind* the composable, as in a [bac
 
 ```kotlin
 Modifier.mirage(sky = sky) {
-  filter(MirageShaders.Duotone)
+  filter(CloudyTextures.Duotone)
 }
 ```
 
 ## Clock
 
-`clock` drives `mirageTime`, the seconds since the effect appeared. Shaders that move read it, such as `Foil`. All shaders of one `mirage` share one clock.
+`clock` drives `mirageTime`, the seconds since the effect appeared. Shaders that move read it. All shaders of one `mirage` share one clock.
 
 | Clock | Time |
 | --- | --- |
@@ -118,21 +112,21 @@ A shader that the device cannot run is skipped, and the content stays as it is. 
 Modifier.mirage(
   fallback = MirageFallback.Content(Modifier.background(Color.White.copy(alpha = 0.2f))),
 ) {
-  filter(MirageShaders.ThinFilm)
+  filter(MyLens)
 }
 ```
 
 For one shader over the background, [`Modifier.cloudy(sky, texture = …)`](../effects/texture.md) is shorter and always covers the background with a color.
 
-With a `sky`, an effect that hides the background, such as a mosaic, would show it sharp whenever the effect cannot be drawn. Pass an opaque color to cover it:
+With a `sky`, the background shows sharp whenever the effect cannot be drawn. Pass an opaque color to show that instead:
 
 ```kotlin
 Modifier.mirage(sky = sky, fallback = MirageFallback.Solid(Color.DarkGray)) {
-  filter(MyMosaic)
+  filter(CloudyTextures.Reeded)
 }
 ```
 
-The color also shows on a device that can run the shader, while there is no result yet: on Android 10 to 12L before the first result and after a change of size, and anywhere without a capture of the background.
+The color also shows on a device that can run the shader, while there is no result yet: on Android 10 to 12L before the first result and after a change of size, and anywhere without a capture of the background. It does not lie under a drawn effect, so for a mosaic that has to hide the background use `Modifier.cloudy(sky, texture = …)`.
 
 ## Signatures
 

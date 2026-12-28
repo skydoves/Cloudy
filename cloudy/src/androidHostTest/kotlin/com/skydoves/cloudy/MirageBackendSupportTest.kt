@@ -55,7 +55,7 @@ internal class MirageBackendSupportTest {
   fun `GLES declines a shader with a texture child`() {
     val masked = "half4 kernel(float2 p, half4 src) { return src * mask.eval(p).a; }"
     assertNull(programOf(kernel(::MaskUniforms, masked)))
-    assertNotNull(programOf(MirageShaders.Duotone))
+    assertNotNull(programOf(TestShaders.Duotone))
   }
 
   /** The matrix runs without a program, so another shader with the same kernel cannot pick it up. */
@@ -66,10 +66,10 @@ internal class MirageBackendSupportTest {
       pipelineRenders(MiragePipelineBuilder().apply { filter(shader) }.stages)
 
     val invert = "half4 kernel(float2 p, half4 src) { return half4(src.a - src.rgb, src.a); }"
-    assertTrue(drawsContent(MirageShaders.Duotone))
-    assertFalse(drawsContent(kernel(::DuotoneUniforms, invert)))
-    assertFalse(drawsContent(kernel(::DuotoneUniforms, MirageShaders.Duotone.agsl)))
-    assertFalse(drawsContent(MirageShaders.ThinFilm))
+    assertTrue(drawsContent(TestShaders.Duotone))
+    assertFalse(drawsContent(kernel(::DuotoneTestUniforms, invert)))
+    assertFalse(drawsContent(kernel(::DuotoneTestUniforms, TestShaders.Duotone.agsl)))
+    assertFalse(drawsContent(TestShaders.ThinFilm))
   }
 
   /** Attaches a node with [shaders] and returns what it logged about the ones with [name] in it. */
@@ -83,15 +83,15 @@ internal class MirageBackendSupportTest {
 
   private fun named(name: String) = MirageShader.colorFilter(
     name,
-    ::DuotoneUniforms,
+    ::DuotoneTestUniforms,
     agsl = "half4 kernel(float2 p, half4 src) { return src; }",
   )
 
   @Test
   @Config(sdk = [28])
   fun `Android 9 warns once about a filter without a color matrix`() {
-    assertEquals(1, warningsOf("a", overSky = true, named("a"), MirageShaders.Duotone))
-    assertEquals(0, warningsOf("duotone", overSky = false, MirageShaders.Duotone))
+    assertEquals(1, warningsOf("a", overSky = true, named("a"), TestShaders.Duotone))
+    assertEquals(0, warningsOf("duotone", overSky = false, TestShaders.Duotone))
   }
 
   @Test
@@ -104,7 +104,7 @@ internal class MirageBackendSupportTest {
   @Test
   @Config(sdk = [30])
   fun `Android 11 warns once about a filter that cannot draw the content`() {
-    assertEquals(1, warningsOf("f", overSky = false, named("f"), MirageShaders.Duotone))
+    assertEquals(1, warningsOf("f", overSky = false, named("f"), TestShaders.Duotone))
   }
 
   @Test

@@ -373,14 +373,14 @@ internal data class LoopStatement(
 internal fun loopCounter(indexName: String): String = "_i" + indexName.removePrefix("_v")
 
 /**
- * A user-defined helper function traced alongside the kernel body (e.g. Foil's `foilHash`, or a
+ * A user-defined helper function traced alongside the kernel body (a
  * [shaderFunction]), spliced into the emitted source ahead of the kernel/main it's used from.
  *
  * A helper is a real emitted GLSL function, not a macro inline: it has [params] (N of them, each a
  * `name: type`), an ordered [body] of statements building explicit locals, and a [returnExpr]. It is
  * its own scope, so the emitter hoists common subexpressions per helper, separately from the kernel.
  *
- * A single-expression helper (Foil's `foilHash`) is just the degenerate case: empty [body], the whole
+ * A single-expression helper is just the degenerate case: empty [body], the whole
  * expression in [returnExpr].
  */
 internal class HelperFunction(

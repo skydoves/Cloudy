@@ -105,7 +105,7 @@ internal class BackdropReplayTest {
               val blurred = Modifier.graphicsLayer().size(120.dp)
                 .cloudy(sky = sky, radius = 12.dp, fallback = BlurFallback.CpuBlur)
               val mapped = placed.size(120.dp).mirage(sky = sky) {
-                filter(MirageShaders.Duotone) {
+                filter(TestShaders.Duotone) {
                   shadow(Color.Black)
                   highlight(Color.White)
                   amount(1f)
