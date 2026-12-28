@@ -136,4 +136,4 @@ A Kotlin body also throws for:
 - a `loop` whose `maxIterations` is not from 1 to 99,999. A `count` outside that range is fine: it is known only when the shader runs, and `maxIterations` limits it
 - a `guard` in a shader function that does not return a `Half4`
 
-Other mistakes compile and draw a wrong picture, such as a color that is not multiplied by its alpha, a position from 0 to 1 where pixels are expected, or a large number in a `half`, which has only about three digits on many phones, although it can look right on a desktop. A few, such as blocks nested more than about 14 levels deep, fail when the shader is drawn.
+Other mistakes compile and draw a wrong picture, such as a color that is not multiplied by its alpha, a position from 0 to 1 where pixels are expected, or a large number in a `half`, which has only about three digits on many phones, although it can look right on a desktop. A few, such as blocks nested more than about 14 levels deep, fail when the shader is drawn. A `When` inside the second or a later case of another `When` gets there sooner, after 3 to 7 levels.
