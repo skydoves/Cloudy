@@ -17,3 +17,6 @@ package demo.stage
 
 /** Whether `Modifier.mirage` can run its shaders. It passes the content through where it cannot. */
 internal expect val paintsShaders: Boolean
+
+/** Whether the system asks apps to leave out movement that is only for show. */
+internal expect fun reducesMotion(): Boolean

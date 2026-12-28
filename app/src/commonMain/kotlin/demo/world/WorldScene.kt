@@ -48,7 +48,8 @@ import demo.theme.LocalLettering
 @Composable
 fun WorldScene(world: World, artwork: Artwork, stage: Stage, onBack: () -> Unit) {
   val sky = rememberSky()
-  val light = rememberGyroLightSource()
+  val sun = rememberSun()
+  val light = if (world == World.City) rememberCityLight(sun) else rememberGyroLightSource()
   val recipe = remember(world) { mutableStateOf<Recipe?>(null) }
   val art = artwork.worlds.getValue(world)
 
@@ -62,6 +63,7 @@ fun WorldScene(world: World, artwork: Artwork, stage: Stage, onBack: () -> Unit)
         World.Lanterns -> LanternWorld(art, artwork.lantern, stage, publish)
         World.Reef -> ReefWorld(art, stage, publish)
         World.Treasure -> TreasureWorld(art, stage, publish)
+        World.City -> CityWorld(artwork, sun, stage, publish)
       }
     }
     if (world == World.Treasure) LoupeGlass(sky, Modifier.align(BiasAlignment(0.8f, 0.5f)))

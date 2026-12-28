@@ -41,6 +41,9 @@ class Artwork(
   /** The same picture at halving sizes, largest first. */
   val lantern: List<ImageBitmap>,
   val frost: ImageBitmap,
+  /** The lost city without its sun, and the shadows its ruins throw. */
+  val cityDusk: ImageBitmap,
+  val cityShadows: ImageBitmap,
 )
 
 /** Decodes all artwork once, or returns null while it is still loading. */
@@ -54,6 +57,8 @@ fun rememberArtwork(): Artwork? {
       globeBase = load("globe_base.webp"),
       lantern = load("lantern.webp").halvings(),
       frost = load("frost.webp"),
+      cityDusk = load("city_dusk.webp"),
+      cityShadows = load("city_shadows.webp"),
     )
   }
   return artwork

@@ -58,9 +58,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.clipPath
-import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
@@ -125,7 +123,6 @@ fun Shelf(
   opening: () -> Float,
   enabled: Boolean,
   onEnter: (World) -> Unit,
-  onTiltLight: () -> Unit,
 ) {
   val worlds = World.entries
   val scope = rememberCoroutineScope()
@@ -242,15 +239,6 @@ fun Shelf(
     )
 
     Titles(carousel = { carousel.value }, opening = opening, top = center.y + globe * 1.52f)
-    TiltLightButton(
-      onClick = onTiltLight,
-      enabled = enabled,
-      modifier = Modifier
-        .align(Alignment.TopEnd)
-        .statusBarsPadding()
-        .padding(horizontal = 20.dp, vertical = 14.dp)
-        .graphicsLayer { alpha = 1f - (opening() * 3f).coerceIn(0f, 1f) },
-    )
   }
 }
 
@@ -258,31 +246,6 @@ private const val SPACING = 0.69f
 
 /** Room under the pedestal for the title, its line, and the page dots. */
 private val CAPTION_HEIGHT = 185.dp
-
-@Composable
-private fun TiltLightButton(onClick: () -> Unit, enabled: Boolean, modifier: Modifier = Modifier) {
-  Canvas(
-    modifier
-      .size(48.dp)
-      .clip(CircleShape)
-      .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-      .semantics { contentDescription = "Tilt the light" }
-      .padding(13.dp),
-  ) {
-    drawCircle(Palette.Gold, size.minDimension * 0.22f)
-    for (ray in 0 until 8) {
-      rotate(ray * 45f) {
-        drawLine(
-          Palette.Gold,
-          Offset(center.x, size.height * 0.02f),
-          Offset(center.x, size.height * 0.14f),
-          1.6.dp.toPx(),
-          StrokeCap.Round,
-        )
-      }
-    }
-  }
-}
 
 @Composable
 private fun Backdrop(artwork: Artwork, position: () -> Float, opening: () -> Float) {
