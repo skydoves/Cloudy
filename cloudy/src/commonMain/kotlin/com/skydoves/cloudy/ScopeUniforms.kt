@@ -31,6 +31,8 @@ import com.skydoves.cloudy.edsl.KernelCache
 import com.skydoves.cloudy.edsl.ShaderModule
 import com.skydoves.cloudy.edsl.Shape
 import com.skydoves.cloudy.edsl.trace
+import com.skydoves.cloudy.internal.UniformEntry
+import com.skydoves.cloudy.internal.warn
 
 /**
  * The uniforms that a body declared while it ran, in the order of the calls. [sources] tells where the value
@@ -56,6 +58,9 @@ internal class ScopeUniforms : ShaderUniforms() {
   fun array(size: Int, source: () -> FloatArray): UniformFloatArray =
     add(uniform(FloatArray(size)), source) { array(size, source) }
 
+  fun vector(source: () -> FloatArray): UniformVec4 =
+    add(uniform4(FloatArray(4)), source) { vector(source) }
+
   fun image(tileMode: TileMode, source: () -> ImageBitmap?): UniformTexture =
     add(texture(null, tileMode), source) { image(tileMode, source) }
 
@@ -75,7 +80,7 @@ internal data class FixedSource<T>(private val value: T) : () -> T {
   override fun invoke(): T = value
 }
 
-/** The numbers that [KernelCache] found to change. */
+/** Four of the numbers that [KernelCache] keeps out of a source. */
 private data class ChangedNumbers(private val numbers: List<Float>) : () -> FloatArray {
   override fun invoke(): FloatArray = numbers.toFloatArray()
 }
@@ -99,8 +104,9 @@ internal class SourceBinding(private val sources: List<() -> Any?>) : (ShaderUni
         is UniformSize -> handle.value = value as Size
         is UniformColor -> handle.value = value as Color
         is UniformFloatArray -> handle.value = value as FloatArray
+        is UniformVec4 -> handle.value = value as FloatArray
         is UniformTexture -> handle.value = value as ImageBitmap?
-        is UniformInt1, is UniformVec3, is UniformVec4 -> error("no scope declares $handle")
+        is UniformInt1, is UniformVec3 -> error("no scope declares $handle")
       }
     }
   }
@@ -136,10 +142,30 @@ internal fun <S : ShaderScope> recordBody(
   // The scope needs the open trace for its arguments, and the trace needs the uniforms of the scope.
   val uniforms = ScopeUniforms()
   val (result, context) = trace(uniforms, takesAnyNumber = true) { scope().body() }
-  val kernel: Kernel = KernelCache.kernelOf(kind, context, result.e) { module, lifted ->
+  val kernel: Kernel = KernelCache.kernelOf(kind, context, result.e) { module, vectors ->
     val names = uniforms.schemaEntries.map { it.name }
-    write(module, if (lifted > 0) names + "_u${names.size}" else names)
+    warnManyUniforms(vectors + uniforms.schemaEntries.sumOf { it.vectors })
+    write(module, names + List(vectors) { "_u${names.size + it}" })
   }
-  if (kernel.lifted.isNotEmpty()) uniforms.array(kernel.lifted.size, ChangedNumbers(kernel.lifted))
+  kernel.lifted.chunked(4) { uniforms.vector(ChangedNumbers(it.toList())) }
   return RecordedBody(kernel.source, kernel.shape, uniforms)
+}
+
+/**
+ * How many uniforms of up to four numbers a shader can have on every device. OpenGL ES 3.0 allows 224, and the
+ * resolution, the time and the density take three.
+ */
+private const val SAFE_VECTORS = 221
+
+/** OpenGL ES gives each element of an array a vector of its own. */
+private val UniformEntry.vectors: Int
+  get() = if (isTexture) 0 else glslType.substringAfter('[', "1").removeSuffix("]").toInt()
+
+private fun warnManyUniforms(vectors: Int) {
+  if (vectors <= SAFE_VECTORS) return
+  warn(
+    "A shader needs $vectors uniform vectors for its values. Above $SAFE_VECTORS, an Android " +
+      "device may draw nothing. Use smaller arrays, and pass the values that Kotlin numbers come " +
+      "from as uniform { … } to calculate with those in the body.",
+  )
 }
