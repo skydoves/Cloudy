@@ -51,6 +51,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.ShaderBrush
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.unit.dp
@@ -84,9 +85,9 @@ internal class BackdropReplayTest {
   private fun onMain(block: () -> Unit) =
     InstrumentationRegistry.getInstrumentation().runOnMainSync(block)
 
-  /** Shows [backdrop] behind a glass that samples captures on every version. */
+  /** Shows [backdrop] behind a glass that samples captures on every version. No glass without [layers]. */
   private fun show(
-    layers: Int = 1,
+    layers: Int? = 1,
     glass: @Composable () -> Unit = {},
     backdrop: @Composable () -> Unit,
     onSky: (Sky) -> Unit = {},
@@ -112,6 +113,7 @@ internal class BackdropReplayTest {
                 }
               }
               when (layers) {
+                null -> Unit
                 0 -> Box(mapped) { glass() }
                 1 -> Box(placed.then(blurred)) { glass() }
                 else -> Box(placed.graphicsLayer()) { Box(blurred) { glass() } }
@@ -292,6 +294,70 @@ internal class BackdropReplayTest {
 
   private class NoUniforms : ShaderUniforms()
 
+  /**
+   * The content of a blur draws a glass of the sky around it, and both show each refresh of that sky.
+   * On Android 11 and older the CPU blur of the content keeps drawing for another reason.
+   */
+  @Test
+  @SdkSuppress(minSdkVersion = 31)
+  fun glassInBlurredContentStandsStill() = glassInBlurredContentStandsStill {}
+
+  /** The comparison cannot read a dash effect back, and looks at the states of the drawing instead. */
+  @Test
+  @SdkSuppress(minSdkVersion = 31)
+  fun glassInBlurredContentNextToADashedLineStandsStill() = glassInBlurredContentStandsStill {
+    drawLine(
+      Color.White,
+      Offset.Zero,
+      Offset(size.width, 0f),
+      4f,
+      pathEffect = PathEffect.dashPathEffect(floatArrayOf(9f, 9f)),
+    )
+  }
+
+  private fun glassInBlurredContentStandsStill(line: DrawScope.() -> Unit) {
+    lateinit var sky: Sky
+    show(
+      layers = null,
+      backdrop = {
+        Canvas(Modifier.fillMaxSize().graphicsLayer()) { line() }
+        Box(Modifier.fillMaxSize().graphicsLayer().cloudy(radius = 20.dp)) {
+          val color = if (tick.intValue % 2 == 0) Color.Black else Color.White
+          Box(Modifier.fillMaxSize().background(color))
+          Box(Modifier.size(120.dp).cloudy(sky = sky, radius = 12.dp))
+        }
+      },
+      onSky = { sky = it },
+    ) { activity ->
+      onMain { tick.intValue++ }
+      onMain { sky.invalidate() }
+      assertStandsStill(activity)
+    }
+  }
+
+  /** A refresh of the inner sky is a change for the sky around it: the glass there shows something else. */
+  @Test
+  @SdkSuppress(minSdkVersion = 31)
+  fun glassInBlurredContentOfAnotherSkyIsFollowed() = show(
+    backdrop = {
+      val inner = rememberSky()
+      Box(Modifier.fillMaxSize().sky(inner)) {
+        Canvas(Modifier.fillMaxSize().graphicsLayer()) {
+          drawRect(if (tick.intValue % 2 == 0) Color.Black else Color.White)
+        }
+        Box(Modifier.fillMaxSize().graphicsLayer().cloudy(radius = 20.dp)) {
+          Box(Modifier.fillMaxSize().cloudy(sky = inner, radius = 12.dp))
+        }
+      }
+    },
+  ) { activity ->
+    repeat(8) { round ->
+      onMain { tick.intValue++ }
+      assertShowsLastValue(activity, "round $round")
+    }
+    assertStandsStill(activity)
+  }
+
   private fun shaderUniforms(layers: Int) {
     val shader: Shader = RuntimeShader(
       "uniform float r; half4 main(float2 p) { return half4(r, r, r, 1); }",
@@ -328,7 +394,7 @@ internal class BackdropReplayTest {
   /** A slow device shows it late. A lost value never shows. */
   private fun assertShowsLastValue(activity: ComponentActivity, name: String) {
     val bright = tick.intValue % 2 == 1
-    val end = SystemClock.uptimeMillis() + 3000
+    val end = SystemClock.uptimeMillis() + 10_000
     var red: Int
     do {
       Thread.sleep(300)

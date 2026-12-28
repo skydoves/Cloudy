@@ -273,6 +273,8 @@ tasks.named<Test>("desktopTest") {
   useJUnitPlatform()
   // ShaderMathSourceTest reads the source text, which can change without changing the classes.
   inputs.file("src/commonMain/kotlin/com/skydoves/cloudy/edsl/ShaderMath.kt")
+  // OwnStatesTest reads all of it.
+  inputs.files(fileTree("src") { include("*Main/**/*.kt") })
 }
 
 // The Compose plugin creates this resource-copy task for the androidDeviceTest variant but never
