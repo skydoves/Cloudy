@@ -15,7 +15,7 @@ This shader darkens the content toward its edges. `Modifier.mirage` then uses it
 2. The body gets `xy`, the position of the pixel to draw, and returns its color.
 3. `content.eval(xy)` reads the content at a position. `mirageResolution` is the size of the content. Both are in pixels.
 
-The body is ordinary Kotlin, but it runs only once, when the shader is created. It records the calculation, and every platform runs that recording.
+The body is ordinary Kotlin, but it runs only once, when the shader is created. It records the calculation, and the GPU runs that recording for each pixel. Android 12L and older run only a part of the shaders, or none: see [Platform support](mirage.md#platform-support).
 
 ## A shader that reads around a pixel
 
