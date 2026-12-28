@@ -17,6 +17,7 @@ package com.skydoves.cloudy.shaders
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.graphics.colorspace.ColorSpaces
 import com.skydoves.cloudy.ExperimentalMirage
 import com.skydoves.cloudy.ShaderUniforms
 import com.skydoves.cloudy.UniformColor
@@ -27,8 +28,8 @@ import com.skydoves.cloudy.UniformFloat
  *
  * @property amount the strength, from `0` for the plain backdrop to `1`. Values outside that range count as its
  *   nearest end.
- * @property shadow the color that black turns into. Default a deep indigo.
- * @property highlight the color that white turns into. Default a warm cream.
+ * @property shadow the color that black turns into. Its alpha is ignored. Default a deep indigo.
+ * @property highlight the color that white turns into. Its alpha is ignored. Default a warm cream.
  */
 @ExperimentalMirage
 public class DuotoneUniforms : ShaderUniforms() {
@@ -39,8 +40,11 @@ public class DuotoneUniforms : ShaderUniforms() {
 
 /** The colors of [CloudyTextures.Duotone] as a matrix. Its last column is in `0..255`. */
 internal fun duotoneMatrix(shadow: Color, highlight: Color, amount: Float): ColorMatrix {
-  val from = floatArrayOf(shadow.red, shadow.green, shadow.blue)
-  val to = floatArrayOf(highlight.red, highlight.green, highlight.blue)
+  // The shader gets its colors in sRGB too.
+  val (fromRed, fromGreen, fromBlue) = shadow.convert(ColorSpaces.Srgb)
+  val (toRed, toGreen, toBlue) = highlight.convert(ColorSpaces.Srgb)
+  val from = floatArrayOf(fromRed, fromGreen, fromBlue)
+  val to = floatArrayOf(toRed, toGreen, toBlue)
   // The same limits as in the shader. Comparing with NaN is false.
   val strength = if (amount < 1f) amount.coerceAtLeast(0f) else 1f
   val matrix = ColorMatrix()

@@ -22,6 +22,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.colorspace.ColorSpaces
 import androidx.compose.ui.unit.Density
 import com.skydoves.cloudy.ExperimentalMirage
 import com.skydoves.cloudy.mirage
@@ -37,36 +38,44 @@ internal class DuotoneTest {
 
   @Test
   fun theMatrixGivesTheColorsOfTheShader() {
-    for (amount in listOf(-0.5f, 0f, 0.4f, 1f, 1.5f, Float.NaN)) {
-      val shader = render(COLUMNS, ROWS, Density(1f)) {
-        Canvas(
-          Modifier.fillMaxSize().mirage {
-            filter(CloudyTextures.Duotone) {
-              amount(amount)
-              shadow(dark)
-              highlight(bright)
-            }
-          },
-        ) { colors().forEach { (at, color) -> drawRect(color, at, Size(1f, 1f)) } }
-      }.pixels()
-      val matrix = ColorFilter.colorMatrix(duotoneMatrix(dark, bright, amount))
-      val filtered = render(COLUMNS, ROWS, Density(1f)) {
-        Canvas(Modifier.fillMaxSize()) {
-          colors().forEach { (at, color) ->
-            drawRect(color, at, Size(1f, 1f), colorFilter = matrix)
+    for (amount in listOf(-0.5f, 0f, 0.4f, 1f, 1.5f, Float.NaN)) compare(dark, bright, amount)
+  }
+
+  @Test
+  fun theMatrixTreatsUnusualColorsAsTheShaderDoes() {
+    compare(dark.copy(alpha = 0.5f), bright.copy(alpha = 0.2f), 1f)
+    compare(dark.convert(ColorSpaces.LinearSrgb), bright.convert(ColorSpaces.DisplayP3), 1f)
+  }
+
+  private fun compare(dark: Color, bright: Color, amount: Float) {
+    val shader = render(COLUMNS, ROWS, Density(1f)) {
+      Canvas(
+        Modifier.fillMaxSize().mirage {
+          filter(CloudyTextures.Duotone) {
+            amount(amount)
+            shadow(dark)
+            highlight(bright)
           }
-        }
-      }.pixels()
-      val off = shader.indices.maxOf { i ->
-        // The alpha of a pixel limits how exactly it can hold a color.
-        listOf(24, 16, 8, 0).maxOf {
-          val alpha = (shader[i] ushr 24) / 255f
-          val step = abs((shader[i] ushr it and 0xFF) - (filtered[i] ushr it and 0xFF))
-          if (it == 24) step.toFloat() else step * alpha
+        },
+      ) { colors().forEach { (at, color) -> drawRect(color, at, Size(1f, 1f)) } }
+    }.pixels()
+    val matrix = ColorFilter.colorMatrix(duotoneMatrix(dark, bright, amount))
+    val filtered = render(COLUMNS, ROWS, Density(1f)) {
+      Canvas(Modifier.fillMaxSize()) {
+        colors().forEach { (at, color) ->
+          drawRect(color, at, Size(1f, 1f), colorFilter = matrix)
         }
       }
-      assertTrue(off <= 2f, "at amount $amount the colors are $off apart")
+    }.pixels()
+    val off = shader.indices.maxOf { i ->
+      // The alpha of a pixel limits how exactly it can hold a color.
+      listOf(24, 16, 8, 0).maxOf {
+        val alpha = (shader[i] ushr 24) / 255f
+        val step = abs((shader[i] ushr it and 0xFF) - (filtered[i] ushr it and 0xFF))
+        if (it == 24) step.toFloat() else step * alpha
+      }
     }
+    assertTrue(off <= 2f, "with $dark, $bright and amount $amount the colors are $off apart")
   }
 
   /** Every mix of a few channel values, in the upper half opaque and in the lower half translucent. */
