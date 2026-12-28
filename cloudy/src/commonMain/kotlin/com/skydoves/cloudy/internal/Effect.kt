@@ -44,6 +44,9 @@ internal interface Effect {
    */
   fun captureScale(node: EffectNode): Int? = null
 
+  /** Whether [draw] shows captures of the sky, also while it needs no new one. */
+  fun samplesCaptures(node: EffectNode): Boolean = captureScale(node) != null
+
   /** Releases effect-owned caches (blur layer/effect, legacy bitmap machines). Called on detach and structural update. */
   fun detach(node: EffectNode) {}
 
@@ -61,6 +64,9 @@ internal interface Effect {
 
   /** The [CloudyState] this effect is in after the last draw, relayed by the node (deduped). Null = no state to report. */
   fun currentState(node: EffectNode): CloudyState? = null
+
+  /** The app gets [state], so a bitmap in it is the app's to keep: the effect must not recycle it. */
+  fun onStateReported(state: CloudyState) {}
 }
 
 /**

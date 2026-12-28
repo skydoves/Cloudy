@@ -17,16 +17,28 @@
 
 package com.skydoves.cloudy.internal
 
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.isSpecified
+import androidx.compose.ui.geometry.isUnspecified
+import androidx.compose.ui.geometry.toRect
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.GraphicsContext
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.isSpecified
+import androidx.compose.ui.graphics.isUnspecified
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.layout.positionOnScreen
 import androidx.compose.ui.node.CompositionLocalConsumerModifierNode
 import androidx.compose.ui.node.DrawModifierNode
 import androidx.compose.ui.node.GlobalPositionAwareModifierNode
@@ -40,9 +52,12 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntSize
 import com.skydoves.cloudy.CloudyState
 import com.skydoves.cloudy.ExperimentalMirage
+import com.skydoves.cloudy.IgnoreState
 import com.skydoves.cloudy.MirageClock
+import com.skydoves.cloudy.ShaderUniforms
 import com.skydoves.cloudy.Sky
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
@@ -107,6 +122,64 @@ internal class EffectNode(
   /** Backdrop-only: this node's root position, from which the backdrop sample offset is derived. */
   private var positionInRoot: Offset = Offset.Zero
 
+  private var coordinates: LayoutCoordinates? = null
+
+  /** The offset of the last draw, unspecified if it did not show the sky. */
+  private var drawnOffset: Offset = Offset.Unspecified
+
+  /** The [Sky.recordedVersion] of the last draw, or -1 if there was none yet. */
+  private var drawnVersion: Long = -1L
+
+  /** The size of the sky in the last draw. */
+  private var drawnSkySize: IntSize? = null
+
+  /**
+   * Redraws for a sky in another window. Either window can move while nothing moves inside it, and this
+   * one may have drawn before the sky was recorded.
+   */
+  private val followWindows: () -> Unit = {
+    val sky = sky
+    if (sky != null && isAttached) {
+      val other = isInOtherWindow()
+      watchOtherWindow(other)
+      if (other && drawnOffset.isSpecified) {
+        val changed = sampleOffset() != drawnOffset || sky.recordedVersion != drawnVersion ||
+          sky.backgroundLayer?.size != drawnSkySize
+        if (changed) invalidateDraw()
+      }
+    }
+  }
+
+  private var otherWindow: Job? = null
+
+  /**
+   * Redraws the glass after every change of a state, which anything that moves goes through, where
+   * [popupsKeepTheirPicture]. It does so for two frames, because the sky may draw after it in the first.
+   */
+  private fun watchOtherWindow(other: Boolean) {
+    if (!other || !popupsKeepTheirPicture()) {
+      otherWindow?.cancel()
+      otherWindow = null
+      return
+    }
+    if (otherWindow?.isActive == true) return
+    otherWindow = coroutineScope.launch {
+      val changes = Channel<Unit>(Channel.CONFLATED)
+      // Apply observers run on the thread that applied the snapshot.
+      val observer = Snapshot.registerApplyObserver { _, _ -> changes.trySend(Unit) }
+      try {
+        for (change in changes) {
+          if (drawnOffset.isUnspecified) continue
+          invalidateDraw()
+          withFrameNanos { }
+          invalidateDraw()
+        }
+      } finally {
+        observer.dispose()
+      }
+    }
+  }
+
   /** mirageTime, in seconds. Plain field (not snapshot state); the clock loop invalidateDraw()s. */
   private var timeSeconds: Float = 0f
 
@@ -122,8 +195,18 @@ internal class EffectNode(
   // Stable re-blur invalidator (a field, not a fresh lambda) so the frame driver can identity-match it.
   private val reblur: () -> Unit = { if (isAttached) invalidateDraw() }
 
-  private val captureScale: () -> Int? = {
-    if (isAttached && enabled && stages.isNotEmpty()) this.effect.captureScale(this) else null
+  /** Whether nothing of the sky ever shows here, so it needs no capture. */
+  private val showsOnlyCover: Boolean
+    get() = postProcess.cover.isSpecified && !pipelineRendersOverSky(stages)
+
+  private val captureOverlay = object : SkySnapshotCache.Overlay {
+    private val draws get() = isAttached && enabled && stages.isNotEmpty() && !showsOnlyCover
+
+    override val nextScale: Int?
+      get() = if (draws) this@EffectNode.effect.captureScale(this@EffectNode) else null
+
+    override val samplesCaptures: Boolean
+      get() = draws && this@EffectNode.effect.samplesCaptures(this@EffectNode)
   }
 
   // Last state relayed to onStateChanged, so a steady-state frame does not re-notify the same state.
@@ -160,6 +243,9 @@ internal class EffectNode(
     val structuralChange = effectChanged || sky != this.sky || clock != this.clock ||
       enabled != this.enabled || !sameStructure(this.stages, stages)
 
+    val continuesClock = sky == this.sky && clock == this.clock && enabled == this.enabled &&
+      differsOnlyInNumbers(this.stages, stages)
+
     if (structuralChange && isAttached) {
       // Release the old effect's caches before adopting the new one / a new pipeline structure.
       this.effect.detach(this)
@@ -183,7 +269,9 @@ internal class EffectNode(
 
     if (isAttached) {
       chain.release(requireGraphicsContext())
-      warmAndSchedule()
+      // The result of another pipeline may show what the new one has to hide.
+      if (postProcess.cover.isSpecified) glesBackdrop.release()
+      warmAndSchedule(continuesClock)
       invalidateDraw()
     }
   }
@@ -194,28 +282,35 @@ internal class EffectNode(
   }
 
   override fun onGloballyPositioned(coordinates: LayoutCoordinates) {
+    this.coordinates = coordinates
     if (sky == null) return
     val newPosition = coordinates.positionInRoot()
     if (newPosition != positionInRoot) {
       positionInRoot = newPosition
       if (isAttached) invalidateDraw()
     }
+    followWindows()
   }
 
   /**
    * Resolve every program stage (so usesTime is known and the draw loop enters with programs ready),
-   * then start the frame loop when the clock is Auto and some stage is time-driven.
+   * then start the frame loop when the clock is Auto and some stage is time-driven. The time starts from 0,
+   * unless the pipeline [continuesClock].
    */
-  private fun warmAndSchedule() {
+  private fun warmAndSchedule(continuesClock: Boolean = false) {
     var usesTime = false
     for (stage in stages) {
       if (stage is Stage.Program && stage.program?.compiled?.usesTime == true) usesTime = true
     }
     pipelineUsesTime = usesTime
-    startNanos = -1L
+    if (!continuesClock) startNanos = -1L
+    if (enabled) {
+      val overSky = sky != null
+      skippedStages(stages, overSky).forEach { warnSkippedStage(it, overSky) }
+    }
 
     frameLoopJob?.cancel()
-    frameLoopJob = if (clock is MirageClock.Auto && usesTime) {
+    frameLoopJob = if (enabled && clock is MirageClock.Auto && usesTime) {
       coroutineScope.launch {
         while (isActive) {
           withFrameNanos { now ->
@@ -230,7 +325,55 @@ internal class EffectNode(
     }
   }
 
+  /** The snapshot states that the last [draw] read. */
+  private val drawnStates = mutableSetOf<Any>()
+
   override fun ContentDrawScope.draw() {
+    if (drawContext.canvas.isComparing) return compareDrawing()
+    // The last drawing of a sky that is capturing stays on the screen, with what it read.
+    if (sky?.isCapturing != true) drawnStates.clear()
+    Snapshot.observe(readObserver = { drawnStates += it }) { drawNode() }
+  }
+
+  /**
+   * Stands in for [draw] while the sky around this node is compared. The layer around it unsubscribes from
+   * every state that this run does not read, so it reads what [draw] did.
+   */
+  private fun ContentDrawScope.compareDrawing() {
+    // A glass is no part of its own backdrop.
+    if (sky?.isCapturing == true) {
+      return drawContext.canvas.withoutComparing { drawnStates.stateValues() }
+    }
+    drawContext.canvas.compare(drawnStates.stateValues())
+    drawContext.canvas.compare(timeSeconds)
+    drawContext.canvas.compare(stages.filterIsInstance<Stage.PlatformFilter>().map { it.radius })
+    if (enabled) {
+      val skipped = skippedStages(stages, overSky = sky != null)
+      for (stage in stages) if (stage is Stage.Program && stage !in skipped) compareStage(stage)
+    }
+    drawContent()
+  }
+
+  /** A recomposition can put other values into the blocks of a stage without a state that they read. */
+  private fun DrawScope.compareStage(stage: Stage.Program) {
+    val canvas = drawContext.canvas
+    canvas.compare(stage.shader)
+    resetToDefaults(stage.uniforms, UniformSchema(stage.uniforms.schemaEntries))
+    stage.uniformsBlock?.invoke(stage.uniforms)
+    for (value in uniformValues(stage.uniforms)) {
+      if (value is Pair<*, *>) {
+        canvas.compare(value.first)
+        canvas.compare(value.second)
+      } else {
+        canvas.compare(value)
+      }
+    }
+    // These are no part of the hash of the shader.
+    canvas.compare(colorMatrixOf(stage)?.values?.toList())
+    if (stage is Stage.ProgramFilter) canvas.compare(stage.contentBlur(density))
+  }
+
+  private fun ContentDrawScope.drawNode() {
     // #112: sample nothing while this sky is recording. Must be the first statement.
     val sky = sky
     if (sky != null && sky.isCapturing) {
@@ -238,8 +381,16 @@ internal class EffectNode(
       if (sky.recorder != null && drawContext.canvas !== sky.captureCanvas) {
         // A layer sits between the sky and this node, and the screen shows the recording made here, so
         // drawing nothing would erase the overlay. Draw it as a layer the capture can hide, and
-        // refresh that layer when the capture is over.
-        drawLayer(overlayLayer(sky))
+        // refresh that layer when the capture is over. Below two layers the refresh misses this frame, see
+        // [Sky.finishRedraws], so a new layer starts with the cover.
+        val isNew = overlayLayer == null
+        val overlay = overlayLayer(sky)
+        if (isNew && enabled &&
+          postProcess.cover.isSpecified
+        ) {
+          recordOverlay(overlay) { drawCover() }
+        }
+        drawLayer(overlay)
         if (reblur !in sky.redrawAfterCapture) sky.redrawAfterCapture += reblur
       }
       return
@@ -248,16 +399,23 @@ internal class EffectNode(
     val placement = sky?.placementOf(this@EffectNode, drawContext.canvas)
     if (sky != null && placement == OverlayPlacement.Layered) {
       val overlay = overlayLayer(sky)
-      // While recording, this scope's density is the scope itself, so reading it would never return.
-      val drawDensity = Density(density, fontScale)
-      overlay.record {
-        this@draw.drawContext.density = drawDensity
-        this@draw.drawEffect()
-      }
+      recordOverlay(overlay) { drawEffect() }
       drawLayer(overlay)
     } else {
       releaseOverlayLayer()
       drawEffect()
+    }
+  }
+
+  private fun ContentDrawScope.recordOverlay(
+    overlay: GraphicsLayer,
+    block: ContentDrawScope.() -> Unit,
+  ) {
+    // While recording, this scope's density is the scope itself, so reading it would never return.
+    val drawDensity = Density(density, fontScale)
+    overlay.record {
+      this@recordOverlay.drawContext.density = drawDensity
+      this@recordOverlay.block()
     }
   }
 
@@ -279,7 +437,8 @@ internal class EffectNode(
 
   private fun ContentDrawScope.drawEffect() {
     val sky = sky
-    if (!enabled || stages.isEmpty()) {
+    drawnOffset = Offset.Unspecified
+    if (!enabled || (stages.isEmpty() && postProcess.cover.isUnspecified)) {
       drawContent()
       return
     }
@@ -291,36 +450,44 @@ internal class EffectNode(
       return
     }
 
+    val intSize = IntSize(width.toInt(), height.toInt())
+
     val recordSource: DrawScope.() -> Unit
     if (sky == null) {
       recordSource = { this@drawEffect.drawContent() }
     } else {
       val backgroundLayer = sky.backgroundLayer
-      if (backgroundLayer == null) {
-        // No captured backdrop yet: draw this node's own content and relay any state.
+      val backdropOffset = sampleOffset()
+      if (!showsOnlyCover) {
+        drawnOffset = backdropOffset
+        drawnVersion = if (backgroundLayer == null) -1L else sky.observeRecordedVersion()
+        drawnSkySize = backgroundLayer?.size
+      }
+      if (backgroundLayer == null || showsOnlyCover) {
+        // No captured backdrop yet, or none that shows: draw this node's own content and relay any state.
+        drawCover()
         drawContent()
         relayState()
         return
       }
-      val skyBounds = sky.sourceBounds
-      val backdropOffset = Offset(
-        positionInRoot.x - skyBounds.left,
-        positionInRoot.y - skyBounds.top,
-      )
 
+      var captured = true
+      var snapshot: SkySnapshotCache.Snapshot? = null
       val layered = overlayLayer != null
       if (layered || backdropNeedsAcyclicSnapshot()) {
         // Android: sample the sky's shared rasterized capture rather than a live
         // drawLayer(backgroundLayer), which would close the issue-112 RenderNode cycle. Blur samples a
         // capture at its own scale and ignores this source, so it must not pay for a full-size one.
         val blur = stages.singleOrNull() as? Stage.PlatformFilter
-        val snapshot = if (blur != null && backdropNeedsAcyclicSnapshot()) {
+        snapshot = if (blur != null && backdropNeedsAcyclicSnapshot()) {
           null
         } else {
           val scale = if (blur != null) captureScaleFor(radiusPx(blur)) else 1
-          with(sky.snapshots) { obtain(backgroundLayer, sky.contentVersion, scale) }
+          with(sky.snapshots) { obtain(backgroundLayer, sky.observeRecordedVersion(), scale) }
         }
-        recordSource = { snapshot?.let { drawSnapshotRegion(it, backdropOffset) } }
+        val drawn = snapshot
+        captured = drawn != null && drawn.covers(backgroundLayer, backdropOffset, size)
+        recordSource = { drawn?.let { drawSnapshotRegion(it, backdropOffset) } }
       } else {
         // Skiko: the capture reaches no overlay that draws here, so sample the live sky layer directly,
         // synchronous in this draw pass (no async snapshot latency).
@@ -337,14 +504,20 @@ internal class EffectNode(
       // cannot express a suspend blit. Returns true if it handled this frame. Android-only (GLES is
       // never resolved on skiko: prepareGlesBlit returns null there), backdrop-only, and mirage-only
       // (blur is never a Blit); every other band falls through to the generic path below.
-      if (drawBackdropGles(sky, backgroundLayer, backdropOffset, width, height, recordSource)) {
+      val covers = postProcess.cover.isSpecified
+      val isCurrent = snapshot?.isCurrent(backgroundLayer, sky.observeRecordedVersion()) == true
+      if (drawBackdropGles(sky, isCurrent, backdropOffset, intSize, recordSource)) {
+        drawContent()
+        relayState()
+        return
+      }
+      if (covers && (!captured || !pipelineRenders(stages))) {
+        drawCover()
         drawContent()
         relayState()
         return
       }
     }
-
-    val intSize = IntSize(width.toInt(), height.toInt())
 
     // Scrim tier (API < 31 scrim): draw the scrim over the backdrop region, then this node's content
     // behind, without running the effect. The scrim carries the tint itself (no PostProcess tint or
@@ -363,7 +536,7 @@ internal class EffectNode(
     // over siblings); the content-source blur is deliberately unclipped so its bloom bleeds like the
     // pre-pipeline graphicsLayer render effect did. See [clipToShape].
     applyPostProcess(postProcess, intSize, postProcessCache, clipRectangle = sky != null) {
-      with(effect) { draw(this@EffectNode, recordSource) }
+      drawOverCover { with(effect) { draw(this@EffectNode, recordSource) } }
     }
 
     // A content-source pipeline's filters replace the content, so the chain already drew it. A backdrop
@@ -378,19 +551,19 @@ internal class EffectNode(
    * Returns `false` for every other case (self-lit is filtered upstream; blur is never a Blit; AGSL /
    * skiko / API < 33 apply through the generic chain path), leaving the caller to run the normal path.
    *
-   * The blit INPUT is captured off-screen from a live `drawLayer` and released within the runner, never
-   * reachable from the on-screen tree, so it does not cycle under PixelCopy — and staying live keeps the
-   * version-keyed blit from caching a not-yet-ready snapshot. The on-screen placeholder is the acyclic
-   * snapshot ([recordRaw]).
+   * The input is the part of the shared snapshot behind this node, which [recordRaw] draws. A capture of the
+   * sky per node does not work: on API 30 and 32 only the first of several in a row has pixels. The blit only
+   * runs while [isCurrent], or it would cache an older backdrop under the current version. Until then the
+   * last result stays, or the placeholder: the snapshot itself or the [PostProcess.cover].
    */
   private fun ContentDrawScope.drawBackdropGles(
     sky: com.skydoves.cloudy.Sky,
-    backgroundLayer: androidx.compose.ui.graphics.layer.GraphicsLayer,
+    isCurrent: Boolean,
     offset: Offset,
-    width: Float,
-    height: Float,
+    area: IntSize,
     recordRaw: DrawScope.() -> Unit,
   ): Boolean {
+    val (width, height) = size
     val density = density()
     val time = resolveTime()
 
@@ -400,7 +573,7 @@ internal class EffectNode(
     for (candidate in stages) {
       if (candidate !is Stage.ProgramFilter) continue
       val program = candidate.program ?: continue
-      if (program.backend.filterApplication() is FilterApplication.Blit) {
+      if (program.backend.isBlit) {
         stage = candidate
         cached = program
         break
@@ -417,37 +590,64 @@ internal class EffectNode(
       height,
       density,
       time,
+      contentBlur = { blitStage.contentBlur(density) },
     ) ?: return false
 
-    val recordInput: DrawScope.() -> Unit = {
-      drawContext.canvas.save()
-      drawContext.canvas.translate(-offset.x, -offset.y)
-      drawLayer(backgroundLayer)
-      drawContext.canvas.restore()
+    val placeholder: DrawScope.() -> Unit = when {
+      postProcess.coverLiesUnder -> ({})
+      postProcess.cover.isSpecified -> ({ drawRect(postProcess.cover) })
+      else -> recordRaw
     }
-    with(glesBackdrop) {
-      draw(
-        context = graphicsContext(),
-        scope = coroutineScope,
-        blit = glesBlit,
-        key = GlesBackdropKey(
-          contentVersion = sky.contentVersion,
-          size = IntSize(
-            width.roundToInt().coerceAtLeast(1),
-            height.roundToInt().coerceAtLeast(1),
-          ),
-          offset = offset,
-          density = density,
-          program = blitProgram.backend,
-          uniforms = uniformValues(blitStage.uniforms),
-        ),
-        recordRaw = recordRaw,
-        recordInput = recordInput,
-        captureInput = { sky.snapshots.withoutLayeredOverlays { it.toImageBitmap() } },
-        invalidate = { if (isAttached) invalidateDraw() },
-      )
+    applyPostProcess(postProcess, area, postProcessCache, clipRectangle = false) {
+      drawOverCover {
+        with(glesBackdrop) {
+          draw(
+            context = graphicsContext(),
+            scope = coroutineScope,
+            blit = glesBlit,
+            key = GlesBackdropKey(
+              contentVersion = sky.observeRecordedVersion(),
+              size = IntSize(
+                width.roundToInt().coerceAtLeast(1),
+                height.roundToInt().coerceAtLeast(1),
+              ),
+              offset = offset,
+              density = density,
+              program = blitProgram.backend,
+              uniforms = uniformValues(blitStage.uniforms),
+              contentBlur = blitStage.contentBlur(density),
+            ),
+            hasInput = isCurrent,
+            recordRaw = placeholder,
+            recordInput = recordRaw,
+            captureInput = { it.toImageBitmap() },
+            invalidate = { if (isAttached) invalidateDraw() },
+          )
+        }
+      }
     }
     return true
+  }
+
+  /** Draws [effect], over the cover if that [lies under it][PostProcess.coverLiesUnder]. */
+  private inline fun ContentDrawScope.drawOverCover(effect: ContentDrawScope.() -> Unit) {
+    if (!postProcess.coverLiesUnder) return effect()
+    // At the edge of a clip each drawing blends on its own, so the cover would show there as a line around
+    // the effect. A layer blends once.
+    val blendsAtEdge = postProcess.shape !== RectangleShape
+    if (blendsAtEdge) drawContext.canvas.saveLayer(size.toRect(), Paint())
+    drawRect(postProcess.cover)
+    effect()
+    if (blendsAtEdge) drawContext.canvas.restore()
+  }
+
+  private fun ContentDrawScope.drawCover() {
+    if (postProcess.cover.isUnspecified) return
+    val area = IntSize(size.width.toInt(), size.height.toInt())
+    clipToShape(postProcess.shape, area, postProcessCache, clipRectangle = false) {
+      drawRect(postProcess.cover)
+      if (postProcess.tint != Color.Transparent) drawRect(postProcess.tint)
+    }
   }
 
   /** Draws the region of the sky at [offset] from [snapshot]. */
@@ -465,7 +665,8 @@ internal class EffectNode(
 
   private fun joinSky(sky: Sky) {
     sky.frameDriver.addOverlay(reblur)
-    sky.snapshots.addOverlay(captureScale)
+    sky.onSourceChanged += followWindows
+    sky.snapshots.addOverlay(captureOverlay)
   }
 
   /** Unregisters from [sky], freeing its captures when this was the last overlay sampling it. */
@@ -473,7 +674,9 @@ internal class EffectNode(
     sky.redrawAfterCapture.remove(reblur)
     releaseOverlayLayer()
     sky.frameDriver.removeOverlay(reblur)
-    sky.snapshots.removeOverlay(captureScale)
+    sky.onSourceChanged -= followWindows
+    watchOtherWindow(false)
+    sky.snapshots.removeOverlay(captureOverlay)
     if (!sky.frameDriver.hasOverlays) sky.snapshots.clear()
   }
 
@@ -481,7 +684,9 @@ internal class EffectNode(
     val s = effect.currentState(this) ?: return
     if (s != lastNotifiedState) {
       lastNotifiedState = s
-      onStateChanged?.invoke(s)
+      val callback = onStateChanged ?: return
+      if (callback !== IgnoreState) effect.onStateReported(s)
+      callback(s)
     }
   }
 
@@ -512,8 +717,24 @@ internal class EffectNode(
   /** Backdrop-relative sample offset for this draw; Zero for a content source. Read by the legacy blur machines. */
   fun sampleOffset(): Offset {
     val sky = sky ?: return Offset.Zero
-    val skyBounds = sky.sourceBounds
-    return Offset(positionInRoot.x - skyBounds.left, positionInRoot.y - skyBounds.top)
+    return offsetAcrossWindows() ?: (positionInRoot - sky.sourceBounds.topLeft)
+  }
+
+  /**
+   * The offset to a sky in another window, or null for one in the same window. A popup and a dialog have
+   * a root of their own, so only the screen relates their positions to those of the sky.
+   */
+  private fun offsetAcrossWindows(): Offset? {
+    if (!isInOtherWindow()) return null
+    val source = sky?.sourceCoordinates ?: return null
+    val own = coordinates ?: return null
+    return offsetOnScreen(own.positionOnScreen(), source.positionOnScreen())
+  }
+
+  private fun isInOtherWindow(): Boolean {
+    val source = sky?.sourceCoordinates?.takeIf { it.isAttached } ?: return false
+    val own = coordinates?.takeIf { it.isAttached } ?: return false
+    return own.findRootCoordinates() !== source.findRootCoordinates()
   }
 
   override fun onDetach() {
@@ -529,3 +750,21 @@ internal class EffectNode(
   /** Identifies [EffectNode]s to a [contentProbe] below them. */
   object TraverseKey
 }
+
+/** The matrix that draws [stage] where its shader does not run, from its current uniform values. */
+@OptIn(ExperimentalMirage::class)
+private fun colorMatrixOf(stage: Stage.Program): ColorMatrix? {
+  val shader = (stage as? Stage.ProgramFilter)?.shader ?: return null
+
+  // The uniforms came from this shader's own factory, see [MiragePipelineBuilder].
+  @Suppress("UNCHECKED_CAST")
+  val matrix = shader.colorMatrix as (ShaderUniforms.() -> ColorMatrix)?
+  return matrix?.invoke(stage.uniforms)
+}
+
+/**
+ * The offset of an overlay at [own] to its sky at [source], both on the screen. Null while one of them is
+ * unknown: a desktop window has no position before it is shown, nor while it is minimized.
+ */
+internal fun offsetOnScreen(own: Offset, source: Offset): Offset? =
+  if (own.isSpecified && source.isSpecified) own - source else null

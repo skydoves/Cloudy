@@ -93,8 +93,8 @@ internal class CloudyModifierTest {
 
   @Test
   @Config(sdk = [Build.VERSION_CODES.R])
-  fun `backdrop blur on API 30 without CPU blur reports Scrim`() {
-    assertEquals(CloudyState.Success.Scrim, renderBackdrop().last())
+  fun `backdrop blur on API 30 without CPU blur reports ColorOverlay`() {
+    assertEquals(CloudyState.Success.ColorOverlay, renderBackdrop().last())
   }
 
   @Test
@@ -121,7 +121,7 @@ internal class CloudyModifierTest {
   fun `a pipeline that replaces a blur brings its own effect`() {
     val (old, new) = effectsAcrossUpdate(
       Modifier.cloudy(4.dp),
-      Modifier.mirage { filter(MirageShaders.Duotone) },
+      Modifier.mirage { filter(TestShaders.Duotone) },
     )
     assertNotSame(old, new)
   }
@@ -135,7 +135,7 @@ internal class CloudyModifierTest {
         Box(Modifier.size(80.dp).cloudy(onStateChanged = states::add).background(Color.White))
       }
     }
-    assertEquals(listOf<CloudyState>(CloudyState.Nothing), states)
+    assertEquals(listOf<CloudyState>(CloudyState.Idle), states)
   }
 
   @Test

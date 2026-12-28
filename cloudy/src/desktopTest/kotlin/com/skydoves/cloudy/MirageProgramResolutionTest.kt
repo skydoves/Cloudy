@@ -37,6 +37,7 @@ import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeSameInstanceAs
 import io.kotest.matchers.types.shouldNotBeSameInstanceAs
+import javax.swing.SwingUtilities
 
 private const val FRAMES = 5
 
@@ -61,28 +62,36 @@ internal class MirageProgramResolutionTest :
       val filter = MirageShader.colorFilter("counted-filter", factory, filterKernel, filterKernel)
       val overlay = MirageShader.generate("counted-overlay", factory, overlayKernel, overlayKernel)
 
-      ImageComposeScene(32, 32, Density(1f)) {
-        Box(
-          Modifier.size(32.dp).mirage {
-            filter(filter) {
-              draws++
-              this.amount(amount)
-            }
-            overlay(overlay) { this.amount(amount) }
-          }.background(Color.Gray),
-        )
-      }.use { scene ->
-        scene.render(0L)
-        val afterFirstFrame = minted
-        val firstDraws = draws
-        for (frame in 1..FRAMES) {
-          amount = frame / 10f
-          Snapshot.sendApplyNotifications()
-          scene.render(frame * 16_000_000L)
+      var redraws = 0
+      var mintedAgain = 0
+      // Compose also delivers state changes on the Swing thread. From another thread, that delivery
+      // can still be running when render() looks for work, and the frame is then not redrawn.
+      SwingUtilities.invokeAndWait {
+        ImageComposeScene(32, 32, Density(1f)) {
+          Box(
+            Modifier.size(32.dp).mirage {
+              filter(filter) {
+                draws++
+                this.amount(amount)
+              }
+              overlay(overlay) { this.amount(amount) }
+            }.background(Color.Gray),
+          )
+        }.use { scene ->
+          scene.render(0L)
+          val afterFirstFrame = minted
+          val firstDraws = draws
+          for (frame in 1..FRAMES) {
+            amount = frame / 10f
+            Snapshot.sendApplyNotifications()
+            scene.render(frame * 16_000_000L)
+          }
+          redraws = draws - firstDraws
+          mintedAgain = minted - afterFirstFrame
         }
-        draws - firstDraws shouldBe FRAMES
-        minted - afterFirstFrame shouldBe 0
       }
+      redraws shouldBe FRAMES
+      mintedAgain shouldBe 0
     }
 
     // Every lowering returns a new CachedProgram, so the same instance means it was not lowered again.

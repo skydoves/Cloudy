@@ -17,7 +17,11 @@
 
 package com.skydoves.cloudy.internal
 
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.unit.dp
+import com.skydoves.cloudy.DuotoneTestUniforms
 import com.skydoves.cloudy.ExperimentalMirage
 import com.skydoves.cloudy.FilterShader
 import com.skydoves.cloudy.MirageClock
@@ -120,6 +124,53 @@ internal class MirageElementEqualityTest :
       val pale = MiragePipelineBuilder().apply { filter(ThinFilmLooks.Pale) }.stages
 
       sameStructure(saturated, pale).shouldBe(true)
+    }
+
+    test("a new color matrix updates the node but keeps the pipeline structure") {
+      // What an inline call site does on each recomposition: the lambda captures, so it is a new one.
+      fun shader(scale: Float) = MirageShader.colorFilter(
+        "graded",
+        ::DuotoneTestUniforms,
+        "half4 kernel(float2 p, half4 src) { return src; }",
+        colorMatrix = { ColorMatrix().apply { setToScale(scale, scale, scale, 1f) } },
+      )
+      val first = shader(0.5f)
+      val second = shader(0.6f)
+
+      (first == second).shouldBe(false)
+      (elementOf(first, null) == elementOf(second, null)).shouldBe(false)
+      sameStructure(
+        MiragePipelineBuilder().apply { filter(first) }.stages,
+        MiragePipelineBuilder().apply { filter(second) }.stages,
+      ).shouldBe(true)
+    }
+
+    test("a new content blur updates the node but keeps the pipeline structure") {
+      fun shader(radius: Int) = MirageShader.imageFilter(
+        "soft",
+        ::DuotoneTestUniforms,
+        contentBlur = { radius.dp },
+      ) { content, xy -> content.eval(xy) }
+      val first = shader(2)
+      val second = shader(3)
+
+      (first == second).shouldBe(false)
+      (elementOf(first, null) == elementOf(second, null)).shouldBe(false)
+      sameStructure(
+        MiragePipelineBuilder().apply { filter(first) }.stages,
+        MiragePipelineBuilder().apply { filter(second) }.stages,
+      ).shouldBe(true)
+    }
+
+    test("a new cover color updates the node but keeps its effect") {
+      val sky = Sky()
+      fun covered(color: Color) =
+        mirageElement(sky, MirageClock.Auto, true, emptyList(), mirageOnly.copy(cover = color))
+      val first = covered(Color.Red)
+
+      (first == covered(Color.Red)).shouldBe(true)
+      (first == covered(Color.Blue)).shouldBe(false)
+      first.create().effect.shouldBe(covered(Color.Blue).create().effect)
     }
 
     test("a pipeline whose captured default changes is unequal even when it reuses one shader") {

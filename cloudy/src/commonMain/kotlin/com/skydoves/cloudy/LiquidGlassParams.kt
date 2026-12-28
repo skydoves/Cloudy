@@ -92,7 +92,7 @@ internal inline fun LiquidGlassParams.writeUniforms(
   float4("tint", tint.red, tint.green, tint.blue, tint.alpha)
   // Only a switch in the shader; rimWidth and the specular intensity decide what is drawn.
   float("edge", 1f)
-  val lightDir = light.direction.value
+  val lightDir = light.direction
   float2("lightDir", lightDir.x, lightDir.y)
   float("specStrength", tuning.intensity)
   float("specPower", tuning.sharpness)

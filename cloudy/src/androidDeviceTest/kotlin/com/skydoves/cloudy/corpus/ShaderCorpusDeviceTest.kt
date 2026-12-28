@@ -24,6 +24,7 @@ import android.hardware.HardwareBuffer
 import android.media.ImageReader
 import android.os.Build
 import androidx.annotation.RequiresApi
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.test.filters.SdkSuppress
@@ -54,6 +55,9 @@ internal class ShaderCorpusDeviceTest {
   @Test
   fun drawsTheTracedCases() = assertDrawn(tracedCases)
 
+  @Test
+  fun drawsTheScopedCases() = assertDrawn(scopedCases)
+
   private fun assertDrawn(cases: List<ShaderCase>) {
     val surprises = checkCorpus(cases, setOf(DrawsWrong)) { case ->
       val drawn = if (usesGles) renderWithGles(case) else renderWithAgsl(case)
@@ -78,7 +82,7 @@ private fun renderWithGles(case: ShaderCase): Bitmap? {
   val blit = program.prepareGlesBlit(
     CachedProgram(compiled, program),
     case.shader.uniformsFactory(),
-    uniformsBlock = null,
+    uniformsBlock = case.uniformsBlock,
     width = size,
     height = size,
     density = 1f,
@@ -97,7 +101,7 @@ private fun renderWithAgsl(case: ShaderCase): Bitmap? {
   bindUniforms(
     CachedProgram(compiled, program),
     case.shader.uniformsFactory(),
-    uniformsBlock = null,
+    uniformsBlock = case.uniformsBlock,
     width = size,
     height = size,
     density = 1f,
@@ -105,7 +109,9 @@ private fun renderWithAgsl(case: ShaderCase): Bitmap? {
   )
   val filtered = RenderNode("filtered").apply {
     setPosition(0, 0, CORPUS_SIZE, CORPUS_SIZE)
-    setRenderEffect(program.asContentRenderEffect().asAndroidRenderEffect())
+    setRenderEffect(
+      program.asContentRenderEffect(contentBlur = 0f, Size(size, size)).asAndroidRenderEffect(),
+    )
     beginRecording().drawBitmap(content, 0f, 0f, null)
     endRecording()
   }

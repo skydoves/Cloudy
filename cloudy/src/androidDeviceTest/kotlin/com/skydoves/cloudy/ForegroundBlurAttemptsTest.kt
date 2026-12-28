@@ -17,6 +17,7 @@
 
 package com.skydoves.cloudy
 
+import android.graphics.Bitmap
 import android.os.Build
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
@@ -42,10 +43,12 @@ import com.skydoves.cloudy.internal.PostProcess
 import com.skydoves.cloudy.internal.Stage
 import com.skydoves.cloudy.internal.contentProbe
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import java.util.concurrent.atomic.AtomicInteger
+import android.graphics.Color as AndroidColor
 
 /** When the CPU blur runs: once per input it can keep up with, and once for an input that fails. */
 @SdkSuppress(maxSdkVersion = Build.VERSION_CODES.R)
@@ -56,11 +59,15 @@ internal class ForegroundBlurAttemptsTest {
 
   private var color by mutableStateOf(Color.Red)
   private var radius by mutableStateOf(10)
+  private var shown by mutableStateOf(true)
   private val attempts = AtomicInteger()
 
   @Volatile
   private var fails = true
   private val states = mutableListOf<CloudyState>()
+
+  /** The bitmaps that were drawn, whether the app got them or not. */
+  private val bitmaps = mutableListOf<Bitmap>()
 
   @Test
   fun failure_isReportedAfterOneAttempt() {
@@ -107,6 +114,44 @@ internal class ForegroundBlurAttemptsTest {
     assertTrue("$states", states.last() is CloudyState.Error)
   }
 
+  @Test
+  fun aBitmapThatTheAppNeverGot_isReleasedWithTheNode() {
+    fails = false
+    setContent(IgnoreState)
+    settle()
+    val bitmap = bitmaps.last()
+    assertFalse(bitmap.isRecycled)
+    shown = false
+    settle()
+    assertTrue(bitmap.isRecycled)
+  }
+
+  @Test
+  fun aBitmapThatTheAppNeverGot_isReleasedByTheNextOne() {
+    fails = false
+    setContent(IgnoreState)
+    settle()
+    val bitmap = bitmaps.last()
+    color = Color.Blue
+    settle()
+    assertTrue(bitmap.isRecycled)
+    assertFalse(bitmaps.last().isRecycled)
+  }
+
+  @Test
+  fun aBitmapThatTheAppGot_isNotReleased() {
+    fails = false
+    setContent()
+    settle()
+    color = Color.Blue
+    settle()
+    shown = false
+    settle()
+    val got = states.filterIsInstance<CloudyState.Success.Captured>()
+    assertTrue("${got.size} bitmaps", got.size >= 2)
+    assertTrue(got.none { it.bitmap.bitmap.isRecycled })
+  }
+
   /** A debounce that every change restarts would freeze the blur until the content stops changing. */
   @Test
   fun continuouslyChangingContent_keepsBeingBlurred() {
@@ -123,8 +168,9 @@ internal class ForegroundBlurAttemptsTest {
     assertTrue("$during captures in 120 changes", during >= 30)
   }
 
-  private fun setContent() {
-    val blurrer = LegacyForegroundBlurrer { _, _, _ ->
+  private fun setContent(onStateChanged: (CloudyState) -> Unit = { states += it }) {
+    val blurrer = LegacyForegroundBlurrer { _, output, _ ->
+      output.eraseColor(AndroidColor.RED) // A blur that comes out empty is captured again.
       attempts.incrementAndGet()
       !fails
     }
@@ -137,16 +183,22 @@ internal class ForegroundBlurAttemptsTest {
 
       override fun onContentDrawn() = blurrer.onContentDrawn()
 
-      override fun currentState(node: EffectNode): CloudyState = blurrer.lastState
+      override fun currentState(node: EffectNode): CloudyState = blurrer.lastState.also {
+        if (it is CloudyState.Success.Captured) bitmaps += it.bitmap.bitmap
+      }
+
+      override fun onStateReported(state: CloudyState) {
+        if (state is CloudyState.Success.Captured) blurrer.onReported(state.bitmap)
+      }
 
       override fun detach(node: EffectNode) = blurrer.dispose()
     }
     val factory = object : EffectFactory {
       override fun create() = effect
     }
-    val onStateChanged: (CloudyState) -> Unit = { states += it }
     val probe = contentProbe()
     rule.setContent {
+      if (!shown) return@setContent
       Box(
         Modifier.size(100.dp).then(
           EffectElement(

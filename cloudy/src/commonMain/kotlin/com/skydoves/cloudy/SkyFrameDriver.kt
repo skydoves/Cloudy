@@ -20,6 +20,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlin.time.ComparableTimeMark
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.TimeSource
 
 /**
  * Keeps a [Sky]'s captured backdrop and its [Modifier.cloudy] overlays refreshing while content
@@ -41,7 +44,9 @@ import kotlinx.coroutines.launch
  * [withFrameNanos] does post a Choreographer frame to resume the loop, but once the window has
  * elapsed the loop stops calling it, so nothing keeps the window producing frames.
  */
-internal class SkyFrameDriver {
+internal class SkyFrameDriver(
+  private val timeSource: TimeSource.WithComparableMarks = TimeSource.Monotonic,
+) {
 
   private val overlays = mutableListOf<() -> Unit>()
 
@@ -49,8 +54,13 @@ internal class SkyFrameDriver {
   private var recorderInvalidate: (() -> Unit)? = null
   private var pumpJob: Job? = null
 
-  // Wall-clock (frame-time) nanos until which the loop should keep refreshing. Re-armed by activity.
+  // Frame time in nanos until which the loop should keep refreshing. Re-armed by activity.
   private var refreshUntilNanos: Long = 0L
+
+  // When the last window that was asked for ends. The loop runs in the scope of the recorder and needs an
+  // overlay, so a new recorder or a new first overlay starts it again for what is left until then. That
+  // can be less than an animation needs that starts late, after a slow first frame.
+  private var requestedUntil: ComparableTimeMark? = null
 
   private companion object {
     // Tail kept refreshing after the last activity, so the settled post-fling/post-animation frame
@@ -60,17 +70,18 @@ internal class SkyFrameDriver {
 
   /** Registers the `Modifier.sky` recorder: [scope] hosts the loop, [invalidate] forces a capture. */
   fun attachRecorder(scope: CoroutineScope, invalidate: () -> Unit) {
+    // The new recorder may come before the old one leaves, and the loop would end with the old scope.
+    if (recorderScope !== scope) stopLoop()
     recorderScope = scope
     recorderInvalidate = invalidate
+    resumeWindow()
   }
 
   fun detachRecorder(scope: CoroutineScope) {
     if (recorderScope === scope) {
-      pumpJob?.cancel()
-      pumpJob = null
+      stopLoop()
       recorderScope = null
       recorderInvalidate = null
-      refreshUntilNanos = 0L
     }
   }
 
@@ -83,16 +94,26 @@ internal class SkyFrameDriver {
 
   /** Registers an overlay's re-blur invalidator. */
   fun addOverlay(invalidate: () -> Unit) {
-    if (overlays.none { it === invalidate }) overlays += invalidate
+    if (overlays.any { it === invalidate }) return
+    overlays += invalidate
+    resumeWindow()
   }
 
   fun removeOverlay(invalidate: () -> Unit) {
     overlays.removeAll { it === invalidate }
-    if (overlays.isEmpty()) {
-      pumpJob?.cancel()
-      pumpJob = null
-      refreshUntilNanos = 0L
-    }
+    if (overlays.isEmpty()) stopLoop()
+  }
+
+  private fun stopLoop() {
+    pumpJob?.cancel()
+    pumpJob = null
+    pendingExtensionMs = 0L
+    refreshUntilNanos = 0L
+  }
+
+  private fun resumeWindow() {
+    val leftMs = requestedUntil?.let { -it.elapsedNow().inWholeMilliseconds } ?: return
+    if (leftMs > 0L) startLoop(leftMs)
   }
 
   /**
@@ -112,14 +133,21 @@ internal class SkyFrameDriver {
     extendWindow(durationMs)
   }
 
-  // Extends the refresh window to at least [durationMs] and (re)starts the loop. The deadline is set
-  // off the loop's own frame time (folded in on the next frame), so it is always a real frame clock.
   private fun extendWindow(durationMs: Long) {
+    val until = timeSource.markNow() + durationMs.milliseconds
+    requestedUntil = requestedUntil?.let { maxOf(it, until) } ?: until
+    startLoop(durationMs)
+  }
+
+  // Refreshes for at least [durationMs] from the next frame on, as an animation that starts now does. The
+  // loop adds it to its own frame time.
+  private fun startLoop(durationMs: Long) {
+    if (recorderScope == null || overlays.isEmpty()) return
     pendingExtensionMs = maxOf(pendingExtensionMs, durationMs)
     ensurePump()
   }
 
-  // Set by extendWindow, folded into refreshUntilNanos by the loop on its next frame (the only place
+  // Set by startLoop, folded into refreshUntilNanos by the loop on its next frame (the only place
   // frame-time "now" is known). Cleared once applied.
   private var pendingExtensionMs: Long = 0L
 

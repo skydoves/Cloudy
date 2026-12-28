@@ -36,7 +36,8 @@ public abstract class ShaderValueType<T> internal constructor(
 /**
  * Captures the property name of `val <name> by shaderFunction(...) { ... }` and, on first call, traces
  * the body into a user-defined [HelperFunction] named after the property (deduped by [defineHelper]).
- * Subsequent calls just emit another [Call] to the already-declared helper.
+ * Subsequent calls just emit another [Call] to the already-declared helper, so a Kotlin variable that the body
+ * reads keeps the value it had at the first call in the shader. Pass a value that changes between calls as a parameter.
  *
  * The captured name is guarded against [MirageReservedNames] at declaration time — a
  * `val mix by shaderFunction` would shadow a builtin and silently miscompile, so it fails loudly with
@@ -233,8 +234,9 @@ public fun <A, B, C, D, E, R> shaderFunction(
 private fun <F> callable(function: F): ReadOnlyProperty<Any?, F> =
   ReadOnlyProperty { _, _ -> function }
 
-/** Fails with [MirageDiagnosticCode.RESERVED_IDENTIFIER] if [MirageReservedNames] reserves [name]. */
+/** Fails with [MirageDiagnosticCode.RESERVED_IDENTIFIER] if a shader function cannot be called [name]. */
 private fun reservedGuard(name: String): String {
+  if (!MirageReservedNames.isIdentifier(name)) throw notAnIdentifier("shader function", name)
   if (MirageReservedNames.isReserved(name)) {
     throw MirageShaderException(
       MirageDiagnosticCode.RESERVED_IDENTIFIER,

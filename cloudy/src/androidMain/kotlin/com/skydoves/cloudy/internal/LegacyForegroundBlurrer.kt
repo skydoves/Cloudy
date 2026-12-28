@@ -26,6 +26,7 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.GraphicsLayer
@@ -33,18 +34,17 @@ import androidx.compose.ui.node.DrawModifierNode
 import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.node.findNearestAncestor
 import androidx.compose.ui.platform.InspectorInfo
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import com.skydoves.cloudy.CloudyState
 import com.skydoves.cloudy.ExperimentalMirage
 import com.skydoves.cloudy.PlatformBitmap
 import com.skydoves.cloudy.dispose
 import com.skydoves.cloudy.internals.render.RenderScriptToolkit
-import com.skydoves.cloudy.internals.render.iterativeBlur
 import com.skydoves.cloudy.toPlatformBitmap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.coroutines.cancellation.CancellationException
@@ -61,25 +61,37 @@ private const val CAPTURE_DEBOUNCE_MILLIS: Long = 120L
 private const val MAX_EMPTY_CAPTURE_RETRIES: Int = 5
 
 /**
- * Resolves the capture/native downscale factor (the "radius -> scale ramp") for a user radius: small
- * radii capture at higher resolution so a thin blur doesn't visibly degrade; larger radii tolerate
- * more downscaling. The same factor scales the native blur radius so the on-screen amount is faithful.
- * Moved verbatim from the former CloudyLegacyBlurStrategy.
+ * How much smaller than the content it is captured for a blur of [radius] screen pixels: a thin blur
+ * would show the lost detail, a wide one hides it.
  */
-internal fun blurScaleForRadius(radius: Int): Float = when {
-  radius <= 6 -> 1.0f
-  radius <= 12 -> 0.5f
-  else -> 0.25f
+internal fun contentCaptureScale(radius: Int): Int = when {
+  radius <= 6 -> 1
+  radius <= 12 -> 2
+  else -> 4
 }
 
-/** Blurs the first bitmap into the second, which has the same size, with a radius of at least 1. */
-internal typealias BitmapBlur = (input: Bitmap, output: Bitmap, radius: Int) -> Boolean
+/**
+ * Blurs a capture taken for a radius in screen pixels. The output is the capture's size divided by
+ * [cpuBlurReduction], rounded up.
+ */
+internal typealias BitmapBlur = (capture: Bitmap, output: Bitmap, radius: Int) -> Boolean
 
-private val NativeBlur: BitmapBlur = { input, output, radius ->
-  if (radius <= 25) {
-    RenderScriptToolkit.blur(inputBitmap = input, outputBitmap = output, radius = radius)
+private val NativeBlur: BitmapBlur = { capture, output, radius ->
+  val nativeRadius = cpuBlurRadius(radius, contentCaptureScale(radius))
+  val reduction = cpuBlurReduction(radius)
+  if (reduction == 1) {
+    RenderScriptToolkit.blur(capture, output, nativeRadius)
   } else {
-    iterativeBlur(androidBitmap = input, outputBitmap = output, radius = radius)
+    RenderScriptToolkit.backgroundBlur(
+      srcBitmap = capture,
+      dstBitmap = output,
+      cropX = 0,
+      cropY = 0,
+      radius = nativeRadius,
+      cropWidth = capture.width,
+      cropHeight = capture.height,
+      reduce = reduction,
+    )
   }
 }
 
@@ -98,7 +110,17 @@ internal class LegacyForegroundBlurrer(private val blur: BitmapBlur = NativeBlur
 
   private var node: EffectNode? = null
 
-  private var blurredBitmap: PlatformBitmap? = null
+  /** A blurred capture of [captureSize], whose pixels each stand for [reduction] captured ones. */
+  private class Blurred(val bitmap: PlatformBitmap, val captureSize: IntSize, val reduction: Int) {
+    /** Whether the app has [bitmap], which it may keep. */
+    var isReported = false
+
+    fun release() {
+      if (!isReported) bitmap.dispose()
+    }
+  }
+
+  private var blurred: Blurred? = null
 
   // Radius of the last capture that ran to its end, and its failure if it had one. A failed capture
   // counts too, or the redraw that reports the error would start the next attempt.
@@ -122,7 +144,7 @@ internal class LegacyForegroundBlurrer(private val blur: BitmapBlur = NativeBlur
   // Radius seen on the last draw; a change routes through the same debounce + gate as content changes.
   private var lastSeenRadius: Int = -1
 
-  var lastState: CloudyState = CloudyState.Nothing
+  var lastState: CloudyState = CloudyState.Idle
     private set
 
   /** Draws the blurred (or interim) content, capturing [recordSource] at scale when it is outdated. */
@@ -140,12 +162,11 @@ internal class LegacyForegroundBlurrer(private val blur: BitmapBlur = NativeBlur
 
     if (radius <= 0) {
       drawContent()
-      lastState = CloudyState.Nothing
+      lastState = CloudyState.Idle
       return
     }
 
-    val cached = blurredBitmap
-    val validCache = if (cached != null && !cached.bitmap.isRecycled) cached else null
+    val validCache = blurred?.takeUnless { it.bitmap.bitmap.isRecycled }
 
     // Fast path: on a pure cache hit do NOT record a throwaway GraphicsLayer. Upscale and return.
     val failed = failure
@@ -153,7 +174,7 @@ internal class LegacyForegroundBlurrer(private val blur: BitmapBlur = NativeBlur
       (validCache != null || failed != null)
     ) {
       if (validCache != null) drawCachedUpscaled(validCache) else drawContent()
-      lastState = failed ?: CloudyState.Success.Captured(validCache!!)
+      lastState = failed ?: CloudyState.Success.Captured(validCache!!.bitmap)
       return
     }
 
@@ -170,7 +191,7 @@ internal class LegacyForegroundBlurrer(private val blur: BitmapBlur = NativeBlur
     // We are going to capture. Record ONCE, at the SMALL capture size (PATH A: record-at-scale).
     val nodeWidth = size.width.roundToInt().coerceAtLeast(1)
     val nodeHeight = size.height.roundToInt().coerceAtLeast(1)
-    val captureScale = blurScaleForRadius(radius)
+    val captureScale = 1f / contentCaptureScale(radius)
     val capturedRadius = radius
     val captureWidth = max(1, (nodeWidth * captureScale).roundToInt())
     val captureHeight = max(1, (nodeHeight * captureScale).roundToInt())
@@ -179,8 +200,12 @@ internal class LegacyForegroundBlurrer(private val blur: BitmapBlur = NativeBlur
     val graphicsLayer = graphicsContext.createGraphicsLayer()
     withContentCapture {
       graphicsLayer.record(size = IntSize(captureWidth, captureHeight)) {
-        // pivot = Offset.Zero (origin) so the scaled content fills [0, captureW]x[0, captureH] exactly.
-        scale(captureScale, captureScale, pivot = Offset.Zero) {
+        // Not captureScale: the rounded size would leave the last row and column partly transparent.
+        scale(
+          captureWidth / nodeWidth.toFloat(),
+          captureHeight / nodeHeight.toFloat(),
+          Offset.Zero,
+        ) {
           recordSource()
         }
       }
@@ -219,37 +244,40 @@ internal class LegacyForegroundBlurrer(private val blur: BitmapBlur = NativeBlur
           return@launch
         }
 
-        val blurResult: Bitmap? = withContext(Dispatchers.Default) {
-          val output: Bitmap = capturedBitmap.copy(Bitmap.Config.ARGB_8888, true)
-          val scaledRadius = (capturedRadius * captureScale).roundToInt().coerceAtLeast(1)
-          val success = blur(capturedBitmap, output, scaledRadius)
-          if (!success) {
-            output.recycle()
-            capturedBitmap.recycle()
+        val captureSize = IntSize(capturedBitmap.width, capturedBitmap.height)
+        val reduction = cpuBlurReduction(capturedRadius)
+        val result = try {
+          withContext(Dispatchers.Default) {
+            val output = Bitmap.createBitmap(
+              (captureSize.width + reduction - 1) / reduction,
+              (captureSize.height + reduction - 1) / reduction,
+              Bitmap.Config.ARGB_8888,
+            )
+            val success = blur(capturedBitmap, output, capturedRadius)
+            if (!success) output.recycle()
+            check(success) { "Native blur processing failed" }
+            output.toPlatformBitmap()
           }
-          check(success) { "Native blur processing failed" }
-          output
-        }
-
-        if (!capturedBitmap.isRecycled) {
+        } finally {
           capturedBitmap.recycle()
         }
-
-        val result = blurResult?.toPlatformBitmap()
-          ?: throw RuntimeException("Blur processing returned null")
 
         if (node.isAttached) {
           val isEmpty = isTransparentBitmap(result.bitmap)
           if (isEmpty) {
+            result.dispose()
             contentMayHaveChanged = true
             emptyCaptureRetries++
           } else {
             emptyCaptureRetries = 0
             settledRadius = capturedRadius
-            blurredBitmap = result
+            blurred?.release()
+            blurred = Blurred(result, captureSize, reduction)
             lastState = CloudyState.Success.Captured(result)
             node.invalidate()
           }
+        } else {
+          result.dispose()
         }
       } catch (e: CancellationException) {
         throw e
@@ -261,14 +289,17 @@ internal class LegacyForegroundBlurrer(private val blur: BitmapBlur = NativeBlur
         fail(node, capturedRadius, e)
       } finally {
         graphicsContext.releaseGraphicsLayer(graphicsLayer)
-        isProcessing = false
-        blurJob = null
-        val queuedRerun = hasQueuedRequest &&
-          (queuedRadius != settledRadius || queuedContentDirty || contentMayHaveChanged)
-        val retryEmpty = emptyCaptureRetries in 1..MAX_EMPTY_CAPTURE_RETRIES
-        hasQueuedRequest = false
-        if ((queuedRerun || retryEmpty) && node.isAttached) {
-          node.invalidate()
+        // A node that moved may run its next blur already, whose flags these are then.
+        if (blurJob === coroutineContext.job) {
+          isProcessing = false
+          blurJob = null
+          val queuedRerun = hasQueuedRequest &&
+            (queuedRadius != settledRadius || queuedContentDirty || contentMayHaveChanged)
+          val retryEmpty = emptyCaptureRetries in 1..MAX_EMPTY_CAPTURE_RETRIES
+          hasQueuedRequest = false
+          if ((queuedRerun || retryEmpty) && node.isAttached) {
+            node.invalidate()
+          }
         }
       }
     }
@@ -330,15 +361,20 @@ internal class LegacyForegroundBlurrer(private val blur: BitmapBlur = NativeBlur
     }
   }
 
-  private fun ContentDrawScope.drawCachedUpscaled(cached: PlatformBitmap) {
-    drawImage(
-      image = cached.bitmap.asImageBitmap(),
-      srcOffset = IntOffset.Zero,
-      srcSize = IntSize(cached.bitmap.width, cached.bitmap.height),
-      dstOffset = IntOffset.Zero,
-      dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()),
-      filterQuality = FilterQuality.Low,
-    )
+  private fun ContentDrawScope.drawCachedUpscaled(cached: Blurred) {
+    val image = cached.bitmap.bitmap.asImageBitmap()
+    val (width, height) = cached.captureSize
+    scale(size.width / width, size.height / height, pivot = Offset.Zero) {
+      // The last row and column may stand for pixels past the capture. Fitting the image into the
+      // content instead would shift it.
+      clipRect(right = width.toFloat(), bottom = height.toFloat()) {
+        drawImage(
+          image = image,
+          dstSize = IntSize(image.width * cached.reduction, image.height * cached.reduction),
+          filterQuality = FilterQuality.Low,
+        )
+      }
+    }
   }
 
   private suspend fun captureSmallLayer(layer: GraphicsLayer): Bitmap {
@@ -382,13 +418,19 @@ internal class LegacyForegroundBlurrer(private val blur: BitmapBlur = NativeBlur
     return nonZeroAlpha == 0
   }
 
+  /** The app got [bitmap]. */
+  fun onReported(bitmap: PlatformBitmap) {
+    blurred?.let { if (it.bitmap === bitmap) it.isReported = true }
+  }
+
   fun dispose() {
     debounceJob?.cancel()
     debounceJob = null
     blurJob?.cancel()
     blurJob = null
-    blurredBitmap?.dispose()
-    blurredBitmap = null
+    blurred?.release()
+    blurred = null
+    lastState = CloudyState.Idle
     settledRadius = -1
     failure = null
     node = null

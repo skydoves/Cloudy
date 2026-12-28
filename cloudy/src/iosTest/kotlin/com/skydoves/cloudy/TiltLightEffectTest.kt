@@ -60,6 +60,7 @@ internal class TiltLightEffectTest {
   private var orientation = UIInterfaceOrientationPortrait
   private var active by mutableStateOf(true)
   private var base by mutableStateOf(Offset(-1f, -1f))
+  private var tiltGain by mutableStateOf(1.2f)
   private val out = mutableStateOf(base)
 
   private fun runTiltTest(source: FakeGravitySource, block: EffectComposition.() -> Unit) =
@@ -69,7 +70,7 @@ internal class TiltLightEffectTest {
           active = active,
           hz = hz,
           base = base,
-          tiltGain = 1.2f,
+          tiltGain = tiltGain,
           out = out,
           source = source,
           interfaceOrientation = { orientation },
@@ -205,6 +206,26 @@ internal class TiltLightEffectTest {
   }
 
   @Test
+  fun changedTiltGainKeepsTheLightAndAppliesToTheNextReadings() {
+    val source = FakeGravitySource()
+    runTiltTest(source) {
+      val gravity = uprightContent.getValue(UIInterfaceOrientationLandscapeRight)
+      source.settle(gravity)
+      val before = out.value
+
+      tiltGain = 6f
+      recompose()
+      assertEquals(before, out.value)
+
+      source.settle(gravity)
+      val expected = normalizeOr(projectGravity(gravity.x, gravity.y, base, 6f), base)
+      assertEquals(expected.x, out.value.x, 0.02f, "x")
+      assertEquals(expected.y, out.value.y, 0.02f, "y")
+      assertEquals(1, source.callbacks.size)
+    }
+  }
+
+  @Test
   fun unknownOrientationKeepsTheLastKnownOne() {
     val source = FakeGravitySource()
     runTiltTest(source) {
@@ -225,7 +246,7 @@ internal class TiltLightEffectTest {
   fun lightSourceComposesWithoutAHostView() {
     lateinit var light: LiquidGlassLight
     runEffectTest(content = { light = rememberGyroLightSource(base = base) }) {
-      assertEquals(base, light.direction.value)
+      assertEquals(base, light.direction)
     }
   }
 

@@ -17,6 +17,7 @@ package com.skydoves.cloudy
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
@@ -35,11 +36,44 @@ import androidx.compose.ui.unit.dp
  * only the draw, not the composition. Create a static light with the [LiquidGlassLight]
  * factory, or a motion-driven one with `rememberGyroLightSource`.
  *
+ * Read [direction] to light your own drawing with the same light as the glass:
+ *
+ * ```kotlin
+ * @OptIn(ExperimentalLiquidGlassMotion::class)
+ * val light = rememberGyroLightSource()
+ *
+ * Canvas(Modifier.size(200.dp)) {
+ *   val length = light.direction.getDistance()
+ *   if (length > 0f) {
+ *     val toLight = light.direction / length
+ *     drawCircle(Color.White, radius = 8.dp.toPx(), center = center + toLight * 80.dp.toPx())
+ *   }
+ * }
+ * ```
+ *
  * @see rememberGyroLightSource
+ * @see rememberTransformLightSource
  * @see LiquidGlassDefaults.Light
  */
-@Immutable
-public class LiquidGlassLight internal constructor(internal val direction: State<Offset>)
+@Stable
+public class LiquidGlassLight internal constructor(internal val directionState: State<Offset>) {
+  /**
+   * The direction from the lit surface toward the light, in the axes of the screen content: x grows
+   * to the right and y grows down, so `Offset(0f, -1f)` is a light above.
+   *
+   * Only the direction has a meaning. The length is not in pixels and is not always 1, so normalize
+   * the value before you use it. It can be zero, so check the length first.
+   *
+   * A light that does not move keeps the direction it was created with. A light from
+   * `rememberGyroLightSource` stays at its `base` wherever it reads no sensor: when it is disabled,
+   * with reduced motion, below Android 13, on desktop and web, and on a device without the sensor.
+   *
+   * This reads snapshot state. Read it while drawing, and a new direction draws again without a
+   * recomposition. A read in a composable function recomposes that function on every change, which
+   * can be many times per second for a light that follows a sensor.
+   */
+  public val direction: Offset get() = directionState.value
+}
 
 /**
  * Creates a static (fixed) [LiquidGlassLight] pointing in [direction].

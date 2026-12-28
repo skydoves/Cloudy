@@ -64,6 +64,9 @@ internal object MirageProgramCache {
 
   private val backends = AtomicReference<Map<String, MirageBackendProgram>>(emptyMap())
 
+  /** How many programs there are, for tests. */
+  val size: Int get() = backends.load().size
+
   /**
    * Returns the program for [shader] under [dialect], compiling and caching the backend on first use.
    * Returns `null` when the platform cannot build the program right now (Android API < 33), which the
@@ -109,17 +112,39 @@ internal object MirageProgramCache {
 }
 
 /**
- * True when at least one of [stages]'s programs renders **on a self-lit content node** — i.e. the
- * pipeline produces some output there. False when every stage is unsupported (e.g. a lens shader on
- * Android below API 33, or any shader on the API 29-32 GLES band, which is backdrop-only), which is
- * when a [com.skydoves.cloudy.MirageFallback.Content] should stand in.
+ * True when at least one of [stages] renders **on a self-lit content node** — i.e. the pipeline
+ * produces some output there. False when every stage is unsupported (e.g. a lens shader on Android below
+ * API 33), which is when a [com.skydoves.cloudy.MirageFallback.Content] should stand in.
  *
  * A [FilterApplication.Blit] stage (the async GLES path) does **not** count as rendering here: only the
  * backdrop node drives that async capture (it has the `Sky.contentVersion` cache key a self-lit node
- * lacks — see [MirageGlesBackdrop]). So a self-lit GLES pipeline renders nothing and its fallback shows.
+ * lacks — see [MirageGlesBackdrop]). A shader with a color matrix renders there without its program.
  *
  * Only program stages count. A blur [Stage.PlatformFilter] renders on its own path and is never gated
  * by a fallback.
  */
 internal fun pipelineRenders(stages: List<Stage>): Boolean =
   stages.any { it is Stage.Program && it.rendersInPlace }
+
+/**
+ * True when at least one of [stages] renders over a sky: in place, or through the asynchronous
+ * [MirageGlesBackdrop], which can run every program that exists.
+ */
+internal fun pipelineRendersOverSky(stages: List<Stage>): Boolean =
+  stages.any { it is Stage.Program && (it.rendersInPlace || it.program != null) }
+
+/**
+ * The stages of [stages] that a node skips when it draws. Over a sky, a node runs a single
+ * [FilterApplication.Blit] stage and nothing else, see [EffectNode].
+ */
+internal fun skippedStages(stages: List<Stage>, overSky: Boolean): List<Stage.Program> {
+  val programs = stages.filterIsInstance<Stage.Program>()
+  val blit = if (overSky) {
+    programs.firstOrNull {
+      it is Stage.ProgramFilter && it.program != null && it.programInPlace == null
+    }
+  } else {
+    null
+  }
+  return if (blit != null) programs - blit else programs.filterNot { it.rendersInPlace }
+}

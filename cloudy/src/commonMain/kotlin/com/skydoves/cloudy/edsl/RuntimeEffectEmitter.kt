@@ -15,6 +15,7 @@
  */
 package com.skydoves.cloudy.edsl
 
+import com.skydoves.cloudy.internal.CONTENT_EDGE_NAMES
 import com.skydoves.cloudy.internal.PREAMBLE_HELPER_NAMES
 import kotlin.math.abs
 
@@ -46,7 +47,7 @@ internal fun emitMain(
   uniformNames: List<String>,
   declaresContent: Boolean,
 ): String = shareAll(module).let { shared ->
-  val globals = if (declaresContent) PREAMBLE_NAMES + "content" else PREAMBLE_NAMES
+  val globals = if (declaresContent) IMAGE_FILTER_NAMES else PREAMBLE_NAMES
   checkNames(shared, uniformNames, args = setOf("xy"), globals = globals)
   emitHelpers(shared.helpers, uniformNames) +
     "half4 main(float2 xy) {\n" +
@@ -60,6 +61,9 @@ private val COLOR_FILTER_NAMES: Set<String> = setOf("kernel", "content")
 /** What the preamble declares ahead of a ImageFilter/Generate `main`; a ColorFilter kernel gets none of it. */
 private val PREAMBLE_NAMES: Set<String> =
   PREAMBLE_HELPER_NAMES + setOf("SMOOTH_EDGE_PX", "SEAM_BLEND_PX")
+
+/** The names around the `main` of an image filter, with those that Android 13 and 14 need. */
+private val IMAGE_FILTER_NAMES: Set<String> = PREAMBLE_NAMES + "content" + CONTENT_EDGE_NAMES
 
 /**
  * Rejects a uniform whose name the emitted source declares as well. Redeclaring a global fails to
@@ -77,7 +81,15 @@ private fun checkNames(
   } + ScopeNames(module.statements, module.returnExpr, args, uniformNames)
   val taken = globals + module.helpers.map { it.name } + scopes.flatMap { it.globals }
 
-  for (name in uniformNames) {
+  for ((slot, name) in uniformNames.withIndex()) {
+    if (!MirageReservedNames.isIdentifier(name)) throw notAnIdentifier("uniform", name)
+    if (uniformNames.indexOf(name) != slot) {
+      throw MirageShaderException(
+        MirageDiagnosticCode.RESERVED_IDENTIFIER,
+        "two uniforms are called '$name'",
+        "rename one of the properties; a private one in a superclass counts too",
+      )
+    }
     if (MirageReservedNames.isUnusableAsUniform(name) || name in taken ||
       scopes.any { name in it.reads && name in it.declared }
     ) {
@@ -156,7 +168,7 @@ private fun emitBody(module: ShaderModule, uniformNames: List<String>, indent: S
 }
 
 /** Every top-level expression of a function: its return value, then each statement's, nested ones included. */
-private fun expressionRoots(
+internal fun expressionRoots(
   statements: List<Statement>,
   returnExpr: Expression,
 ): List<Expression> = buildList {
@@ -247,6 +259,53 @@ internal fun withChildren(node: Expression, transform: (Expression) -> Expressio
 
     is Call -> node.copy(args = node.args.map(transform))
   }
+
+/** This module with [replacement] in place of each node that it is not `null` for. */
+internal fun ShaderModule.replacing(replacement: (Expression) -> Expression?): ShaderModule {
+  val replaced = HashMap<Identity, Expression>()
+  fun replace(node: Expression): Expression = replaced.getOrPut(Identity(node)) {
+    replacement(node) ?: withChildren(node, ::replace)
+  }
+
+  fun replace(statement: Statement): Statement = when (statement) {
+    is Assign -> statement.copy(value = replace(statement.value))
+
+    is Reassign -> statement.copy(value = replace(statement.value))
+
+    is EarlyReturn -> EarlyReturn(
+      replace(statement.condition),
+      statement.body.map(::replace),
+      replace(statement.value),
+    )
+
+    is IfBlock -> IfBlock(
+      replace(statement.condition),
+      statement.body.map(::replace),
+      statement.elseBody.map(::replace),
+    )
+
+    is LoopStatement -> statement.copy(
+      count = replace(statement.count),
+      body = statement.body.map(::replace),
+    )
+
+    is DeclareLocal, is ReadMark -> statement
+  }
+
+  return ShaderModule(
+    statements.map(::replace),
+    replace(returnExpr),
+    helpers.map { helper ->
+      HelperFunction(
+        helper.name,
+        helper.params,
+        helper.returnType,
+        helper.body.map(::replace),
+        replace(helper.returnExpr),
+      )
+    },
+  )
+}
 
 /** [shareValues] over the kernel body and, each as its own scope, every helper body. */
 private fun shareAll(module: ShaderModule): ShaderModule {
@@ -404,9 +463,6 @@ private fun emitCall(node: Call, uniformNames: List<String>): String {
 
 internal fun unresolved(): Nothing = error("a read of a local was not resolved")
 
-/** GPUs treat a smaller number as zero, and Skia refuses to parse it. */
-private const val SMALLEST_LITERAL = 1.17549435E-38f
-
 /** GLSL float literals always carry a decimal point; whole values print e.g. `1.0`, not `1`. */
 private fun formatLiteral(v: Float): String = when {
   abs(v) < SMALLEST_LITERAL -> "0.0"
@@ -414,7 +470,7 @@ private fun formatLiteral(v: Float): String = when {
   else -> v.toString()
 }
 
-private fun typeToken(type: ShaderType): String = when (type) {
+internal fun typeToken(type: ShaderType): String = when (type) {
   ShaderType.Float1 -> "float"
   ShaderType.Float2 -> "float2"
   ShaderType.Float3 -> "float3"

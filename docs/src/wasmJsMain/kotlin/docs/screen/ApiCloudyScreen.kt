@@ -130,12 +130,13 @@ fun ApiCloudyScreen() {
                 is CloudyState.Success.Captured -> {
                   // CPU blur done, bitmap available: state.bitmap
                 }
-                CloudyState.Success.Scrim -> {
+                CloudyState.Success.ColorOverlay -> {
                   // Only Modifier.cloudy(sky = ...) reports this (Android 30-)
                 }
                 CloudyState.Loading -> { /* Processing */ }
                 is CloudyState.Error -> { /* Handle error */ }
-                CloudyState.Nothing -> { /* Initial state */ }
+                CloudyState.Idle -> { /* Initial state */ }
+                else -> { /* A state added in a later version */ }
               }
             }
           )
@@ -213,7 +214,11 @@ private fun ParameterTable() {
       )
     }
 
-    ParameterRow("radius", "Dp = 4.dp", "Blur radius. Must be non-negative.")
+    ParameterRow(
+      "radius",
+      "Dp = 4.dp",
+      "Blur radius. Must be non-negative. CPU blur on Android 30- caps it at about 290 pixels",
+    )
     ParameterRow("enabled", "Boolean = true", "If false, disables the blur effect.")
     ParameterRow("onStateChanged", "(CloudyState) -> Unit", "Callback when blur state changes.")
   }

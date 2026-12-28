@@ -48,9 +48,9 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.skydoves.cloudy.ExperimentalMirage
-import com.skydoves.cloudy.MirageShaders
 import com.skydoves.cloudy.mirage
 import docs.component.CodeBlock
+import docs.example.ThinFilm
 import docs.theme.DocsTheme
 
 @OptIn(ExperimentalMirage::class)
@@ -74,9 +74,10 @@ internal fun MirageDemo() {
       Spacer(modifier = Modifier.height(8.dp))
 
       Text(
-        text = "Drag on the preview to move the lens of the ThinFilm preset. Experimental — " +
-          "behind @OptIn(ExperimentalMirage::class). See the Mirage reference for the " +
-          "other presets.",
+        text =
+        "Drag on the preview to move the lens. ThinFilm is an example of a shader that you write " +
+          "yourself: copy it from docs/example/ThinFilm.kt in the repository. Experimental — " +
+          "behind @OptIn(ExperimentalMirage::class).",
         style = DocsTheme.typography.bodySmall,
         color = DocsTheme.colors.onSurfaceVariant,
       )
@@ -120,7 +121,7 @@ internal fun MirageDemo() {
               }
             }
             .mirage(enabled = enabled) {
-              filter(MirageShaders.ThinFilm) {
+              filter(ThinFilm) {
                 lensCenter(lensCenter)
                 lensSize(Size(180f, 180f))
                 cornerRadius(40f)
@@ -164,7 +165,7 @@ internal fun MirageDemo() {
         append("      }\n")
         append("    }\n")
         append(if (enabled) "    .mirage {\n" else "    .mirage(enabled = false) {\n")
-        append("      filter(MirageShaders.ThinFilm) {\n")
+        append("      filter(ThinFilm) {\n")
         append("        lensCenter(lensCenter)\n")
         append("        lensSize(Size(180f, 180f))\n")
         append("        cornerRadius(40f)\n")

@@ -7,6 +7,8 @@ order: 3
 status: stable
 ---
 
+::example[LiquidGlass]
+
 `Modifier.liquidGlass` draws a lens over the composable's own content. Move `lensCenter` with the pointer to make it interactive:
 
 ```kotlin
@@ -24,7 +26,7 @@ Box(
     .liquidGlass(lensCenter = lensCenter),
 ) {
   Image(
-    painter = painterResource(R.drawable.photo),
+    painter = painterResource(Res.drawable.photo),
     contentDescription = null,
     modifier = Modifier.fillMaxSize(),
   )
@@ -56,7 +58,7 @@ For a round lens, set `cornerRadius` to half of `lensSize`.
 
 ## Parameters
 
-```kotlin
+```kotlin signature
 fun Modifier.liquidGlass(
   lensCenter: Offset,
   lensSize: DpSize = LiquidGlassDefaults.LensSize,
@@ -160,7 +162,11 @@ fun GlassCard() {
 
 ### With the composable's own rotation
 
-`rememberTransformLightSource` reads the `rotationX` and `rotationY` that you give to `Modifier.graphicsLayer`. It uses no sensor and works on every platform:
+`rememberTransformLightSource` reads the `rotationX` and `rotationY` that you give to `Modifier.graphicsLayer`. It uses no sensor and works on every platform. Turn the glass to move its highlight:
+
+::example[TiltLight]
+
+In your own code, the rotations usually come from state:
 
 ```kotlin
 @OptIn(ExperimentalLiquidGlassMotion::class)
@@ -180,10 +186,35 @@ fun TiltCard() {
 
 The rotations are lambdas, so a new value redraws the glass without a recomposition.
 
-### Signatures
+### Light your own drawing
+
+`direction` is where a light stands now. Read it while drawing, and your own shapes and shaders follow the same light as the glass.
 
 ```kotlin
-class LiquidGlassLight
+@OptIn(ExperimentalLiquidGlassMotion::class)
+@Composable
+fun LightMarker() {
+  val light = rememberGyroLightSource()
+
+  Canvas(Modifier.size(200.dp)) {
+    val length = light.direction.getDistance()
+    if (length > 0f) {
+      val toLight = light.direction / length
+      drawCircle(Color.White, radius = 8.dp.toPx(), center = center + toLight * 80.dp.toPx())
+    }
+  }
+}
+```
+
+The value points toward the light in screen space, with y pointing down. Its length has no meaning, so normalize it first, unless it is zero. A light from `rememberGyroLightSource` stays at `base` when it reads no sensor: below Android 13, on desktop and web, with reduced motion, when it is disabled, or without the sensor.
+
+### Signatures
+
+```kotlin signature
+class LiquidGlassLight {
+  // From the surface toward the light, in screen space, with y pointing down
+  val direction: Offset
+}
 
 // A fixed light. The direction is in screen space, with y pointing down
 fun LiquidGlassLight(direction: Offset): LiquidGlassLight

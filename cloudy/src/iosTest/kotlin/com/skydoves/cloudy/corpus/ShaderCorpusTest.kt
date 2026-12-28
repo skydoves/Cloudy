@@ -30,6 +30,9 @@ internal class ShaderCorpusTest {
   @Test
   fun drawsTheTracedCases() = assertDrawn(tracedCases)
 
+  @Test
+  fun drawsTheScopedCases() = assertDrawn(scopedCases)
+
   private fun assertDrawn(cases: List<ShaderCase>) =
     assertEquals(emptyList(), checkCorpus(cases, SKIKO_DEFECTS, ::renderWithSkiko))
 }

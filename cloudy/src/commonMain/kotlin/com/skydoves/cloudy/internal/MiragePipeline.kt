@@ -18,15 +18,26 @@
 package com.skydoves.cloudy.internal
 
 import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.unit.Dp
 import com.skydoves.cloudy.CloudyProgressive
+import com.skydoves.cloudy.ColorFilterScope
 import com.skydoves.cloudy.ExperimentalMirage
 import com.skydoves.cloudy.FilterShader
 import com.skydoves.cloudy.GeneratorShader
+import com.skydoves.cloudy.ImageFilterScope
+import com.skydoves.cloudy.MirageFilter
 import com.skydoves.cloudy.MirageScope
+import com.skydoves.cloudy.MirageScopeImplementation
 import com.skydoves.cloudy.MirageShader
+import com.skydoves.cloudy.OverlayScope
 import com.skydoves.cloudy.ShaderUniforms
+import com.skydoves.cloudy.SourceBinding
 import com.skydoves.cloudy.UniformTexture
+import com.skydoves.cloudy.edsl.Half4
+import com.skydoves.cloudy.edsl.Shape
+import com.skydoves.cloudy.edsl.emitMain
+import com.skydoves.cloudy.recordBody
 
 /** The shading language the current platform runs (Android = AGSL, every skiko target = SKSL). */
 internal expect fun currentDialect(): Dialect
@@ -61,6 +72,9 @@ internal sealed class Stage {
     /** The caller's per-draw uniform block, re-run each draw against [uniforms]. */
     val uniformsBlock: (ShaderUniforms.() -> Unit)?
 
+    /** What the body of a shader without a class recorded, apart from its numbers. `null` for the others. */
+    val shape: Shape?
+
     /**
      * The program this stage draws with, or null when the platform cannot build it. Resolved on first
      * use and kept, because resolving lowers the shader source again. The answer cannot change later:
@@ -69,10 +83,13 @@ internal sealed class Stage {
     val program: CachedProgram?
 
     /**
-     * Whether [program] draws in place on a self-lit content node. A null program (unsupported band)
-     * and a [FilterApplication.Blit] one (async, backdrop-only) both draw nothing there.
+     * [program] when it can draw in place on a self-lit content node, else null: an unsupported band
+     * has no program, and a [FilterApplication.Blit] one is async and backdrop-only.
      */
-    val rendersInPlace: Boolean
+    val programInPlace: CachedProgram?
+
+    /** Whether the stage draws in place on a self-lit content node, with its program or without. */
+    val rendersInPlace: Boolean get() = programInPlace != null
   }
 
   /** A content-transforming shader filter — applied as a content-bound render effect. */
@@ -80,10 +97,27 @@ internal sealed class Stage {
     override val shader: FilterShader<*>,
     override val uniforms: ShaderUniforms,
     override val uniformsBlock: (ShaderUniforms.() -> Unit)?,
+    override val shape: Shape? = null,
   ) : Stage(),
     Program {
     override val program by lazy(LazyThreadSafetyMode.NONE) { resolveProgram() }
-    override val rendersInPlace by lazy(LazyThreadSafetyMode.NONE) { resolveRendersInPlace() }
+    override val programInPlace by lazy(LazyThreadSafetyMode.NONE) { resolveProgramInPlace() }
+    override val rendersInPlace: Boolean
+      get() = programInPlace != null || shader.colorMatrix != null
+
+    /**
+     * The standard deviation in px of the blur that the content gets before the program reads it, or 0.
+     * Call it after the uniforms of the draw are bound.
+     */
+    fun contentBlur(density: Float): Float {
+      // The uniforms came from this shader's own factory, see [MiragePipelineBuilder].
+      @Suppress("UNCHECKED_CAST")
+      val blur = shader.contentBlur as (ShaderUniforms.() -> Dp)? ?: return 0f
+      val radius = uniforms.blur().value * density
+      if (!(radius > 0f)) return 0f // Also for NaN
+      // The deviation that Android gives a blur of this radius.
+      return (0.57735f * radius + 0.5f).coerceAtMost(MAX_CONTENT_BLUR)
+    }
   }
 
   /** A content-free overlay generator — drawn over the content with [blendMode]. */
@@ -92,10 +126,11 @@ internal sealed class Stage {
     override val uniforms: ShaderUniforms,
     override val uniformsBlock: (ShaderUniforms.() -> Unit)?,
     val blendMode: BlendMode,
+    override val shape: Shape? = null,
   ) : Stage(),
     Program {
     override val program by lazy(LazyThreadSafetyMode.NONE) { resolveProgram() }
-    override val rendersInPlace by lazy(LazyThreadSafetyMode.NONE) { resolveRendersInPlace() }
+    override val programInPlace by lazy(LazyThreadSafetyMode.NONE) { resolveProgramInPlace() }
   }
 
   /**
@@ -106,14 +141,15 @@ internal sealed class Stage {
   class PlatformFilter(val radius: Dp, val progressive: CloudyProgressive) : Stage()
 }
 
+/** Skia limits the standard deviation to the same value. */
+private const val MAX_CONTENT_BLUR = 532f
+
 /** Uses the schema the stage's own uniforms declared, so each draw binds the defaults equality compares. */
 private fun Stage.Program.resolveProgram(): CachedProgram? =
   MirageProgramCache.obtain(shader, currentDialect(), UniformSchema(uniforms.schemaEntries))
 
-private fun Stage.Program.resolveRendersInPlace(): Boolean {
-  val backend = program?.backend ?: return false
-  return backend.filterApplication() !is FilterApplication.Blit
-}
+private fun Stage.Program.resolveProgramInPlace(): CachedProgram? =
+  program?.takeUnless { it.backend.isBlit }
 
 /**
  * Builds the immutable stage list for a pipeline by running the caller's `pipeline` block once. Each
@@ -121,7 +157,7 @@ private fun Stage.Program.resolveRendersInPlace(): Boolean {
  * the per-draw block; the built [stages] are what the node draws through.
  */
 @OptIn(ExperimentalMirage::class)
-internal class MiragePipelineBuilder : MirageScope {
+internal class MiragePipelineBuilder : MirageScopeImplementation {
 
   val stages: MutableList<Stage> = mutableListOf()
 
@@ -135,6 +171,43 @@ internal class MiragePipelineBuilder : MirageScope {
         shader.uniformsFactory(),
         uniforms as (ShaderUniforms.() -> Unit)?,
       )
+  }
+
+  override fun filter(filter: MirageFilter) {
+    stages +=
+      Stage.ProgramFilter(
+        filter.shader,
+        filter.shader.uniformsFactory(),
+        filter.binding,
+        filter.shape,
+      )
+  }
+
+  override fun imageFilter(body: ImageFilterScope.() -> Half4) =
+    filter(MirageShader.imageFilter(body))
+
+  override fun colorFilter(colorMatrix: (() -> ColorMatrix)?, body: ColorFilterScope.() -> Half4) =
+    filter(MirageShader.colorFilter(colorMatrix, body))
+
+  override fun overlay(blendMode: BlendMode, body: OverlayScope.() -> Half4) {
+    val recorded = recordBody("overlay", ::OverlayScope, body) { module, uniformNames ->
+      emitMain(module, uniformNames, declaresContent = false)
+    }
+    val source = recorded.source
+    val shader =
+      GeneratorShader(
+        MirageShader.nameOf("overlay", source),
+        recorded.uniforms::copy,
+        source,
+        source,
+      )
+    stages += Stage.Overlay(
+      shader,
+      shader.uniformsFactory(),
+      SourceBinding(recorded.uniforms.sources),
+      blendMode,
+      recorded.shape,
+    )
   }
 
   @Suppress("UNCHECKED_CAST")
@@ -166,25 +239,29 @@ internal fun mirageElement(
 ): EffectElement =
   mirageElement(sky, clock, enabled, MiragePipelineBuilder().apply(pipeline).stages)
 
-/** The [EffectElement] over already-built [stages]. */
+/** The [EffectElement] over already-built [stages], which [postProcess] clips and tints. */
 @OptIn(ExperimentalMirage::class)
 internal fun mirageElement(
   sky: com.skydoves.cloudy.Sky?,
   clock: com.skydoves.cloudy.MirageClock,
   enabled: Boolean,
   stages: List<Stage>,
+  postProcess: PostProcess = mirageOnly,
 ): EffectElement = EffectElement(
   effectFactory = MirageEffect,
   sky = sky,
   clock = clock,
   enabled = enabled,
   stages = stages,
-  postProcess = PostProcess(
-    androidx.compose.ui.graphics.RectangleShape,
-    androidx.compose.ui.graphics.Color.Transparent,
-    null,
-  ),
+  postProcess = postProcess,
   onStateChanged = null,
+)
+
+/** The [PostProcess] of a pipeline that nothing is drawn around. */
+internal val mirageOnly = PostProcess(
+  shape = androidx.compose.ui.graphics.RectangleShape,
+  tint = androidx.compose.ui.graphics.Color.Transparent,
+  light = null,
 )
 
 /**
@@ -217,6 +294,20 @@ internal fun sameStructure(a: List<Stage>, b: List<Stage>): Boolean {
   }
   return true
 }
+
+/**
+ * True when [b] is [a] with other numbers: a body that calculates with a Kotlin number can need another
+ * program for another one. Its animation goes on then.
+ */
+@OptIn(ExperimentalMirage::class)
+internal fun differsOnlyInNumbers(a: List<Stage>, b: List<Stage>): Boolean =
+  a.size == b.size && a.zip(b).all { (x, y) ->
+    x::class == y::class && (x as? Stage.Overlay)?.blendMode == (y as? Stage.Overlay)?.blendMode &&
+      (
+        x !is Stage.Program || y !is Stage.Program ||
+          (x.shape == y.shape && (x.shape != null || x.shader.runsSameProgram(y.shader)))
+        )
+  }
 
 /** True when [a] and [b] declare the same uniforms with the same defaults. */
 @OptIn(ExperimentalMirage::class)

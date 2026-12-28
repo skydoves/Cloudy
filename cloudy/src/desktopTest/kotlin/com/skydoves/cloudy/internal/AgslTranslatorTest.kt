@@ -329,6 +329,8 @@ private val SNIPPETS: List<Pair<String, String>> = listOf(
     "switch (-1) { case -1: return half4(1.0); } return half4(0.5);",
   ),
   "uninitialized local" to main("half4 c; if (xy.x > 0) c = half4(1.0); return c;"),
+  "local after a block that shadowed it" to
+    main("int v = 1; { float v = 0.5; v += 1; } return half4(v / 2, 1, 0, 1);"),
   "shadowed local" to main("int v = 1; { float v = 1; v /= 2; return half4(v); }"),
   "exclusive or" to main("bool b = xy.x > 8 ^^ xy.y > 8; return half4(b ? 1 : 0);"),
   "integer vector" to main(
@@ -357,6 +359,7 @@ private val SNIPPETS: List<Pair<String, String>> = listOf(
   ),
   "chained constant swizzles" to main("return content.eval(xy).rgb1.bgra.r001;"),
   "swizzle of a scalar with a constant" to main("float g = 0.5; return g.xxx1;"),
+  "swizzle that repeats a scalar once" to main("float g = 0.5; return half4(g.xx, g.rr);"),
   "swizzle of a scalar expression" to main("return half4(content.eval(xy).r.xxx, 1);"),
   "swizzle of a sum" to main("return half4((xy + 1).yx / 64, (xy.x + 1).x / 64, 1);"),
   "write to a component of a scalar" to main("float v = 0.5; v.x = 1; return half4(v);"),
@@ -422,6 +425,12 @@ private val SNIPPETS: List<Pair<String, String>> = listOf(
   "overload chosen between int and short" to
     "float f(short a) { return 0.75; }\nfloat f(int a) { return 0.25; }\n" +
     main("int i = 1; short s = 1; return half4(f(s + i), f(i + s), f(s + 1), f(1 + s));"),
+  "overload chosen by the type of a ternary" to
+    "float f(float a) { return 0.75; }\nfloat f(half a) { return 0.25; }\n" +
+    main("half h = 0.5; return half4(f(xy.x > 9 ? h : xy.y), f(xy.x > 9 ? h : h), 0, 1);"),
+  "overload that no argument has to be narrowed for" to
+    "float f(half a, half b) { return 0.25; }\nfloat f(float a, float b) { return 0.75; }\n" +
+    main("half h = 0.5; return half4(f(h, xy.x), f(h, h), 0, 1);"),
   "field called length" to
     "struct S { float length; };\n" + main("S s; s.length = 0.5; return half4(s.length);"),
   "function called content in another scope" to

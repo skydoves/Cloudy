@@ -19,13 +19,21 @@ package com.skydoves.cloudy
 
 import com.skydoves.cloudy.internal.Dialect
 import com.skydoves.cloudy.internal.MirageCompiler
+import com.skydoves.cloudy.internal.MiragePipelineBuilder
 import com.skydoves.cloudy.internal.createBackendProgram
+import com.skydoves.cloudy.internal.pipelineRenders
+import com.skydoves.cloudy.internal.skippedStages
+import com.skydoves.cloudy.internal.warnSkippedStage
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowLog
 
 /** Which shaders the bands without a runtime shader accept. Declined ones pass the content through. */
 @RunWith(RobolectricTestRunner::class)
@@ -47,15 +55,61 @@ internal class MirageBackendSupportTest {
   fun `GLES declines a shader with a texture child`() {
     val masked = "half4 kernel(float2 p, half4 src) { return src * mask.eval(p).a; }"
     assertNull(programOf(kernel(::MaskUniforms, masked)))
-    assertNotNull(programOf(MirageShaders.Duotone))
+    assertNotNull(programOf(TestShaders.Duotone))
   }
+
+  /** The matrix runs without a program, so another shader with the same kernel cannot pick it up. */
+  @Test
+  @Config(sdk = [28, 30])
+  fun `only a shader with a color matrix draws the content in place`() {
+    fun drawsContent(shader: FilterShader<*>) =
+      pipelineRenders(MiragePipelineBuilder().apply { filter(shader) }.stages)
+
+    val invert = "half4 kernel(float2 p, half4 src) { return half4(src.a - src.rgb, src.a); }"
+    assertTrue(drawsContent(TestShaders.Duotone))
+    assertFalse(drawsContent(kernel(::DuotoneTestUniforms, invert)))
+    assertFalse(drawsContent(kernel(::DuotoneTestUniforms, TestShaders.Duotone.agsl)))
+    assertFalse(drawsContent(TestShaders.ThinFilm))
+  }
+
+  /** Attaches a node with [shaders] and returns what it logged about the ones with [name] in it. */
+  private fun warningsOf(name: String, overSky: Boolean, vararg shaders: FilterShader<*>): Int {
+    fun count() = ShadowLog.getLogsForTag("Mirage").count { "'$name'" in it.msg }
+    val before = count()
+    val stages = MiragePipelineBuilder().apply { shaders.forEach { filter(it) } }.stages
+    repeat(2) { skippedStages(stages, overSky).forEach { warnSkippedStage(it, overSky) } }
+    return count() - before
+  }
+
+  private fun named(name: String) = MirageShader.colorFilter(
+    name,
+    ::DuotoneTestUniforms,
+    agsl = "half4 kernel(float2 p, half4 src) { return src; }",
+  )
 
   @Test
   @Config(sdk = [28])
-  fun `color grade declines another shader that reuses the Duotone uniforms`() {
-    val swapped =
-      "half4 kernel(float2 p, half4 src) { return mix(shadow, highlight, src.r * amount); }"
-    assertNull(programOf(kernel(::DuotoneUniforms, swapped)))
-    assertNotNull(programOf(MirageShaders.Duotone))
+  fun `Android 9 warns once about a filter without a color matrix`() {
+    assertEquals(1, warningsOf("a", overSky = true, named("a"), TestShaders.Duotone))
+    assertEquals(0, warningsOf("duotone", overSky = false, TestShaders.Duotone))
+  }
+
+  @Test
+  @Config(sdk = [30])
+  fun `Android 11 warns once about every filter after the first over a sky`() {
+    assertEquals(0, warningsOf("b", overSky = true, named("b"), named("c")))
+    assertEquals(1, warningsOf("e", overSky = true, named("d"), named("e")))
+  }
+
+  @Test
+  @Config(sdk = [30])
+  fun `Android 11 warns once about a filter that cannot draw the content`() {
+    assertEquals(1, warningsOf("f", overSky = false, named("f"), TestShaders.Duotone))
+  }
+
+  @Test
+  @Config(sdk = [34])
+  fun `Android 14 skips nothing`() {
+    assertEquals(0, warningsOf("g", overSky = true, named("g"), named("h")))
   }
 }
