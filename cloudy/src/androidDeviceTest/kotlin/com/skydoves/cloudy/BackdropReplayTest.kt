@@ -150,15 +150,18 @@ internal class BackdropReplayTest {
   ) { activity ->
     repeat(8) { round ->
       onMain { tick.intValue++ }
-      Thread.sleep(250)
-      val expected = if (tick.intValue % 2 ==
-        0
-      ) {
-        android.graphics.Color.RED
-      } else {
-        android.graphics.Color.GREEN
-      }
-      assertEquals("round $round", expected, pixel(activity, 0.5f, 0.5f))
+      val expected =
+        if (tick.intValue % 2 == 0) android.graphics.Color.RED else android.graphics.Color.GREEN
+      // The frame may come late on a busy device. A lost subscription never brings it.
+      val end = SystemClock.uptimeMillis() + 3000
+      var color: Int
+      var late: Boolean
+      do {
+        late = SystemClock.uptimeMillis() > end
+        Thread.sleep(100)
+        color = pixel(activity, 0.5f, 0.5f)
+      } while (color != expected && !late)
+      assertEquals("round $round", expected, color)
     }
   }
 

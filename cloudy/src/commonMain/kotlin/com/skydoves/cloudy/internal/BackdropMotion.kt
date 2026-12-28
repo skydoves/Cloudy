@@ -15,32 +15,59 @@
  */
 package com.skydoves.cloudy.internal
 
+import androidx.compose.runtime.SnapshotMutationPolicy
 import androidx.compose.runtime.State
 import androidx.compose.runtime.snapshots.Snapshot
+import androidx.compose.runtime.snapshots.SnapshotMutableState
 import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.node.DelegatableNode
 import kotlin.concurrent.Volatile
 
+/** Marks the [Sky.contentVersion][com.skydoves.cloudy.Sky.contentVersion] of every sky for [StateChanges]. */
+internal object ContentVersionPolicy : SnapshotMutationPolicy<Long> {
+  override fun equivalent(a: Long, b: Long): Boolean = a == b
+}
+
 /**
- * Tells whether the app changed any snapshot state since the last [take]. Whatever moves in Compose goes
- * through such a state. [ignored] is the state Cloudy writes itself. [initially] is what the first [take]
+ * Tells whether any snapshot state changed since the last [take]. Whatever moves in Compose goes through
+ * such a state. [ignored] is the one that the caller writes itself. [initially] is what the first [take]
  * returns if nothing changes until then.
  */
 internal class StateChanges(private val ignored: Any, initially: Boolean = false) {
   // Apply observers run on the thread that applied the snapshot.
   @Volatile
-  private var changed = initially
+  private var byApp = initially
+
+  @Volatile
+  private var byOtherSkies = false
+
+  /**
+   * Whether the last [take] found nothing but refreshes of other skies. A glass on one of them can show
+   * something else now, but nothing started to move.
+   */
+  var onlyOtherSkies = false
+    private set
 
   private val observer = Snapshot.registerApplyObserver { states, _ ->
-    if (!changed && states.any { it !== ignored }) changed = true
+    for (state in states) {
+      if (state === ignored) continue
+      if ((state as? SnapshotMutableState<*>)?.policy === ContentVersionPolicy) {
+        byOtherSkies = true
+      } else {
+        byApp = true
+      }
+    }
   }
 
   fun take(): Boolean {
     // Cleared only when set, or a change that arrives in between would be lost.
-    if (!changed) return false
-    changed = false
-    return true
+    val app = byApp
+    if (app) byApp = false
+    val others = byOtherSkies
+    if (others) byOtherSkies = false
+    onlyOtherSkies = others && !app
+    return app || others
   }
 
   fun dispose() = observer.dispose()

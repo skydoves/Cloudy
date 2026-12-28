@@ -76,10 +76,14 @@ internal class SkyModifierNode(private var sky: Sky) :
 
   private var graphicsLayer: GraphicsLayer? = null
 
+  /** Whether the next frame captures the backdrop anew, other than for [refreshOnceMore]. */
+  private var refreshPending = false
+
   // Stable invalidator the frame driver pumps each scroll frame to re-capture the moved backdrop.
   // Advances contentVersion so the API < 31 bitmap-blur cache (keyed on it) recomputes while scrolling.
   private val recapture: () -> Unit = {
     if (isAttached) {
+      refreshPending = true
       sky.incrementContentVersion()
       invalidateDraw()
     }
@@ -157,8 +161,11 @@ internal class SkyModifierNode(private var sky: Sky) :
   private var lastScroll: TimeMark? = null
   private var scrollEnded = false
 
-  /** Whether a scroll refreshed the captures since [check] last compared. */
-  private var scrolled = false
+  /**
+   * Whether the captures were made in a frame in which the app changed something. The backdrop may have gone
+   * on, or back, before [check] compared it, so only one more refresh makes sure what they show.
+   */
+  private var unsure = false
 
   /**
    * How long a scroll still goes on. Overscroll ends at once when [comparison] draws it, so there is no
@@ -189,24 +196,21 @@ internal class SkyModifierNode(private var sky: Sky) :
       guessed = false
       return
     }
-    guess(echo)
-    val scrolling = scrollRest() > Duration.ZERO
-    if (scrolling) scrolled = true
-    if (moving || guessed || scrolling) refreshCaptures()
-    unchecked = true
-    Probe.log { "predraw moving=$moving v=${sky.contentVersion}" }
-    if (Probe.front) {
-      afterThisFrame(checkFrame)
-    } else if (check?.isActive != true) {
-      check = coroutineScope.launch { checkFrames() }
+    // Another sky refreshed, and nothing else happened. Comparing tells whether that shows in this one. Going
+    // along with it instead would make two skies refresh each other without an end.
+    val onlyOthers = changes.onlyOtherSkies
+    guess(echo || onlyOthers)
+    if (!onlyOthers) {
+      val follows = moving || scrollRest() > Duration.ZERO
+      // A guess gets its last refreshes anyway, see [owed].
+      if (follows || refreshPending) unsure = true
+      if (follows || guessed) refreshCaptures()
     }
+    unchecked = true
+    afterThisFrame(checkFrame)
   }
 
-  /**
-   * Compares what the frame has drawn, and so what the captures show. Any later, the backdrop may have gone
-   * back to what the comparison before saw. That looks like no change, and the captures would keep what
-   * was in between.
-   */
+  /** Compares what the frame has drawn, before other messages change it. */
   private val checkFrame: () -> Unit = {
     if (isAttached && unchecked) {
       // It may be waiting. What it waits for is looked at again.
@@ -224,7 +228,10 @@ internal class SkyModifierNode(private var sky: Sky) :
     return echo
   }
 
-  /** Decides whether this frame refreshes a backdrop that [comparison] cannot judge. */
+  /**
+   * Decides whether this frame refreshes a backdrop that [comparison] cannot judge. An [echo] is a frame that a
+   * refresh caused, of this sky or of another one.
+   */
   private fun guess(echo: Boolean) {
     if (!comparison.isBlind) {
       guessed = false
@@ -256,7 +263,7 @@ internal class SkyModifierNode(private var sky: Sky) :
         echoes = 1
         refreshing = true
         lastEcho = TimeSource.Monotonic.markNow()
-        refreshCaptures()
+        refreshOnceMore()
         continue
       }
       val rest = scrollRest()
@@ -265,17 +272,16 @@ internal class SkyModifierNode(private var sky: Sky) :
         continue
       }
       unchecked = false
-      val wasMoving = moving
-      Probe.log { "compare" }
       moving = comparison.hasChanged(sky.backgroundLayer ?: return)
       // Comparing records a layer that waits for a redraw, with the last drawing of the overlay in it. The
       // overlay may have been what it waited for.
       sky.requestPendingRedraws()
-      // Comparing waited for a scroll, or the backdrop went back while the last frame of a motion was still
-      // being drawn. Then it cannot tell what the captures of that frame show.
-      Probe.log { "compared moving=$moving was=$wasMoving pending=${sky.redrawAfterCapture.size}" }
-      if (moving || scrolled || (wasMoving && Probe.settle)) refreshCaptures()
-      scrolled = false
+      if (moving) {
+        refreshCaptures()
+      } else if (unsure) {
+        refreshOnceMore()
+      }
+      unsure = false
     }
   }
 
@@ -285,13 +291,24 @@ internal class SkyModifierNode(private var sky: Sky) :
     sky.frameDriver.invalidateOverlays()
   }
 
+  /**
+   * Refreshes for something that already happened. It does not make the captures [unsure] again, or a state
+   * that changes all the time beside a still backdrop would keep the refreshes going. So if the backdrop
+   * changes in this very frame, and another thread changes it back before [check] compares, that is missed.
+   */
+  private fun refreshOnceMore() {
+    val pending = refreshPending
+    refreshCaptures()
+    refreshPending = pending
+  }
+
   private fun attachToSky() {
     if (sky.followsContent) startFollowing()
     sky.onFollowsContentChanged = followsContentChanged
     sky.frameDriver.attachRecorder(coroutineScope, recapture)
     sky.snapshots.attach(coroutineScope, requireGraphicsContext())
     // The overlays may still show what another recorder of this sky left.
-    if (Probe.attach) refreshCaptures()
+    refreshCaptures()
   }
 
   private val followsContentChanged: () -> Unit = {
@@ -323,7 +340,7 @@ internal class SkyModifierNode(private var sky: Sky) :
     owed = false
     echoes = 0
     refreshing = false
-    scrolled = false
+    unsure = false
     lastEcho = null
     repeats = 0
     // It holds a bitmap of the size of the sky.
@@ -350,6 +367,7 @@ internal class SkyModifierNode(private var sky: Sky) :
       drawContent()
       return
     }
+    refreshPending = false
     val context = requireGraphicsContext()
     val layer = graphicsLayer ?: context.createGraphicsLayer().also {
       graphicsLayer = it
@@ -363,7 +381,6 @@ internal class SkyModifierNode(private var sky: Sky) :
     sky.recorder = this@SkyModifierNode
     contentCanvas = drawContext.canvas
     val recordedSky = sky
-    Probe.log { "sky draw v=${sky.contentVersion}" }
     val lastSize = layer.size
     layer.record {
       recordedSky.capturing {

@@ -127,11 +127,11 @@ jobs:
   # Roborazzi gate; a red emulator run should not block a PR whose JVM screenshots are clean, so it is a
   # SEPARATE job (not a `needs:` of roborazzi) and always uploads its captures for triage.
   device-screenshots:
-    name: Device render (API ${{ matrix.api-level }}, ${{ matrix.code }}, ${{ matrix.probe }})
+    name: Device render (API ${{ matrix.api-level }})
     runs-on: ubuntu-latest
     # KVM-accelerated x86_64 emulator: boot + a small instrumented run. ~20-30 min/leg in practice
     # (cold boot dominates); cap generously so a hung boot fails fast instead of burning the 6h default.
-    timeout-minutes: 75
+    timeout-minutes: 45
     permissions:
       contents: read   # clone only -- this job never pushes (companion push lives in the comment workflow)
       actions: write   # upload-artifact
@@ -140,23 +140,12 @@ jobs:
       # gallery for triage even if one leg dies (esp. the SwiftShader-sensitive API 30 GLES path below).
       fail-fast: false
       matrix:
-        api-level: [ 30 ]
-        code: [ pr, main ]
-        probe: [ TwoLayers, DrawBlocks ]
+        api-level: [ 30, 34 ]   # 30: GLES mirage + legacy blur band | 34: AGSL + RenderEffect blur band
     steps:
       - name: Check out code
         uses: actions/checkout@v6.0.1
         with:
           persist-credentials: false   # this job never pushes
-
-      - name: Use the library of main
-        if: matrix.code == 'main'
-        run: |
-          cp cloudy/src/commonMain/kotlin/com/skydoves/cloudy/internal/Probe.kt cloudy/src/androidDeviceTest/kotlin/com/skydoves/cloudy/ProbeTest.kt /tmp/
-          git fetch --depth 1 https://github.com/skydoves/Cloudy ceaf973b62ee1aec7ca627373850f82aa18f4a9c
-          rm -rf cloudy/src && git checkout FETCH_HEAD -- cloudy/src
-          cp /tmp/Probe.kt cloudy/src/commonMain/kotlin/com/skydoves/cloudy/internal/
-          cp /tmp/ProbeTest.kt cloudy/src/androidDeviceTest/kotlin/com/skydoves/cloudy/
 
       - name: Set up JDK 21
         uses: actions/setup-java@v5.1.0
@@ -207,10 +196,11 @@ jobs:
           # listed here. The *Benchmark classes do not: their timings mean nothing on an emulator.
           # :cloudy-shaders has its own run, without the benchmark arguments. The rest still runs when it fails.
           script: >-
+            ./gradlew :cloudy-shaders:connectedAndroidDeviceTest; pack=$?;
             ./gradlew :cloudy:connectedAndroidDeviceTest
-            -Pandroid.testInstrumentationRunnerArguments.tests_regex=#probe${{ matrix.probe }}
-            -Pandroid.testInstrumentationRunnerArguments.code=${{ matrix.code }}
+            -Pandroid.testInstrumentationRunnerArguments.tests_regex=Test#
             -Pandroid.testInstrumentationRunnerArguments.androidx.benchmark.suppressErrors=EMULATOR,UNLOCKED,LOW-BATTERY,ENG-BUILD
+            && exit $pack
 
       # AGP's additionalTestOutputDir mechanism pulls the on-device PNGs
       # (band_api<SDK>_<case>_{actual,expected}.png) back to this host path. if: always() so a FAILED
@@ -220,7 +210,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: device-screenshots-api${{ matrix.api-level }}-${{ matrix.code }}-${{ matrix.probe }}
+          name: device-screenshots-api${{ matrix.api-level }}
           path: |
             cloudy/build/outputs/connected_android_test_additional_output/**/*.png
             cloudy-shaders/build/outputs/connected_android_test_additional_output/**/*.png
@@ -233,7 +223,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: device-logcat-api${{ matrix.api-level }}-${{ matrix.code }}-${{ matrix.probe }}
+          name: device-logcat-api${{ matrix.api-level }}
           path: |
             cloudy/build/outputs/androidTest-results/connected/**/logcat-*.txt
             cloudy-shaders/build/outputs/androidTest-results/connected/**/logcat-*.txt

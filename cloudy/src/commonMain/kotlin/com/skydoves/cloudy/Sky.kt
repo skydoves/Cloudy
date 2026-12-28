@@ -27,6 +27,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.node.TraversableNode
+import com.skydoves.cloudy.internal.ContentVersionPolicy
 import com.skydoves.cloudy.internal.SkySnapshotCache
 import com.skydoves.cloudy.internal.backdropNeedsAcyclicSnapshot
 
@@ -175,7 +176,7 @@ public class Sky internal constructor(followsContent: Boolean = true) {
   )
 
   /** The state behind [contentVersion], so that a write to it can be told from a change by the app. */
-  internal val contentVersionState: MutableState<Long> = mutableStateOf(0L)
+  internal val contentVersionState: MutableState<Long> = mutableStateOf(0L, ContentVersionPolicy)
 
   /**
    * Content version counter that increments every time [invalidate] (or the legacy capture path)
