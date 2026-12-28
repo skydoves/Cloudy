@@ -3,8 +3,7 @@ name: Android CI
 on:
   push:
     branches: [ main ]
-  pull_request:
-    branches: [ '**' ]
+  workflow_dispatch:
 
 # These jobs only read the repo (checkout + Gradle); none push or comment.
 permissions:
