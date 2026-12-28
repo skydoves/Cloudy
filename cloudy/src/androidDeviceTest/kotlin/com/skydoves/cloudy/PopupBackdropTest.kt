@@ -328,14 +328,22 @@ internal class PopupBackdropTest {
     }
   }
 
+  /** [settle] ends it when the glass never comes to rest. */
   @Test
-  fun aStillPopupDrawsNothing() = forEachGlass(Host.Popup) {
+  fun aStillPopupDrawsNothing() = forEachGlass(Host.Popup) { drawsNothing() }
+
+  @Test
+  fun aStillDialogDrawsNothing() = forEachGlass(Host.Dialog) { drawsNothing() }
+
+  private fun Scene.drawsNothing() {
+    // The glass has to come to rest after a change too, not only after it appeared.
+    onMain { shift += 90f }
     settle("$glass in $host")
     val before = draws
     val version = sky.contentVersion
     SystemClock.sleep(2000)
-    assertEquals("$glass: draws of a still screen", before, draws)
-    assertEquals("$glass: refreshes of a still screen", version, sky.contentVersion)
+    assertEquals("$glass in $host: draws of a still screen", before, draws)
+    assertEquals("$glass in $host: refreshes of a still screen", version, sky.contentVersion)
   }
 }
 
