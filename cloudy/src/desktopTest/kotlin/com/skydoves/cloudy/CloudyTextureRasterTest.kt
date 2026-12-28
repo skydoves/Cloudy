@@ -142,6 +142,19 @@ internal class CloudyTextureRasterTest :
         renderScene { StripedBackdrop() }
     }
 
+    test("only an enabled texture that reads the time keeps drawing") {
+      fun wantsFrame(enabled: Boolean) = withScene({
+        BackdropScene { sky ->
+          Box(Modifier.size(CARD_W.dp, CARD_H.dp).cloudy(sky, Moving, enabled = enabled))
+        }
+      }) {
+        pump(10)
+        wantsFrame
+      }
+      wantsFrame(enabled = true) shouldBe true
+      wantsFrame(enabled = false) shouldBe false
+    }
+
     test("a texture covers a blur of the same backdrop") {
       card { Modifier.cloudy(it, 6.dp).cloudy(it, Shift) } shouldLookLike
         card { Modifier.cloudy(it, Shift) }
@@ -191,5 +204,7 @@ private fun fill(name: String, color: String) =
   MirageShader.imageFilter(name, ::ShiftUniforms, agsl = "half4 main(float2 xy) { return $color; }")
 
 private val Blue = fill("blue", "half4(0.0, 0.0, 1.0, 1.0)")
+
+private val Moving = fill("moving", "half4(fract(mirageTime), 0.0, 0.0, 1.0)")
 
 private val HalfBlue = fill("halfBlue", "half4(0.0, 0.0, 0.5, 0.5)")

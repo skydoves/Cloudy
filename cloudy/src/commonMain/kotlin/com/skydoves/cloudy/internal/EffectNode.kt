@@ -22,6 +22,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.GraphicsContext
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -45,6 +46,7 @@ import androidx.compose.ui.unit.IntSize
 import com.skydoves.cloudy.CloudyState
 import com.skydoves.cloudy.ExperimentalMirage
 import com.skydoves.cloudy.MirageClock
+import com.skydoves.cloudy.ShaderUniforms
 import com.skydoves.cloudy.Sky
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.isActive
@@ -235,7 +237,7 @@ internal class EffectNode(
     }
 
     frameLoopJob?.cancel()
-    frameLoopJob = if (clock is MirageClock.Auto && usesTime) {
+    frameLoopJob = if (enabled && clock is MirageClock.Auto && usesTime) {
       coroutineScope.launch {
         while (isActive) {
           withFrameNanos { now ->
@@ -279,6 +281,8 @@ internal class EffectNode(
       resetToDefaults(stage.uniforms, UniformSchema(stage.uniforms.schemaEntries))
       stage.uniformsBlock?.invoke(stage.uniforms)
       drawContext.canvas.compare(uniformValues(stage.uniforms))
+      // It is no part of the hash of the shader, and can take a value from a recomposition too.
+      drawContext.canvas.compare(colorMatrixOf(stage)?.values?.toList())
     }
     drawContent()
   }
@@ -630,4 +634,14 @@ internal class EffectNode(
 
   /** Identifies [EffectNode]s to a [contentProbe] below them. */
   object TraverseKey
+}
+
+/** The matrix that draws [stage] where its shader does not run, from its current uniform values. */
+@OptIn(ExperimentalMirage::class)
+private fun colorMatrixOf(stage: Stage.Program): ColorMatrix? {
+  val shader = (stage as? Stage.ProgramFilter)?.shader ?: return null
+  // The uniforms came from this shader's own factory, see [MiragePipelineBuilder].
+  @Suppress("UNCHECKED_CAST")
+  val matrix = shader.colorMatrix as (ShaderUniforms.() -> ColorMatrix)?
+  return matrix?.invoke(stage.uniforms)
 }

@@ -310,6 +310,16 @@ internal class DrawingComparisonTest {
       val level = if (on.value) 1f else 0f
       Box(Modifier.size(50.dp).cloudy(rememberSky(), Fill { level(level) }))
     }
+    assertNoticed("color matrix") {
+      val saturation = if (on.value) 1f else 0f
+      val shader = MirageShader.colorFilter(
+        "saturation",
+        ::FillUniforms,
+        agsl = "half4 kernel(float2 p, half4 src) { return src; }",
+        colorMatrix = { ColorMatrix().apply { setToSaturation(saturation) } },
+      )
+      Box(Modifier.size(50.dp).cloudy(rememberSky(), shader))
+    }
     val same = compare {
       val level = on.value.let { 1f }
       Box(Modifier.size(50.dp).cloudy(rememberSky(), Fill { level(level) }))
