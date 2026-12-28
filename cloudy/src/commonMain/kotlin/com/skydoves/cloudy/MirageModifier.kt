@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import com.skydoves.cloudy.internal.MiragePipelineBuilder
 import com.skydoves.cloudy.internal.mirageElement
+import com.skydoves.cloudy.internal.mirageOnly
 import com.skydoves.cloudy.internal.pipelineRenders
 import com.skydoves.cloudy.internal.pipelineRendersOverSky
 
@@ -246,5 +247,5 @@ public fun Modifier.mirage(
     return this.then(fallback.modifier)
   }
   val cover = (fallback as? MirageFallback.Solid)?.color ?: Color.Unspecified
-  return this.then(mirageElement(sky, clock, enabled, stages, cover))
+  return this.then(mirageElement(sky, clock, enabled, stages, mirageOnly.copy(cover = cover)))
 }

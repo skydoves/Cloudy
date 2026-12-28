@@ -169,27 +169,29 @@ internal fun mirageElement(
 ): EffectElement =
   mirageElement(sky, clock, enabled, MiragePipelineBuilder().apply(pipeline).stages)
 
-/** The [EffectElement] over already-built [stages]. See [PostProcess.cover] for [cover]. */
+/** The [EffectElement] over already-built [stages], which [postProcess] clips and tints. */
 @OptIn(ExperimentalMirage::class)
 internal fun mirageElement(
   sky: com.skydoves.cloudy.Sky?,
   clock: com.skydoves.cloudy.MirageClock,
   enabled: Boolean,
   stages: List<Stage>,
-  cover: androidx.compose.ui.graphics.Color = androidx.compose.ui.graphics.Color.Unspecified,
+  postProcess: PostProcess = mirageOnly,
 ): EffectElement = EffectElement(
   effectFactory = MirageEffect,
   sky = sky,
   clock = clock,
   enabled = enabled,
   stages = stages,
-  postProcess = PostProcess(
-    androidx.compose.ui.graphics.RectangleShape,
-    androidx.compose.ui.graphics.Color.Transparent,
-    null,
-    cover,
-  ),
+  postProcess = postProcess,
   onStateChanged = null,
+)
+
+/** The [PostProcess] of a pipeline that nothing is drawn around. */
+internal val mirageOnly = PostProcess(
+  shape = androidx.compose.ui.graphics.RectangleShape,
+  tint = androidx.compose.ui.graphics.Color.Transparent,
+  light = null,
 )
 
 /**

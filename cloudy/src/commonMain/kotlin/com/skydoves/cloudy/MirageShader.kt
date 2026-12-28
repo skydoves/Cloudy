@@ -300,7 +300,18 @@ public sealed class FilterShader<P : ShaderUniforms> protected constructor(
   internal val category: ShaderCategory,
   internal val skipLint: Boolean = false,
   internal val colorMatrix: (P.() -> ColorMatrix)? = null,
-) : MirageShader<P>(name, uniformsFactory) {
+) : MirageShader<P>(name, uniformsFactory),
+  CloudyTexture {
+
+  /**
+   * This shader as a [CloudyTexture] with the parameters that [uniforms] sets. The block runs for every draw,
+   * so state that it reads redraws the texture without a recomposition.
+   *
+   * It is for `Modifier.cloudy(sky, texture)`. In a [mirage] block, write `filter(shader) { … }`: a shader
+   * without [filter][MirageScope.filter] compiles there, but draws nothing.
+   */
+  public operator fun invoke(uniforms: P.() -> Unit): CloudyTexture =
+    TextureWithUniforms(this, uniforms)
 
   final override fun runsSameProgram(other: MirageShader<*>): Boolean = this === other ||
     (

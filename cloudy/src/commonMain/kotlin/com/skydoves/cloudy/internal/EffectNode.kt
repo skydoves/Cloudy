@@ -21,6 +21,7 @@ import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.GraphicsContext
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -339,6 +340,8 @@ internal class EffectNode(
       return
     }
 
+    val intSize = IntSize(width.toInt(), height.toInt())
+
     val recordSource: DrawScope.() -> Unit
     if (sky == null) {
       recordSource = { this@drawEffect.drawContent() }
@@ -389,8 +392,22 @@ internal class EffectNode(
       // never resolved on skiko: prepareGlesBlit returns null there), backdrop-only, and mirage-only
       // (blur is never a Blit); every other band falls through to the generic path below.
       val covers = postProcess.cover.isSpecified
-      val placeholder: DrawScope.() -> Unit = if (covers) ({ drawCover() }) else recordSource
-      if (drawBackdropGles(sky, backgroundLayer, backdropOffset, width, height, placeholder)) {
+      val placeholder: DrawScope.() -> Unit =
+        if (covers) ({ drawRect(postProcess.cover) }) else recordSource
+      val contentScope = this
+      var drawn = false
+      clipToShape(postProcess.shape, intSize, postProcessCache, clipRectangle = false) {
+        drawn = contentScope.drawBackdropGles(
+          sky,
+          backgroundLayer,
+          backdropOffset,
+          width,
+          height,
+          placeholder,
+        )
+        if (drawn && postProcess.tint != Color.Transparent) drawRect(postProcess.tint)
+      }
+      if (drawn) {
         drawContent()
         relayState()
         return
@@ -402,8 +419,6 @@ internal class EffectNode(
         return
       }
     }
-
-    val intSize = IntSize(width.toInt(), height.toInt())
 
     // Scrim tier (API < 31 scrim): draw the scrim over the backdrop region, then this node's content
     // behind, without running the effect. The scrim carries the tint itself (no PostProcess tint or
@@ -509,8 +524,13 @@ internal class EffectNode(
     return true
   }
 
-  private fun DrawScope.drawCover() {
-    if (postProcess.cover.isSpecified) drawRect(postProcess.cover)
+  private fun ContentDrawScope.drawCover() {
+    if (postProcess.cover.isUnspecified) return
+    val area = IntSize(size.width.toInt(), size.height.toInt())
+    clipToShape(postProcess.shape, area, postProcessCache, clipRectangle = false) {
+      drawRect(postProcess.cover)
+      if (postProcess.tint != Color.Transparent) drawRect(postProcess.tint)
+    }
   }
 
   /** Draws the region of the sky at [offset] from [snapshot]. */

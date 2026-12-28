@@ -122,7 +122,10 @@ public abstract class ShaderUniforms {
     registerHandle("float4", default, isColor = true) { UniformColor(it, default) }
 
   /**
-   * Declares a `uniform shader` texture child (noise / mask / displacement map). Android binds a
+   * Declares an image that the shader reads, such as noise, a mask or a displacement map. It is not the look
+   * of a surface that `Modifier.cloudy(sky, texture)` takes, which is a [CloudyTexture].
+   *
+   * In the source it is a `uniform shader`. Android binds a
    * `BitmapShader` via `setInputShader`; skiko binds `Image.makeShader`. Unlike SwiftUI's one-image
    * limit, any number of textures may be declared. Handle: [UniformTexture].
    */
@@ -422,7 +425,10 @@ public class UniformColor internal constructor(override val slot: Int, value: Co
   }
 }
 
-/** A `uniform shader` texture-child slot, carrying its bitmap and tile mode. */
+/**
+ * An image that a shader reads, with its tile mode. It is not the look of a surface that
+ * `Modifier.cloudy(sky, texture)` takes, which is a [CloudyTexture].
+ */
 @ExperimentalMirage
 public class UniformTexture internal constructor(
   override val slot: Int,

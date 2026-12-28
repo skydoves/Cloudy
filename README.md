@@ -539,6 +539,25 @@ The bundled shaders live in `MirageShaders`:
 
 For a lit-glass highlight, use [`Modifier.liquidGlass`](#liquid-glass).
 
+### Textures
+
+A texture is the look of a surface. `Modifier.cloudy(sky, texture = …)` draws the backdrop with it instead of a blur. Every filter shader is a texture, and a block after it sets its values:
+
+```kotlin
+Modifier.cloudy(
+  sky = sky,
+  texture = Ripple { strength(10f) },
+  tint = Color.Black.copy(alpha = 0.4f),
+  shape = RoundedCornerShape(24.dp),
+)
+```
+
+`fallback` is the color that shows while the texture cannot be drawn. It is an opaque `tint` by default, or black without one, so the backdrop stays hidden.
+
+- **A texture is not an image.** `CloudyTexture` is the look of a surface. `UniformTexture`, declared with `texture()` in a `ShaderUniforms`, is an image that a shader reads. `cloudy(sky, texture = imageBitmap)` does not compile: `actual type is 'ImageBitmap', but 'CloudyTexture' was expected`.
+- **It does not mix with a blur of the same sky.** In `Modifier.cloudy(sky, 8.dp).cloudy(sky, texture = Ripple)` the texture covers the blur. To blur the result, use `Modifier.cloudy(radius = 6.dp).cloudy(sky, texture = Ripple)` on an empty `Box`.
+- **In `mirage`, write `filter(Ripple) { … }`.** `mirage(sky) { Ripple { … } }` without `filter` compiles, but draws nothing.
+
 ### Cloudy Shaders
 
 `cloudy-shaders` is a separate package of materials for panels that lie over a photo, a video or any other moving backdrop. Always use the same version of both packages:

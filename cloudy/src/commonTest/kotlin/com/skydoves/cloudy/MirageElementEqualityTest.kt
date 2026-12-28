@@ -146,7 +146,7 @@ internal class MirageElementEqualityTest :
 
     test("a new cover color updates the node but keeps its effect") {
       val sky = Sky()
-      fun covered(color: Color) = mirageElement(sky, MirageClock.Auto, true, emptyList(), color)
+      fun covered(color: Color) = mirageElement(sky, MirageClock.Auto, true, emptyList(), mirageOnly.copy(cover = color))
       val first = covered(Color.Red)
 
       (first == covered(Color.Red)).shouldBe(true)
