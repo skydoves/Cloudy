@@ -18,6 +18,7 @@
 package com.skydoves.cloudy.edsl
 
 import com.skydoves.cloudy.ExperimentalMirage
+import com.skydoves.cloudy.ShaderUniforms
 import com.skydoves.cloudy.UniformFloatArray
 import kotlin.reflect.KProperty
 
@@ -29,8 +30,10 @@ import kotlin.reflect.KProperty
  * per-scope list. That splice is what lets a [local]'s reassignment (which always targets *this* list)
  * land correctly inside a nested `If` — a per-block child list would make the reassignment blind to
  * which block is currently open.
+ *
+ * @property uniforms The uniforms of the shader. The body can read no others.
  */
-internal class TraceContext {
+internal class TraceContext(val uniforms: ShaderUniforms) {
   val statements: MutableList<Statement> = mutableListOf()
 
   /**
@@ -257,7 +260,7 @@ internal expect var currentTrace: TraceContext?
  * is already tracing (a shader built inside another's body), which would otherwise interleave two bodies'
  * statements into one list.
  */
-internal fun <P, R> trace(uniforms: P, body: P.() -> R): Pair<R, TraceContext> {
+internal fun <P : ShaderUniforms, R> trace(uniforms: P, body: P.() -> R): Pair<R, TraceContext> {
   if (currentTrace != null) {
     throw MirageShaderException(
       MirageDiagnosticCode.NESTED_TRACE,
@@ -265,7 +268,7 @@ internal fun <P, R> trace(uniforms: P, body: P.() -> R): Pair<R, TraceContext> {
       "do not construct a MirageShader from inside another's body lambda",
     )
   }
-  val ctx = TraceContext()
+  val ctx = TraceContext(uniforms)
   currentTrace = ctx
   try {
     return uniforms.body() to ctx
@@ -461,7 +464,7 @@ public sealed interface ContentScope {
    *
    * Reads transparent more than half a pixel outside the content, and possibly in the parts that a parent
    * clips away. To repeat the color of the edge instead, limit the coordinates to the centers of the outermost pixels:
-   * `content.eval(clamp(p, float2(0.5f, 0.5f), mirageResolution - 0.5f))`.
+   * `content.eval(clamp(p, float2(0.5f), mirageResolution - 0.5f))`.
    */
   public fun eval(coord: Float2): Half4
 }

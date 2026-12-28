@@ -16,6 +16,9 @@
 package com.skydoves.cloudy.edsl
 
 import com.skydoves.cloudy.ExperimentalMirage
+import com.skydoves.cloudy.ShaderUniforms
+import kotlin.math.abs
+import kotlin.math.max
 
 /**
  * A shader value's dialect-neutral type. Carries precision as an attribute (not a separate node kind)
@@ -56,7 +59,17 @@ public sealed interface Expression {
 /** The base of every node. Its own hash is the one of the object, unlike the one of the data classes. */
 internal sealed class ExpressionNode : Expression {
   fun identityHash(): Int = super.hashCode()
+
+  /**
+   * The components of the value that are plain numbers, with `null` for the others, or `null` when none is.
+   * Skia refuses to divide by a zero among them. Each node keeps its own, because following the children again
+   * for every division would visit shared nodes many times.
+   */
+  open val numbers: List<Float?>? get() = null
 }
+
+/** GPUs treat a smaller number as zero, and Skia refuses to parse it. */
+internal const val SMALLEST_LITERAL = 1.17549435E-38f
 
 /**
  * [node] compared by identity. Nodes are shared, so a graph has far more paths than nodes, and the `equals`
@@ -89,10 +102,24 @@ internal data class Literal(val value: Float, override val type: ShaderType = Sh
       )
     }
   }
+
+  override val numbers: List<Float>
+    get() = listOf(value.takeIf { abs(it) >= SMALLEST_LITERAL } ?: 0f)
+}
+
+/** A node that reads a uniform of [owner]. [resolveReads] checks the owner and clears it. */
+internal sealed interface UniformNode {
+  val slot: Int
+  val owner: ShaderUniforms?
 }
 
 /** A reference to a [com.skydoves.cloudy.ShaderUniforms] uniform handle, by declaration slot. */
-internal data class UniformRef(val slot: Int, override val type: ShaderType) : ExpressionNode()
+internal data class UniformRef(
+  override val slot: Int,
+  override val type: ShaderType,
+  override val owner: ShaderUniforms? = null,
+) : ExpressionNode(),
+  UniformNode
 
 /**
  * A constant-index element read of a `float[N]` uniform, e.g. `weights[3]`. The index is a Kotlin
@@ -100,7 +127,12 @@ internal data class UniformRef(val slot: Int, override val type: ShaderType) : E
  * shape AGSL/SkSL's ES2-restricted profile accepts unconditionally. Element type is always `float`
  * ([com.skydoves.cloudy.UniformFloatArray] is the only array uniform kind).
  */
-internal data class UniformIndexRef(val slot: Int, val index: Int) : ExpressionNode() {
+internal data class UniformIndexRef(
+  override val slot: Int,
+  val index: Int,
+  override val owner: ShaderUniforms? = null,
+) : ExpressionNode(),
+  UniformNode {
   override val type: ShaderType get() = ShaderType.Float1
 }
 
@@ -108,7 +140,12 @@ internal data class UniformIndexRef(val slot: Int, val index: Int) : ExpressionN
  * An element read of a `float[N]` uniform at the [index] of a [loop], e.g. `weights[_i3]`. AGSL accepts only
  * the `int` counter of the `for` there, so the emitter prints that and not the float value of [index].
  */
-internal data class UniformLoopIndexRef(val slot: Int, val index: Expression) : ExpressionNode() {
+internal data class UniformLoopIndexRef(
+  override val slot: Int,
+  val index: Expression,
+  override val owner: ShaderUniforms? = null,
+) : ExpressionNode(),
+  UniformNode {
   override val type: ShaderType get() = ShaderType.Float1
 }
 
@@ -141,14 +178,19 @@ internal data class Binary(
   val left: Expression,
   val right: Expression,
   override val type: ShaderType,
-) : ExpressionNode()
+) : ExpressionNode() {
+  override val numbers: List<Float>? = calculate(operator, left, right, type.components)
+}
 
 /** A unary operator node (`-x`). */
 internal data class Unary(
   val operator: String,
   val operand: Expression,
   override val type: ShaderType,
-) : ExpressionNode()
+) : ExpressionNode() {
+  override val numbers: List<Float?>? =
+    if (operator == "-") operand.numbers?.map { it?.unaryMinus() } else null
+}
 
 /** A comparison node (`> < >= <= == !=`), always [ShaderType.Bool]. */
 internal data class Comparison(val operator: String, val left: Expression, val right: Expression) :
@@ -165,14 +207,57 @@ internal data class Call(
   val args: List<Expression>,
   override val type: ShaderType,
   val helperOf: TraceContext? = null,
-) : ExpressionNode()
+) : ExpressionNode() {
+  override val numbers: List<Float?>? =
+    if (functionName == typeToken(type) && args.any { it.numbers != null }) {
+      args.flatMap { it.numbers ?: List(it.type.components) { null } }.broadcast(type.components)
+    } else {
+      null
+    }
+}
+
+internal val Expression.numbers: List<Float?>? get() = (this as ExpressionNode).numbers
+
+private fun <T> List<T>.broadcast(size: Int): List<T> =
+  if (this.size == 1) List(size) { first() } else this
+
+/** The value of an operation on numbers only, or on anything times zero. */
+private fun calculate(
+  operator: String,
+  left: Expression,
+  right: Expression,
+  size: Int,
+): List<Float>? {
+  fun allOf(node: Expression) =
+    node.numbers?.filterNotNull()?.takeIf { it.size == node.type.components }?.broadcast(size)
+
+  val a = allOf(left)
+  val b = allOf(right)
+  if (operator == "*" && listOf(a, b).any { it != null && it.all { v -> v == 0f } }) {
+    return List(size) { 0f }
+  }
+  if (a == null || b == null) return null
+  return a.zip(b) { x, y ->
+    when (operator) {
+      "+" -> x + y
+      "-" -> x - y
+      "*" -> x * y
+      else -> x / y
+    }
+  }
+}
 
 /** A swizzle read, e.g. `.rgb`, `.a`, `.x`. */
 internal data class Swizzle(
   val base: Expression,
   val components: String,
   override val type: ShaderType,
-) : ExpressionNode()
+) : ExpressionNode() {
+  override val numbers: List<Float?>? = base.numbers?.let { from ->
+    // ShareValues copies a node with a single number in place of its base.
+    components.map { from.getOrNull(max("xyzw".indexOf(it), "rgba".indexOf(it))) }
+  }
+}
 
 /**
  * A ternary select, e.g. `p.x >= 0.0 ? 1.0 : -1.0`. Kotlin has no ternary operator to overload, so the

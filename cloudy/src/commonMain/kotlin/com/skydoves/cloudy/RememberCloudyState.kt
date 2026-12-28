@@ -28,6 +28,6 @@ import androidx.compose.runtime.remember
  */
 @Composable
 public fun rememberCloudyState(
-  initialState: CloudyState = CloudyState.Nothing,
+  initialState: CloudyState = CloudyState.Idle,
   key: Any? = null,
 ): MutableState<CloudyState> = remember(key1 = key) { mutableStateOf(initialState) }

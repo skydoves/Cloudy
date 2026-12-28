@@ -9,6 +9,10 @@ status: experimental
 
 `Modifier.mirage { }` takes a list of shaders and runs them in order. A shader is a piece of GPU code together with the values it reads, which are called uniforms.
 
+::example[Halftone]
+
+`TwoInks` turns the picture into two colors, and then `dots` draws the result as dots. Both are shaders of this site. [Your first shader](first-shader.md) shows how `dots` is written.
+
 ## Opt in
 
 `mirage` is experimental. It can change between versions and is not part of the stable binary interface. Every use needs an opt-in:
@@ -19,7 +23,7 @@ status: experimental
 fun Poster() {
   Box(
     modifier = Modifier.mirage {
-      filter(CloudyShaders.Duotone)
+      filter(CloudyTextures.Duotone)
     },
   ) {
     Image(painter = painterResource(Res.drawable.photo), contentDescription = null)
@@ -33,7 +37,7 @@ A block after the shader sets its uniforms:
 
 ```kotlin
 Modifier.mirage {
-  filter(CloudyShaders.Duotone) {
+  filter(CloudyTextures.Duotone) {
     shadow(Color(0xFF1B1B3A))
     highlight(Color(0xFFFFE8C7))
   }
@@ -46,13 +50,17 @@ The uniforms of a shader in the shape of a lens extend `MirageLensUniforms`, whi
 
 ## Ready-made shaders
 
-`CloudyShaders` has reeded glass, frosted glass, a mosaic and a duotone. It is in a package of its own, see [Ready-made shaders](materials.md).
+`CloudyTextures` has reeded glass, frosted glass, a mosaic and a duotone. They are in a package of their own, see [Cloudy Textures](../effects/cloudy-textures.md).
 
 For a lit glass edge, use [Liquid glass](../effects/liquid-glass.md). To write a shader, read [Your first shader](first-shader.md).
 
 ## Filters and overlays
 
-A `filter` changes the content. An `overlay` draws something new on top. Filters run in the order you declare them. The overlays are then drawn over the result, also in order, wherever they stand in the block:
+A `filter` changes the content. An `overlay` draws something new on top. Filters run in the order you declare them. The overlays are then drawn over the result, also in order, wherever they stand in the block. Here the light is an overlay:
+
+::example[Glint]
+
+Shaders can share values, such as the lens that both of these draw in:
 
 ```kotlin
 class VignetteUniforms : ShaderUniforms() {
@@ -67,7 +75,7 @@ val Vignette = MirageShader.generate("vignette", ::VignetteUniforms) { xy ->
 
 ```kotlin
 Modifier.mirage {
-  filter(CloudyShaders.Duotone)
+  filter(CloudyTextures.Duotone)
   overlay(Vignette)
 }
 ```
@@ -78,7 +86,7 @@ Pass a `sky` to run the shaders on what is *behind* the composable, as in a [bac
 
 ```kotlin
 Modifier.mirage(sky = sky) {
-  filter(CloudyShaders.Duotone)
+  filter(CloudyTextures.Duotone)
 }
 ```
 
@@ -108,11 +116,13 @@ Modifier.mirage(
 }
 ```
 
+For one shader over the background, [`Modifier.cloudy(sky, texture = …)`](../effects/texture.md) is shorter and always covers the background with a color.
+
 With a `sky`, an effect that hides the background, such as a mosaic, would show it sharp whenever the effect cannot be drawn. Pass an opaque color to cover it:
 
 ```kotlin
 Modifier.mirage(sky = sky, fallback = MirageFallback.Solid(Color.DarkGray)) {
-  filter(CloudyShaders.Mosaic)
+  filter(CloudyTextures.Mosaic)
 }
 ```
 
@@ -120,7 +130,7 @@ The color also shows on a device that can run the shader, while there is no resu
 
 ## Signatures
 
-```kotlin
+```kotlin signature
 @ExperimentalMirage
 fun Modifier.mirage(
   clock: MirageClock = MirageClock.Auto,
@@ -138,7 +148,7 @@ fun Modifier.mirage(
   pipeline: MirageScope.() -> Unit,
 ): Modifier
 
-interface MirageScope {
+sealed interface MirageScope {
   fun <P : ShaderUniforms> filter(shader: FilterShader<P>, uniforms: (P.() -> Unit)? = null)
 
   fun <P : ShaderUniforms> overlay(
@@ -156,6 +166,6 @@ interface MirageScope {
 | Platform | Drawn with | Result |
 | --- | --- | --- |
 | Android 13 (API 33) and newer | `RuntimeShader` (AGSL) | Full effect |
-| Android 10 to 12L (API 29–32) | OpenGL ES 3.0 | For `Modifier.mirage(sky = …)`, one filter. No overlays, no raw shaders, and no shaders that read `mirageTime` or a texture other than the content. Without a `sky`, only color filters with a `colorMatrix`, such as `Duotone` |
-| Android 6 to 9 (API 23–28) | `ColorMatrix` | Only color filters with a `colorMatrix`, such as `Duotone` |
+| Android 10 to 12L (API 29–32) | OpenGL ES 3.0, `ColorMatrix` | For `Modifier.mirage(sky = …)`, one filter. No overlays, no raw shaders, and no shaders that read `mirageTime` or a texture other than the content. Without a `sky`, only color filters with a `colorMatrix`, such as `Duotone` |
+| Android 6 to 9 (API 23–28) | `ColorMatrix` | Only color filters with a [`colorMatrix`](first-shader.md#color-filters-on-older-android), such as `Duotone` |
 | iOS, macOS, desktop, web | Skia `RuntimeEffect` (SkSL) | Full effect |

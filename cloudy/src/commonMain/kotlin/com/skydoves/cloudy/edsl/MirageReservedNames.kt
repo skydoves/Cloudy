@@ -15,6 +15,8 @@
  */
 package com.skydoves.cloudy.edsl
 
+import com.skydoves.cloudy.internal.CONTENT_EDGE_NAMES
+import com.skydoves.cloudy.internal.FORBIDDEN_IDENTIFIER_TOKENS
 import com.skydoves.cloudy.internal.PREAMBLE_HELPER_NAMES
 
 /**
@@ -81,7 +83,9 @@ internal object MirageReservedNames {
   private val EMITTED_NAMES: Set<String> = setOf(
     "xy", "p", "src", "p0", "p1", "p2", "p3", "p4", "content",
     "mirageTime", "mirageResolution", "mirageDensity", "SMOOTH_EDGE_PX", "SEAM_BLEND_PX",
-  )
+  ) + CONTENT_EDGE_NAMES
+
+  private val IDENTIFIER = Regex("[A-Za-z_][A-Za-z0-9_]*")
 
   /** Trace locals (`_v0`), hoisted locals (`_t0`), the loop counter, and GLSL's own `gl_` prefix. */
   private val GENERATED_NAME = Regex("_[vt][0-9]+|_i[0-9]*|gl_.*")
@@ -94,7 +98,7 @@ internal object MirageReservedNames {
   )
 
   val RESERVED: Set<String> = BUILTIN_FUNCTIONS + OTHER_INTRINSICS + TYPE_NAMES + RESERVED_WORDS +
-    EMITTED_NAMES + PREAMBLE_HELPER_NAMES + GLSL_KEYWORDS
+    EMITTED_NAMES + PREAMBLE_HELPER_NAMES + GLSL_KEYWORDS + FORBIDDEN_IDENTIFIER_TOKENS
 
   /**
    * Names no uniform can have in an emitted shader, whatever its body: the language already defines them
@@ -104,7 +108,16 @@ internal object MirageReservedNames {
     RESERVED_WORDS + GLSL_KEYWORDS - setOf("mirage_luma", "premul", "kernel")
 
   fun isUnusableAsUniform(name: String): Boolean =
-    name in UNUSABLE_AS_UNIFORM || name.startsWith("gl_")
+    name in UNUSABLE_AS_UNIFORM || name in FORBIDDEN_IDENTIFIER_TOKENS || name.startsWith("gl_")
+
+  /** Whether the shader languages can read [name], which Kotlin writes in any script and in backticks. */
+  fun isIdentifier(name: String): Boolean = IDENTIFIER.matches(name)
 
   fun isReserved(name: String): Boolean = name in RESERVED || GENERATED_NAME.matches(name)
 }
+
+internal fun notAnIdentifier(kind: String, name: String) = MirageShaderException(
+  MirageDiagnosticCode.RESERVED_IDENTIFIER,
+  "$kind name '$name' is not a name in the shader language",
+  "use only the letters A to Z, digits and _, and do not start with a digit",
+)

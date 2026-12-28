@@ -219,14 +219,40 @@ private class ReadResolver(
         node.args.forEach { checkScope(it, seen) }
       }
 
-      else -> children(node).forEach { checkScope(it, seen) }
+      else -> {
+        if (node is UniformNode) checkOwner(node)
+        if (node is Binary && node.operator == "/" &&
+          node.right.numbers.orEmpty().any { it == 0f }
+        ) {
+          throw MirageShaderException(
+            MirageDiagnosticCode.NON_FINITE_LITERAL,
+            "a shader divides by the number 0",
+            "check the Kotlin calculation that gives the divisor",
+          )
+        }
+        children(node).forEach { checkScope(it, seen) }
+      }
     }
+  }
+
+  private fun checkOwner(node: UniformNode) {
+    val owner = node.owner
+    if (owner == null || owner === trace.uniforms) return
+    val name = owner.schemaEntries[node.slot].name
+    throw MirageShaderException(
+      MirageDiagnosticCode.VALUE_OUT_OF_SCOPE,
+      "the shader reads uniform '$name' of another ShaderUniforms object",
+      "read the uniforms of this shader, which are the receiver of its body",
+    )
   }
 
   private fun rewrite(node: Expression): Expression = resolved.getOrPut(Identity(node)) {
     when (node) {
       is VariableRead -> VarRef(copies[node] ?: node.variable.name, node.type)
       is Argument -> Argument(node.name, node.type)
+      is UniformRef -> node.copy(owner = null)
+      is UniformIndexRef -> node.copy(owner = null)
+      is UniformLoopIndexRef -> node.copy(index = rewrite(node.index), owner = null)
       is Call -> Call(node.functionName, node.args.map(::rewrite), node.type)
       else -> withChildren(node, ::rewrite)
     }

@@ -44,9 +44,9 @@ internal object RenderScriptToolkit {
   internal fun blur(
     inputBitmap: Bitmap,
     outputBitmap: Bitmap,
-    @androidx.annotation.IntRange(from = 1, to = 25) radius: Int,
+    @androidx.annotation.FloatRange(from = 1.0, to = 25.0) radius: Float,
   ): Boolean {
-    validate("blur", inputBitmap, outputBitmap, radius)
+    validate("blur", inputBitmap, outputBitmap, radius.toInt())
     return nativeBlurBitmap(nativeHandle, inputBitmap, outputBitmap, radius)
   }
 
@@ -102,7 +102,7 @@ internal object RenderScriptToolkit {
     nativeHandle: Long,
     inputBitmap: Bitmap,
     outputBitmap: Bitmap,
-    radius: Int,
+    radius: Float,
   ): Boolean
 
   private external fun nativeBackgroundBlur(
@@ -133,34 +133,5 @@ private fun validate(function: String, input: Bitmap, output: Bitmap, radius: In
   }
   require(radius in 1..25) {
     "$EXTERNAL_NAME $function. The radius should be between 1 and 25. $radius provided."
-  }
-}
-
-/**
- * Blurs with a radius above 25 by repeating the native blur, which accepts at most 25 per pass.
- *
- * @param androidBitmap The source bitmap to blur.
- * @param outputBitmap The bitmap that receives the result of the last pass.
- * @param radius The total blur radius to achieve.
- * @return true if every pass succeeded.
- */
-internal fun iterativeBlur(androidBitmap: Bitmap, outputBitmap: Bitmap, radius: Int): Boolean {
-  val passes = buildList {
-    if (radius % 25 != 0) add(radius % 25)
-    repeat(radius / 25) { add(25) }
-  }
-  // Each pass reads neighbours of the pixels it writes, so it needs a buffer other than its input.
-  val scratch =
-    Bitmap.createBitmap(androidBitmap.width, androidBitmap.height, Bitmap.Config.ARGB_8888)
-  try {
-    var input = androidBitmap
-    passes.forEachIndexed { index, passRadius ->
-      val output = if ((passes.lastIndex - index) % 2 == 0) outputBitmap else scratch
-      if (!RenderScriptToolkit.blur(input, output, passRadius)) return false
-      input = output
-    }
-    return true
-  } finally {
-    scratch.recycle()
   }
 }

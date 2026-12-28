@@ -109,7 +109,7 @@ fun ApiMirageScreen() {
         ): Modifier
 
         // Declared inside the pipeline block:
-        interface MirageScope {
+        sealed interface MirageScope {
           // Content-transforming stage; chains in declared order (content -> f1 -> f2 -> screen).
           fun <P : ShaderUniforms> filter(shader: FilterShader<P>, uniforms: (P.() -> Unit)? = null)
 
@@ -154,7 +154,7 @@ fun ApiMirageScreen() {
         fun DuotonePoster(image: Painter) {
           Box(
             modifier = Modifier.mirage {
-              filter(CloudyShaders.Duotone) {
+              filter(CloudyTextures.Duotone) {
                 shadow(Color(0xFF1B1B3A))
                 highlight(Color(0xFFFFE8C7))
               }
@@ -182,9 +182,9 @@ fun ApiMirageScreen() {
     Spacer(modifier = Modifier.height(12.dp))
 
     Callout(
-      text = "CloudyShaders is in the separate package com.github.skydoves:cloudy-shaders. Use " +
-        "the same version as cloudy. Modifier.skyMaterial makes a panel out of a material, with " +
-        "a shape, a scrim and a fallback color.",
+      text = "CloudyTextures is in the separate package com.github.skydoves:cloudy-shaders. Use " +
+        "the same version as cloudy. Modifier.cloudy(sky, texture) makes a panel out of " +
+        "one, with a shape, a tint and a fallback color.",
       type = CalloutType.INFO,
     )
 
@@ -261,7 +261,7 @@ fun ApiMirageScreen() {
           Box(
             modifier = Modifier.mirage {
               // Grade the content, then darken its corners.
-              filter(CloudyShaders.Duotone)
+              filter(CloudyTextures.Duotone)
               overlay(Vignette)
             },
           ) { /* ... */ }
@@ -301,7 +301,7 @@ fun ApiMirageScreen() {
         }
 
         Modifier.mirage(sky = sky, fallback = MirageFallback.Solid(Color.DarkGray)) {
-          filter(CloudyShaders.Mosaic)
+          filter(CloudyTextures.Mosaic)
         }
       """,
     )
@@ -518,7 +518,7 @@ private fun PresetRow(name: String, family: String, description: String) {
     horizontalArrangement = Arrangement.SpaceBetween,
   ) {
     Text(
-      text = "CloudyShaders.$name",
+      text = "CloudyTextures.$name",
       style = DocsTheme.typography.code,
       color = DocsTheme.colors.primary,
       modifier = Modifier.weight(1f),

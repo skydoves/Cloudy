@@ -16,6 +16,7 @@
 package com.skydoves.cloudy
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -59,7 +60,7 @@ import com.skydoves.cloudy.internal.SkySnapshotCache
  * 1. [Sky] is created via [rememberSky]
  * 2. [Modifier.sky] captures content to [backgroundLayer]
  * 3. [Modifier.cloudy] with sky parameter reads and blurs the captured content
- * 4. Call [invalidate] when background content changes to trigger re-capture
+ * 4. The overlays follow the background by themselves, see [invalidate] for the exceptions
  *
  * @see rememberSky
  * @see Modifier.sky
@@ -155,6 +156,9 @@ public class Sky internal constructor() {
     requestRefresh = { frameDriver.requestRefresh() },
   )
 
+  /** The state behind [contentVersion], so that a write to it can be told from a change by the app. */
+  internal val contentVersionState: MutableState<Long> = mutableStateOf(0L)
+
   /**
    * Content version counter that increments every time [invalidate] (or the legacy capture path)
    * signals a background change. Used by the API < 31 bitmap blur to key its cache.
@@ -163,7 +167,7 @@ public class Sky internal constructor() {
    * the overlay's draw, re-invalidating it and self-perpetuating the idle redraw loop. The frame
    * driver now drives per-frame refresh, and this counter only marks discrete, explicit changes.
    */
-  internal var contentVersion: Long by mutableStateOf(0L)
+  internal var contentVersion: Long by contentVersionState
     private set
 
   /** Increments the content version, signaling a discrete background-content change. */
@@ -174,21 +178,29 @@ public class Sky internal constructor() {
   /**
    * Invalidates the captured background content.
    *
-   * Call this method when the background content changes and needs
-   * to be re-captured for blur rendering. This increments [contentVersion],
-   * which triggers dependent [Modifier.cloudy] modifiers to invalidate
-   * their cached blur results, and requests a refresh frame from the driver.
+   * The overlays follow scrolls, animations and changed content by themselves. Call this method for a
+   * change they cannot see:
+   *
+   * - Content that redraws without a Compose state, such as a video in an `AndroidView`.
+   * - On Android, content where only a render effect or a shadow changes, such as an animated `Modifier.blur`.
+   * - On Android, a dash effect or a color matrix that a draw block makes from a value it does not read from
+   *   a state itself, such as a parameter of the composable.
+   * - On Android, a background with a draw block that draws something else each time it runs, unless a state
+   *   that a draw block reads changes too.
+   * - On platforms other than Android, any change but a scroll gesture, when the overlay sits inside the sky
+   *   with a layer in between, such as an item of a `LazyColumn` in the sky.
+   *
+   * It re-captures the background and refreshes the overlays for a short moment.
    *
    * ## Example
    *
    * ```kotlin
    * val sky = rememberSky()
-   * var imageUrl by remember { mutableStateOf("image1.jpg") }
    *
    * Box(modifier = Modifier.sky(sky)) {
-   *   AsyncImage(
-   *     model = imageUrl,
-   *     onSuccess = { sky.invalidate() } // Re-capture when image loads
+   *   AndroidView(
+   *     factory = ::ChartView,
+   *     update = { it.onRedraw = { sky.invalidate() } } // A View redraws without a Compose state
    *   )
    *
    *   Card(modifier = Modifier.cloudy(sky = sky, radius = 8.dp)) {
@@ -203,10 +215,8 @@ public class Sky internal constructor() {
   }
 
   /**
-   * Invalidates the background content for an ANIMATED change lasting [durationMillis], keeping the
-   * blur refreshing for that whole duration. A plain [invalidate] only arms a short settle tail, so
-   * a longer animation (e.g. a cross-fade between two backdrops) would freeze the blur partway once
-   * the tail elapses. Pass the animation's duration so the blur tracks it to completion.
+   * Like [invalidate], for a change that lasts [durationMillis]. The overlays keep refreshing for that
+   * long, where a plain [invalidate] would stop partway.
    */
   public fun invalidate(durationMillis: Long) {
     require(durationMillis >= 0) { "durationMillis must be non-negative, but was $durationMillis" }

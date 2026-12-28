@@ -24,6 +24,7 @@ import com.skydoves.cloudy.ExperimentalMirage
 import com.skydoves.cloudy.FilterShader
 import com.skydoves.cloudy.GeneratorShader
 import com.skydoves.cloudy.MirageScope
+import com.skydoves.cloudy.MirageScopeImplementation
 import com.skydoves.cloudy.MirageShader
 import com.skydoves.cloudy.ShaderUniforms
 import com.skydoves.cloudy.UniformTexture
@@ -89,6 +90,20 @@ internal sealed class Stage {
     override val programInPlace by lazy(LazyThreadSafetyMode.NONE) { resolveProgramInPlace() }
     override val rendersInPlace: Boolean
       get() = programInPlace != null || shader.colorMatrix != null
+
+    /**
+     * The standard deviation in px of the blur that the content gets before the program reads it, or 0.
+     * Call it after the uniforms of the draw are bound.
+     */
+    fun contentBlur(density: Float): Float {
+      // The uniforms came from this shader's own factory, see [MiragePipelineBuilder].
+      @Suppress("UNCHECKED_CAST")
+      val blur = shader.contentBlur as (ShaderUniforms.() -> Dp)? ?: return 0f
+      val radius = uniforms.blur().value * density
+      if (!(radius > 0f)) return 0f // Also for NaN
+      // The deviation that Android gives a blur of this radius.
+      return (0.57735f * radius + 0.5f).coerceAtMost(MAX_CONTENT_BLUR)
+    }
   }
 
   /** A content-free overlay generator — drawn over the content with [blendMode]. */
@@ -111,6 +126,9 @@ internal sealed class Stage {
   class PlatformFilter(val radius: Dp, val progressive: CloudyProgressive) : Stage()
 }
 
+/** Skia limits the standard deviation to the same value. */
+private const val MAX_CONTENT_BLUR = 532f
+
 /** Uses the schema the stage's own uniforms declared, so each draw binds the defaults equality compares. */
 private fun Stage.Program.resolveProgram(): CachedProgram? =
   MirageProgramCache.obtain(shader, currentDialect(), UniformSchema(uniforms.schemaEntries))
@@ -124,7 +142,7 @@ private fun Stage.Program.resolveProgramInPlace(): CachedProgram? =
  * the per-draw block; the built [stages] are what the node draws through.
  */
 @OptIn(ExperimentalMirage::class)
-internal class MiragePipelineBuilder : MirageScope {
+internal class MiragePipelineBuilder : MirageScopeImplementation {
 
   val stages: MutableList<Stage> = mutableListOf()
 
@@ -169,27 +187,29 @@ internal fun mirageElement(
 ): EffectElement =
   mirageElement(sky, clock, enabled, MiragePipelineBuilder().apply(pipeline).stages)
 
-/** The [EffectElement] over already-built [stages]. See [PostProcess.cover] for [cover]. */
+/** The [EffectElement] over already-built [stages], which [postProcess] clips and tints. */
 @OptIn(ExperimentalMirage::class)
 internal fun mirageElement(
   sky: com.skydoves.cloudy.Sky?,
   clock: com.skydoves.cloudy.MirageClock,
   enabled: Boolean,
   stages: List<Stage>,
-  cover: androidx.compose.ui.graphics.Color = androidx.compose.ui.graphics.Color.Unspecified,
+  postProcess: PostProcess = mirageOnly,
 ): EffectElement = EffectElement(
   effectFactory = MirageEffect,
   sky = sky,
   clock = clock,
   enabled = enabled,
   stages = stages,
-  postProcess = PostProcess(
-    androidx.compose.ui.graphics.RectangleShape,
-    androidx.compose.ui.graphics.Color.Transparent,
-    null,
-    cover,
-  ),
+  postProcess = postProcess,
   onStateChanged = null,
+)
+
+/** The [PostProcess] of a pipeline that nothing is drawn around. */
+internal val mirageOnly = PostProcess(
+  shape = androidx.compose.ui.graphics.RectangleShape,
+  tint = androidx.compose.ui.graphics.Color.Transparent,
+  light = null,
 )
 
 /**

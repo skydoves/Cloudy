@@ -24,7 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertNull
@@ -39,7 +39,7 @@ import java.io.File
 internal class MaterialReferenceDeviceTest(private val case: MaterialCase) {
 
   @get:Rule
-  val rule = createComposeRule()
+  val rule = createAndroidComposeRule<SceneActivity>()
 
   @Test
   fun drawsTheReference() {
@@ -48,7 +48,7 @@ internal class MaterialReferenceDeviceTest(private val case: MaterialCase) {
         BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inScaled = false })
       }!!
       .pixels()
-    rule.setContent {
+    SceneActivity.scene = {
       CompositionLocalProvider(LocalDensity provides SCENE_DENSITY) {
         Box(Modifier.testTag("scene")) { MaterialScene(panel = case.panel) }
       }

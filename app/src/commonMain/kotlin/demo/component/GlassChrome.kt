@@ -40,6 +40,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.progressSemantics
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -95,7 +96,11 @@ private fun Modifier.glassEdge(shape: Shape) = border(
   shape = shape,
 )
 
-/** Back button, recipe button, and the recipe card, all cut from glass over [sky]. */
+/**
+ * Back button, recipe button, and the recipe card, all cut from glass over [sky].
+ *
+ * A [recipeShare] below 1 keeps the card in that share of the width at the end, beside its button.
+ */
 @Composable
 fun BoxScope.GlassChrome(
   sky: Sky,
@@ -103,6 +108,7 @@ fun BoxScope.GlassChrome(
   recipe: Recipe,
   accent: Color,
   onBack: () -> Unit,
+  recipeShare: Float = 1f,
 ) {
   var open by remember { mutableStateOf(false) }
   val lift by animateFloatAsState(if (open) 1f else 0f, spring(0.78f, Spring.StiffnessMediumLow))
@@ -149,7 +155,10 @@ fun BoxScope.GlassChrome(
       recipe = recipe,
       accent = accent,
       modifier = Modifier
-        .align(Alignment.BottomCenter)
+        .align(if (recipeShare < 1f) Alignment.BottomEnd else Alignment.BottomCenter)
+        .fillMaxWidth(recipeShare)
+        .padding(end = if (recipeShare < 1f) 68.dp else 0.dp)
+        .wrapContentWidth()
         .navigationBarsPadding()
         .padding(16.dp)
         .graphicsLayer {

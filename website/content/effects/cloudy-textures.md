@@ -1,0 +1,92 @@
+---
+title: Cloudy Textures
+symbol: CloudyTextures
+summary: Ready-made textures for a panel over a moving background - reeded glass, frosted glass, a mosaic and a duotone.
+section: Effects
+order: 5
+status: experimental
+---
+
+`CloudyTextures` has four looks for a panel that lies over a photo, a video or any other moving background. Each one is a [texture](texture.md), so it goes into `Modifier.cloudy(sky, texture)`. That page explains the `tint`, the `shape` and the `fallback`.
+
+They are in a package of their own. Always use the same version of both:
+
+```kotlin gradle
+implementation("com.github.skydoves:cloudy:{{version}}")
+implementation("com.github.skydoves:cloudy-shaders:{{version}}")
+```
+
+```kotlin
+Modifier.cloudy(
+  sky = sky,
+  texture = CloudyTextures.Reeded { ribWidth(24.dp) },
+  tint = Color.Black.copy(alpha = 0.4f),
+  shape = RoundedCornerShape(24.dp),
+)
+```
+
+Lengths are in `dp`. Every texture has an `amount` from `0`, the plain background, to `1`, so an animation can fade it in.
+
+## Reeded glass
+
+A row of glass ribs splits the background into stripes. It is also called fluted or ribbed glass.
+
+::example[Reeded]
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `ribWidth` | `24.dp` | Width of one rib |
+| `angle` | `0f` | How far the ribs are turned clockwise, in degrees. At `0` they are vertical |
+| `refraction` | `1.6f` | How far a rib shifts the background at its edges, in rib widths |
+| `softness` | `12.dp` | How far the background is spread within a rib |
+| `shading` | `0.35f` | Strength of the dark groove and the bright line of each rib |
+| `amount` | `1f` | Strength of the whole texture |
+
+## Frosted glass
+
+Sand-blasted glass: a blur that keeps a fine grain.
+
+::example[Frosted]
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `softness` | `24.dp` | How far the background is spread |
+| `amount` | `1f` | Strength of the whole texture |
+
+## Mosaic
+
+Flat cells tell that something is there without showing it.
+
+::example[Mosaic]
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `cellSize` | `24.dp` | Width and height of a cell. Text stays readable when the cells are smaller than its letters |
+| `amount` | `1f` | Strength of the whole texture. Below `1` the background shows through |
+
+> **This is not a security feature.** Text under a mosaic can be recovered. Do not put anything on the screen that its viewer may not see: show a placeholder instead.
+
+- **Keep the `fallback` opaque**, as it is by default. It covers the background in every frame that cannot draw the mosaic.
+- **Use it in `cloudy(sky, texture)`.** A `mirage(sky)` of your own does not cover the background by itself.
+- **Make the cells larger than a line of the text behind them.** Smaller cells still change their color a lot while the text scrolls fast.
+- **It costs more than the others while the background moves**, because it blurs the background first to keep the cells steady. On an Android 14 emulator that takes about half as much GPU time again. No real device has been measured. It costs nothing while the background stands still.
+
+## Duotone
+
+Two colors replace all others: dark parts take one, and bright parts the other. Any photo fits the colors of a brand that way.
+
+::example[Duotone]
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `shadow` | `Color(0xFF1B1B3A)` | The color that black turns into |
+| `highlight` | `Color(0xFFFFE8C7)` | The color that white turns into |
+| `amount` | `1f` | Strength of the whole texture |
+
+## Platform support
+
+| Platform | Textures |
+| --- | --- |
+| Android 10 (API 29) and newer | All. On Android 10 to 12L the first result arrives a few frames late |
+| Android 6 to 9 (API 23–28) | `Duotone`. The others show their `fallback` color |
+| iOS, macOS, desktop, web | All |
