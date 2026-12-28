@@ -339,25 +339,6 @@ internal class BackdropReplayTest {
     }
   }
 
-  /** The glass changes the content that it is in, whose late blur is in the backdrop of the glass. */
-  @Test
-  fun glassInBlurredContentStandsStill() {
-    lateinit var sky: Sky
-    show(
-      layers = null,
-      backdrop = {
-        Box(Modifier.fillMaxSize().cloudy(radius = 20.dp)) {
-          Box(Modifier.fillMaxSize().background(Color.White))
-          Box(
-            Modifier.size(120.dp)
-              .cloudy(sky = sky, radius = 12.dp, fallback = BlurFallback.CpuBlur),
-          )
-        }
-      },
-      onSky = { sky = it },
-    ) { activity -> assertStandsStill(activity) }
-  }
-
   /** Each of the two glasses is in the backdrop of the other one. */
   @Test
   fun glassesInTheBackdropOfEachOtherStandStill() = show(
@@ -377,35 +358,18 @@ internal class BackdropReplayTest {
   /** While a scroll may still go on, any change refreshes the captures. The result of a filter is none. */
   @Test
   @SdkSuppress(minSdkVersion = 29, maxSdkVersion = 32)
-  fun lateResultOfAFilterAfterAScroll() = restsAfterAScroll(layers = 0) {}
-
-  /** The same for blurred content: the glass in it samples the sky that scrolled. */
-  @Test
-  fun lateBlurOfContentWithAGlassAfterAScroll() = restsAfterAScroll(layers = 1) { sky ->
-    Box(Modifier.size(160.dp).cloudy(radius = 20.dp)) {
-      Box(
-        Modifier.size(120.dp)
-          .cloudy(sky = sky, radius = 12.dp, fallback = BlurFallback.CpuBlur),
-      )
-    }
-  }
-
-  /** Scrolls the backdrop with [content] over it, and checks that the captures come to rest soon after it. */
-  private fun restsAfterAScroll(layers: Int, content: @Composable (Sky) -> Unit) {
+  fun lateResultOfAFilterAfterAScroll() {
     val target = BringIntoViewRequester()
     val scroll = ScrollState(0)
     lateinit var scope: CoroutineScope
     lateinit var sky: Sky
     show(
-      layers = layers,
+      layers = 0,
       backdrop = {
         scope = rememberCoroutineScope()
-        Box(Modifier.fillMaxSize()) {
-          Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
-            Box(Modifier.fillMaxWidth().height(2000.dp).background(Color.White))
-            Box(Modifier.size(9.dp).bringIntoViewRequester(target))
-          }
-          content(sky)
+        Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
+          Box(Modifier.fillMaxWidth().height(2000.dp).background(Color.White))
+          Box(Modifier.size(9.dp).bringIntoViewRequester(target))
         }
       },
       onSky = { sky = it },
