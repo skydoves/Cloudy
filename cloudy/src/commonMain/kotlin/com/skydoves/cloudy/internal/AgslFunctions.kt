@@ -20,6 +20,7 @@ package com.skydoves.cloudy.internal
  *
  * @property arguments How many arguments it takes.
  * @property helper The function that stands in for it in GLSL ES, called `_gles_` and its name, if GLSL ES lacks it.
+ *   `saturate` has none: the translator writes a `clamp` for it.
  */
 internal class AgslFunction(
   val arguments: Set<Int>,
@@ -44,8 +45,8 @@ internal class AgslFunction(
 }
 
 /**
- * The built-in functions of AGSL. The translation of a call of another name stays as it is, and GLSL ES decides
- * whether it knows the function.
+ * The built-in functions of AGSL. A call of another name keeps its name, and GLSL ES decides whether it knows the
+ * function.
  */
 internal val AGSL_FUNCTIONS: Map<String, AgslFunction> = buildMap {
   fun add(names: String, arguments: Int, result: AgslFunction.Result = AgslFunction.Result.Widest) {
