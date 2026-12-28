@@ -433,12 +433,11 @@ internal class SkyModifierNode(private var sky: Sky) :
 
     drawContent()
     val missed = recordedSky.takePendingRedraws()
-    // An invalidation made while drawing schedules nothing.
-    if (missed.isNotEmpty()) {
-      coroutineScope.launch {
-        missed.forEach { it() }
-        requestFrame()
-      }
+    // An invalidation made while drawing schedules nothing, and only the end of the frame tells which of the
+    // overlays drew before this.
+    coroutineScope.launch {
+      missed.forEach { it() }
+      if (sky.snapshots.catchUp(sky.recordedVersion) || missed.isNotEmpty()) requestFrame()
     }
   }
 
