@@ -53,6 +53,12 @@ internal class StateChanges(private val ignored: Any, initially: Boolean = false
 internal expect fun DelegatableNode.beforeEachFrame(block: () -> Unit): () -> Unit
 
 /**
+ * Called before a frame is drawn. Runs [block] on the main thread right after it, before anything else that
+ * waits there and could change what the frame has drawn.
+ */
+internal expect fun afterThisFrame(block: () -> Unit)
+
+/**
  * Tells whether a layer draws something else than before, without rendering it. Compose does not tell a
  * layer when one inside it changed.
  */

@@ -35,6 +35,7 @@ import androidx.compose.ui.platform.InspectorInfo
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.toSize
 import com.skydoves.cloudy.Sky
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -155,6 +156,9 @@ internal class SkyModifierNode(private var sky: Sky) :
   private var lastScroll: TimeMark? = null
   private var scrollEnded = false
 
+  /** Whether a scroll refreshed the captures since [check] last compared. */
+  private var scrolled = false
+
   /**
    * How long a scroll still goes on. Overscroll ends at once when [comparison] draws it, so there is no
    * comparing until it had the time to go back by itself. Not every scroll reports its end, and a finger
@@ -185,9 +189,24 @@ internal class SkyModifierNode(private var sky: Sky) :
       return
     }
     guess(echo)
-    if (moving || guessed || scrollRest() > Duration.ZERO) refreshCaptures()
+    val scrolling = scrollRest() > Duration.ZERO
+    if (scrolling) scrolled = true
+    if (moving || guessed || scrolling) refreshCaptures()
     unchecked = true
-    if (check?.isActive != true) check = coroutineScope.launch { checkFrames() }
+    afterThisFrame(checkFrame)
+  }
+
+  /**
+   * Compares what the frame has drawn, and so what the captures show. Any later, the backdrop may have gone
+   * back to what the comparison before saw. That looks like no change, and the captures would keep what
+   * was in between.
+   */
+  private val checkFrame: () -> Unit = {
+    if (isAttached && unchecked) {
+      // It may be waiting. What it waits for is looked at again.
+      check?.cancel()
+      check = coroutineScope.launch(start = CoroutineStart.UNDISPATCHED) { checkFrames() }
+    }
   }
 
   /** Whether the last refresh caused this frame. */
@@ -244,7 +263,9 @@ internal class SkyModifierNode(private var sky: Sky) :
       // Comparing records a layer that waits for a redraw, with the last drawing of the overlay in it. The
       // overlay may have been what it waited for.
       sky.requestPendingRedraws()
-      if (moving) refreshCaptures()
+      // Comparing waited for the scroll, so it cannot tell what the captures show.
+      if (moving || scrolled) refreshCaptures()
+      scrolled = false
     }
   }
 
@@ -290,6 +311,7 @@ internal class SkyModifierNode(private var sky: Sky) :
     owed = false
     echoes = 0
     refreshing = false
+    scrolled = false
     lastEcho = null
     repeats = 0
     // It holds a bitmap of the size of the sky.
