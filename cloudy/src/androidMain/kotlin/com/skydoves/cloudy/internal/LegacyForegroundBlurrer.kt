@@ -188,8 +188,9 @@ internal class LegacyForegroundBlurrer(private val blur: BitmapBlur = NativeBlur
     // A glass that this capture draws during the recording of its sky waits for one more redraw, and that
     // redraw would ask for the next capture. Capture when the content draws on the screen instead. Other
     // content does not wait: in a layer of its own it may only draw in recordings while the sky scrolls.
-    if (node.holdsGlassOfRecordingSky()) {
-      if (validCache != null) drawCachedUpscaled(validCache) else recordSource()
+    // Neither does content without a blur yet, or the recording would draw the glass in it all the same.
+    if (validCache != null && node.holdsGlassOfRecordingSky()) {
+      drawCachedUpscaled(validCache)
       requestCaptureAfterDraw(node)
       return
     }
