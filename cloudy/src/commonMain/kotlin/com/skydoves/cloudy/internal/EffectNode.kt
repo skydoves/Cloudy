@@ -470,7 +470,19 @@ internal class EffectNode(
 
       var captured = true
       val layered = overlayLayer != null
-      if (layered || backdropNeedsAcyclicSnapshot()) {
+      val live = if (FirstFrames.live && !layered && postProcess.coverLiesUnder && livesOn(sky, this@EffectNode, drawContext.canvas)) {
+        with(sky.snapshots) { obtainLive(backgroundLayer, sky.contentVersion, 1) }
+      } else {
+        null
+      }
+      if (live != null) {
+        recordSource = {
+          drawContext.canvas.save()
+          drawContext.canvas.translate(-backdropOffset.x, -backdropOffset.y)
+          drawLayer(live)
+          drawContext.canvas.restore()
+        }
+      } else if (layered || backdropNeedsAcyclicSnapshot()) {
         // Android: sample the sky's shared rasterized capture rather than a live
         // drawLayer(backgroundLayer), which would close the issue-112 RenderNode cycle. Blur samples a
         // capture at its own scale and ignores this source, so it must not pay for a full-size one.
@@ -598,6 +610,7 @@ internal class EffectNode(
       postProcess.cover.isSpecified -> ({ drawRect(postProcess.cover) })
       else -> recordRaw
     }
+    blitPending = !glesBackdrop.hasResult(area)
     applyPostProcess(postProcess, area, postProcessCache, clipRectangle = false) {
       drawOverCover {
         with(glesBackdrop) {
@@ -632,6 +645,7 @@ internal class EffectNode(
   /** Draws [effect], over the cover if that [lies under it][PostProcess.coverLiesUnder]. */
   private inline fun ContentDrawScope.drawOverCover(effect: ContentDrawScope.() -> Unit) {
     if (!postProcess.coverLiesUnder) return effect()
+    FirstFrames.drew?.invoke(this@EffectNode, !blitPending, overlayLayer != null)
     // At an edge each drawing blends on its own, so a cover drawn first would show there as a line around the
     // effect. The effect brings the cover along in its color filter. A color matrix already takes that place.
     if (bringsCover) return effect()
@@ -655,8 +669,11 @@ internal class EffectNode(
     get() = postProcess.coverLiesUnder && Joining.mode == Joining.ONE_DRAW &&
       stages.all { it is Stage.ProgramFilter && it.program != null }
 
+  private var blitPending = false
+
   private fun ContentDrawScope.drawCover() {
     if (postProcess.cover.isUnspecified) return
+    if (postProcess.coverLiesUnder) FirstFrames.drew?.invoke(this@EffectNode, false, overlayLayer != null)
     val area = IntSize(size.width.toInt(), size.height.toInt())
     clipToShape(postProcess.shape, area, postProcessCache, clipRectangle = false) {
       drawRect(postProcess.cover)
@@ -788,3 +805,14 @@ internal object Joining {
  */
 internal fun offsetOnScreen(own: Offset, source: Offset): Offset? =
   if (own.isSpecified && source.isSpecified) own - source else null
+
+/** For the measurement only. */
+internal object FirstFrames {
+  /** Called for each drawing of a texture: the node, whether the texture showed, and whether a layer is above. */
+  var drew: ((Any, Boolean, Boolean) -> Unit)? = null
+
+  /** Samples the live sky where the blur of Android 12 already does. */
+  var live = false
+}
+
+internal expect fun livesOn(sky: Sky, node: EffectNode, canvas: androidx.compose.ui.graphics.Canvas): Boolean

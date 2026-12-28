@@ -176,3 +176,9 @@ internal fun Sky.isInOtherWindowThan(node: EffectNode): Boolean {
   val recorder = recorder?.takeIf { it.node.isAttached } ?: return false
   return recorder.requireView() !== node.requireView()
 }
+
+internal actual fun livesOn(
+  sky: Sky,
+  node: EffectNode,
+  canvas: androidx.compose.ui.graphics.Canvas,
+): Boolean = Build.VERSION.SDK_INT >= 33 && sky.canSampleLive(node, canvas)
