@@ -740,6 +740,26 @@ The matrix works on colors that are not multiplied by alpha. To match it on tran
 
 `content` exists only in an `imageFilter` body, so a color filter or an overlay that reads the content does not compile. Positions are in pixels. A body can also read `mirageResolution` and `mirageTime`.
 
+A body that reads a few points out of a large area, such as a mosaic, hits and misses the strokes of a text, and its colors jump while the content scrolls. Pass `contentBlur` to blur the content first, so that each point stands for the area around it. The block returns a radius in dp on the same scale as `cloudy(radius)`, up to 920 px. It does not know the density of the screen, so keep the size that it depends on in dp too:
+
+```kotlin
+class CellUniforms : ShaderUniforms() {
+  val cell by uniform(24f) // in dp
+}
+
+val Cells = MirageShader.imageFilter(
+  name = "cells",
+  uniformsFactory = ::CellUniforms,
+  contentBlur = { (cell.value / 2).dp },
+) { content, xy ->
+  val size = cell * mirageDensity
+  val middle = (floor(xy / size) + 0.5f) * size
+  content.eval(clamp(middle, float2(0.5f), mirageResolution - 0.5f))
+}
+```
+
+The blur costs GPU time in every frame that draws the filter again.
+
 Colors are premultiplied by alpha. To make a pixel more transparent, scale all of it: `src * 0.5f`. To change only a part, make a new color with `copy`: `src.copy(rgb = src.rgb * tint.rgb)`. It does not multiply `rgb` by a new `a`.
 
 Use `val … by shaderFunction(…)` for a function that the shader calls in more than one place. List the parameter types, and then the result type:
@@ -828,6 +848,8 @@ If you upgrade from 0.7.x, also apply these renames, which first shipped in `1.0
 | `Optic`, `FilterOptic` | `MirageShader`, `FilterShader` |
 | `ColorizeOptic`, `CompositeOptic`, `GenerateOptic` | `ColorFilterShader`, `ImageFilterShader`, `GeneratorShader` |
 | `optic` argument of `filter` and `overlay` | `shader` |
+
+A body that you pass in a variable now needs its name. `MirageShader.imageFilter("name", ::Uniforms, body)` does not compile anymore, because `contentBlur` comes before the body: write `body = body`. A body in braces after the call stays as it is.
 
 These changes in a shader body are not caught by the compiler:
 

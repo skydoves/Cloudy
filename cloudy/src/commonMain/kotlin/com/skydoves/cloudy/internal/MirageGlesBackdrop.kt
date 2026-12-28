@@ -47,6 +47,7 @@ internal data class GlesBackdropKey(
   val density: Float,
   val program: MirageBackendProgram,
   val uniforms: List<Any?>,
+  val contentBlur: Float,
 )
 
 /**
