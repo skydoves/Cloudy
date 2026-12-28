@@ -132,7 +132,7 @@ internal class SkySnapshotCache(
     layer: GraphicsLayer,
     capture: (rasterize: suspend (GraphicsLayer) -> ImageBitmap) -> T,
   ): T {
-    if (hasLayeredOverlays && replaysDrawings() && canReplay(layer)) {
+    if (hasLayeredOverlays && CaptureProbe.chose(CaptureProbe.mode == 2 || CaptureProbe.mode == 1 && replaysDrawings() && canReplay(layer))) {
       return capture { DrawingReplay.rasterize(it, this) }
     }
     for (overlay in layeredOverlays) overlay.alpha = 0f
@@ -258,7 +258,7 @@ internal class SkySnapshotCache(
     // returns; on a suspending one the same coroutine finishes the job later.
     // Restoring the overlays right after launch is safe for a suspending capture too: it submits its
     // frame before it suspends and only waits for the result.
-    val job = withoutLayeredOverlays(source) { rasterize ->
+    val job = CaptureProbe.timed { withoutLayeredOverlays(source) { rasterize ->
       scope.launch(start = CoroutineStart.UNDISPATCHED) {
         try {
           slot.snapshot = Snapshot(rasterize(source), skySize, version)
@@ -273,7 +273,7 @@ internal class SkySnapshotCache(
           invalidateOverlays()
         }
       }
-    }
+    } }
     slot.job = job
     suspended = true
     if (slot.job?.isActive != true) releaseOutdated(version)
