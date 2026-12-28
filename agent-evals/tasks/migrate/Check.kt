@@ -65,7 +65,7 @@ class Check {
   @Test
   fun plainHasNoRimOnOldAndroid() {
     val plain = source.substringAfter("fun PlainGlass").substringBefore("@Composable\nfun ")
-    assertTrue(Regex("rimWidth\\s*=\\s*[^,\n]*\\b0(\\.0+)?f?\\b(?!\\.[0-9])") in plain, "the rim is not 0")
+    assertTrue(Regex("rimWidth\\s*=\\s*[^,\n]*(?<![0-9.])0(\\.0+)?f?\\b(?!\\.[0-9])") in plain, "the rim is not 0")
   }
 
   // The README maps edge to edge * 20 pixels, and 12 to the rim that 0.7.x really drew with a shader.

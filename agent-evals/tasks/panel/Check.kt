@@ -69,6 +69,15 @@ class Check {
     assertTrue(difference <= 1f, "difference $difference")
   }
 
+  /** The edge of a 24 dp corner crosses the diagonal at 46 x 62. A few pixels beside it, no way of clipping matters. */
+  @Test
+  fun hasTheRadius() {
+    val dense = player(2f)
+    val outside = maxDifference(dense, render(density = 2f) { Checkers() }, 43..44, 59..60)
+    val inside = maxDifference(dense, expected(2f), 48..49, 64..65)
+    assertTrue(outside <= 3f && inside <= 3f, "outside $outside, inside $inside")
+  }
+
   @Test
   fun leavesTheRestAlone() {
     val difference = maxDifference(picture, render { Checkers() }, 0 until SIDE, 0..142)
