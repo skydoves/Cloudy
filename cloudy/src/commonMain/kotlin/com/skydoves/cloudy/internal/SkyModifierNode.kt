@@ -151,6 +151,10 @@ internal class SkyModifierNode(private var sky: Sky) :
   /** How many last refreshes were made since the last guess. */
   private var repeats = 0
 
+  /** Whether the next frame shows a late result in the content, and whether a frame did since the last check. */
+  private var lateResult = false
+  private var lateResultShown = false
+
   /** When the backdrop last scrolled, and whether that scroll ended. */
   private var lastScroll: TimeMark? = null
   private var scrollEnded = false
@@ -163,6 +167,10 @@ internal class SkyModifierNode(private var sky: Sky) :
   private fun scrollRest(): Duration {
     val since = lastScroll?.elapsedNow() ?: return Duration.ZERO
     return (if (scrollEnded) OVERSCROLL else HELD_SCROLL) - since
+  }
+
+  override fun onLateResult() {
+    lateResult = true
   }
 
   private fun onScroll(ended: Boolean) {
@@ -180,7 +188,10 @@ internal class SkyModifierNode(private var sky: Sky) :
   private fun followBackdrop(changes: StateChanges) {
     if (!isAttached || !sky.snapshots.samplesCaptures) return
     val echo = takeEcho()
-    if (!changes.take()) {
+    val late = lateResult
+    lateResult = false
+    if (late) lateResultShown = true
+    if (!changes.take() && !late) {
       guessed = false
       return
     }
@@ -240,7 +251,10 @@ internal class SkyModifierNode(private var sky: Sky) :
         continue
       }
       unchecked = false
-      moving = comparison.hasChanged(sky.backgroundLayer ?: return)
+      // [comparison] does not see a late result.
+      val late = lateResultShown
+      lateResultShown = false
+      moving = comparison.hasChanged(sky.backgroundLayer ?: return) || late
       // Comparing records a layer that waits for a redraw, with the last drawing of the overlay in it. The
       // overlay may have been what it waited for.
       sky.requestPendingRedraws()
@@ -255,7 +269,7 @@ internal class SkyModifierNode(private var sky: Sky) :
   }
 
   private fun attachToSky() {
-    val changes = StateChanges(sky.contentVersionState, sky.lateResultsState)
+    val changes = StateChanges(sky.contentVersionState)
     val stop = beforeEachFrame { followBackdrop(changes) }
     stopWatching = {
       stop()
@@ -279,6 +293,8 @@ internal class SkyModifierNode(private var sky: Sky) :
     lastEcho = null
     repeats = 0
     lastScroll = null
+    lateResult = false
+    lateResultShown = false
     sky.frameDriver.detachRecorder(coroutineScope)
     sky.snapshots.detach(coroutineScope)
     sky.backgroundLayer = null

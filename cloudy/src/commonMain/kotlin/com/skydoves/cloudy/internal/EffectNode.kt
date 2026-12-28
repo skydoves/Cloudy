@@ -249,9 +249,6 @@ internal class EffectNode(
     }
   }
 
-  /** How many results this node showed later than in the frame that asked for them. */
-  private var lateResults = 0
-
   /** The snapshot states that the last [draw] read. */
   private val drawnStates = mutableSetOf<Any>()
 
@@ -273,7 +270,6 @@ internal class EffectNode(
     }
     drawContext.canvas.compare(drawnStates.stateValues())
     drawContext.canvas.compare(timeSeconds)
-    drawContext.canvas.compare(lateResults)
     drawContext.canvas.compare(stages.filterIsInstance<Stage.PlatformFilter>().map { it.radius })
     // Hidden content has no recording. Making one here would look like a change of it.
     if (!effect.hidesContent) drawContent()
@@ -532,12 +528,14 @@ internal class EffectNode(
   }
 
   private fun joinSky(sky: Sky) {
+    sky.overlayNodes += this
     sky.frameDriver.addOverlay(reblur)
     sky.snapshots.addOverlay(captureOverlay)
   }
 
   /** Unregisters from [sky], freeing its captures when this was the last overlay sampling it. */
   private fun leaveSky(sky: Sky) {
+    sky.overlayNodes -= this
     sky.redrawAfterCapture.remove(reblur)
     releaseOverlayLayer()
     sky.frameDriver.removeOverlay(reblur)
@@ -564,12 +562,11 @@ internal class EffectNode(
   // unreachable from an Effect instance, so the node exposes them.
   fun graphicsContext(): GraphicsContext = requireGraphicsContext()
 
-  /** Redraws with a result that took longer than its frame, also where another sky shows this node. */
+  /** Redraws with a result that took longer than its frame, also where a sky around this node shows it. */
   fun showLateResult() {
-    lateResults++
-    val state = sky?.lateResultsState ?: lateContentResultsState
-    state.value++
-    invalidate()
+    if (!isAttached) return
+    tellSkiesAboutLateResult()
+    invalidateDraw()
   }
 
   /** Node-scoped `invalidateDraw()` for the [Effect] (an extension unreachable from a plain instance). */

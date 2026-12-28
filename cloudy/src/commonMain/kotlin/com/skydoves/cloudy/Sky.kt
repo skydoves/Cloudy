@@ -26,6 +26,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.node.TraversableNode
+import com.skydoves.cloudy.internal.EffectNode
 import com.skydoves.cloudy.internal.SkySnapshotCache
 
 /**
@@ -108,6 +109,9 @@ public class Sky internal constructor() {
   /** The node recording this sky. It tells an overlay where it sits relative to the capture. */
   internal var recorder: TraversableNode? = null
 
+  /** The overlays that sample this sky. */
+  internal val overlayNodes: MutableList<EffectNode> = mutableListOf()
+
   /** Canvas of the capture in progress, or of the last one. */
   internal var captureCanvas: Canvas? = null
 
@@ -158,12 +162,6 @@ public class Sky internal constructor() {
 
   /** The state behind [contentVersion], so that a write to it can be told from a change by the app. */
   internal val contentVersionState: MutableState<Long> = mutableStateOf(0L)
-
-  /**
-   * Changes when an overlay shows a result that took longer than its frame. Another sky around the overlay
-   * has to notice that, while this one ignores it: what an overlay shows is no part of its own backdrop.
-   */
-  internal val lateResultsState: MutableState<Long> = mutableStateOf(0L)
 
   /**
    * Content version counter that increments every time [invalidate] (or the legacy capture path)
