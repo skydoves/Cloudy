@@ -166,7 +166,7 @@ abstract class PageSnippets : DefaultTask() {
     .replace(",)", ")")
 
   private companion object {
-    val FENCE = Regex("(?im)^[\\s>*+\\d.-]*(`{3,}|~{3,})\\s*(kotlin|kt)\\b")
+    val FENCE = Regex("(?im)^[ \\t>*+\\d.-]*(`{3,}|~{3,})[ \\t]*(kotlin|kts?)\\b")
     val COMMENT = Regex("(?s)/\\*.*?\\*/|//[^\n]*")
     val IMPORTS = listOf(
       "androidx.compose.animation.core",
