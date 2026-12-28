@@ -39,9 +39,9 @@ To choose the color on those devices, pass it: `BlurFallback.ColorOverlay(color)
 | `CloudyState.Success.Scrim` | `CloudyState.Success.ColorOverlay` | Deprecated |
 | `CloudyState.Nothing` | `CloudyState.Idle` | Deprecated |
 
-The old names are the same objects as the new ones, so `is`, `==` and `when` match them as before.
+The old names are the same objects as the new ones, so `is`, `==` and `when` match them as before. They need Kotlin 2.3 or newer. The text of a state follows its new name: `toString()` returns `Idle` and `ColorOverlay`, so check code that compares or logs it.
 
-`CloudyState` is no longer sealed, because a later version can add states. A `when` that returns a value now needs an `else` branch, and so does one over `CloudyState.Success`. Your own code can no longer implement either type.
+`CloudyState` is no longer sealed, because a later version can add states. A `when` that returns a value now needs an `else` branch, and so does one over `CloudyState.Success`. One that returns nothing compiles as before, but the compiler no longer tells you about a state it misses. Kotlin code can no longer implement either type.
 
 ## Liquid glass names
 

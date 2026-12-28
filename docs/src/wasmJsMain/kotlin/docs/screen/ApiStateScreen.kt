@@ -69,12 +69,12 @@ fun ApiStateScreen() {
 
     CodeBlock(
       code = """
-        // Only Cloudy makes states, and a later version can add more.
-        abstract class CloudyState {
+        // Only Cloudy defines states, and a later version can add more.
+        abstract class CloudyState internal constructor() {
           data object Idle : CloudyState()
           data object Loading : CloudyState()
 
-          abstract class Success : CloudyState() {
+          abstract class Success internal constructor() : CloudyState() {
             data object Applied : Success() // GPU blur
             data class Captured(val bitmap: PlatformBitmap) : Success() // CPU blur
             data object ColorOverlay : Success() // Backdrop blur fallback

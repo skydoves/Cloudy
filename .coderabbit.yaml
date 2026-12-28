@@ -107,7 +107,8 @@ reviews:
         recomposition-correctness bug for consumers. Modifier factory params should be stable.
         (5) STATE CONTRACT — CloudyState is a hierarchy that only this library extends and that can
         grow, consumed by user `onStateChanged` callbacks (Idle / Loading / Success.Applied /
-        Success.Captured / Success.ColorOverlay / Error). Removing or renaming a state, or the Applied-vs-Captured semantics (Applied = GPU, no bitmap; Captured =
+        Success.Captured / Success.ColorOverlay / Error). Removing or renaming a state, or
+        changing the Applied-vs-Captured semantics (Applied = GPU, no bitmap; Captured =
         CPU, bitmap present), is a breaking behavioral change — call it out.
         (6) License header — new files need the Apache-2.0 header with author "skydoves
         (Jaewoong Eum)" (Spotless enforces; just confirm it's present on new files).

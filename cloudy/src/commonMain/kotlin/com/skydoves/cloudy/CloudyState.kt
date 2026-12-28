@@ -21,7 +21,7 @@ import androidx.compose.runtime.Stable
 /**
  * The state of a blur, as reported by `onStateChanged`.
  *
- * Only this library makes states, and a later version can add more. Give a `when` over a state an
+ * Only this library defines states, and a later version can add more. Give a `when` over a state an
  * `else` branch.
  */
 @Stable
@@ -53,10 +53,12 @@ public abstract class CloudyState internal constructor() {
    * ## Platform Behavior
    * - **iOS**: Returns [Applied] (Skia ImageFilter via Metal GPU)
    * - **Android 31+**: Returns [Applied] (RenderEffect GPU)
-   * - **Android 30-**: Returns [Captured] (Native C++ CPU blur with bitmap)
+   * - **Android 30-**: Returns [Captured] (Native C++ CPU blur with bitmap), or [ColorOverlay] for a
+   *   backdrop blur with [BlurFallback.ColorOverlay], which is the default
    *
    * @see Applied
    * @see Captured
+   * @see ColorOverlay
    */
   @Stable
   public abstract class Success internal constructor() : CloudyState() {

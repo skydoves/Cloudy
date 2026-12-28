@@ -114,14 +114,14 @@ when (val state = blurState) {
 | `Success.ColorOverlay` | A color was drawn over the sharp background instead of a blur | Backdrop blur only, on Android 11 (API 30) and older with `BlurFallback.ColorOverlay` | No |
 | `Error` | The blur failed. The reason is in `state.throwable` | An unexpected error | No |
 
-Only Cloudy makes states, and a later version can add more. Give a `when` an `else` branch:
+Only Cloudy defines states, and a later version can add more. Give a `when` an `else` branch:
 
 ```kotlin signature
-abstract class CloudyState {
+abstract class CloudyState internal constructor() {
   data object Idle : CloudyState()
   data object Loading : CloudyState()
 
-  abstract class Success : CloudyState() {
+  abstract class Success internal constructor() : CloudyState() {
     data object Applied : Success()
     data class Captured(val bitmap: PlatformBitmap) : Success()
     data object ColorOverlay : Success()
