@@ -18,7 +18,7 @@ A Kotlin `if` cannot test a shader value, because the value is known only when t
 | Choose between two values | `select(xy.x lessThan 10f, a, b)`, or `branch(…) { a } Else { b }` when a value is expensive |
 | Choose between more values | `When { … then { a }; otherwise { b } }` |
 | Run statements only for some pixels | `If(…) { … } Else { … }`, which change variables declared with `var c by local(…)` |
-| Repeat statements a fixed number of times | A Kotlin `for`. Outside of an `If` or a `loop`, an ordinary `var` can add up its results |
+| Repeat statements a fixed number of times | A Kotlin `for`. An ordinary `var` can add up its results, unless the `for` is in a block of `If`, `branch`, `When` or `loop` |
 | Repeat statements as often as a shader value says | `loop(count, maxIterations) { i -> … }`. The index also reads an array uniform: `weights[i]` |
 
 For the same reason:

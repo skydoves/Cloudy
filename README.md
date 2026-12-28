@@ -728,7 +728,7 @@ The body cannot use a Kotlin `if` on a shader value, because the value is known 
 | Choose between two values | `select(xy.x lessThan 10f, a, b)`, or `branch(…) { a } Else { b }` when a value is expensive |
 | Choose between more values | `When { … then { a }; otherwise { b } }` |
 | Run statements only for some pixels | `If(…) { … } Else { … }`, which change variables declared with `var c by local(…)` |
-| Repeat statements a fixed number of times | A Kotlin `for`. Outside of an `If` or a `loop`, an ordinary `var` can add up its results |
+| Repeat statements a fixed number of times | A Kotlin `for`. An ordinary `var` can add up its results, unless the `for` is in a block of `If`, `branch`, `When` or `loop` |
 | Repeat statements as often as a shader value says | `loop(count, maxIterations) { i -> … }`. The index also reads an array uniform: `weights[i]` |
 
 For the same reason, compare with `equalTo` instead of `==` (`equalTo(a, b)` and `lessThan(a, b)` work too), and use a uniform itself instead of its `value`. The library throws a `MirageShaderException` for both mistakes, except that `==` goes unnoticed after the body has put shader values in a set or a map.
