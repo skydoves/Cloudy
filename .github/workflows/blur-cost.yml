@@ -14,16 +14,16 @@ jobs:
       fail-fast: false
       matrix:
         api-level: [ 28, 30 ]
-        what: [ cost ]
+        what: [ cost, seen ]
         variant: [ '' ]
         include:
-          - { api-level: 28, what: lag, variant: '' }
-          - { api-level: 30, what: lag, variant: '' }
-          - { api-level: 28, what: content, variant: all+pause500+gap500 }
-          - { api-level: 30, what: content, variant: all+pause500+gap500 }
+          - { api-level: 28, what: content, variant: onepass+copy+pace+reads }
+          - { api-level: 30, what: content, variant: onepass+copy+pace+reads }
+          - { api-level: 28, what: content, variant: all+gap500 }
+          - { api-level: 30, what: content, variant: all+gap500 }
     env:
       old: 46ab2f16db6fa05e15c4319f3862c6fa7dd70dd9
-      main: ca2b2480a19a6d8b7572f9228e58aaa4e984c2a4
+      main: f46528d065676e8fc8b599508efd2d0cb55a550e
     steps:
       - uses: actions/checkout@v6.0.1
         with:

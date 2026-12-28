@@ -109,7 +109,7 @@ internal class BlurCostProbe {
   ) {
     draws++
     // Another color for each step, so that a copy of the window tells which one the blur shows.
-    drawRect(if (flat) Color(0xFF000000.toInt() or (drawing * 0x070B0D and 0xFFFFFF)) else Color(0xFF3A7BE8))
+    drawRect(Color(0xFF000000.toInt() or (drawing * 0x070B0D and 0xFFFFFF)))
     drawCircle(Color.White, 12f, Offset((drawing * 7 % 200).toFloat(), 40f))
   }
 
@@ -260,107 +260,116 @@ internal class BlurCostProbe {
     thread.quitSafely()
   }
 
-  /** How often the picture on the screen changes while the content does. Does not rely on the reported states. */
-  @Test(timeout = 120_000)
-  fun shownPictures() {
+  /** Reads the pictures on the screen instead of the reported states. Without the top, where [beside] shows. */
+  private inner class Eye(private val activity: ComponentActivity, private val handler: Handler) {
+    private val copy = Bitmap.createBitmap(270, 540, Bitmap.Config.ARGB_8888)
+    private val pixels = IntArray(270 * 540)
+
+    fun look(): Int {
+      val decor = activity.window.decorView
+      val done = java.util.concurrent.CountDownLatch(1)
+      var code = -1
+      android.view.PixelCopy.request(
+        activity.window,
+        android.graphics.Rect(0, decor.height / 10, decor.width, decor.height),
+        copy,
+        {
+          code = it
+          done.countDown()
+        },
+        handler,
+      )
+      done.await(5, java.util.concurrent.TimeUnit.SECONDS)
+      check(code == android.view.PixelCopy.SUCCESS) { "no copy of the window: $code" }
+      copy.getPixels(pixels, 0, 270, 0, 0, 270, 540)
+      return pixels.contentHashCode()
+    }
+  }
+
+  /** How often the picture changes while the content does, and how long a single change takes to show. */
+  @Test(timeout = 400_000)
+  fun seen() {
     val arguments = InstrumentationRegistry.getArguments()
     val version = arguments.getString("version") ?: "?"
     val variant = arguments.getString("variant") ?: ""
     val switches = runCatching { Class.forName("com.skydoves.cloudy.internal.BlurCost") }.getOrNull()
     switches?.getMethod("set", String::class.java)?.invoke(switches.getField("INSTANCE").get(null), variant)
     val thread = HandlerThread("copier").apply { start() }
-    ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
-      lateinit var activity: ComponentActivity
-      shown = true
-      scenario.onActivity {
-        activity = it
-        it.setContentView(ComposeView(it).apply { setContent { Screen(Scene.Flat) } })
-      }
-      Thread.sleep(1500)
-      val copy = Bitmap.createBitmap(270, 600, Bitmap.Config.ARGB_8888)
-      fun look(): Int {
-        val done = java.util.concurrent.CountDownLatch(1)
-        android.view.PixelCopy.request(activity.window, copy, { done.countDown() }, Handler(thread.looper))
-        done.await(5, java.util.concurrent.TimeUnit.SECONDS)
-        val pixels = IntArray(270 * 600)
-        copy.getPixels(pixels, 0, 270, 0, 0, 270, 600)
-        return pixels.contentHashCode()
-      }
-      val stop = java.util.concurrent.atomic.AtomicBoolean()
-      val driver = kotlin.concurrent.thread {
-        while (!stop.get()) {
-          instrumentation.runOnMainSync { drawing++ }
-          Thread.sleep(24)
-        }
-      }
-      Thread.sleep(500)
-      var pictures = 0
-      var last = look()
-      blurs = 0
-      val from = drawing
-      val began = System.nanoTime()
-      while (System.nanoTime() - began < 4_000_000_000) {
-        val now = look()
-        if (now != last) pictures++
-        last = now
-      }
-      stop.set(true)
-      driver.join()
-      Log.i("PROBE", "SHOWN $version ${variant.ifEmpty { "-" }} pictures=$pictures reported=$blurs changes=${drawing - from} in 4 s")
-      instrumentation.runOnMainSync { shown = false }
-    }
-    thread.quitSafely()
-  }
-
-  /** How long one change of the content takes to show, while something beside it changes all the time. */
-  @Test(timeout = 420_000)
-  fun lag() {
-    val arguments = InstrumentationRegistry.getArguments()
-    val version = arguments.getString("version") ?: "?"
-    val variant = arguments.getString("variant") ?: ""
-    val switches = runCatching { Class.forName("com.skydoves.cloudy.internal.BlurCost") }.getOrNull()
-    switches?.getMethod("set", String::class.java)?.invoke(switches.getField("INSTANCE").get(null), variant)
-    for (scene in listOf(Scene.FortyCards, Scene.OneCard, Scene.BlurredList, Scene.BehindADialog)) {
+    val name = "$version ${variant.ifEmpty { "-" }}"
+    for (scene in Scene.entries) {
       ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
+        lateinit var activity: ComponentActivity
         shown = true
-        scenario.onActivity { it.setContentView(ComposeView(it).apply { setContent { Screen(scene) } }) }
+        scenario.onActivity {
+          activity = it
+          it.setContentView(ComposeView(it).apply { setContent { Screen(scene) } })
+        }
         Thread.sleep(1500)
-        for (kind in listOf("drawing", "alpha", "place")) {
-          val took = mutableListOf<Double>()
-          repeat(8) {
-            var changed = 0L
-            var stop = false
-            var n = 0
-            while (!stop) {
-              instrumentation.runOnMainSync {
-                beside++
-                if (n == 40) {
-                  changed = System.nanoTime()
-                  when (kind) {
-                    "drawing" -> drawing++
-                    "alpha" -> alpha++
-                    else -> place++
-                  }
-                }
-                if (changed != 0L && lastBlur > changed) {
-                  took += (lastBlur - changed) / 1e6
-                  stop = true
-                }
-              }
-              n++
-              if (n > 160) {
-                took += 9999.0
-                stop = true
-              }
+        val eye = Eye(activity, Handler(thread.looper))
+        fun drivenBy(change: () -> Unit, block: () -> Unit) {
+          val stop = java.util.concurrent.atomic.AtomicBoolean()
+          val driver = kotlin.concurrent.thread {
+            while (!stop.get()) {
+              instrumentation.runOnMainSync(change)
               Thread.sleep(16)
             }
           }
-          took.sort()
-          Log.i("PROBE", "LAG $version ${variant.ifEmpty { "-" }} $scene $kind median=%.0f longest=%.0f".format(took[took.size / 2], took.last()))
+          try {
+            block()
+          } finally {
+            stop.set(true)
+            driver.join()
+          }
+        }
+        drivenBy({ drawing++ }) {
+          Thread.sleep(500)
+          var pictures = 0
+          var last = eye.look()
+          val from = drawing
+          val began = System.nanoTime()
+          var longest = 0L
+          var changedAt = began
+          while (System.nanoTime() - began < 4_000_000_000) {
+            val now = eye.look()
+            if (now != last) {
+              pictures++
+              longest = maxOf(longest, System.nanoTime() - changedAt)
+              changedAt = System.nanoTime()
+            }
+            last = now
+          }
+          longest = maxOf(longest, System.nanoTime() - changedAt)
+          Log.i("PROBE", "SEEN $name $scene perSecond=%.1f longestStill=%.0f changesPerSecond=%.1f".format(pictures / 4.0, longest / 1e6, (drawing - from) / 4.0))
+        }
+        Thread.sleep(1200)
+        for (kind in listOf("drawing", "alpha", "place")) {
+          if (scene == Scene.Flat && kind != "drawing") continue
+          val took = mutableListOf<Double>()
+          drivenBy({ beside++ }) {
+            repeat(8) {
+              Thread.sleep(700)
+              val old = eye.look()
+              var changed = 0L
+              instrumentation.runOnMainSync {
+                changed = System.nanoTime()
+                when (kind) {
+                  "drawing" -> drawing++
+                  "alpha" -> alpha++
+                  else -> place++
+                }
+              }
+              while (eye.look() == old && System.nanoTime() - changed < 2_000_000_000) Unit
+              took += (System.nanoTime() - changed) / 1e6
+            }
+          }
+          Log.i("PROBE", "DELAY $name $scene $kind ${took.joinToString(",") { "%.0f".format(it) }}")
+          // Every try ran into the end: this version does not follow such a change.
+          if (took.all { it > 1990 }) break
         }
         instrumentation.runOnMainSync { shown = false }
       }
     }
+    thread.quitSafely()
   }
 
   private companion object {

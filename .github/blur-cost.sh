@@ -8,9 +8,9 @@ build)
   set -e
   ./gradlew -q :cloudy:packageAndroidDeviceTest
   cp cloudy/build/outputs/apk/androidTest/cloudy-androidTest.apk new.apk
-  [ "$2" = cost ] || exit 0
+  [ "$2" = content ] && exit 0
   cp -R cloudy/src/androidDeviceTest /tmp/probe
-  for v in old; do
+  for v in old main; do
     c=$(eval echo \$$v)
     git fetch -q --depth 1 https://github.com/skydoves/Cloudy $c
     rm -rf cloudy/src/{common,android,skiko,ios,macos,desktop,wasmJs}Main
@@ -25,7 +25,7 @@ cost)
   adb shell settings put global hide_error_dialogs 1
   adb logcat -G 4M
   : > result.txt
-  LIST="old new new:all new:all+pause500 new:all+pause500+gap500"
+  LIST="old main new new:all new:onepass+copy+pace+reads new:all+gap500"
   BACK=$(echo $LIST | tr ' ' '\n' | tac)
   last=
   for v in $LIST $BACK $LIST $BACK; do
@@ -34,19 +34,21 @@ cost)
     adb logcat -c
     timeout 200 adb shell am instrument -w -e version $apk -e variant "'$variant'" -e class com.skydoves.cloudy.BlurCostProbe#cost $S $R | grep -E "^OK|FAIL|Error|shortMsg" || true
     adb logcat -d -s PROBE | grep -o "BLUR .*" | tee -a result.txt || true
-    adb logcat -c
-    timeout 100 adb shell am instrument -w -e version $apk -e variant "'$variant'" -e class com.skydoves.cloudy.BlurCostProbe#shownPictures $S $R | grep -E "FAIL|Error|shortMsg" || true
-    adb logcat -d -s PROBE | grep -o "SHOWN .*" | tee -a result.txt || true
   done
   ;;
-lag)
+seen)
   adb shell settings put global hide_error_dialogs 1
-  adb install -r -t -g new.apk > /dev/null
+  adb logcat -G 4M
   : > result.txt
-  for variant in all+pause500+gap500 all "" all+pause500+gap500 all; do
+  LIST="old main new new:all new:onepass+copy+pace+reads new:all+gap500"
+  BACK=$(echo $LIST | tr ' ' '\n' | tac)
+  last=
+  for v in $LIST $BACK $LIST; do
+    apk=${v%%:*}; variant=${v#*:}; [ "$variant" = "$v" ] && variant=
+    [ "$apk" = "$last" ] || { adb install -r -t -g $apk.apk > /dev/null; last=$apk; }
     adb logcat -c
-    timeout 420 adb shell am instrument -w -e version new -e variant "'$variant'" -e class com.skydoves.cloudy.BlurCostProbe#lag $S $R | grep -E "^OK|FAIL|Error|shortMsg" || true
-    adb logcat -d -s PROBE | grep -o "LAG .*" | tee -a result.txt || true
+    timeout 400 adb shell am instrument -w -e version $apk -e variant "'$variant'" -e class com.skydoves.cloudy.BlurCostProbe#seen $S $R | grep -E "^OK|FAIL|Error|shortMsg" || true
+    adb logcat -d -s PROBE | grep -oE "(SEEN|DELAY) .*" | tee -a result.txt || true
   done
   ;;
 content)
