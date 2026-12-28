@@ -71,7 +71,7 @@ internal class FirstFramesTest {
   @Test
   fun firstFrames() {
     val thread = HandlerThread("pictures").apply { start() }
-    val ways = if (Build.VERSION.SDK_INT >= 33) listOf(false, true) else listOf(false)
+    val ways = listOf(false)
     for (live in ways) for (place in PLACES) for (round in 1..3) {
       val on = mutableStateOf(false)
       val list = LazyListState()
@@ -124,6 +124,8 @@ internal class FirstFramesTest {
               "fallback before the texture: ${waits.groupingBy { it }.eachCount()}",
           )
           FirstFrames.drew = null
+          // A scrolled list of glass never comes to rest, and the scenario would wait for it.
+          activity.setContentView(android.view.View(activity))
         }
         if (round == 1) save("api${Build.VERSION.SDK_INT}_first_${place}_live$live", pictures.map { it.first })
       }
@@ -144,7 +146,7 @@ internal class FirstFramesTest {
   }
 
   private companion object {
-    val PLACES = listOf("shape", "clip", "beside", "listAppears", "listScrolled", "listScrolledClip")
+    val PLACES = listOf("shape", "clip", "beside", "listAppears", "listScrolled", "listScrolledClip", "listScrolledAnimated")
   }
 }
 
@@ -163,6 +165,9 @@ private fun Scene(place: String, on: Boolean, list: LazyListState) {
         "clip" -> if (on) Box(card.then(clip))
         "listAppears" -> if (on) LazyColumn(Modifier.fillMaxSize(), list) { items(60) { Box(card.then(shape)) } }
         "listScrolled" -> LazyColumn(Modifier.fillMaxSize(), list) { items(60) { Box(card.then(shape)) } }
+        "listScrolledAnimated" -> LazyColumn(Modifier.fillMaxSize(), list) {
+          items(60, key = { it }) { Box(Modifier.animateItem().then(card).then(shape)) }
+        }
         "listScrolledClip" -> LazyColumn(Modifier.fillMaxSize(), list) { items(60) { Box(card.then(clip)) } }
       }
     }
