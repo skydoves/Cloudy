@@ -28,6 +28,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorMatrix
@@ -140,12 +141,20 @@ internal class CloudyTextureTest {
     awaitPixel(Color.Blue.copy(alpha = 0.5f).compositeOver(Color.Green))
   }
 
-  /** The fallback is black here, and would darken the edge of the round corners. */
   @Test
   @SdkSuppress(minSdkVersion = 29)
-  fun theFallbackDoesNotShowAroundTheTexture() {
+  fun theFallbackDoesNotShowAroundAShape() =
+    assertNoLineAround { Modifier.cloudy(it, Plain, shape = RoundedCornerShape(20.dp)) }
+
+  @Test
+  @SdkSuppress(minSdkVersion = 29)
+  fun theFallbackDoesNotShowAtTheEdgeOfAClip() =
+    assertNoLineAround { Modifier.clip(RoundedCornerShape(20.dp)).cloudy(it, Plain) }
+
+  /** The fallback is black here, and would darken the edge of the round corners. */
+  private fun assertNoLineAround(texture: (Sky) -> Modifier) {
     backdrop = Color.White
-    setCard { Modifier.cloudy(it, Plain, shape = RoundedCornerShape(20.dp)) }
+    setCard(texture)
     awaitPixel(Color.White)
     val root = rule.onNodeWithTag("root").captureToImage().asAndroidBitmap()
     val pixels = IntArray(root.width * root.height)
