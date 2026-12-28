@@ -133,6 +133,9 @@ kotlin {
     getByName("androidDeviceTest") {
       kotlin.srcDir("src/materialTest/kotlin")
       resources.srcDir(references)
+      val support = rootProject.file("cloudy/src/deviceTestSupport")
+      kotlin.srcDir(support.resolve("kotlin"))
+      resources.srcDir(support.resolve("resources"))
       dependencies {
         implementation(libs.androidx.compose.foundation)
         implementation(libs.androidx.compose.ui.test)
