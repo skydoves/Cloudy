@@ -66,10 +66,10 @@ internal class ProbeTest {
 
   /** Only the library of this branch has the switch. */
   private val code = InstrumentationRegistry.getArguments().getString("code") ?: "pr"
-  private val cases = listOf("main", "main without hiding")
+  private val cases = listOf("main", "second sync", "picture")
 
   private fun set(c: Int) {
-    Probe.hide = c != 1
+    setProbeCapture(cases.getOrElse(c) { "main" })
   }
 
   private fun onMain(block: () -> Unit) = InstrumentationRegistry.getInstrumentation().runOnMainSync(block)

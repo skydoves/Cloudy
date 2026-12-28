@@ -547,7 +547,7 @@ internal class EffectNode(
             ),
             recordRaw = placeholder,
             recordInput = recordInput,
-            captureInput = { sky.snapshots.withoutLayeredOverlays { it.toImageBitmap() } },
+            captureInput = { sky.snapshots.withoutLayeredOverlays { Probe.capture?.takeIf { _ -> sky.snapshots.hasLayeredOverlays }?.invoke(it) ?: it.toImageBitmap() } },
             invalidate = { if (isAttached) invalidateDraw() },
           )
         }

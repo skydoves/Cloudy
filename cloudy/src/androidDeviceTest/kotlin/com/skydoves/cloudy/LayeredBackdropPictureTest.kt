@@ -147,6 +147,8 @@ internal class LayeredBackdropPictureTest {
   }
 
   private fun assertSamePicture(name: String, backdrop: @Composable BoxScope.() -> Unit) {
+    val way = InstrumentationRegistry.getArguments().getString("way") ?: "main"
+    setProbeCapture(way.replace('-', ' '))
     for (mirage in listOf(false, true)) {
       layered = false
       tall = true
@@ -168,13 +170,13 @@ internal class LayeredBackdropPictureTest {
           val (mean, most) = difference(plain, own)
           println("PICTURE $what mean=$mean most=$most contrast=${contrast(plain)}")
           assertTrue("$what: nothing to compare", contrast(plain) > 30)
-          if (mean > 1.0 || most > 24) {
+          if (mean > 0.5 || most > 8 || name == "shadow") {
             save(plain, "${name}_${mirage}_${height}_plain")
             save(own, "${name}_${mirage}_${height}_layered")
           }
           assertTrue(
             "$what: differs by $mean on average, at most by $most",
-            mean <= 1.0 && most <= 24,
+            mean <= 0.5 && most <= 8,
           )
         }
       }
@@ -218,8 +220,8 @@ internal class LayeredBackdropPictureTest {
   @Test
   fun shadow() = assertSamePicture("shadow") {
     Box(
-      Modifier.offset(90.dp, 90.dp).size(120.dp).shadow(24.dp, RoundedCornerShape(16.dp))
-        .background(Color.White),
+      Modifier.offset(90.dp, 90.dp).size(120.dp).shadow(48.dp, RoundedCornerShape(16.dp))
+        .background(Color(0xFFDDDDDD)),
     )
   }
 

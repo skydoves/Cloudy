@@ -128,6 +128,7 @@ internal class SkySnapshotCache(
     } finally {
       isRasterizing = false
       for (overlay in layeredOverlays) overlay.alpha = 1f
+      if (hasLayeredOverlays) Probe.afterwards?.invoke(layeredOverlays)
     }
   }
 
@@ -236,7 +237,7 @@ internal class SkySnapshotCache(
     val job = withoutLayeredOverlays {
       scope.launch(start = CoroutineStart.UNDISPATCHED) {
         try {
-          slot.snapshot = Snapshot(Probe.counted(source).toImageBitmap(), skySize, version)
+          slot.snapshot = Snapshot((Probe.capture?.takeIf { hasLayeredOverlays }?.invoke(Probe.counted(source)) ?: Probe.counted(source).toImageBitmap()), skySize, version)
           error = null
         } catch (e: CancellationException) {
           throw e
