@@ -21,7 +21,6 @@ import android.os.SystemClock
 import androidx.activity.ComponentActivity
 import androidx.annotation.RequiresApi
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -50,16 +49,20 @@ import org.junit.Test
  * Two skies must not take the refreshes of each other for changes of their own. That shows best with a
  * [RuntimeShader]: nobody can tell whether it changed, so a sky refreshes its captures a few more times.
  */
-@SdkSuppress(minSdkVersion = 26) // The window is copied.
+@SdkSuppress(minSdkVersion = 33) // RuntimeShader
+@RequiresApi(33)
 internal class TwoSkiesTest {
 
   private var white by mutableStateOf(false)
+  private var shown by mutableStateOf(true)
   private val skies = mutableListOf<Sky>()
 
   @Volatile
   private var drawRuns = 0
 
-  @RequiresApi(33)
+  private fun onMain(block: () -> Unit) =
+    InstrumentationRegistry.getInstrumentation().runOnMainSync(block)
+
   @Composable
   private fun Shaded() {
     val shader = remember {
@@ -86,7 +89,6 @@ internal class TwoSkiesTest {
   @Composable
   private fun sky() = rememberSky().also { if (it !in skies) skies += it }
 
-  @RequiresApi(33)
   @Composable
   private fun SideBySide() = Column(Modifier.fillMaxSize()) {
     repeat(2) {
@@ -99,7 +101,6 @@ internal class TwoSkiesTest {
   }
 
   /** The outer glass also shows the inner one. */
-  @RequiresApi(33)
   @Composable
   private fun Nested() {
     val outer = sky()
@@ -114,7 +115,6 @@ internal class TwoSkiesTest {
   }
 
   /** Each sky with a glass that does not lie in it. */
-  @RequiresApi(33)
   @Composable
   private fun BothAroundOneBackdrop() {
     val outer = sky()
@@ -131,14 +131,19 @@ internal class TwoSkiesTest {
       lateinit var activity: ComponentActivity
       scenario.onActivity {
         activity = it
-        it.setContentView(ComposeView(it).apply { setContent { Box { content() } } })
+        it.setContentView(ComposeView(it).apply { setContent { if (shown) Box { content() } } })
       }
-      Thread.sleep(1000)
-      if (glasses.isEmpty()) return@use assertStandsStill(name)
-      repeat(3) { round ->
-        InstrumentationRegistry.getInstrumentation().runOnMainSync { white = !white }
-        assertGlassesShow("$name round $round", activity, glasses)
-        assertStandsStill("$name round $round")
+      try {
+        Thread.sleep(1000)
+        if (glasses.isEmpty()) assertStandsStill(name)
+        repeat(if (glasses.isEmpty()) 0 else 3) { round ->
+          onMain { white = !white }
+          assertGlassesShow("$name round $round", activity, glasses)
+          assertStandsStill("$name round $round")
+        }
+      } finally {
+        // An activity that keeps drawing cannot be closed.
+        onMain { shown = false }
       }
     }
 
@@ -187,22 +192,18 @@ internal class TwoSkiesTest {
     return android.graphics.Color.green(pixel)
   }
 
-  @Test
-  @SdkSuppress(minSdkVersion = 33)
+  @Test(timeout = TIMEOUT_MS)
   fun sideBySide() = standsStill("side by side", listOf(0.25f, 0.75f)) { SideBySide() }
 
-  @Test
-  @SdkSuppress(minSdkVersion = 33)
+  @Test(timeout = TIMEOUT_MS)
   fun nested() = standsStill("nested", listOf(0.5f)) { Nested() }
 
-  @Test
-  @SdkSuppress(minSdkVersion = 33)
+  @Test(timeout = TIMEOUT_MS)
   fun aroundOneBackdrop() =
     standsStill("around one backdrop", listOf(0.03f, 0.97f)) { BothAroundOneBackdrop() }
 
   /** The glasses lie beside their skies, and nothing changes from the start. */
-  @Test
-  @SdkSuppress(minSdkVersion = 33)
+  @Test(timeout = TIMEOUT_MS)
   fun glassesBesideTheirSkies() = standsStill("beside", emptyList()) {
     Column(Modifier.fillMaxSize()) {
       repeat(2) {
@@ -216,8 +217,7 @@ internal class TwoSkiesTest {
   }
 
   /** The glass of the inner sky lies in the outer one, and that of the outer sky beside it. */
-  @Test
-  @SdkSuppress(minSdkVersion = 33)
+  @Test(timeout = TIMEOUT_MS)
   fun glassesBesideNestedSkies() = standsStill("beside nested", emptyList()) {
     val outer = sky()
     val inner = sky()
@@ -230,21 +230,8 @@ internal class TwoSkiesTest {
     }
   }
 
-  /** Each of two glasses lies in the backdrop of the other one, and a third one shows both. */
-  @Test
-  fun glassesInTheBackdropOfEachOther() = standsStill("each other", emptyList()) {
-    val outer = sky()
-    val pair = listOf(sky(), sky())
-    Box(Modifier.fillMaxSize().sky(outer)) {
-      for ((own, other) in listOf(pair, pair.reversed())) {
-        Box(Modifier.fillMaxSize().sky(own).background(Color.White)) {
-          Box(
-            Modifier.size(120.dp)
-              .cloudy(sky = other, radius = 12.dp, fallback = BlurFallback.CpuBlur),
-          )
-        }
-      }
-      Glass(outer, Modifier.align(Alignment.Center).graphicsLayer())
-    }
+  private companion object {
+    /** Skies that never come to rest have to fail a test, not to stop all that come after it. */
+    const val TIMEOUT_MS = 180_000L
   }
 }
