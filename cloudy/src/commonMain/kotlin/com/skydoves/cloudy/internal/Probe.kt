@@ -19,6 +19,9 @@ package com.skydoves.cloudy.internal
 internal object Probe {
   var hide = true
   var on = false
+  var captures = 0
+
+  fun <T> counted(source: T): T = source.also { captures++ }
   private val lines = ArrayDeque<String>()
 
   fun log(line: () -> String) {

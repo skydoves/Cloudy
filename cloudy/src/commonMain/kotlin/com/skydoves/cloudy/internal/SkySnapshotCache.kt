@@ -236,7 +236,7 @@ internal class SkySnapshotCache(
     val job = withoutLayeredOverlays {
       scope.launch(start = CoroutineStart.UNDISPATCHED) {
         try {
-          slot.snapshot = Snapshot(source.toImageBitmap(), skySize, version)
+          slot.snapshot = Snapshot(Probe.counted(source).toImageBitmap(), skySize, version)
           error = null
         } catch (e: CancellationException) {
           throw e

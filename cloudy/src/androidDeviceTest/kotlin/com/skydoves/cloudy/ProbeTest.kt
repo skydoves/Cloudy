@@ -126,10 +126,12 @@ internal class ProbeTest {
     val wrong = IntArray(names.size)
     val samples = IntArray(names.size)
     val rounds = IntArray(names.size)
+    val captures = IntArray(names.size)
     repeat(30) { launch ->
       for ((c, name) in names.withIndex()) {
         set(c)
         tick.intValue = 0
+        val before = Probe.captures
         show({ TwoLayers(glass = name != "no glass") }) { activity ->
           repeat(6) { round ->
             repeat(1 + round) {
@@ -173,9 +175,10 @@ internal class ProbeTest {
             }
           }
         }
+        captures[c] += Probe.captures - before
       }
     }
-    for ((c, name) in names.withIndex()) say("SUM glass $name wrong=${wrong[c]} of ${samples[c]} copies, in ${rounds[c]} of 180 rounds")
+    for ((c, name) in names.withIndex()) say("SUM glass $name wrong=${wrong[c]} of ${samples[c]} copies, in ${rounds[c]} of 180 rounds, captures=${captures[c]}")
   }
 
   private fun save(picture: Bitmap, name: String) {

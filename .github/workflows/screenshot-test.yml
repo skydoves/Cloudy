@@ -140,9 +140,12 @@ jobs:
       # gallery for triage even if one leg dies (esp. the SwiftShader-sensitive API 30 GLES path below).
       fail-fast: false
       matrix:
-        api-level: [ 30 ]
+        api-level: [ 30, 34 ]
         code: [ pr, main, before256 ]
         probe: [ TwoLayers, DrawBlocks ]
+        exclude:
+          - api-level: 34
+            probe: DrawBlocks
     steps:
       - name: Check out code
         uses: actions/checkout@v6.0.1
@@ -156,6 +159,8 @@ jobs:
           git fetch --depth 1 https://github.com/skydoves/Cloudy ${{ matrix.code == 'main' && 'ceaf973b62ee1aec7ca627373850f82aa18f4a9c' || '46ab2f16db6fa05e15c4319f3862c6fa7dd70dd9' }}
           rm -rf cloudy/src && git checkout FETCH_HEAD -- cloudy/src
           cp /tmp/Probe.kt cloudy/src/commonMain/kotlin/com/skydoves/cloudy/internal/
+          sed -i 's/source.toImageBitmap()/Probe.counted(source).toImageBitmap()/' cloudy/src/commonMain/kotlin/com/skydoves/cloudy/internal/SkySnapshotCache.kt
+          grep -c 'Probe.counted' cloudy/src/commonMain/kotlin/com/skydoves/cloudy/internal/SkySnapshotCache.kt
           cp /tmp/ProbeTest.kt cloudy/src/androidDeviceTest/kotlin/com/skydoves/cloudy/
 
       - name: Set up JDK 21
