@@ -574,7 +574,7 @@ private class AgslTranslator(private val source: String) {
       argument.type.base == parameter.base && !argument.type.isLiteral
     }.all { it }
     // Skia weighs its own overloads as well, and those are not listed here.
-    if (!isExact && arguments.size in BUILT_IN_ARGUMENTS[name].orEmpty()) {
+    if (!isExact && arguments.size in AGSL_FUNCTIONS[name]?.arguments.orEmpty()) {
       unsupported("a call of '$name', which may mean the built-in function", tokens[nameToken])
     }
     rename(nameToken, overload.glslName)
@@ -594,29 +594,28 @@ private class AgslTranslator(private val source: String) {
     if (arguments.isEmpty()) unsupported("the call of '$name'", tokens[nameToken])
     val types = arguments.map { it.type }
     val widest = AgslType.widest(types)
-    when (name) {
-      "any", "all" -> return AgslType.Bool
-      in COMPONENT_COMPARISONS -> return widest.copy(base = AgslType.Base.Bool)
-    }
+    val function = AGSL_FUNCTIONS[name]
+    val result = function?.result ?: AgslFunction.Result.Widest
+    if (result == AgslFunction.Result.Bool) return AgslType.Bool
+    if (result == AgslFunction.Result.Bools) return widest.copy(base = AgslType.Base.Bool)
+
     // No built-in function of AGSL takes an integer.
     for (argument in arguments) convert(argument, AgslType.Float)
     if (name == "saturate") {
       // Not a helper function, because the call may initialize a constant.
       edits.replace(nameToken, "clamp")
       edits.insertAfter(arguments.last().tokens.last, ", 0.0, 1.0")
-    } else {
-      HELPERS[name]?.let { helper ->
-        helpers += helper
-        edits.replace(nameToken, "_gles_$name")
-      }
+    } else if (function?.helper != null) {
+      helpers += function.helper
+      edits.replace(nameToken, "_gles_$name")
     }
-    val isHalf = name in HALF_RESULTS || AgslType.commonBase(types) == AgslType.Base.Half
-    val base = if (isHalf) AgslType.Base.Half else AgslType.Base.Float
-    val shape = when (name) {
-      in SCALAR_RESULTS -> AgslType.Float
-      else -> widest
-    }
-    return shape.copy(base = base, isLiteral = false)
+    val isHalf = result == AgslFunction.Result.Half3 ||
+      AgslType.commonBase(types) == AgslType.Base.Half
+    val shape = if (result == AgslFunction.Result.Scalar) AgslType.Float else widest
+    return shape.copy(
+      base = if (isHalf) AgslType.Base.Half else AgslType.Base.Float,
+      isLiteral = false,
+    )
   }
 
   // Members
@@ -719,70 +718,6 @@ private class AgslTranslator(private val source: String) {
       setOf("<", ">", "<=", ">="),
       setOf("+", "-"),
       setOf("*", "/"),
-    )
-
-    val COMPONENT_COMPARISONS = setOf(
-      "lessThan",
-      "lessThanEqual",
-      "greaterThan",
-      "greaterThanEqual",
-      "equal",
-      "notEqual",
-      "not",
-    )
-    val SCALAR_RESULTS = setOf("length", "distance", "dot")
-
-    /** The functions of AGSL that return a half whatever they are given. */
-    val HALF_RESULTS = setOf("toLinearSrgb", "fromLinearSrgb")
-
-    /** AGSL functions that GLSL ES lacks. The content is sRGB on this path, so the conversions are too. */
-    val HELPERS = mapOf(
-      "unpremul" to
-        "vec4 _gles_unpremul(vec4 c) { return vec4(c.rgb / max(c.a, 0.0001), c.a); }\n",
-      "toLinearSrgb" to
-        "vec3 _gles_toLinearSrgb(vec3 c) { vec3 a = abs(c); return sign(c) * " +
-        "mix(a / 12.92, pow((a + 0.055) / 1.055, vec3(2.4)), step(0.04045, a)); }\n",
-      "fromLinearSrgb" to
-        "vec3 _gles_fromLinearSrgb(vec3 c) { vec3 a = abs(c); return sign(c) * " +
-        "mix(a * 12.92, 1.055 * pow(a, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, a)); }\n",
-    )
-
-    /** How many arguments the built-in functions of AGSL take, for the names a source may define too. */
-    val BUILT_IN_ARGUMENTS: Map<String, Set<Int>> = buildMap {
-      val one =
-        "radians degrees sin cos tan asin acos exp log exp2 log2 sqrt inversesqrt abs sign " +
-          "floor ceil fract length normalize inverse any all not saturate unpremul toLinearSrgb " +
-          "fromLinearSrgb"
-      val two = "mod min max pow step distance dot cross reflect matrixCompMult lessThan " +
-        "lessThanEqual greaterThan greaterThanEqual equal notEqual"
-      for (name in one.split(' ')) put(name, setOf(1))
-      for (name in two.split(' ')) put(name, setOf(2))
-      for (name in listOf(
-        "clamp",
-        "mix",
-        "smoothstep",
-        "faceforward",
-        "refract",
-      )) {
-        put(name, setOf(3))
-      }
-      put("atan", setOf(1, 2))
-    }
-
-    /**
-     * The built-in functions of GLSL ES 3.00 that AGSL has or reserves. [MirageGlslEs.glslName] renames the
-     * others.
-     */
-    val GLSL_FUNCTIONS = setOf(
-      "radians", "degrees", "sin", "cos", "tan", "asin", "acos", "atan", "sinh", "cosh", "tanh",
-      "asinh", "acosh", "atanh", "pow", "exp", "log", "exp2", "log2", "sqrt", "inversesqrt", "abs",
-      "sign", "floor", "trunc", "round", "roundEven", "ceil", "fract", "mod", "modf", "min", "max",
-      "clamp", "mix", "step", "smoothstep", "isnan", "isinf", "floatBitsToInt", "floatBitsToUint",
-      "intBitsToFloat", "uintBitsToFloat", "length", "distance", "dot", "cross", "normalize",
-      "faceforward", "reflect", "refract", "matrixCompMult", "outerProduct", "transpose",
-      "determinant", "inverse", "lessThan", "lessThanEqual", "greaterThan", "greaterThanEqual",
-      "equal", "notEqual", "any", "all", "not", "dFdx", "dFdy", "fwidth",
-      "packUnorm2x16", "unpackUnorm2x16",
     )
   }
 }
