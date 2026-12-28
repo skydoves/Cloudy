@@ -59,15 +59,15 @@ internal class ReportedStateLoopTest {
 
   /** Such as a spinner that shows while the state is Loading. */
   @Composable
-  private fun Status(modifier: Modifier = Modifier) = Box(
-    modifier.size(20.dp).graphicsLayer()
+  private fun Status(modifier: Modifier = Modifier, layer: Modifier = Modifier.graphicsLayer()) = Box(
+    modifier.size(20.dp).then(layer)
       .drawBehind { drawRect(if (reported is CloudyState.Loading) Color.Red else Color.Green) },
   )
 
   /** Such as a preview of the result: something that looks different for each bitmap. */
   @Composable
-  private fun Result(modifier: Modifier = Modifier) = Box(
-    modifier.size(20.dp).graphicsLayer().drawBehind {
+  private fun Result(modifier: Modifier = Modifier, layer: Modifier = Modifier.graphicsLayer()) = Box(
+    modifier.size(20.dp).then(layer).drawBehind {
       val bitmap = (reported as? CloudyState.Success.Captured)?.bitmap ?: return@drawBehind
       drawRect(Color(System.identityHashCode(bitmap) or (0xFF shl 24)))
     },
@@ -245,6 +245,56 @@ internal class ReportedStateLoopTest {
       Box(Modifier.fillMaxSize().cloudy(radius = 20.dp, onStateChanged = onState)) { Background() }
       Result()
       Box(Modifier.align(Alignment.Center).size(100.dp).cloudy(sky = sky, radius = 20.dp, fallback = BlurFallback.CpuBlur))
+    }
+  }
+
+  @Test
+  fun noLayer_statusInTheBlurredContent() = check {
+    Box(Modifier.fillMaxSize().cloudy(radius = 20.dp, onStateChanged = onState)) {
+      Background()
+      Status(layer = Modifier)
+    }
+  }
+
+  @Test
+  fun noLayer_statusOfBlurredContentBehindAGlass() = check {
+    Box(Modifier.fillMaxSize().sky(sky)) {
+      Box(Modifier.fillMaxSize().cloudy(radius = 20.dp, onStateChanged = onState)) { Background() }
+      Status(layer = Modifier)
+      Box(Modifier.align(Alignment.Center).size(100.dp).cloudy(sky = sky, radius = 20.dp, fallback = BlurFallback.CpuBlur))
+    }
+  }
+
+  @Test
+  fun noSky_statusBesideBlurredContent() = check {
+    Box(Modifier.fillMaxSize()) {
+      Box(Modifier.fillMaxSize().cloudy(radius = 20.dp, onStateChanged = onState)) { Background() }
+      Status(layer = Modifier)
+    }
+  }
+
+  @Test
+  fun noLayer_resultInTheBlurredContent() = check {
+    Box(Modifier.fillMaxSize().cloudy(radius = 20.dp, onStateChanged = onState)) {
+      Background()
+      Result(layer = Modifier)
+    }
+  }
+
+  @Test
+  fun noLayer_resultOfBlurredContentBehindAGlass() = check {
+    Box(Modifier.fillMaxSize().sky(sky)) {
+      Box(Modifier.fillMaxSize().cloudy(radius = 20.dp, onStateChanged = onState)) { Background() }
+      Result(layer = Modifier)
+      Box(Modifier.align(Alignment.Center).size(100.dp).cloudy(sky = sky, radius = 20.dp, fallback = BlurFallback.CpuBlur))
+    }
+  }
+
+  @Test
+  fun noSky_resultBesideBlurredContent() = check {
+    Box(Modifier.fillMaxSize()) {
+      Box(Modifier.fillMaxSize().cloudy(radius = 20.dp, onStateChanged = onState)) { Background() }
+      Result(layer = Modifier)
     }
   }
 }
