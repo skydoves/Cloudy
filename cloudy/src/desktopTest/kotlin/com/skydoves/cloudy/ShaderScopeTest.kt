@@ -72,6 +72,7 @@ import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 import io.kotest.matchers.string.shouldContain
+import io.kotest.matchers.string.shouldNotContain
 import java.io.ByteArrayOutputStream
 import java.io.PrintStream
 import java.util.concurrent.Callable
@@ -317,17 +318,27 @@ internal class ShaderScopeTest :
       KernelCache.written shouldBe written + 1
     }
 
-    test("a body with more changed numbers than each device allows logs it") {
+    test("a body with more uniforms than each device allows logs it") {
       val printed = ByteArrayOutputStream()
       val console = System.out
       System.setOut(PrintStream(printed))
       try {
         blur(taps = 230, spread = 1f)
         blur(taps = 230, spread = 2f)
+        for (size in listOf(221, 222)) {
+          MirageShader.imageFilter {
+            val weights = uniformArray(size) { FloatArray(size) }
+            content(xy) * (weights[0] + weights[size - 1])
+          }
+        }
       } finally {
         System.setOut(console)
       }
-      printed.toString() shouldContain "needs 230 uniform vectors"
+      printed.toString().let {
+        it shouldContain "needs 230 uniform vectors"
+        it shouldNotContain "needs 221 uniform vectors"
+        it shouldContain "needs 222 uniform vectors"
+      }
     }
 
     test("Skia does not get to know a divisor whose reciprocal is too small for a GPU") {

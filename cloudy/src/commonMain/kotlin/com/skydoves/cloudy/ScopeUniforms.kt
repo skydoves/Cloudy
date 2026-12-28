@@ -144,7 +144,7 @@ internal fun <S : ShaderScope> recordBody(
   val (result, context) = trace(uniforms, takesAnyNumber = true) { scope().body() }
   val kernel: Kernel = KernelCache.kernelOf(kind, context, result.e) { module, vectors ->
     val names = uniforms.schemaEntries.map { it.name }
-    if (vectors > 0) warnManyUniforms(vectors + uniforms.schemaEntries.sumOf { it.vectors })
+    warnManyUniforms(vectors + uniforms.schemaEntries.sumOf { it.vectors })
     write(module, names + List(vectors) { "_u${names.size + it}" })
   }
   kernel.lifted.chunked(4) { uniforms.vector(ChangedNumbers(it.toList())) }
