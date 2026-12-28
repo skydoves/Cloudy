@@ -9,7 +9,8 @@
 #   - cloudy/androidMain : Android actual — RenderEffect (API 31+) / AGSL RuntimeShader (33+)
 #                          with a native C++ RenderScript-Toolkit CPU fallback for minSdk 23–30
 #   - cloudy-native/src/main/cpp : vendored/adapted AOSP RenderScript Toolkit (C++/NEON) used by the fallback
-#   - app, app-android, docs : sample Compose app, its Android launcher, and a Kotlin/Wasm documentation site (gh-pages)
+#   - app, app-android   : sample Compose app and its Android launcher
+#   - website, docs-examples : documentation site (gh-pages) and its live Kotlin/Wasm examples; docs is the previous site
 #   - benchmark          : Macrobenchmark / baseline-profile module
 #
 # Review priorities follow from that: cross-platform expect/actual parity, published-API binary
@@ -242,7 +243,7 @@ reviews:
       instructions: >-
         CI invariants: `spotlessCheck` owns formatting, `checkKotlinAbi` enforces binary compatibility
         against committed .api dumps, and the build job compiles all targets. The docs workflow
-        publishes website/ to gh-pages on changes under website/**, docs-examples/** or cloudy/**. Flag
+        publishes website/ to gh-pages on the changes that its path filter lists. Flag
         GitHub Action version downgrades, any step that could leak signing secrets / OSSRH
         credentials into logs, and removal of the spotless or checkKotlinAbi gates.
 
