@@ -199,7 +199,12 @@ val pageSnippets = tasks.register<PageSnippets>("pageSnippets") {
   output = layout.buildDirectory.dir("generated/snippets")
 }
 
+/** The pictures of the pages, which a test draws with the code of the page. */
+val pictures = rootProject.layout.projectDirectory.dir("website/public/pictures")
+
 kotlin {
+  jvm("desktop")
+
   @OptIn(ExperimentalWasmDsl::class)
   wasmJs {
     browser {
@@ -217,12 +222,14 @@ kotlin {
   }
 
   sourceSets {
-    commonMain.dependencies { implementation(libs.compose.resources) }
+    commonMain.dependencies {
+      implementation(libs.compose.runtime)
+      implementation(libs.compose.resources)
+    }
     wasmJsMain {
       kotlin.srcDir(listExamples)
       dependencies {
         implementation(project(":cloudy"))
-        implementation(libs.compose.runtime)
         implementation(libs.compose.foundation)
         implementation(libs.compose.ui)
       }
@@ -236,9 +243,34 @@ kotlin {
         implementation(libs.compose.material3)
       }
     }
+    getByName("desktopTest") {
+      kotlin.srcDir(pageSnippets)
+      kotlin.srcDir("src/wasmJsTest/kotlin")
+      languageSettings.optIn("com.skydoves.cloudy.ExperimentalMirage")
+      languageSettings.optIn("com.skydoves.cloudy.ExperimentalLiquidGlassMotion")
+      dependencies {
+        implementation(project(":cloudy"))
+        implementation(project(":cloudy-shaders"))
+        implementation(libs.compose.material3)
+        implementation(compose.desktop.currentOs)
+        implementation(libs.kotlin.test)
+      }
+    }
   }
 }
 
 tasks.named("check") { dependsOn("compileTestKotlinWasmJs") }
+
+tasks.withType<Test>().configureEach {
+  inputs.dir(pictures)
+  systemProperty("pictures", pictures.asFile.path)
+  val record = providers.gradleProperty("recordPictures").isPresent
+  systemProperty("recordPictures", record)
+  // A cached run would not write the pictures
+  if (record) {
+    outputs.upToDateWhen { false }
+    outputs.cacheIf { false }
+  }
+}
 
 compose.resources { packageOfResClass = "stage.resources" }

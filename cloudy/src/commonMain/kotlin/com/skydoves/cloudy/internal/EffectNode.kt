@@ -21,6 +21,8 @@ import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.isSpecified
+import androidx.compose.ui.geometry.isUnspecified
 import androidx.compose.ui.geometry.toRect
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
@@ -36,7 +38,9 @@ import androidx.compose.ui.graphics.isUnspecified
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.layout.positionOnScreen
 import androidx.compose.ui.node.CompositionLocalConsumerModifierNode
 import androidx.compose.ui.node.DrawModifierNode
 import androidx.compose.ui.node.GlobalPositionAwareModifierNode
@@ -54,6 +58,7 @@ import com.skydoves.cloudy.MirageClock
 import com.skydoves.cloudy.ShaderUniforms
 import com.skydoves.cloudy.Sky
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
@@ -117,6 +122,64 @@ internal class EffectNode(
 
   /** Backdrop-only: this node's root position, from which the backdrop sample offset is derived. */
   private var positionInRoot: Offset = Offset.Zero
+
+  private var coordinates: LayoutCoordinates? = null
+
+  /** The offset of the last draw, unspecified if it did not show the sky. */
+  private var drawnOffset: Offset = Offset.Unspecified
+
+  /** The [Sky.recordedVersion] of the last draw, or -1 if there was none yet. */
+  private var drawnVersion: Long = -1L
+
+  /** The size of the sky in the last draw. */
+  private var drawnSkySize: IntSize? = null
+
+  /**
+   * Redraws for a sky in another window. Either window can move while nothing moves inside it, and this
+   * one may have drawn before the sky was recorded.
+   */
+  private val followWindows: () -> Unit = {
+    val sky = sky
+    if (sky != null && isAttached) {
+      val other = isInOtherWindow()
+      watchOtherWindow(other)
+      if (other && drawnOffset.isSpecified) {
+        val changed = sampleOffset() != drawnOffset || sky.recordedVersion != drawnVersion ||
+          sky.backgroundLayer?.size != drawnSkySize
+        if (changed) invalidateDraw()
+      }
+    }
+  }
+
+  private var otherWindow: Job? = null
+
+  /**
+   * Redraws the glass after every change of a state, which anything that moves goes through, where
+   * [popupsKeepTheirPicture]. It does so for two frames, because the sky may draw after it in the first.
+   */
+  private fun watchOtherWindow(other: Boolean) {
+    if (!other || !popupsKeepTheirPicture()) {
+      otherWindow?.cancel()
+      otherWindow = null
+      return
+    }
+    if (otherWindow?.isActive == true) return
+    otherWindow = coroutineScope.launch {
+      val changes = Channel<Unit>(Channel.CONFLATED)
+      // Apply observers run on the thread that applied the snapshot.
+      val observer = Snapshot.registerApplyObserver { _, _ -> changes.trySend(Unit) }
+      try {
+        for (change in changes) {
+          if (drawnOffset.isUnspecified) continue
+          invalidateDraw()
+          withFrameNanos { }
+          invalidateDraw()
+        }
+      } finally {
+        observer.dispose()
+      }
+    }
+  }
 
   /** mirageTime, in seconds. Plain field (not snapshot state); the clock loop invalidateDraw()s. */
   private var timeSeconds: Float = 0f
@@ -217,12 +280,14 @@ internal class EffectNode(
   }
 
   override fun onGloballyPositioned(coordinates: LayoutCoordinates) {
+    this.coordinates = coordinates
     if (sky == null) return
     val newPosition = coordinates.positionInRoot()
     if (newPosition != positionInRoot) {
       positionInRoot = newPosition
       if (isAttached) invalidateDraw()
     }
+    followWindows()
   }
 
   /**
@@ -369,6 +434,7 @@ internal class EffectNode(
 
   private fun ContentDrawScope.drawEffect() {
     val sky = sky
+    drawnOffset = Offset.Unspecified
     if (!enabled || (stages.isEmpty() && postProcess.cover.isUnspecified)) {
       drawContent()
       return
@@ -388,6 +454,12 @@ internal class EffectNode(
       recordSource = { this@drawEffect.drawContent() }
     } else {
       val backgroundLayer = sky.backgroundLayer
+      val backdropOffset = sampleOffset()
+      if (!showsOnlyCover) {
+        drawnOffset = backdropOffset
+        drawnVersion = if (backgroundLayer == null) -1L else sky.observeRecordedVersion()
+        drawnSkySize = backgroundLayer?.size
+      }
       if (backgroundLayer == null || showsOnlyCover) {
         // No captured backdrop yet, or none that shows: draw this node's own content and relay any state.
         drawCover()
@@ -395,11 +467,6 @@ internal class EffectNode(
         relayState()
         return
       }
-      val skyBounds = sky.sourceBounds
-      val backdropOffset = Offset(
-        positionInRoot.x - skyBounds.left,
-        positionInRoot.y - skyBounds.top,
-      )
 
       var captured = true
       val layered = overlayLayer != null
@@ -412,7 +479,7 @@ internal class EffectNode(
           null
         } else {
           val scale = if (blur != null) captureScaleFor(radiusPx(blur)) else 1
-          with(sky.snapshots) { obtain(backgroundLayer, sky.contentVersion, scale) }
+          with(sky.snapshots) { obtain(backgroundLayer, sky.observeRecordedVersion(), scale) }
         }
         captured = snapshot != null && snapshot.covers(backgroundLayer, backdropOffset, size)
         recordSource = { snapshot?.let { drawSnapshotRegion(it, backdropOffset) } }
@@ -539,7 +606,7 @@ internal class EffectNode(
             scope = coroutineScope,
             blit = glesBlit,
             key = GlesBackdropKey(
-              contentVersion = sky.contentVersion,
+              contentVersion = sky.observeRecordedVersion(),
               size = IntSize(
                 width.roundToInt().coerceAtLeast(1),
                 height.roundToInt().coerceAtLeast(1),
@@ -612,6 +679,7 @@ internal class EffectNode(
 
   private fun joinSky(sky: Sky) {
     sky.frameDriver.addOverlay(reblur)
+    sky.onSourceChanged += followWindows
     sky.snapshots.addOverlay(captureOverlay)
   }
 
@@ -620,6 +688,8 @@ internal class EffectNode(
     sky.redrawAfterCapture.remove(reblur)
     releaseOverlayLayer()
     sky.frameDriver.removeOverlay(reblur)
+    sky.onSourceChanged -= followWindows
+    watchOtherWindow(false)
     sky.snapshots.removeOverlay(captureOverlay)
     if (!sky.frameDriver.hasOverlays) sky.snapshots.clear()
   }
@@ -659,8 +729,24 @@ internal class EffectNode(
   /** Backdrop-relative sample offset for this draw; Zero for a content source. Read by the legacy blur machines. */
   fun sampleOffset(): Offset {
     val sky = sky ?: return Offset.Zero
-    val skyBounds = sky.sourceBounds
-    return Offset(positionInRoot.x - skyBounds.left, positionInRoot.y - skyBounds.top)
+    return offsetAcrossWindows() ?: (positionInRoot - sky.sourceBounds.topLeft)
+  }
+
+  /**
+   * The offset to a sky in another window, or null for one in the same window. A popup and a dialog have
+   * a root of their own, so only the screen relates their positions to those of the sky.
+   */
+  private fun offsetAcrossWindows(): Offset? {
+    if (!isInOtherWindow()) return null
+    val source = sky?.sourceCoordinates ?: return null
+    val own = coordinates ?: return null
+    return offsetOnScreen(own.positionOnScreen(), source.positionOnScreen())
+  }
+
+  private fun isInOtherWindow(): Boolean {
+    val source = sky?.sourceCoordinates?.takeIf { it.isAttached } ?: return false
+    val own = coordinates?.takeIf { it.isAttached } ?: return false
+    return own.findRootCoordinates() !== source.findRootCoordinates()
   }
 
   override fun onDetach() {
@@ -695,3 +781,10 @@ internal object Joining {
   const val ONE_DRAW = 2
   var mode = ONE_DRAW
 }
+
+/**
+ * The offset of an overlay at [own] to its sky at [source], both on the screen. Null while one of them is
+ * unknown: a desktop window has no position before it is shown, nor while it is minimized.
+ */
+internal fun offsetOnScreen(own: Offset, source: Offset): Offset? =
+  if (own.isSpecified && source.isSpecified) own - source else null

@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
@@ -38,6 +37,7 @@ import org.jetbrains.skia.ColorAlphaType
 import org.jetbrains.skia.ColorType
 import org.jetbrains.skia.Image
 import org.jetbrains.skia.ImageInfo
+import javax.swing.SwingUtilities
 import kotlin.math.abs
 
 internal const val SURFACE = 240
@@ -100,17 +100,29 @@ internal class ScenePump(private val scene: ImageComposeScene) {
   /** Whether the scene asks for another frame. */
   val wantsFrame: Boolean get() = scene.hasInvalidations()
 
-  private fun nextFrame(): Image {
-    // Another thread may still be applying a state that the test just changed, which delays it by a frame.
-    Snapshot.sendApplyNotifications()
-    return scene.render(++frame * FRAME_NANOS)
-  }
+  private fun nextFrame(): Image = scene.render(++frame * FRAME_NANOS)
 }
 
-/** Hosts [content] in a [SURFACE]-square raster scene for the duration of [block]. */
+/**
+ * Runs [block] on the Swing thread, as an app draws.
+ *
+ * Compose delivers changed states on that thread too. From another thread, a frame can fall between
+ * the moment the Swing thread takes a change and the moment it tells the scene. That frame still
+ * draws the old state.
+ */
+internal fun <T> onSwingThread(block: () -> T): T {
+  if (SwingUtilities.isEventDispatchThread()) return block()
+  var result: Result<T>? = null
+  SwingUtilities.invokeAndWait { result = runCatching(block) }
+  return checkNotNull(result).getOrThrow()
+}
+
+/** Hosts [content] in a [SURFACE]-square raster scene while [block] runs on the Swing thread. */
 internal fun <T> withScene(content: @Composable () -> Unit, block: ScenePump.() -> T): T =
-  ImageComposeScene(width = SURFACE, height = SURFACE, density = Density(1f), content = content)
-    .use { ScenePump(it).block() }
+  onSwingThread {
+    ImageComposeScene(width = SURFACE, height = SURFACE, density = Density(1f), content = content)
+      .use { ScenePump(it).block() }
+  }
 
 /**
  * Renders [content] and returns its RGBA_8888 bytes. Pumps at least two frames so the layout pass has

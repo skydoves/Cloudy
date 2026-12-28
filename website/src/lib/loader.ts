@@ -38,6 +38,7 @@ export function pages(): Loader {
               withExamples(exampleHtml),
               id,
               (page, hash) => `${root}/${page}/${hash}`,
+              (file) => `${root}/${file}`,
             );
             const rendered = await renderMarkdown(matter + html, { fileURL: new URL(file, folder) });
             const data = await parseData({ id, data: rendered.metadata!.frontmatter! });

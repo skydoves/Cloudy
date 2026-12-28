@@ -27,4 +27,5 @@ There is no list to update. A wrong name fails the build of the site.
 Kotlin code that is written in a page is compiled too, by `./gradlew :docs-examples:compileTestKotlinWasmJs`, which is part of `build`. An error names the page and the line.
 
 - `src/wasmJsTest/kotlin/snippets` has what the code takes from the app around it, such as `sky` or `posters`.
+- `src/desktopTest/kotlin/pictures` draws the pictures in `website/public/pictures` with the code of the page, and fails when a picture shows other code. `./gradlew :docs-examples:desktopTest -PrecordPictures` draws them again.
 - Write a word after `kotlin` for code that is something else: `signature` for declarations of the library, which must match its source, `gradle` for a build script, and `old` for code of an earlier version.

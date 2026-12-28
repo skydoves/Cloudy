@@ -91,12 +91,14 @@ private fun <S> renderAcross(
   stage: MirageScope.(S) -> Unit,
 ): ByteArray {
   var compositions = 0
-  val after = scene({ shader().also { compositions++ } }, stage).use { scene ->
-    scene.render(0L)
-    change()
-    Snapshot.sendApplyNotifications()
-    scene.render(16_000_000L)
-    pixels(scene.render(32_000_000L))
+  val after = onSwingThread {
+    scene({ shader().also { compositions++ } }, stage).use { scene ->
+      scene.render(0L)
+      change()
+      Snapshot.sendApplyNotifications()
+      scene.render(16_000_000L)
+      pixels(scene.render(32_000_000L))
+    }
   }
   withClue("the change must recompose") { compositions shouldBe 2 }
   return after
