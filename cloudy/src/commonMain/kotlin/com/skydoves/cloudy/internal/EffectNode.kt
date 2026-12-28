@@ -204,6 +204,13 @@ internal class EffectNode(
   var shown: Shown? = null
     private set
 
+  /** The sky whose layer the last drawing of this node refers to, or `null` when it holds only pixels. */
+  var liveSky: Sky? = null
+    private set
+
+  /** Whether it shows a capture only because its sky and one around it show each other. */
+  private var closesCircle = false
+
   /** Tells this node from others in a [Picture]. Another one after it was gone, as for any new overlay. */
   var pictureKey: Any = Any()
     private set
@@ -231,7 +238,13 @@ internal class EffectNode(
 
   override fun onPictureInside() = effect.onPictureInside(this)
 
+  private fun circleScale(): Int {
+    val blur = stages.singleOrNull() as? Stage.PlatformFilter ?: return 1
+    return captureScaleFor(radiusPx(blur))
+  }
+
   private fun leaveHolders() {
+    liveSky = null
     for (holder in holders.keys) holder.insiders.remove(this)
     holders = emptyMap()
     shown = null
@@ -253,18 +266,26 @@ internal class EffectNode(
     private val draws get() = isAttached && enabled && stages.isNotEmpty() && !showsOnlyCover
 
     override val nextScale: Int?
-      get() = if (draws) this@EffectNode.effect.captureScale(this@EffectNode) else null
+      get() = when {
+        !draws -> null
+        closesCircle -> circleScale()
+        else -> this@EffectNode.effect.captureScale(this@EffectNode)
+      }
 
     override val samplesCaptures: Boolean
-      get() = draws && this@EffectNode.effect.samplesCaptures(this@EffectNode)
+      get() = draws && (closesCircle || this@EffectNode.effect.samplesCaptures(this@EffectNode))
 
     private var askedFor = -1L
 
-    override fun catchUp(version: Long): Boolean {
-      if (!samplesCaptures || !placed || drawnVersion == version || askedFor == version) return false
+    override fun isBehind(version: Long): Boolean {
+      if (!draws || !placed || drawnVersion == version || askedFor == version) return false
+      // A layer of the sky changes by itself once it is drawn, but it has to be there first.
+      return samplesCaptures || drawnVersion == -1L
+    }
+
+    override fun catchUp(version: Long) {
       askedFor = version
       invalidateDraw()
-      return true
     }
   }
 
@@ -540,6 +561,7 @@ internal class EffectNode(
     val sky = sky
     drawnOffset = Offset.Unspecified
     drawn = Shown.Nothing
+    liveSky = null
     if (!enabled || (stages.isEmpty() && postProcess.cover.isUnspecified)) {
       drawContent()
       return
@@ -576,7 +598,8 @@ internal class EffectNode(
       var captured = true
       var snapshot: SkySnapshotCache.Snapshot? = null
       val layered = overlayLayer != null
-      if (layered || backdropNeedsAcyclicSnapshot()) {
+      closesCircle = !layered && !backdropNeedsAcyclicSnapshot() && wouldCloseCircle(sky)
+      if (layered || closesCircle || backdropNeedsAcyclicSnapshot()) {
         // Android: sample the sky's shared rasterized capture rather than a live
         // drawLayer(backgroundLayer), which would close the issue-112 RenderNode cycle. Blur samples a
         // capture at its own scale and ignores this source, so it must not pay for a full-size one.
@@ -591,6 +614,7 @@ internal class EffectNode(
         captured = drawn != null && drawn.covers(backgroundLayer, backdropOffset, size)
         recordSource = { drawn?.let { drawSnapshotRegion(it, backdropOffset) } }
       } else {
+        liveSky = sky
         // Skiko: the capture reaches no overlay that draws here, so sample the live sky layer directly,
         // synchronous in this draw pass (no async snapshot latency).
         recordSource = {
@@ -604,7 +628,7 @@ internal class EffectNode(
       drawn = when {
         snapshot != null -> Shown(snapshot.picture)
         // Nothing captured yet, and nothing to draw. The effect tells when it takes a capture of its own.
-        layered || backdropNeedsAcyclicSnapshot() -> Shown.Nothing
+        layered || closesCircle || backdropNeedsAcyclicSnapshot() -> Shown.Nothing
         else -> Shown(sky.snapshots.picture)
       }
 
