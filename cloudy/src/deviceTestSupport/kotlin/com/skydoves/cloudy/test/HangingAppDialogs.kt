@@ -40,6 +40,18 @@ public class HangingAppDialogs : RunListener() {
   override fun testRunStarted(description: Description) {
     before = shell("settings get global $SETTING").trim()
     shell("settings put global $SETTING 1")
+    try {
+      closeDialogs()
+    } catch (e: IllegalStateException) {
+      // JUnit reports the failure, and does not call a listener again that threw something.
+      restoreSetting()
+      throw e
+    }
+  }
+
+  override fun testRunFinished(result: Result) = restoreSetting()
+
+  private fun closeDialogs() {
     // The setting does not close a dialog that is already there. Ending the app that it is about does.
     val hanging = hangingProcesses()
     val own = InstrumentationRegistry.getInstrumentation().run {
@@ -60,7 +72,7 @@ public class HangingAppDialogs : RunListener() {
     }
   }
 
-  override fun testRunFinished(result: Result) {
+  private fun restoreSetting() {
     val before = before ?: return
     shell(
       if (before == "null") {
