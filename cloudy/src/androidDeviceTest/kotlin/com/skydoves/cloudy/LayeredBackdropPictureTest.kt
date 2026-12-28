@@ -1,0 +1,251 @@
+/*
+ * Designed and developed by 2022 skydoves (Jaewoong Eum)
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.skydoves.cloudy
+
+import android.graphics.Bitmap
+import android.graphics.Rect
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import android.view.PixelCopy
+import androidx.activity.ComponentActivity
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.unit.dp
+import androidx.test.core.app.ActivityScenario
+import androidx.test.filters.SdkSuppress
+import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import kotlin.math.abs
+
+/**
+ * A glass in a layer of its own shows the same picture of the backdrop as one without. Only the first one has
+ * to be left out of the capture, so its capture may be made in another way.
+ */
+@SdkSuppress(minSdkVersion = 26) // The window is copied.
+internal class LayeredBackdropPictureTest {
+
+  private var layered by mutableStateOf(false)
+  private var tall by mutableStateOf(true)
+
+  /** Something to see everywhere, so that a shifted picture differs. */
+  @Composable
+  private fun Stripes(modifier: Modifier) = Canvas(modifier) {
+    drawRect(Color.White)
+    val step = size.width / 9
+    for (i in 0..8 step 2) {
+      drawRect(Color(0xFF3355AA), Offset(i * step, 0f), Size(step, size.height))
+      drawRect(Color(0x66DD4422), Offset(0f, i * size.height / 9), Size(size.width, step))
+    }
+  }
+
+  @Composable
+  private fun Screen(mirage: Boolean, backdrop: @Composable BoxScope.() -> Unit) {
+    val sky = remember { Sky() }
+    val height = if (tall) 400.dp else 320.dp
+    Box(Modifier.fillMaxSize().background(Color.White)) {
+      Box(Modifier.fillMaxWidth().height(height).background(Color.White).sky(sky)) {
+        backdrop()
+        val placed = Modifier.offset(40.dp, 40.dp)
+        val glass = (if (layered) placed.graphicsLayer() else placed).size(240.dp)
+        Box(
+          if (mirage) {
+            glass.mirage(sky = sky) {
+              filter(MirageShaders.Duotone) {
+                shadow(Color.Black)
+                highlight(Color.White)
+                amount(1f)
+              }
+            }
+          } else {
+            glass.cloudy(sky = sky, radius = 4.dp, fallback = BlurFallback.CpuBlur)
+          },
+        )
+      }
+    }
+  }
+
+  private fun onMain(block: () -> Unit) =
+    InstrumentationRegistry.getInstrumentation().runOnMainSync(block)
+
+  /** The glass once two copies in a row are equal. */
+  private fun settled(activity: ComponentActivity): Bitmap {
+    val end = SystemClock.uptimeMillis() + 15_000
+    var last: Bitmap? = null
+    while (SystemClock.uptimeMillis() < end) {
+      Thread.sleep(400)
+      val now = copy(activity)
+      if (now != null && last?.sameAs(now) == true) return now
+      last = now
+    }
+    error("the glass never settled")
+  }
+
+  private fun copy(activity: ComponentActivity): Bitmap? {
+    val density = activity.resources.displayMetrics.density
+    val place = IntArray(2)
+    onMain {
+      activity.findViewById<android.view.View>(android.R.id.content).getLocationInWindow(place)
+    }
+    val left = place[0] + (40 * density).toInt()
+    val top = place[1] + (40 * density).toInt()
+    val side = (240 * density).toInt()
+    val picture = Bitmap.createBitmap(side, side, Bitmap.Config.ARGB_8888)
+    val copied = CountDownLatch(1)
+    var result = -1
+    PixelCopy.request(
+      activity.window,
+      Rect(left, top, left + side, top + side),
+      picture,
+      {
+        result = it
+        copied.countDown()
+      },
+      Handler(Looper.getMainLooper()),
+    )
+    copied.await(5, TimeUnit.SECONDS)
+    return picture.takeIf { result == PixelCopy.SUCCESS }
+  }
+
+  private fun assertSamePicture(name: String, backdrop: @Composable BoxScope.() -> Unit) {
+    for (mirage in listOf(false, true)) {
+      layered = false
+      tall = true
+      ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
+        lateinit var activity: ComponentActivity
+        scenario.onActivity {
+          activity = it
+          it.setContentView(ComposeView(it).apply { setContent { Screen(mirage, backdrop) } })
+        }
+        for (height in listOf(true, false)) {
+          onMain {
+            tall = height
+            layered = false
+          }
+          val plain = settled(activity)
+          onMain { layered = true }
+          val own = settled(activity)
+          val what = "$name mirage=$mirage tall=$height"
+          val (mean, most) = difference(plain, own)
+          println("PICTURE $what mean=$mean most=$most contrast=${contrast(plain)}")
+          assertTrue("$what: nothing to compare", contrast(plain) > 30)
+          if (mean > 1.0 || most > 24) {
+            save(plain, "${name}_${mirage}_${height}_plain")
+            save(own, "${name}_${mirage}_${height}_layered")
+          }
+          assertTrue(
+            "$what: differs by $mean on average, at most by $most",
+            mean <= 1.0 && most <= 24,
+          )
+        }
+      }
+    }
+  }
+
+  private fun save(picture: Bitmap, name: String) {
+    val folder =
+      InstrumentationRegistry.getArguments().getString("additionalTestOutputDir") ?: return
+    java.io.File(folder).mkdirs()
+    java.io.File(folder, "picture_$name.png").outputStream().use {
+      picture.compress(Bitmap.CompressFormat.PNG, 100, it)
+    }
+  }
+
+  private fun pixels(picture: Bitmap) = IntArray(picture.width * picture.height).also {
+    picture.getPixels(it, 0, picture.width, 0, 0, picture.width, picture.height)
+  }
+
+  private fun difference(a: Bitmap, b: Bitmap): Pair<Double, Int> {
+    val one = pixels(a)
+    val two = pixels(b)
+    var sum = 0L
+    var most = 0
+    for (i in one.indices) {
+      for (shift in listOf(0, 8, 16)) {
+        val d = abs((one[i] shr shift and 255) - (two[i] shr shift and 255))
+        sum += d
+        if (d > most) most = d
+      }
+    }
+    return sum / (3.0 * one.size) to most
+  }
+
+  private fun contrast(picture: Bitmap): Int =
+    pixels(picture).map { it shr 8 and 255 }.let { it.max() - it.min() }
+
+  @Test
+  fun stripes() = assertSamePicture("stripes") { Stripes(Modifier.fillMaxSize()) }
+
+  @Test
+  fun shadow() = assertSamePicture("shadow") {
+    Box(
+      Modifier.offset(90.dp, 90.dp).size(120.dp).shadow(24.dp, RoundedCornerShape(16.dp))
+        .background(Color.White),
+    )
+  }
+
+  @Test
+  fun rotation() = assertSamePicture("rotation") {
+    Stripes(Modifier.offset(70.dp, 70.dp).size(180.dp).rotate(23f))
+  }
+
+  @Test
+  fun nestedLayers() = assertSamePicture("nestedLayers") {
+    val faded = Modifier.graphicsLayer {
+      alpha = 0.6f
+      scaleX = 1.2f
+      translationY = 18f
+    }
+    Box(Modifier.fillMaxSize().then(faded)) {
+      Box(Modifier.align(Alignment.TopStart).fillMaxSize().graphicsLayer { rotationZ = 8f }) {
+        Stripes(Modifier.size(260.dp).graphicsLayer { translationX = 30f })
+      }
+    }
+  }
+
+  @Test
+  fun clip() = assertSamePicture("clip") {
+    Box(Modifier.offset(60.dp, 60.dp).size(200.dp).clip(RoundedCornerShape(48.dp))) {
+      Stripes(Modifier.size(300.dp))
+    }
+  }
+}

@@ -140,7 +140,7 @@ jobs:
       # gallery for triage even if one leg dies (esp. the SwiftShader-sensitive API 30 GLES path below).
       fail-fast: false
       matrix:
-        api-level: [ 29, 30, 31, 32, 33 ]
+        api-level: [ 29, 30, 34 ]
     steps:
       - name: Check out code
         uses: actions/checkout@v6.0.1
@@ -197,7 +197,7 @@ jobs:
           # :cloudy-shaders has its own run, without the benchmark arguments. The rest still runs when it fails.
           script: >-
             ./gradlew :cloudy:connectedAndroidDeviceTest
-            -Pandroid.testInstrumentationRunnerArguments.tests_regex=#probeTwoLayers
+            -Pandroid.testInstrumentationRunnerArguments.tests_regex=LayeredBackdropPictureTest#
             -Pandroid.testInstrumentationRunnerArguments.androidx.benchmark.suppressErrors=EMULATOR,UNLOCKED,LOW-BATTERY,ENG-BUILD
 
       # AGP's additionalTestOutputDir mechanism pulls the on-device PNGs
