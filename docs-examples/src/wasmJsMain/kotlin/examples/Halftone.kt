@@ -54,7 +54,11 @@ fun Halftone(props: Props) {
   // docs:start
   Covers(
     Modifier.mirage {
-      filter(TwoInks) { amount(props.number("amount", 1f, 0f..1f)) }
+      filter(TwoInks) {
+        ink(props.color("ink", 0xFF1A0A3C))
+        paper(props.color("paper", 0xFFF3EFE4))
+        amount(props.number("amount", 1f, 0f..1f))
+      }
       dots(props.number("cell", 11f, 2f..32f).dp)
     },
   )

@@ -16,6 +16,7 @@
 package stage
 
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.ui.graphics.Color
 
 /**
  * The values of an example that the reader can change. Each call names a value, its default and what it
@@ -35,6 +36,10 @@ class Props {
     (values[key]?.toFloatOrNull() ?: default).coerceIn(range)
 
   fun flag(key: String, default: Boolean): Boolean = values[key]?.toBooleanStrictOrNull() ?: default
+
+  /** An opaque color. [default] and the values from the page look like `0xFF1B1B3A`. */
+  fun color(key: String, default: Long): Color =
+    Color(values[key]?.removePrefix("0x")?.toLongOrNull(16) ?: default)
 
   /** A choice between [options], from the code that the reader sees to the value. The first is the default. */
   fun <T> choice(key: String, vararg options: Pair<String, T>): T =
