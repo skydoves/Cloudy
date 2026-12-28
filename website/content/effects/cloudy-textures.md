@@ -67,6 +67,7 @@ Flat cells tell that something is there without showing it.
 > **This is not a security feature.** Text under a mosaic can be recovered. Do not put anything on the screen that its viewer may not see: show a placeholder instead.
 
 - **Keep the `fallback` opaque**, as it is by default. It covers the background in every frame that cannot draw the mosaic.
+- **Keep `amount` at `1`** where the background has to stay covered. On Android 10 to 12L the background still shows for a moment after `amount` rises to `1`.
 - **Use it in `cloudy(sky, texture)`.** A `mirage(sky)` of your own does not cover the background by itself.
 - **Make the cells larger than a line of the text behind them.** Smaller cells still change their color a lot while the text scrolls fast.
 - **It costs more than the others while the background moves**, because it blurs the background first to keep the cells steady. On an Android 14 emulator that takes about half as much GPU time again. No real device has been measured. It costs nothing while the background stands still.

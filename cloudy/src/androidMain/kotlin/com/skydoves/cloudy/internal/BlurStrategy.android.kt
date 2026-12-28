@@ -75,8 +75,13 @@ internal class BlurStrategy(private val fallback: BlurFallback, private val tint
     val radius = node.radiusPx(stage)
     if (radius <= 0) return captureScaleFor(0)
     return when (BlurTier.resolve(Build.VERSION.SDK_INT >= Build.VERSION_CODES.S, fallback)) {
-      // Samples the live layer unless another sky's capture can reach it, see [canSampleLive].
-      BlurTier.Gpu -> if (sky.isForeignTo(node)) captureScaleFor(radius) else null
+      // Samples the live layer unless another sky's capture can reach it or it is in another window, see
+      // [canSampleLive].
+      BlurTier.Gpu -> if (sky.isForeignTo(node) || sky.isInOtherWindowThan(node)) {
+        captureScaleFor(radius)
+      } else {
+        null
+      }
 
       BlurTier.Cpu -> if (legacyBackdrop.needsCapture) CAPTURE_SCALE else null
 

@@ -159,8 +159,10 @@ public object CloudyTextures {
    * [MosaicUniforms] for its parameters.
    *
    * Use it with [Modifier.cloudy][com.skydoves.cloudy.cloudy] and an opaque `fallback`, which is the default.
-   * That keeps the backdrop covered in every frame. A [mirage][com.skydoves.cloudy.mirage] of your own does
-   * not: the backdrop shows where the sky is transparent, and until the first result is ready.
+   * That keeps the backdrop covered in every frame, as long as `amount` stays at `1`. On Android 10 to 12L a
+   * change of `amount` shows a little late, so after a rise to `1` the backdrop still shows for a moment. A
+   * [mirage][com.skydoves.cloudy.mirage] of your own does not cover it: the backdrop shows where the sky is
+   * transparent, and until the first result is ready.
    *
    * The backdrop is blurred before the cells are drawn, which keeps their colors steady while it scrolls. On an
    * Android 14 emulator that takes about half as much GPU time again. It costs nothing while the backdrop

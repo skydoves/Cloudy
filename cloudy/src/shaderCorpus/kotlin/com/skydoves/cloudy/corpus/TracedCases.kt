@@ -414,6 +414,34 @@ internal val tracedCases: List<ShaderCase> = listOf(
     c = c.copy(rgb = blue.rgb)
     old
   },
+  traced("old value only in the condition of an If", expected = { x, _ ->
+    if (x >= 16) BLUE else BLACK
+  }) { _, xy ->
+    var p by local(xy.x)
+    var blue by local(float1(0f))
+    val old = p
+    p = float1(0f)
+    If(old greaterThan 16f) { blue = float1(1f) }
+    half4(p, 0f, blue, 1f)
+  },
+  traced("old value only in the condition of a guard", expected = { x, _ ->
+    if (x >= 16) BLUE else BLACK
+  }) { _, xy ->
+    var p by local(xy.x)
+    val old = p
+    p = float1(0f)
+    guard(old greaterThan 16f) { blue }
+    half4(p, 0f, 0f, 1f)
+  },
+  traced("old value only in the color of a guard", expected = { x, y ->
+    if (y >= 16) Rgb((x + 0.5f) / 32, 0f, 0f) else BLACK
+  }) { _, xy ->
+    var p by local(xy.x / 32f)
+    val old = p
+    p = float1(0f)
+    guard(xy.y greaterThan 16f) { half4(old, 0f, 0f, 1f) }
+    half4(p, 0f, 0f, 1f)
+  },
   traced("read in a loop that writes it later", expected = { _, _ -> Rgb(0.3f, 0f, 0f) }) { _, _ ->
     var n by local(float1(0f))
     var sum by local(float1(0f))

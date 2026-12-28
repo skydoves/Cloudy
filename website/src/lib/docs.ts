@@ -31,7 +31,7 @@ export function markdown(doc: Doc): string {
     status && `Status: ${status}`,
     `Page: ${address(`${doc.id}/`)}`,
   ];
-  const body = linkPages(doc.body!, doc.id, (id, hash) => address(`${id}.md${hash}`));
+  const body = linkPages(doc.body!, doc.id, (id, hash) => address(`${id}.md${hash}`), address);
   return `${[`# ${title}`, `> ${summary}`, facts.filter(Boolean).join('  \n'), notice, body]
     .filter(Boolean)
     .join('\n\n')}\n`;

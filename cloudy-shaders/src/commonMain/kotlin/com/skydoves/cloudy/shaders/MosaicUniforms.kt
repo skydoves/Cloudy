@@ -24,8 +24,9 @@ import com.skydoves.cloudy.UniformFloat
 /**
  * The parameters of [CloudyTextures.Mosaic].
  *
- * @property amount the strength, from `0` for the plain backdrop to `1`. Below `1` the backdrop shows through.
- *   Values outside that range count as its nearest end.
+ * @property amount the strength, from `0` for the plain backdrop to `1`. Below `1` the backdrop shows through,
+ *   and on Android 10 to 12L also for a moment after a rise to `1`. Values outside that range count as its
+ *   nearest end.
  * @property cellSize the width and height of one cell in dp. Default `24`. Text stays readable when the cells
  *   are smaller than its letters. A size that is not above `0`, such as [Dp.Unspecified], counts as the
  *   default, and a cell is never larger than the panel. While a text scrolls fast, cells that are smaller than
