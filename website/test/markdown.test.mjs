@@ -14,8 +14,9 @@ test('links to headings of the page get its address', () => {
 });
 
 test('pictures are files of the site', () => {
-  const source = '![a](../../public/pictures/b.png)';
-  assert.equal(linkPages(source, 'x/y', href, (file) => `/site/${file}`), '![a](/site/pictures/b.png)');
+  const shown = (source) => linkPages(source, 'x/y', href, (file) => `/site/${file}`);
+  assert.equal(shown('![a](../../public/pictures/b.png)'), '![a](/site/pictures/b.png)');
+  assert.equal(shown('![a](../../public/b.png "c d")'), '![a](/site/b.png "c d")');
 });
 
 test('links to other sites stay', () => {
