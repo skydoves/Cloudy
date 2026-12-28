@@ -411,8 +411,8 @@ internal class PopupBackdropTest {
 
 private const val CHANGES = 40
 
-private class NoUniforms : ShaderUniforms()
+private class PopupUniforms : ShaderUniforms()
 
-private val Same = MirageShader.imageFilter("same", ::NoUniforms) { content, xy ->
+private val Same = MirageShader.imageFilter("same", ::PopupUniforms) { content, xy ->
   content.eval(xy)
 }

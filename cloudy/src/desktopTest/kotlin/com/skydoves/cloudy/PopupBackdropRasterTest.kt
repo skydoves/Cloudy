@@ -113,8 +113,8 @@ private fun Backdrop(bar: () -> Float = { 0f }, glass: @Composable (Sky) -> Unit
 @Composable
 private fun Card(glass: Modifier) = Box(Modifier.size(70.dp).background(Color.Black).then(glass))
 
-private class NoUniforms : ShaderUniforms()
+private class PopupUniforms : ShaderUniforms()
 
-private val Same = MirageShader.imageFilter("same", ::NoUniforms) { content, xy ->
+private val Same = MirageShader.imageFilter("same", ::PopupUniforms) { content, xy ->
   content.eval(xy)
 }
