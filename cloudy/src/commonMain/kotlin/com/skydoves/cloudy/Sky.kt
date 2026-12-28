@@ -23,6 +23,7 @@ import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.node.TraversableNode
+import com.skydoves.cloudy.internal.SkyCircle
 import com.skydoves.cloudy.internal.SkySnapshotCache
 
 /**
@@ -182,10 +183,10 @@ public class Sky internal constructor() {
   internal var changes: Long = 0L
 
   /**
-   * Whether this sky and another one show each other, where overlays draw layers instead of captures. One of them
-   * has to use a capture then, and nothing there tells when the background changed.
+   * The skies that this one shows and is shown by, where overlays draw layers instead of captures, or `null`. One
+   * of the overlays there has to use a capture, see [SkyCircle].
    */
-  internal var isInCircle: Boolean = false
+  internal var circle: SkyCircle? = null
 
   /** The [contentVersion] that [backgroundLayer] shows. */
   internal var recordedVersion: Long = 0L

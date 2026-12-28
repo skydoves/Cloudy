@@ -224,6 +224,7 @@ internal class EffectNode(
 
   /** Tells those whose pictures contain this node when it shows something else than before. */
   fun reportShown(now: Shown?) {
+    if (closesCircle && now?.picture != shown?.picture) sky?.let { it.circle?.onNewCaptureShown(it) }
     val found = if (now == null) emptyMap() else pictureHolders()
     if (found != holders) {
       for (holder in holders.keys) if (holder !in found) holder.insiders.remove(this)
@@ -278,12 +279,23 @@ internal class EffectNode(
     private var askedFor = -1L
 
     override fun isBehind(version: Long): Boolean {
-      if (!draws || !placed || drawnVersion == version || askedFor == version) return false
+      if (!draws || !placed) return false
+      if (closesCircle && drawnVersion == version) return isBehindInCircle()
+      if (drawnVersion == version || askedFor == version) return false
       // A layer of the sky changes by itself once it is drawn, but it has to be there first.
       return samplesCaptures || drawnVersion == -1L
     }
 
+    private var askedInCircle: Picture? = null
+
+    /** The version stays the same there, see [SkyCircle]. */
+    private fun isBehindInCircle(): Boolean {
+      val newest = sky?.snapshots?.picture
+      return shown?.picture != newest && askedInCircle != newest
+    }
+
     override fun catchUp(version: Long) {
+      askedInCircle = sky?.snapshots?.picture
       askedFor = version
       invalidateDraw()
     }

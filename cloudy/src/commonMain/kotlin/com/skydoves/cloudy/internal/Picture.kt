@@ -152,36 +152,3 @@ internal fun EffectNode.pictureHolders(): Map<PictureHolder, Set<Sky>> {
   }
   return holders
 }
-
-/**
- * The skies that a layer of this one reaches, itself included, through overlays that draw the layer of another
- * sky.
- */
-private fun Sky.reachedSkies(): Set<Sky> {
-  val reached = linkedSetOf(this)
-  val open = ArrayDeque(listOf(this))
-  while (open.isNotEmpty()) {
-    val inside = (open.removeFirst().recorder as? SkyRecorderNode)?.insiders ?: continue
-    for (sky in inside.liveSkies()) if (reached.add(sky)) open += sky
-  }
-  return reached
-}
-
-/**
- * Whether drawing the layer of [sky] in this node would put a layer into itself, which no renderer comes back
- * from. That is so when the layer reaches a sky that this node is in the backdrop of. Marks the skies of the
- * circle, see [Sky.isInCircle].
- */
-internal fun EffectNode.wouldCloseCircle(sky: Sky): Boolean {
-  val around = LinkedHashSet<Sky>()
-  for ((holder, leftOutOf) in pictureHolders()) {
-    val holding = (holder as? SkyRecorderNode)?.recordedSky ?: continue
-    if (holding !in leftOutOf) around += holding
-  }
-  if (around.isEmpty()) return false
-  val reached = sky.reachedSkies()
-  if (around.none { it in reached }) return false
-  // Some of them may only be reached from the circle. They cost a recording more with a change.
-  for (other in reached) other.isInCircle = true
-  return true
-}

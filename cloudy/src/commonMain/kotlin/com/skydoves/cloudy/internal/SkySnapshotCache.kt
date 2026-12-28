@@ -270,6 +270,21 @@ internal class SkySnapshotCache(
     }
   }
 
+  /**
+   * Captures [layer] at the scales in use although [version] is the same. Returns whether it has other pixels than
+   * the capture before, which stays otherwise.
+   */
+  fun DrawScope.captureAgain(layer: GraphicsLayer, version: Long): Boolean {
+    var changed = false
+    for ((scale, slot) in slots) {
+      val before = slot.snapshot ?: continue
+      slot.snapshot = null
+      val now = capture(slot, layer, version, scale)
+      if (now != null && !now.bitmap.hasPixelsOf(before.bitmap)) changed = true else slot.snapshot = before
+    }
+    return changed
+  }
+
   private fun DrawScope.capture(
     slot: Slot,
     layer: GraphicsLayer,

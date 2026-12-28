@@ -101,6 +101,55 @@ internal class SkyCircleRasterTest :
       }
     }
 
+    /** Frames that [changes] changes of something beside the skies take, with the glasses or without. */
+    fun framesBeside(count: Int, layered: Boolean, glasses: Boolean, changes: Int): Int {
+      var frames = 0
+      SwingUtilities.invokeAndWait {
+        var beside by mutableIntStateOf(0)
+        val layer = if (layered) Modifier.graphicsLayer() else Modifier
+        ImageComposeScene(PART, PART * count, Density(1f)) {
+          val skies = List(count) { rememberSky() }
+          Box(Modifier.fillMaxSize()) {
+            for (sky in 0 until count) {
+              Box(Modifier.fillMaxSize().sky(skies[sky])) {
+                Canvas(Modifier.offset(y = (PART * sky).dp).size(PART.dp).then(layer)) { drawRect(Color.Gray) }
+                val glass = Modifier.offset((PART / 2).dp, (PART * ((sky + 1) % count)).dp).size(PART.dp).then(layer)
+                Box(if (glasses) glass.cloudy(sky = skies[(sky + 1) % count], radius = 4.dp) else glass)
+              }
+            }
+            Canvas(Modifier.size(10.dp)) { drawRect(if (beside % 2 == 0) Color.Red else Color.Green) }
+          }
+        }.use { scene ->
+          var time = 0L
+          fun settle(): Int {
+            var drawn = 0
+            do {
+              scene.render(++time * 16_000_000L)
+              drawn++
+            } while (scene.hasInvalidations() && drawn < 100)
+            return drawn
+          }
+          settle()
+          repeat(3) { settle() }
+          repeat(changes) {
+            beside++
+            frames += settle()
+          }
+          repeat(5) { scene.hasInvalidations() shouldBe false }
+        }
+      }
+      return frames
+    }
+
+    for (layered in listOf(false, true)) {
+      for (count in 2..3) {
+        test("a change beside $count skies in a circle takes no frame more, layered=$layered") {
+          framesBeside(count, layered, glasses = true, changes = 30) shouldBe
+            framesBeside(count, layered, glasses = false, changes = 30)
+        }
+      }
+    }
+
     for (count in 2..4) {
       for (layered in listOf(false, true)) {
         test("$count skies in a circle, layered=$layered") { circle(count, layered) }
