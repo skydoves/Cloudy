@@ -129,3 +129,19 @@ internal fun pipelineRenders(stages: List<Stage>): Boolean =
  */
 internal fun pipelineRendersOverSky(stages: List<Stage>): Boolean =
   stages.any { it is Stage.Program && (it.rendersInPlace || it.program != null) }
+
+/**
+ * The stages of [stages] that a node skips when it draws. Over a sky, a node runs a single
+ * [FilterApplication.Blit] stage and nothing else, see [EffectNode].
+ */
+internal fun skippedStages(stages: List<Stage>, overSky: Boolean): List<Stage.Program> {
+  val programs = stages.filterIsInstance<Stage.Program>()
+  val blit = if (overSky) {
+    programs.firstOrNull {
+      it is Stage.ProgramFilter && it.program != null && it.programInPlace == null
+    }
+  } else {
+    null
+  }
+  return if (blit != null) programs - blit else programs.filterNot { it.rendersInPlace }
+}

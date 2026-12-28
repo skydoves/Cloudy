@@ -117,10 +117,12 @@ internal fun TiltLightEffect(
   postToMain: (() -> Unit) -> Unit,
 ) {
   val currentOrientation by rememberUpdatedState(interfaceOrientation)
+  // Not a key below: a restarted effect starts over from base, so the light would jump there.
+  val currentTiltGain by rememberUpdatedState(tiltGain)
   // Outlives the effect, so a re-keyed effect still has a value while the orientation is unknown.
   val quarterTurns = remember { mutableIntStateOf(0) }
 
-  DisposableEffect(active, hz, base, tiltGain, source) {
+  DisposableEffect(active, hz, base, source) {
     // A resting device may never emit, so the base has to be written here rather than by a callback.
     out.value = base
     if (!active || !source.available) return@DisposableEffect onDispose { }
@@ -136,7 +138,7 @@ internal fun TiltLightEffect(
         if (disposed) return@postToMain
         quarterTurnsOf(currentOrientation())?.let { quarterTurns.intValue = it }
         val (sx, sy) = deviceToScreen(gx, gy, quarterTurns.intValue)
-        smoother.next(projectGravity(sx, sy, base, tiltGain), now)?.let { out.value = it }
+        smoother.next(projectGravity(sx, sy, base, currentTiltGain), now)?.let { out.value = it }
       }
     }
 

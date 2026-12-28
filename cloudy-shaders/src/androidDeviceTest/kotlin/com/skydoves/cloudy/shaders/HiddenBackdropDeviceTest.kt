@@ -29,12 +29,13 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import com.skydoves.cloudy.ExperimentalMirage
 import com.skydoves.cloudy.Sky
+import com.skydoves.cloudy.cloudy
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -45,7 +46,7 @@ import org.junit.Test
 internal class HiddenBackdropDeviceTest {
 
   @get:Rule
-  val rule = createComposeRule()
+  val rule = createAndroidComposeRule<SceneActivity>()
 
   private var panelSize by mutableStateOf(DpSize(60.dp, 40.dp))
 
@@ -70,7 +71,7 @@ internal class HiddenBackdropDeviceTest {
     if (Build.VERSION.SDK_INT < 29) return
     var uniforms by mutableStateOf<MosaicUniforms.() -> Unit>({ cellSize(10.dp) })
     rule.mainClock.autoAdvance = false
-    setScene { sky -> Modifier.skyMaterial(sky, CloudyShaders.Mosaic) { uniforms() } }
+    setScene { sky -> Modifier.cloudy(sky, CloudyTextures.Mosaic { uniforms() }) }
     watch(120, 80)
     for (amount in listOf(Float.NaN, 1.5f)) {
       uniforms = {
@@ -91,18 +92,20 @@ internal class HiddenBackdropDeviceTest {
   }
 
   @Test
-  fun anOpaqueScrimTakesThePlaceOfAMaterialThatCannotDraw() {
+  fun anOpaqueTintTakesThePlaceOfATextureThatCannotDraw() {
     if (Build.VERSION.SDK_INT >= 29) return
     setScene { sky ->
-      Modifier.skyMaterial(sky, CloudyShaders.Reeded, scrim = Color.Blue.copy(alpha = 0.3f))
+      Modifier.cloudy(sky, CloudyTextures.Reeded, tint = Color.Blue.copy(alpha = 0.3f))
     }
     assertEquals(Color.Blue.toArgb(), capture()[SCENE_HEIGHT / 2 * SCENE_WIDTH + SCENE_WIDTH / 2])
   }
 
-  private fun setScene(opaqueSky: Boolean = true, panel: (Sky) -> Modifier) = rule.setContent {
-    CompositionLocalProvider(LocalDensity provides SCENE_DENSITY) {
-      Box(Modifier.testTag("scene")) {
-        MaterialScene(panelSize, opaqueSky = opaqueSky, panel = panel)
+  private fun setScene(opaqueSky: Boolean = true, panel: (Sky) -> Modifier) {
+    SceneActivity.scene = {
+      CompositionLocalProvider(LocalDensity provides SCENE_DENSITY) {
+        Box(Modifier.testTag("scene")) {
+          MaterialScene(panelSize, opaqueSky = opaqueSky, panel = panel)
+        }
       }
     }
   }

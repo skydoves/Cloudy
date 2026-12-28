@@ -1,6 +1,9 @@
 ---
 import { render } from 'astro:content';
+import BandLine from '../components/BandLine.astro';
+import Notice from '../components/Notice.astro';
 import Page from '../layouts/Page.astro';
+import { bandOf, bands } from '../lib/bands';
 import { allDocs, path } from '../lib/docs';
 import { notice } from '../lib/version.mjs';
 
@@ -10,15 +13,50 @@ export async function getStaticPaths() {
 
 const { doc } = Astro.props;
 const { title, summary, symbol, status } = doc.data;
-const { Content } = await render(doc);
+const { Content, headings } = await render(doc);
 const markdown = path(`${doc.id}.md`);
+const open = bandOf(doc.id);
+const parts = headings.filter(({ depth }) => depth === 2);
 ---
 
 <Page title={`${title} · Cloudy`} summary={summary} markdown={markdown}>
-  <h1>{title}</h1>
-  <p>{summary}</p>
-  {symbol && <p><code>{symbol}</code>{status === 'experimental' && ' (experimental)'}</p>}
-  {notice && <p>{notice}</p>}
-  <p><a href={markdown}>This page as Markdown</a></p>
-  <Content />
+  <nav class="strips" aria-label="Effects">
+    {bands.map((band, i) => (
+      <div class:list={['band', { open: i === open }]} data-band={i} data-stage={i === open ? 'Bands' : undefined}>
+        <a href={path(`${band.page}/`)} aria-current={band.page === doc.id ? 'page' : i === open ? 'true' : undefined}>
+          <b>{band.title}</b> <span>{band.does}</span>
+        </a>
+        {i === open && (
+          <Fragment>
+            <div class="host" id="bands" data-values={JSON.stringify({ only: i, [`v${i}`]: band.value })} inert />
+            <BandLine band={band} />
+            <Notice />
+          </Fragment>
+        )}
+      </div>
+    ))}
+  </nav>
+  <main id="main" class="prose" data-pagefind-body>
+    <header class="head">
+      <div>
+        <h1>{title}</h1>
+        <p class="lead">{summary}</p>
+        {notice && <p class="unreleased" data-pagefind-ignore>{notice}</p>}
+      </div>
+      <div class="side" data-pagefind-ignore>
+        {parts.length > 2 && (
+          <nav class="parts" aria-label="On this page">
+            {parts.map(({ slug, text }) => <a href={`#${slug}`}>{text}</a>)}
+          </nav>
+        )}
+        <p class="facts">
+          {symbol && <code>{symbol}</code>}
+          {status === 'experimental' && <span>Experimental</span>}
+          <a href={markdown}>View as Markdown</a>
+          <button type="button" data-copy-page={markdown}>Copy as Markdown</button>
+        </p>
+      </div>
+    </header>
+    <Content />
+  </main>
 </Page>

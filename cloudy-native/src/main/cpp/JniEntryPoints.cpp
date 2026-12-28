@@ -122,7 +122,7 @@ Java_com_skydoves_cloudy_internals_render_RenderScriptToolkit_createNative(JNIEn
 extern "C" JNIEXPORT jboolean JNICALL
 Java_com_skydoves_cloudy_internals_render_RenderScriptToolkit_nativeBlurBitmap(
         JNIEnv *env, jobject /*thiz*/, jlong native_handle, jobject input_bitmap,
-        jobject output_bitmap, jint radius) {
+        jobject output_bitmap, jfloat radius) {
     RenderScriptToolkit *toolkit = reinterpret_cast<RenderScriptToolkit *>(native_handle);
     BitmapGuard input{env, input_bitmap};
     BitmapGuard output{env, output_bitmap};

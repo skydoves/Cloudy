@@ -30,11 +30,13 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import com.skydoves.cloudy.ExperimentalMirage
 import com.skydoves.cloudy.Sky
+import com.skydoves.cloudy.cloudy
 import com.skydoves.cloudy.mirage
 import com.skydoves.cloudy.rememberSky
 import com.skydoves.cloudy.sky
@@ -53,11 +55,11 @@ internal class MaterialCase(val name: String, val panel: (Sky) -> Modifier) {
 
 internal val materialCases: List<MaterialCase> = listOf(
   MaterialCase("reeded") { sky ->
-    Modifier.mirage(sky = sky) { filter(CloudyShaders.Reeded) { ribWidth(12.dp) } }
+    Modifier.mirage(sky = sky) { filter(CloudyTextures.Reeded) { ribWidth(12.dp) } }
   },
   MaterialCase("reeded_turned") { sky ->
     Modifier.mirage(sky = sky) {
-      filter(CloudyShaders.Reeded) {
+      filter(CloudyTextures.Reeded) {
         ribWidth(8.dp)
         angle(30f)
         softness(4.dp)
@@ -66,21 +68,21 @@ internal val materialCases: List<MaterialCase> = listOf(
     }
   },
   MaterialCase("frosted") { sky ->
-    Modifier.mirage(sky = sky) { filter(CloudyShaders.Frosted) { softness(8.dp) } }
+    Modifier.mirage(sky = sky) { filter(CloudyTextures.Frosted) { softness(8.dp) } }
   },
   MaterialCase("mosaic") { sky ->
-    Modifier.mirage(sky = sky) { filter(CloudyShaders.Mosaic) { cellSize(9.dp) } }
+    Modifier.mirage(sky = sky) { filter(CloudyTextures.Mosaic) { cellSize(9.dp) } }
   },
-  MaterialCase("sky_material") { sky ->
-    Modifier.skyMaterial(
+  MaterialCase("mosaic_panel") { sky ->
+    Modifier.cloudy(
       sky = sky,
-      material = CloudyShaders.Mosaic,
+      texture = CloudyTextures.Mosaic {
+        cellSize(12.dp)
+        amount(0.8f)
+      },
+      tint = Color.Black.copy(alpha = 0.4f),
       shape = CutCornerShape(12.dp),
-      scrim = Color.Black.copy(alpha = 0.4f),
-    ) {
-      cellSize(12.dp)
-      amount(0.8f)
-    }
+    )
   },
 )
 
@@ -88,21 +90,32 @@ internal val materialCases: List<MaterialCase> = listOf(
  * The backdrop with a panel over it that [panel] fills. The panel leaves a border of plain backdrop.
  *
  * Without [recording] the sky never gets a picture of the backdrop. Without an [opaqueSky] a parent paints
- * the white background, and the sky only records black stripes.
+ * the white background, and the sky only records black stripes, moved by [scroll] px. The panel is below
+ * that many graphics [layers].
  */
 @Composable
 internal fun MaterialScene(
   panelSize: DpSize = DpSize(60.dp, 40.dp),
   recording: Boolean = true,
   opaqueSky: Boolean = true,
+  scroll: Int = 0,
+  layers: Int = 0,
   panel: (Sky) -> Modifier,
 ) {
   val sky = rememberSky()
   val scene = Modifier.background(Color.White).size((SCENE_WIDTH / 2).dp, (SCENE_HEIGHT / 2).dp)
   Box(if (recording) scene.sky(sky) else scene) {
-    Canvas(Modifier.fillMaxSize()) { if (opaqueSky) backdrop() else stripes() }
-    Box(Modifier.offset(PANEL_OFFSET, PANEL_OFFSET).size(panelSize).then(panel(sky)))
+    Canvas(Modifier.fillMaxSize()) { if (opaqueSky) backdrop() else stripes(scroll) }
+    InLayers(layers) {
+      Box(Modifier.offset(PANEL_OFFSET, PANEL_OFFSET).size(panelSize).then(panel(sky)))
+    }
   }
+}
+
+@Composable
+private fun InLayers(count: Int, content: @Composable () -> Unit) {
+  if (count == 0) return content()
+  Box(Modifier.graphicsLayer()) { InLayers(count - 1, content) }
 }
 
 /** Squares of one color on whole pixels, which every renderer draws exactly alike, unlike gradients and text. */
@@ -125,10 +138,14 @@ private fun DrawScope.backdrop() {
   }
 }
 
-/** Stripes that are much narrower than a cell of [hidingPanel], as text would be. */
-private fun DrawScope.stripes() {
+/**
+ * Stripes that are much narrower than a cell of [hidingPanel], as text would be. They are wider in every
+ * other cell, so that the cells differ in their mean.
+ */
+private fun DrawScope.stripes(scroll: Int) {
   for (x in 0 until size.width.toInt() step 6) {
-    drawRect(Color.Black, Offset(x.toFloat(), 0f), Size(3f, size.height))
+    val width = if (x / HIDING_CELL % 2 == 0) 2f else 4f
+    drawRect(Color.Black, Offset((x + scroll).toFloat(), 0f), Size(width, size.height))
   }
 }
 
@@ -157,7 +174,7 @@ private val PANEL_OFFSET = 10.dp
 
 /** A mosaic whose cells are [HIDING_CELL] px wide, as an app would use it to hide the backdrop. */
 internal val hidingPanel: (Sky) -> Modifier = { sky ->
-  Modifier.skyMaterial(sky, CloudyShaders.Mosaic, fallback = Color.White) { cellSize(10.dp) }
+  Modifier.cloudy(sky, CloudyTextures.Mosaic { cellSize(10.dp) }, fallback = Color.White)
 }
 
 private const val HIDING_CELL = 20
@@ -179,6 +196,26 @@ internal fun detailIn(pixels: IntArray, width: Int, height: Int): String? {
     }
   }
   return null
+}
+
+/**
+ * How far the cells of [hidingPanel] in [mosaic] are from the mean of what they cover in [plain], at most.
+ * The panel is [width] by [height] px and holds whole cells.
+ */
+internal fun offTheMean(mosaic: IntArray, plain: IntArray, width: Int, height: Int): Int {
+  val origin = with(SCENE_DENSITY) { PANEL_OFFSET.roundToPx() }
+  var most = 0
+  for (top in origin until origin + height step HIDING_CELL) {
+    for (left in origin until origin + width step HIDING_CELL) {
+      var sum = 0
+      for (y in top until top + HIDING_CELL) {
+        for (x in left until left + HIDING_CELL) sum += plain[y * SCENE_WIDTH + x] and 0xFF
+      }
+      val mean = sum / (HIDING_CELL * HIDING_CELL)
+      most = maxOf(most, abs((mosaic[top * SCENE_WIDTH + left] and 0xFF) - mean))
+    }
+  }
+  return most
 }
 
 /** Whether the first two cells of [hidingPanel] differ, which they do not in its fallback. */

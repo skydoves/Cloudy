@@ -21,7 +21,7 @@ import com.skydoves.cloudy.ShaderUniforms
 import com.skydoves.cloudy.UniformFloat
 
 /**
- * The parameters of [CloudyShaders.Reeded].
+ * The parameters of [CloudyTextures.Reeded].
  *
  * @property amount the strength, from `0` for the plain backdrop to `1`. Animate it to fade the glass in.
  * @property ribWidth the width of one rib in dp. Default `24`.

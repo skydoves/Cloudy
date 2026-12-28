@@ -34,6 +34,7 @@ private const val HEADER = """@file:OptIn(ExperimentalMirage::class)
 package com.skydoves.cloudy.edsl
 
 import com.skydoves.cloudy.ExperimentalMirage
+import kotlin.jvm.JvmName
 
 // Generated from the table in ShaderMathSource.kt (desktopTest). Edit the table, then run
 // `UPDATE_SHADER_MATH=1 ./gradlew :cloudy:desktopTest --tests '*ShaderMathSourceTest'`.
@@ -83,6 +84,7 @@ private class Function(
   val body: String,
   val doc: String? = null,
   val assignment: String = "=",
+  val jvmName: String? = null,
 ) {
   fun print(): String {
     val declaration = "public $head: $result $assignment"
@@ -90,6 +92,7 @@ private class Function(
     return buildString {
       if (doc != null) append(kdoc(doc))
       append("@ExperimentalMirage\n")
+      if (jvmName != null) append("@JvmName(\"$jvmName\")\n")
       if (oneLine.length <= MAX_LINE) {
         append(oneLine)
       } else {
@@ -183,6 +186,22 @@ private fun comparisons(): List<Function> = buildList {
           ),
         )
       }
+    }
+    for ((left, right) in choices(listOf("Float1", "Half1", KOTLIN_FLOAT), 2)) {
+      if (left == KOTLIN_FLOAT && right == KOTLIN_FLOAT) continue
+      val a = Param("a", left)
+      val b = Param("b", right)
+      add(
+        Function(
+          signature = "$name($left, $right)",
+          head = "fun $name(a: $left, b: $right)",
+          result = "Bool",
+          body = "Comparison(\"$symbol\", ${a.node}, ${b.node})",
+          doc = doc ?: "The same as `a $name b`, in the order of the shader languages.",
+          // On the JVM, the infix function has the same signature.
+          jvmName = "${name}Function",
+        ),
+      )
     }
   }
   for ((name, symbol) in listOf("and" to "&&", "or" to "||")) {

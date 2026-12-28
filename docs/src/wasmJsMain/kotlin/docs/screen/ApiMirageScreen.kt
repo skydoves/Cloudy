@@ -109,7 +109,7 @@ fun ApiMirageScreen() {
         ): Modifier
 
         // Declared inside the pipeline block:
-        interface MirageScope {
+        sealed interface MirageScope {
           // Content-transforming stage; chains in declared order (content -> f1 -> f2 -> screen).
           fun <P : ShaderUniforms> filter(shader: FilterShader<P>, uniforms: (P.() -> Unit)? = null)
 

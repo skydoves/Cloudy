@@ -1,4 +1,5 @@
 ---
+import '../styles/site.css';
 import { allDocs, path, sections } from '../lib/docs';
 
 interface Props {
@@ -9,44 +10,82 @@ interface Props {
 
 const { title, summary, markdown } = Astro.props;
 const docs = await allDocs();
+const current = (id: string) => (Astro.url.pathname === path(`${id}/`) ? 'page' : undefined);
+const index = sections.map((section) => ({
+  section,
+  pages: docs.filter((doc) => doc.data.section === section),
+}));
 ---
 
 <!doctype html>
-<html lang="en">
+<html lang="en" data-base={path('')}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width" />
     <title>{title}</title>
     <meta name="description" content={summary} />
+    <meta name="theme-color" content="#1a0a3c" />
     <link rel="canonical" href={new URL(Astro.url.pathname, Astro.site)} />
+    <link rel="icon" href={path('favicon.svg')} type="image/svg+xml" />
+    <link rel="preload" href={path('fonts/martian.woff2')} as="font" type="font/woff2" crossorigin />
     <link rel="describedby" type="text/plain" href={path('llms.txt')} />
     {markdown && <link rel="alternate" type="text/markdown" href={markdown} />}
   </head>
   <body>
-    <nav aria-label="Pages">
-      <a href={path('')}>Cloudy</a>
-      {
-        sections.map((section) => (
-          <Fragment>
-            <h2>{section}</h2>
-            <ul>
-              {docs
-                .filter((doc) => doc.data.section === section)
-                .map((doc) => (
-                  <li>
-                    <a
-                      href={path(`${doc.id}/`)}
-                      aria-current={Astro.url.pathname === path(`${doc.id}/`) ? 'page' : undefined}
-                    >
-                      {doc.data.title}
-                    </a>
-                  </li>
-                ))}
-            </ul>
-          </Fragment>
-        ))
-      }
-    </nav>
-    <main><slot /></main>
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="top">
+      <a class="logo" href={path('')}><img src={path('logo_dark.svg')} alt="Cloudy" width="118" height="26" /></a>
+      <nav aria-label="Main">
+        <a href={path('start/quick-start/')}>Quick start</a>
+        <details class="menu">
+          <summary>Docs</summary>
+          <div>
+            {index.map(({ section, pages }) => (
+              <section>
+                <h2>{section}</h2>
+                <ul>
+                  {pages.map((doc) => (
+                    <li><a href={path(`${doc.id}/`)} aria-current={current(doc.id)}>{doc.data.title}</a></li>
+                  ))}
+                </ul>
+              </section>
+            ))}
+          </div>
+        </details>
+        <a class="wide" href="https://github.com/skydoves/Cloudy">GitHub</a>
+        <button type="button" data-search aria-keyshortcuts="/">Search</button>
+      </nav>
+    </header>
+    <slot />
+    <footer>
+      {index.map(({ section, pages }) => (
+        <section>
+          <h2>{section}</h2>
+          <ul>
+            {pages.map((doc) => <li><a href={path(`${doc.id}/`)}>{doc.data.title}</a></li>)}
+          </ul>
+        </section>
+      ))}
+      <section>
+        <h2>Elsewhere</h2>
+        <ul>
+          <li><a href="https://github.com/skydoves/Cloudy">GitHub</a></li>
+          <li><a href={path('llms.txt')}>llms.txt</a></li>
+        </ul>
+      </section>
+    </footer>
+    <dialog id="search" aria-label="Search the documentation">
+      <form>
+        <input type="search" placeholder="Search" aria-label="Search" autocomplete="off" />
+        <button type="button">Close</button>
+      </form>
+      <p role="status"></p>
+      <ul></ul>
+    </dialog>
+    <script>
+      import '../scripts/page';
+      import '../scripts/stage';
+      import '../scripts/bands';
+    </script>
   </body>
 </html>

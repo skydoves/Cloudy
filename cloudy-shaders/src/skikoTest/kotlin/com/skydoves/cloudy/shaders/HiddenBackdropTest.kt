@@ -23,13 +23,16 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.Dp
 import com.skydoves.cloudy.ExperimentalMirage
+import com.skydoves.cloudy.Sky
+import com.skydoves.cloudy.cloudy
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-internal class SkyMaterialTest {
+/** A mosaic must not show the backdrop, from the first frame on. */
+internal class HiddenBackdropTest {
 
   @Test
   fun aMosaicHidesTheBackdropFromTheFirstFrame() {
@@ -50,10 +53,32 @@ internal class SkyMaterialTest {
     assertNotNull(detailIn(plain.pixels(), 120, 80))
   }
 
+  /** With a layer in between, the first frames come from a recording of the sky. */
+  @Test
+  fun aMosaicBelowLayersHidesTheBackdropFromTheFirstFrame() {
+    for (layers in 1..3) {
+      for (frames in 1..4) {
+        val drawn = render(frames = frames) { MaterialScene(layers = layers, panel = hidingPanel) }
+        assertNull(detailIn(drawn.pixels(), 120, 80), "$layers layers, frame $frames")
+      }
+    }
+  }
+
+  /** Otherwise the cells flicker while thin strokes scroll below them. Without the blur they are off by over 100. */
+  @Test
+  fun theCellsOfAMosaicShowTheMeanWhereverTheStrokesAre() {
+    val off = (0..5).map { scroll ->
+      fun drawn(panel: (Sky) -> Modifier) =
+        render { MaterialScene(opaqueSky = false, scroll = scroll, panel = panel) }.pixels()
+      offTheMean(drawn(hidingPanel), drawn { Modifier }, 120, 80)
+    }
+    assertTrue(off.all { it <= 24 }, "off the mean by $off")
+  }
+
   @Test
   fun aMosaicHidesTheBackdropWhateverItsParametersAre() {
     fun drawn(uniforms: MosaicUniforms.() -> Unit) = render {
-      MaterialScene { sky -> Modifier.skyMaterial(sky, CloudyShaders.Mosaic, uniforms = uniforms) }
+      MaterialScene { sky -> Modifier.cloudy(sky, CloudyTextures.Mosaic(uniforms)) }
     }.pixels()
 
     val usual = drawn {}
@@ -71,49 +96,8 @@ internal class SkyMaterialTest {
   }
 
   @Test
-  fun aTranslucentFallbackIsDrawnOnce() {
-    val drawn = render {
-      MaterialScene(recording = false, opaqueSky = false) { sky ->
-        Modifier.skyMaterial(sky, CloudyShaders.Reeded, fallback = Color.Blue.copy(alpha = 0.5f))
-      }
-    }.pixels()
-    val expected = render {
-      MaterialScene(recording = false, opaqueSky = false) {
-        Modifier.background(Color.Blue.copy(alpha = 0.5f))
-      }
-    }.pixels()
-    assertNull(mismatch(drawn, expected))
-  }
-
-  @Test
   fun theCheckNoticesAPlainBackdrop() {
     val plain = render { MaterialScene { Modifier } }
     assertNotNull(detailIn(plain.pixels(), 120, 80))
-  }
-
-  @Test
-  fun anOpaqueScrimTakesThePlaceOfAMaterialThatCannotDraw() {
-    val drawn = render {
-      MaterialScene(recording = false) { sky ->
-        Modifier.skyMaterial(sky, CloudyShaders.Reeded, scrim = Color.Blue.copy(alpha = 0.3f))
-      }
-    }
-    assertEquals(
-      Color.Blue.toArgb(),
-      drawn.pixels()[
-        SCENE_HEIGHT / 2 * SCENE_WIDTH +
-          SCENE_WIDTH / 2,
-      ],
-    )
-  }
-
-  @Test
-  fun theFallbackIsNotSeenOnceTheMaterialDraws() {
-    fun panel(fallback: Color) = render {
-      MaterialScene { sky ->
-        Modifier.skyMaterial(sky, CloudyShaders.Frosted, fallback = fallback)
-      }
-    }
-    assertNull(mismatch(panel(Color.Red).pixels(), panel(Color.Green).pixels()))
   }
 }

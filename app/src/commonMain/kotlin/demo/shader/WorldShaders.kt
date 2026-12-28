@@ -346,22 +346,7 @@ class FlameUniforms : ShaderUniforms() {
 /** The flame itself, drawn additively over the lit scene. */
 val FlameSprite = MirageShader.generate("flameSprite", ::FlameUniforms, FLAME_KERNEL)
 
-private const val VALUE_NOISE: String = """
-float hash1(float2 p) {
-    float3 q = fract(float3(p.xyx) * 0.1031);
-    q += dot(q, q.yzx + 33.33);
-    return fract((q.x + q.y) * q.z);
-}
-float noise2(float2 p) {
-    float2 i = floor(p);
-    float2 f = p - i;
-    f = f * f * (3.0 - 2.0 * f);
-    return mix(mix(hash1(i), hash1(i + float2(1.0, 0.0)), f.x),
-               mix(hash1(i + float2(0.0, 1.0)), hash1(i + float2(1.0, 1.0)), f.x), f.y);
-}
-"""
-
-private const val FLAME_KERNEL: String = VALUE_NOISE + """
+private const val FLAME_KERNEL: String = NOISE_KERNEL + """
 half4 main(float2 xy) {
     float unit = max(mirageResolution.x / 2.0, mirageResolution.y / 3.0);
     float2 p = (xy - flame) / unit;
@@ -391,18 +376,7 @@ class GenieUniforms : ShaderUniforms() {
 /** Smoke that pours out of the lamp's spout and opens toward the top of the screen. */
 val GenieSmoke = MirageShader.generate("genieSmoke", ::GenieUniforms, GENIE_KERNEL)
 
-private const val GENIE_KERNEL: String = VALUE_NOISE + """
-float fbm(float2 p) {
-    float v = 0.0;
-    float a = 0.5;
-    for (int i = 0; i < 4; i++) {
-        v += a * noise2(p);
-        p = float2(p.x * 1.6 - p.y * 1.2, p.x * 1.2 + p.y * 1.6) + 7.3;
-        a *= 0.5;
-    }
-    return v;
-}
-
+private const val GENIE_KERNEL: String = NOISE_KERNEL + """
 half4 main(float2 xy) {
     float unit = max(mirageResolution.x / 2.0, mirageResolution.y / 3.0);
     float2 p = (xy - source) / unit;

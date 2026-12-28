@@ -29,8 +29,15 @@ import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.unit.IntSize
 import com.skydoves.cloudy.CloudyProgressive
 
-/** Gradient segments per fade. Gradients are linear between stops, so this is what an easing is sampled at. */
-private const val FADE_SEGMENTS = 16
+/**
+ * Gradient segments per fade. Gradients are linear between stops, so this is what an easing is sampled at.
+ *
+ * [CloudyProgressive.Edges] puts two gradients of two fades each into one shader. Skia rounds the intervals
+ * of a gradient up to a power of two: 2 * 15 and the clear center fit into 32, one more segment per fade
+ * takes 64, and the shader then needs more uniforms than some GPUs have. It fails to compile there and the
+ * blur covers the center too.
+ */
+private const val FADE_SEGMENTS = 15
 
 /**
  * The opacity mask of the blur for an overlay that covers [bounds], or `null` for a uniform blur.

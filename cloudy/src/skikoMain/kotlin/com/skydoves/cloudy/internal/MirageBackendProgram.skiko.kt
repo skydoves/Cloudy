@@ -98,11 +98,14 @@ internal actual fun createBackendProgram(compiled: CompiledProgram): MirageBacke
   return MirageBackendProgram(RuntimeShaderBuilder(effect), effect)
 }
 
+/** Skiko runs every stage. */
+internal actual fun warnSkippedStage(stage: Stage.Program, overSky: Boolean) = Unit
+
 internal actual fun MirageBackendProgram.uniformSink(): UniformSink = SkikoUniformSink(this)
 
 /** Skiko always runs a content-bound RenderEffect — there is no blit-back path. */
-internal actual fun MirageBackendProgram.filterApplication(): FilterApplication =
-  FilterApplication.Effect(asContentRenderEffect())
+internal actual fun MirageBackendProgram.filterApplication(contentBlur: Float): FilterApplication =
+  FilterApplication.Effect(asContentRenderEffect(contentBlur))
 
 internal actual val MirageBackendProgram.isBlit: Boolean get() = false
 
@@ -115,19 +118,25 @@ internal actual fun MirageBackendProgram.prepareGlesBlit(
   height: Float,
   density: Float,
   time: Float,
+  contentBlur: () -> Float,
 ): (suspend (ImageBitmap) -> ImageBitmap)? = null
 
 /**
  * makeRuntimeShader with input = null feeds the layer's own content as the `content` child, matching
- * the Android createRuntimeShaderEffect(shader, "content") path.
+ * the Android createRuntimeShaderEffect(shader, "content") path. A blur in its place reads that content.
  */
-internal actual fun MirageBackendProgram.asContentRenderEffect(): RenderEffect = ImageFilter
-  .makeRuntimeShader(
-    runtimeShaderBuilder = builder,
-    shaderName = "content",
-    input = null,
-  )
-  .asComposeRenderEffect()
+internal actual fun MirageBackendProgram.asContentRenderEffect(contentBlur: Float): RenderEffect =
+  ImageFilter
+    .makeRuntimeShader(
+      runtimeShaderBuilder = builder,
+      shaderName = "content",
+      input = if (contentBlur > 0f) {
+        ImageFilter.makeBlur(contentBlur, contentBlur, FilterTileMode.CLAMP)
+      } else {
+        null
+      },
+    )
+    .asComposeRenderEffect()
 
 internal actual val contentRenderEffectNeedsClip: Boolean = false
 
