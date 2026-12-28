@@ -24,6 +24,7 @@ import com.skydoves.cloudy.ExperimentalMirage
 import com.skydoves.cloudy.FilterShader
 import com.skydoves.cloudy.GeneratorShader
 import com.skydoves.cloudy.MirageScope
+import com.skydoves.cloudy.MirageScopeImplementation
 import com.skydoves.cloudy.MirageShader
 import com.skydoves.cloudy.ShaderUniforms
 import com.skydoves.cloudy.UniformTexture
@@ -124,7 +125,7 @@ private fun Stage.Program.resolveProgramInPlace(): CachedProgram? =
  * the per-draw block; the built [stages] are what the node draws through.
  */
 @OptIn(ExperimentalMirage::class)
-internal class MiragePipelineBuilder : MirageScope {
+internal class MiragePipelineBuilder : MirageScopeImplementation {
 
   val stages: MutableList<Stage> = mutableListOf()
 

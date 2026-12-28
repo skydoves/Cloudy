@@ -81,37 +81,39 @@ public abstract class ShaderUniforms {
 
   /** Declares a `uniform float`. Handle: [UniformFloat]. */
   protected fun uniform(default: Float): UniformProvider<UniformFloat> =
-    registerHandle("float", default) { UniformFloat(it, default) }
+    registerHandle("float", default) { UniformFloat(it, default, this) }
 
   /** Declares a `uniform float2` for a coordinate or direction (y-down local px). Handle: [UniformOffset]. */
   protected fun uniform(default: Offset): UniformProvider<UniformOffset> =
-    registerHandle("float2", default) { UniformOffset(it, default) }
+    registerHandle("float2", default) { UniformOffset(it, default, this) }
 
   /** Declares a `uniform float2` for a size. Handle: [UniformSize]. */
   protected fun uniform(default: Size): UniformProvider<UniformSize> =
-    registerHandle("float2", default) { UniformSize(it, default) }
+    registerHandle("float2", default) { UniformSize(it, default, this) }
 
   /** Declares a `uniform int` (Android `setIntUniform` / skiko `uniform(Int)`). Handle: [UniformInt1]. */
   protected fun uniform(default: Int): UniformProvider<UniformInt1> =
-    registerHandle("int", default) { UniformInt1(it, default) }
+    registerHandle("int", default) { UniformInt1(it, default, this) }
 
   /** Declares a `uniform float3`. Handle: [UniformVec3]. */
   protected fun uniform3(default: FloatArray): UniformProvider<UniformVec3> {
     require(default.size == 3) { "uniform3 default must have size 3, was ${default.size}" }
-    return registerHandle("float3", default.copyOf()) { UniformVec3(it, default.copyOf()) }
+    return registerHandle("float3", default.copyOf()) { UniformVec3(it, default.copyOf(), this) }
   }
 
   /** Declares a `uniform float4`. Handle: [UniformVec4]. */
   protected fun uniform4(default: FloatArray): UniformProvider<UniformVec4> {
     require(default.size == 4) { "uniform4 default must have size 4, was ${default.size}" }
-    return registerHandle("float4", default.copyOf()) { UniformVec4(it, default.copyOf()) }
+    return registerHandle("float4", default.copyOf()) { UniformVec4(it, default.copyOf(), this) }
   }
 
   /** Declares a fixed-length `uniform float[N]` where `N == default.size`. Handle: [UniformFloatArray]. */
-  protected fun uniform(default: FloatArray): UniformProvider<UniformFloatArray> =
-    registerHandle("float[${default.size}]", default.copyOf()) {
-      UniformFloatArray(it, default.copyOf())
+  protected fun uniform(default: FloatArray): UniformProvider<UniformFloatArray> {
+    require(default.isNotEmpty()) { "an array uniform needs at least one element" }
+    return registerHandle("float[${default.size}]", default.copyOf()) {
+      UniformFloatArray(it, default.copyOf(), this)
     }
+  }
 
   /**
    * Declares a `layout(color) uniform vec4`. Android converts to the working color space via
@@ -119,7 +121,7 @@ public abstract class ShaderUniforms {
    * Handle: [UniformColor].
    */
   protected fun uniformColor(default: Color): UniformProvider<UniformColor> =
-    registerHandle("float4", default, isColor = true) { UniformColor(it, default) }
+    registerHandle("float4", default, isColor = true) { UniformColor(it, default, this) }
 
   /**
    * Declares an image that the shader reads, such as noise, a mask or a displacement map. It is not the look
@@ -132,8 +134,9 @@ public abstract class ShaderUniforms {
   protected fun texture(
     default: ImageBitmap? = null,
     tileMode: TileMode = TileMode.Clamp,
-  ): UniformProvider<UniformTexture> =
-    registerHandle("shader", default, isTexture = true) { UniformTexture(it, default, tileMode) }
+  ): UniformProvider<UniformTexture> = registerHandle("shader", default, isTexture = true) {
+    UniformTexture(it, default, tileMode, this)
+  }
 
   /**
    * Provider whose slot index is the current registration size at delegate time, so the handle and
@@ -191,8 +194,11 @@ private fun refuseInBody() {
 
 /** A scalar `float` uniform slot; a [Float1] expression inside a traced body. */
 @ExperimentalMirage
-public class UniformFloat internal constructor(override val slot: Int, value: Float) :
-  UniformHandle,
+public class UniformFloat internal constructor(
+  override val slot: Int,
+  value: Float,
+  internal val owner: ShaderUniforms,
+) : UniformHandle,
   Float1 {
   /** The value of the next draw. A shader body uses the uniform itself instead. */
   public var value: Float = value
@@ -205,7 +211,7 @@ public class UniformFloat internal constructor(override val slot: Int, value: Fl
       field = v
     }
 
-  override val e: Expression get() = UniformRef(slot, ShaderType.Float1)
+  override val e: Expression get() = UniformRef(slot, ShaderType.Float1, owner)
 
   override fun equals(other: Any?): Boolean = isSameObject(other)
 
@@ -220,8 +226,11 @@ public class UniformFloat internal constructor(override val slot: Int, value: Fl
 
 /** A `float2` uniform slot carrying a coordinate or direction; a [Float2] expression in a body. */
 @ExperimentalMirage
-public class UniformOffset internal constructor(override val slot: Int, value: Offset) :
-  UniformHandle,
+public class UniformOffset internal constructor(
+  override val slot: Int,
+  value: Offset,
+  internal val owner: ShaderUniforms,
+) : UniformHandle,
   Float2 {
   /** The value of the next draw. A shader body uses the uniform itself instead. */
   public var value: Offset = value
@@ -234,7 +243,7 @@ public class UniformOffset internal constructor(override val slot: Int, value: O
       field = v
     }
 
-  override val e: Expression get() = UniformRef(slot, ShaderType.Float2)
+  override val e: Expression get() = UniformRef(slot, ShaderType.Float2, owner)
 
   override fun equals(other: Any?): Boolean = isSameObject(other)
 
@@ -253,8 +262,11 @@ public class UniformOffset internal constructor(override val slot: Int, value: O
 
 /** A `float2` uniform slot carrying a size; a [Float2] expression in a body. */
 @ExperimentalMirage
-public class UniformSize internal constructor(override val slot: Int, value: Size) :
-  UniformHandle,
+public class UniformSize internal constructor(
+  override val slot: Int,
+  value: Size,
+  internal val owner: ShaderUniforms,
+) : UniformHandle,
   Float2 {
   /** The value of the next draw. A shader body uses the uniform itself instead. */
   public var value: Size = value
@@ -267,7 +279,7 @@ public class UniformSize internal constructor(override val slot: Int, value: Siz
       field = v
     }
 
-  override val e: Expression get() = UniformRef(slot, ShaderType.Float2)
+  override val e: Expression get() = UniformRef(slot, ShaderType.Float2, owner)
 
   override fun equals(other: Any?): Boolean = isSameObject(other)
 
@@ -282,8 +294,11 @@ public class UniformSize internal constructor(override val slot: Int, value: Siz
 
 /** An `int` uniform slot. In a body, read it with [com.skydoves.cloudy.edsl.toFloat1]. */
 @ExperimentalMirage
-public class UniformInt1 internal constructor(override val slot: Int, value: Int) :
-  UniformHandle {
+public class UniformInt1 internal constructor(
+  override val slot: Int,
+  value: Int,
+  internal val owner: ShaderUniforms,
+) : UniformHandle {
   /** The value of the next draw. A shader body uses the uniform itself instead. */
   public var value: Int = value
     get() {
@@ -295,6 +310,12 @@ public class UniformInt1 internal constructor(override val slot: Int, value: Int
       field = v
     }
 
+  override fun equals(other: Any?): Boolean = isSameObject(other)
+
+  override fun hashCode(): Int = super.hashCode().also { noteHashed() }
+
+  override fun toString(): String = "an int uniform of a shader"
+
   public operator fun invoke(v: Int) {
     value = v
   }
@@ -302,8 +323,11 @@ public class UniformInt1 internal constructor(override val slot: Int, value: Int
 
 /** A `float3` uniform slot; a [Float3] expression in a body. The backing array is always length 3. */
 @ExperimentalMirage
-public class UniformVec3 internal constructor(override val slot: Int, value: FloatArray) :
-  UniformHandle,
+public class UniformVec3 internal constructor(
+  override val slot: Int,
+  value: FloatArray,
+  internal val owner: ShaderUniforms,
+) : UniformHandle,
   Float3 {
   /** The current elements. Every write is length-checked and stored as a copy. */
   public var value: FloatArray = value
@@ -317,7 +341,7 @@ public class UniformVec3 internal constructor(override val slot: Int, value: Flo
       field = v.copyOf()
     }
 
-  override val e: Expression get() = UniformRef(slot, ShaderType.Float3)
+  override val e: Expression get() = UniformRef(slot, ShaderType.Float3, owner)
 
   override fun equals(other: Any?): Boolean = isSameObject(other)
 
@@ -336,8 +360,11 @@ public class UniformVec3 internal constructor(override val slot: Int, value: Flo
 
 /** A `float4` uniform slot; a [Float4] expression in a body. The backing array is always length 4. */
 @ExperimentalMirage
-public class UniformVec4 internal constructor(override val slot: Int, value: FloatArray) :
-  UniformHandle,
+public class UniformVec4 internal constructor(
+  override val slot: Int,
+  value: FloatArray,
+  internal val owner: ShaderUniforms,
+) : UniformHandle,
   Float4 {
   /** The current elements. Every write is length-checked and stored as a copy. */
   public var value: FloatArray = value
@@ -351,7 +378,7 @@ public class UniformVec4 internal constructor(override val slot: Int, value: Flo
       field = v.copyOf()
     }
 
-  override val e: Expression get() = UniformRef(slot, ShaderType.Float4)
+  override val e: Expression get() = UniformRef(slot, ShaderType.Float4, owner)
 
   override fun equals(other: Any?): Boolean = isSameObject(other)
 
@@ -374,8 +401,11 @@ public class UniformVec4 internal constructor(override val slot: Int, value: Flo
  * ([com.skydoves.cloudy.edsl] ShaderValues.kt).
  */
 @ExperimentalMirage
-public class UniformFloatArray internal constructor(override val slot: Int, value: FloatArray) :
-  UniformHandle {
+public class UniformFloatArray internal constructor(
+  override val slot: Int,
+  value: FloatArray,
+  internal val owner: ShaderUniforms,
+) : UniformHandle {
   /** The declared `N` in `float[N]` — fixed at declaration; a later write cannot resize it. */
   public val size: Int = value.size
 
@@ -398,8 +428,11 @@ public class UniformFloatArray internal constructor(override val slot: Int, valu
 
 /** A `layout(color) vec4` uniform slot; a [Half4] color expression in a body. */
 @ExperimentalMirage
-public class UniformColor internal constructor(override val slot: Int, value: Color) :
-  UniformHandle,
+public class UniformColor internal constructor(
+  override val slot: Int,
+  value: Color,
+  internal val owner: ShaderUniforms,
+) : UniformHandle,
   Half4 {
   /** The value of the next draw. A shader body uses the uniform itself instead. */
   public var value: Color = value
@@ -412,7 +445,7 @@ public class UniformColor internal constructor(override val slot: Int, value: Co
       field = v
     }
 
-  override val e: Expression get() = UniformRef(slot, ShaderType.Half4)
+  override val e: Expression get() = UniformRef(slot, ShaderType.Half4, owner)
 
   override fun equals(other: Any?): Boolean = isSameObject(other)
 
@@ -434,6 +467,7 @@ public class UniformTexture internal constructor(
   override val slot: Int,
   value: ImageBitmap?,
   tileMode: TileMode,
+  internal val owner: ShaderUniforms,
 ) : UniformHandle {
   /** The image of the next draw. A shader body samples the uniform itself with `eval`. */
   public var value: ImageBitmap? = value

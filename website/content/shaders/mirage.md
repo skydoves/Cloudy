@@ -154,7 +154,7 @@ fun Modifier.mirage(
   pipeline: MirageScope.() -> Unit,
 ): Modifier
 
-interface MirageScope {
+sealed interface MirageScope {
   fun <P : ShaderUniforms> filter(shader: FilterShader<P>, uniforms: (P.() -> Unit)? = null)
 
   fun <P : ShaderUniforms> overlay(
