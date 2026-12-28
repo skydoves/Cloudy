@@ -18,6 +18,7 @@
 package com.skydoves.cloudy
 
 import androidx.compose.ui.graphics.Color
+import com.skydoves.cloudy.edsl.MirageDiagnosticCode
 import com.skydoves.cloudy.edsl.MirageShaderException
 import com.skydoves.cloudy.internal.DUOTONE_KERNEL_AGSL
 import com.skydoves.cloudy.internal.DUOTONE_KERNEL_SKSL
@@ -214,6 +215,32 @@ internal class MirageCompilerTest :
 
         (FrameUniform.Time in program.frameUniforms).shouldBe(false)
         program.source.shouldNotContain("uniform float mirageTime;")
+      }
+
+      // A comment used to join the words around it for these checks.
+      test("a comment separates two words, like a space") {
+        fun color(statements: String) = MirageShader.colorFilter(
+          name = "comment",
+          uniformsFactory = ::EmptyUniforms,
+          agsl = "half4 kernel(float2 p, half4 src) { $statements }",
+        )
+        for (gap in listOf(" ", "/**/")) {
+          shouldThrow<MirageShaderException> {
+            MirageCompiler.compile(color("return${gap}content.eval(p);"), Dialect.Agsl)
+          }.code.shouldBe(MirageDiagnosticCode.CONTENT_NOT_AVAILABLE)
+
+          shouldThrow<MirageShaderException> {
+            MirageCompiler.compile(color("float${gap}fwidth = 1.0; return src;"), Dialect.Agsl)
+          }.code.shouldBe(MirageDiagnosticCode.FORBIDDEN_TOKEN)
+
+          for (statements in listOf(
+            "return${gap}mirageTime > 1.0 ? src : half4(0.0);",
+            "float${gap}mirageTime = 1.0; return src;",
+          )) {
+            MirageCompiler.compile(color(statements), Dialect.Agsl).frameUniforms
+              .shouldBe(listOf(FrameUniform.Time))
+          }
+        }
       }
 
       // Android's RuntimeShader throws IllegalArgumentException if the node binds a standard uniform
