@@ -79,4 +79,25 @@ To repeat the color of the edge instead, limit the position to the centers of th
 content.eval(clamp(p, float2(0.5f), mirageResolution - 0.5f))
 ```
 
+## Reading a large area
+
+A shader that reads a few points out of a large area, such as a mosaic, hits and misses the strokes of a text. Its colors jump while the content scrolls. Pass `contentBlur` to blur the content before the shader reads it, so that each point stands for the area around it:
+
+```kotlin
+class CellUniforms : ShaderUniforms() {
+  // In px
+  val size by uniform(60f)
+}
+
+val Cells = MirageShader.imageFilter(
+  name = "cells",
+  uniformsFactory = ::CellUniforms,
+  contentBlur = { (size.value / 6).dp },
+) { content, xy ->
+  content.eval((floor(xy / size) + 0.5f) * size)
+}
+```
+
+The block gives a radius on the same scale as `cloudy(radius)`, and runs for each draw. About half the distance between two points is a good start. A radius that is not above `0` does not blur, and the largest is 920 px. The blur costs GPU time in every frame that draws the filter again.
+
 Next, read [Shader language](language.md) for conditions, loops, functions and errors.

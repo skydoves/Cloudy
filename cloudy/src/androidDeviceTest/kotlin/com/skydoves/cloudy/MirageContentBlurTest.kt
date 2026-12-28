@@ -98,6 +98,24 @@ internal class MirageContentBlurTest {
     awaitBlur(0)
   }
 
+  @Test
+  fun blursForAShaderFromSourceText() {
+    val shader = MirageShader.imageFilter(
+      name = "text",
+      uniformsFactory = ::NoUniforms,
+      agsl = "half4 main(float2 xy) { return content.eval(xy); }",
+      contentBlur = { radius },
+    )
+    show {
+      val sky = rememberSky()
+      Box(Modifier.fillMaxSize().sky(sky)) {
+        Halves()
+        Box(Modifier.fillMaxSize().mirage(sky = sky) { filter(shader) })
+      }
+    }
+    awaitBlur(RADIUS)
+  }
+
   private fun show(content: @Composable () -> Unit) = rule.setContent {
     CompositionLocalProvider(LocalDensity provides Density(1f)) {
       Box(Modifier.testTag("root").size(WIDTH.dp, HEIGHT.dp)) { content() }

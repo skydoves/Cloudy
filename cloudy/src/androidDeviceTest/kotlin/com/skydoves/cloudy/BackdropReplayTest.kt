@@ -263,7 +263,7 @@ internal class BackdropReplayTest {
 
   /** A blur wide enough to darken the bar comes with a new shader, and drawing reads no state for it. */
   @Test
-  @SdkSuppress(minSdkVersion = 33)
+  @SdkSuppress(minSdkVersion = 29)
   fun contentBlurOfAShader() = show(
     backdrop = {
       val radius = if (tick.intValue % 2 == 0) 100.dp else 0.dp
@@ -272,12 +272,14 @@ internal class BackdropReplayTest {
         uniformsFactory = ::NoUniforms,
         contentBlur = { radius },
       ) { content, xy -> content.eval(xy) }
-      Box(Modifier.fillMaxSize().graphicsLayer().mirage { filter(shader) }) {
-        Canvas(Modifier.fillMaxSize()) {
+      val inner = rememberSky()
+      Box(Modifier.fillMaxSize().graphicsLayer()) {
+        Canvas(Modifier.fillMaxSize().sky(inner)) {
           drawRect(Color.Black)
           val bar = 40.dp.toPx()
           drawRect(Color.White, Offset((size.width - bar) / 2, 0f), size.copy(width = bar))
         }
+        Box(Modifier.fillMaxSize().mirage(sky = inner) { filter(shader) })
       }
     },
   ) { activity ->
