@@ -140,8 +140,8 @@ jobs:
       # gallery for triage even if one leg dies (esp. the SwiftShader-sensitive API 30 GLES path below).
       fail-fast: false
       matrix:
-        api-level: [ 28, 30 ]
-        run: [ places-with-state, places ]
+        api-level: [ 28, 30, 32, 36 ]
+        run: [ colors ]
     steps:
       - name: Check out code
         uses: actions/checkout@v6.0.1
@@ -204,7 +204,7 @@ jobs:
           # :cloudy-shaders has its own run, without the benchmark arguments. The rest still runs when it fails.
           script: >-
             ./gradlew :cloudy:connectedAndroidDeviceTest
-            -Pandroid.testInstrumentationRunnerArguments.tests_regex=${{ matrix.run == 'all' && 'Test#' || 'RedrawInEveryPlaceTest#overlay' }}
+            -Pandroid.testInstrumentationRunnerArguments.tests_regex=ColorErrorProbeTest#
             -Pandroid.testInstrumentationRunnerArguments.androidx.benchmark.suppressErrors=EMULATOR,UNLOCKED,LOW-BATTERY,ENG-BUILD
 
       # AGP's additionalTestOutputDir mechanism pulls the on-device PNGs
