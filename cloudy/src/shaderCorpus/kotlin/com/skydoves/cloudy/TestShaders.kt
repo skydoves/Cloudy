@@ -18,6 +18,7 @@
 package com.skydoves.cloudy
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorMatrix
 import com.skydoves.cloudy.edsl.Float1
 import com.skydoves.cloudy.edsl.a
 import com.skydoves.cloudy.edsl.abs
@@ -59,6 +60,7 @@ import com.skydoves.cloudy.edsl.unaryMinus
 import com.skydoves.cloudy.edsl.x
 import com.skydoves.cloudy.edsl.xyz
 import com.skydoves.cloudy.edsl.y
+import com.skydoves.cloudy.internal.duotoneMatrix
 
 /**
  * The shaders of the engine tests. They are the tests' own, so that the library can drop or change what it
@@ -136,7 +138,11 @@ internal object TestShaders {
 
   /** A color filter with a color of its own for the shadows and for the highlights. */
   val Duotone: ColorFilterShader<DuotoneTestUniforms> =
-    MirageShader.colorFilter("duotone", ::DuotoneTestUniforms) { src ->
+    MirageShader.colorFilter(
+      name = "duotone",
+      uniformsFactory = ::DuotoneTestUniforms,
+      colorMatrix = { ColorMatrix(duotoneMatrix(shadow.value, highlight.value, amount.value)) },
+    ) { src ->
       half4(mix(src.rgb, mix(shadow.rgb, highlight.rgb, luma(src.rgb)), amount), src.a)
     }
 

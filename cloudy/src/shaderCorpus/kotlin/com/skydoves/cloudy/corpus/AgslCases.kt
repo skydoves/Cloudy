@@ -18,6 +18,7 @@
 package com.skydoves.cloudy.corpus
 
 import com.skydoves.cloudy.ExperimentalMirage
+import com.skydoves.cloudy.LiquidGlassSource
 import com.skydoves.cloudy.MirageShader
 import com.skydoves.cloudy.ShaderUniforms
 
@@ -246,7 +247,23 @@ internal val agslCases: List<ShaderCase> = listOf(
     "half4 dim(half4 c);\nhalf4 main(float2 xy) { return dim(content.eval(xy)); }\n" +
       "half4 dim(half4 c) { return half4(c.rgb * 0.5, 1.0); }",
   ) { x, y -> corpusContent(x, y) * 0.5f },
+  // Adds a third of a step, so that rounding cannot turn the smallest value into the largest.
+  agsl(
+    "dither of the liquid glass near the lens center and 2500 px away",
+    LiquidGlassSource.GRAIN +
+      "half4 main(float2 xy) { float2 p = floor(xy); " +
+      "float3 v = float3(grain(p - 16.0), grain(p + float2(-2500.0, 2468.0)), " +
+      "grain(p + float2(2468.0, -2500.0))); return half4(half3(fract(v + 1.0 / 6117.0)), 1.0); }",
+  ) { x, y ->
+    Rgb(grain(x - 16, y - 16), grain(x - 2500, y + 2468), grain(x + 2468, y - 2500))
+  },
 )
+
+/** [LiquidGlassSource.GRAIN] in whole numbers. */
+private fun grain(x: Int, y: Int): Float {
+  fun shuffle(n: Int): Int = n.mod(2039).let { it * it % 2039 * it % 2039 }
+  return shuffle(shuffle(x + 823) + y) / 2039f
+}
 
 /** Reads outside the content. The alpha is dropped, so transparent shows as black. */
 internal val edgeCases: List<ShaderCase> = listOf(

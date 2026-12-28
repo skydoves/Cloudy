@@ -104,6 +104,7 @@ fun ApiMirageScreen() {
           sky: Sky,
           clock: MirageClock = MirageClock.Auto,
           enabled: Boolean = true,
+          fallback: MirageFallback = MirageFallback.None,
           pipeline: MirageScope.() -> Unit,
         ): Modifier
 
@@ -279,7 +280,9 @@ fun ApiMirageScreen() {
     Text(
       text = "When no stage can render on the device, the content passes through unchanged. Pass " +
         "MirageFallback.Content to apply another modifier in place of the pipeline. It is " +
-        "ignored if any stage renders. The sky overload has no fallback parameter.",
+        "ignored if any stage renders. MirageFallback.Solid fills the node with a color " +
+        "instead. Over a sky it also shows while the effect is not ready, so use it with an " +
+        "opaque color for an effect that has to hide the backdrop.",
       style = DocsTheme.typography.body,
       color = DocsTheme.colors.onSurfaceVariant,
     )
@@ -292,6 +295,10 @@ fun ApiMirageScreen() {
           fallback = MirageFallback.Content(Modifier.background(Color.White.copy(alpha = 0.2f))),
         ) {
           filter(MirageShaders.ThinFilm)
+        }
+
+        Modifier.mirage(sky = sky, fallback = MirageFallback.Solid(Color.DarkGray)) {
+          filter(MyMosaic)
         }
       """,
     )
@@ -419,8 +426,8 @@ fun ApiMirageScreen() {
     Text(
       text = """
         • Android API 33+ and Skia targets (iOS, macOS, Desktop, Web) run the full effect.
-        • Android API 29-32 renders one filter, on the sky overload only. It skips overlays, raw shaders, and shaders that read mirageTime or a texture other than the content.
-        • Android API 23-28 renders Duotone only.
+        • Android API 29-32 renders one filter on the sky overload, and filters with a color matrix, such as Duotone, on the content. It skips overlays, raw shaders, and shaders that read mirageTime or a texture other than the content.
+        • Android API 23-28 renders filters with a color matrix only.
         • The pipeline block runs once (its stage list is the node's equality key); each stage's uniforms block runs per draw.
         • Compiled programs are cached process-wide by shader source, so reusing a shader or toggling enabled never recompiles.
         • Preset defaults live in the uniforms, not as shader constants, so every value is animatable and changing one never recompiles.

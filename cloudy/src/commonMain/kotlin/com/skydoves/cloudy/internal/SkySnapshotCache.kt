@@ -64,7 +64,20 @@ internal class SkySnapshotCache(
 ) {
 
   /** A capture of the whole sky. [skySize] is the full-resolution size [bitmap] stands for. */
-  internal class Snapshot(val bitmap: ImageBitmap, val skySize: IntSize, val version: Long)
+  internal class Snapshot(val bitmap: ImageBitmap, val skySize: IntSize, val version: Long) {
+
+    /** Whether it still shows [layer] at [version]. A resize alone does not raise the version. */
+    fun isCurrent(layer: GraphicsLayer, version: Long): Boolean =
+      this.version == version && skySize == layer.size
+
+    /**
+     * Whether it has pixels for all of an overlay of [size] at [offset] that lies inside [layer]. A
+     * capture of a sky that has grown since then does not.
+     */
+    fun covers(layer: GraphicsLayer, offset: Offset, size: Size): Boolean =
+      minOf(offset.x + size.width, layer.size.width.toFloat()) <= skySize.width &&
+        minOf(offset.y + size.height, layer.size.height.toFloat()) <= skySize.height
+  }
 
   private class Slot {
     var snapshot: Snapshot? = null
@@ -118,19 +131,29 @@ internal class SkySnapshotCache(
     }
   }
 
-  private val overlayScales = mutableListOf<() -> Int?>()
+  /** An overlay of the sky, as far as captures go. */
+  interface Overlay {
+    /** The scale it asks for in its next draw, or `null` when it cannot tell or needs no capture. */
+    val nextScale: Int?
 
-  /**
-   * Registers an overlay by the scale it is going to ask for, or `null` when it cannot tell or needs no
-   * capture. See [captureRequested].
-   */
-  fun addOverlay(scale: () -> Int?) {
-    if (overlayScales.none { it === scale }) overlayScales += scale
+    /** Whether it shows captures, which do not follow the sky on their own. */
+    val samplesCaptures: Boolean
   }
 
-  fun removeOverlay(scale: () -> Int?) {
-    overlayScales.removeAll { it === scale }
+  private val overlays = mutableListOf<Overlay>()
+
+  /** Registers [overlay], see [captureRequested]. */
+  fun addOverlay(overlay: Overlay) {
+    if (overlays.none { it === overlay }) overlays += overlay
   }
+
+  fun removeOverlay(overlay: Overlay) {
+    overlays.removeAll { it === overlay }
+  }
+
+  /** Whether any overlay shows captures. */
+  val samplesCaptures: Boolean
+    get() = hasLayeredOverlays || overlays.any { it.samplesCaptures }
 
   /** The last capture failure, cleared by the next success. */
   var error: Exception? = null
@@ -166,7 +189,8 @@ internal class SkySnapshotCache(
     if (!hasLayeredOverlays) return capture(slot, layer, version, scale)
     slot.requested = true
     // A failing capture must not keep the frames coming.
-    if (slot.snapshot?.version != version && slot.job?.isActive != true && error == null) {
+    val current = slot.snapshot?.isCurrent(layer, version) == true
+    if (!current && slot.job?.isActive != true && error == null) {
       requestRefresh()
     }
     return slot.snapshot
@@ -180,8 +204,8 @@ internal class SkySnapshotCache(
    * here is safe: drawing the content next records them again.
    */
   fun DrawScope.captureRequested(layer: GraphicsLayer, version: Long) {
-    for (scaleOf in overlayScales) {
-      val scale = scaleOf() ?: continue
+    for (overlay in overlays) {
+      val scale = overlay.nextScale ?: continue
       slots.getOrPut(scale) { Slot() }.requested = true
     }
     for ((scale, slot) in slots) {
@@ -198,7 +222,7 @@ internal class SkySnapshotCache(
     scale: Int,
   ): Snapshot? {
     val current = slot.snapshot
-    if (current?.version == version || slot.job?.isActive == true) return current
+    if (current?.isCurrent(layer, version) == true || slot.job?.isActive == true) return current
     val scope = scope ?: return current
     val skySize = layer.size
     if (skySize.width <= 0 || skySize.height <= 0) return current

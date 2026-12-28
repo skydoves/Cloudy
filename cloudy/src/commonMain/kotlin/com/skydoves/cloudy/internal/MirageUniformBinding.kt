@@ -80,7 +80,7 @@ internal fun bindUniforms(
 /**
  * Walks the standard uniforms + every schema slot into [sink]. Split from [bindUniforms] so a caller
  * that must own the sink (the GLES backend pairs a fresh recording sink with one render, to avoid a
- * shared-state race) can supply it, while the Agsl/skiko/ColorGrade path uses the backend's own sink.
+ * shared-state race) can supply it, while the Agsl/skiko path uses the backend's own sink.
  */
 internal fun bindUniformsInto(
   sink: UniformSink,

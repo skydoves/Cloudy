@@ -32,6 +32,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.skydoves.cloudy.internal.AndroidBackend
+import com.skydoves.cloudy.internal.GlProgram
 import com.skydoves.cloudy.internal.GlesBackdropKey
 import com.skydoves.cloudy.internal.MirageBackendProgram
 import com.skydoves.cloudy.internal.MirageGlesBackdrop
@@ -47,7 +48,7 @@ internal class MirageGlesBackdropRetryTest {
   val rule = createComposeRule()
 
   private val backdrop = MirageGlesBackdrop()
-  private val program = MirageBackendProgram(AndroidBackend.ColorGrade(FloatArray(20)))
+  private val program = MirageBackendProgram(AndroidBackend.Gles(GlProgram("unused", "")))
   private val input = Bitmap.createBitmap(4, 4, Bitmap.Config.ARGB_8888).asImageBitmap()
   private val filtered = Bitmap.createBitmap(4, 4, Bitmap.Config.ARGB_8888).asImageBitmap()
 
@@ -58,6 +59,7 @@ internal class MirageGlesBackdropRetryTest {
   private var draws = 0
   private var placeholders = 0
   private var blit: (ImageBitmap) -> ImageBitmap = { it }
+  private var capture: () -> ImageBitmap = { input }
 
   private fun setNode() {
     rule.setContent {
@@ -85,7 +87,7 @@ internal class MirageGlesBackdropRetryTest {
               ),
               recordRaw = { placeholders++ },
               recordInput = {},
-              captureInput = { input },
+              captureInput = { capture() },
               invalidate = { frame++ },
             )
           }
@@ -107,6 +109,22 @@ internal class MirageGlesBackdropRetryTest {
     drawFrames(FRAMES)
 
     assertEquals("one failure, one success, then the cache", 2, blits)
+    val before = placeholders
+    drawFrames(3)
+    assertEquals("the filtered result stays on screen", before, placeholders)
+  }
+
+  @Test
+  fun aCaptureThatThrowsCountsAsAFailedBlit() {
+    blit = { filtered }
+    capture = {
+      capture = { input }
+      error("no pixels")
+    }
+    setNode()
+    drawFrames(FRAMES)
+
+    assertEquals("the second attempt works", 1, blits)
     val before = placeholders
     drawFrames(3)
     assertEquals("the filtered result stays on screen", before, placeholders)

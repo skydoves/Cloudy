@@ -46,6 +46,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import java.util.concurrent.atomic.AtomicInteger
+import android.graphics.Color as AndroidColor
 
 /** When the CPU blur runs: once per input it can keep up with, and once for an input that fails. */
 @SdkSuppress(maxSdkVersion = Build.VERSION_CODES.R)
@@ -124,7 +125,8 @@ internal class ForegroundBlurAttemptsTest {
   }
 
   private fun setContent() {
-    val blurrer = LegacyForegroundBlurrer { _, _, _ ->
+    val blurrer = LegacyForegroundBlurrer { _, output, _ ->
+      output.eraseColor(AndroidColor.RED) // A blur that comes out empty is captured again.
       attempts.incrementAndGet()
       !fails
     }

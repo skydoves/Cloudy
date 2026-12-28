@@ -114,7 +114,15 @@ Modifier.mirage(
 }
 ```
 
-`Modifier.mirage(sky = …)` has no `fallback`.
+With a `sky`, an effect that hides the background, such as a mosaic, would show it sharp whenever the effect cannot be drawn. Pass an opaque color to cover it:
+
+```kotlin
+Modifier.mirage(sky = sky, fallback = MirageFallback.Solid(Color.DarkGray)) {
+  filter(MyMosaic)
+}
+```
+
+The color also shows on a device that can run the shader, while there is no result yet: on Android 10 to 12L before the first result and after a change of size, and anywhere without a capture of the background.
 
 ## Signatures
 
@@ -132,6 +140,7 @@ fun Modifier.mirage(
   sky: Sky,
   clock: MirageClock = MirageClock.Auto,
   enabled: Boolean = true,
+  fallback: MirageFallback = MirageFallback.None,
   pipeline: MirageScope.() -> Unit,
 ): Modifier
 
@@ -153,6 +162,6 @@ interface MirageScope {
 | Platform | Drawn with | Result |
 | --- | --- | --- |
 | Android 13 (API 33) and newer | `RuntimeShader` (AGSL) | Full effect |
-| Android 10 to 12L (API 29–32) | OpenGL ES 3.0 | Only `Modifier.mirage(sky = …)`, with one filter. No overlays, no raw shaders, and no shaders that read `mirageTime` or a texture other than the content |
-| Android 6 to 9 (API 23–28) | `ColorMatrix` | Only `Duotone` |
+| Android 10 to 12L (API 29–32) | OpenGL ES 3.0 | For `Modifier.mirage(sky = …)`, one filter. No overlays, no raw shaders, and no shaders that read `mirageTime` or a texture other than the content. Without a `sky`, only color filters with a `colorMatrix`, such as `Duotone` |
+| Android 6 to 9 (API 23–28) | `ColorMatrix` | Only color filters with a `colorMatrix`, such as `Duotone` |
 | iOS, macOS, desktop, web | Skia `RuntimeEffect` (SkSL) | Full effect |
