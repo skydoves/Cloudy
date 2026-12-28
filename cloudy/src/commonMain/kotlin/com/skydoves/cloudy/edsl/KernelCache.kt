@@ -18,6 +18,7 @@ package com.skydoves.cloudy.edsl
 import com.skydoves.cloudy.internal.warn
 import kotlin.concurrent.atomics.AtomicReference
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
+import kotlin.math.abs
 
 /** The source of a recorded body of [shape]. It reads the [lifted] numbers from `float4` uniforms, four from each. */
 internal class Kernel(val source: String, val lifted: List<Float>, val shape: Shape)
@@ -32,6 +33,7 @@ internal class Kernel(val source: String, val lifted: List<Float>, val shape: Sh
 @OptIn(ExperimentalAtomicApi::class)
 internal object KernelCache {
   private const val CAPACITY = 256
+  private const val SMALLEST_NORMAL = 1.17549435e-38f
 
   /**
    * The first [numbers] of a recording, the places of the [lifted] ones, and the source that reads those. If the
@@ -100,8 +102,9 @@ internal object KernelCache {
    * nodes of the body stay as they are, because a value outside of the body can be in several shaders.
    *
    * Skia calculates with the numbers in a source, on a GPU also through variables and functions, and refuses a
-   * divisor that turns out to be zero. Which ones do depends on what Skia can simplify. It does not know the
-   * value of a uniform, so a divisor that could be a number to Skia gets one added that is always zero.
+   * divisor that turns out to be zero or huge. Which ones do depends on what Skia can simplify. It does not know the
+   * value of a uniform, so a divisor that could be a number to Skia gets one added that is always zero. So does a
+   * factor of a product that is too small.
    */
   private fun module(
     context: TraceContext,
@@ -133,21 +136,40 @@ internal object KernelCache {
     var readsZero = false
     val module = context.finish(result).replacing(
       after = { node ->
-        if (node !is Binary || node.operator != "/" || !hasNumber(node.right) ||
-          node.right.isNeverZero()
-        ) {
-          node
-        } else {
+        val isUnsafe = node is Binary &&
+          (
+            node.isTooSmall() ||
+              (node.operator == "/" && hasNumber(node.right) && !node.right.isSafeDivisor())
+            )
+        if (isUnsafe) {
           readsZero = true
           node.copy(right = Binary("+", node.right, read(lifted.size), node.right.type))
+        } else {
+          node
         }
       },
     ) { node -> places[Identity(node)]?.let(::read) }
     return module to readsZero
   }
 
-  /** Whether this is nothing but numbers other than zero. */
-  private fun Expression.isNeverZero(): Boolean = numbers?.none { it == null || it == 0f } == true
+  /**
+   * Whether this is nothing but numbers that Skia can divide by. It multiplies by the reciprocal instead, and a
+   * GPU can refuse the one of a huge number, which is too small for a normal float.
+   */
+  private fun Expression.isSafeDivisor(): Boolean =
+    numbers?.all { it != null && abs(it) in 1e-37f..1e37f } == true
+
+  /** Whether Skia could calculate a number here that is too small for a normal float, which a GPU can refuse. */
+  private fun Binary.isTooSmall(): Boolean {
+    if (operator != "*" && operator != "/") return false
+    val by = right.numbers.orEmpty().filterNotNull()
+    return left.numbers.orEmpty().filterNotNull().any { from ->
+      by.any {
+        from != 0f && it != 0f &&
+          abs(if (operator == "*") from * it else from / it) < SMALLEST_NORMAL
+      }
+    }
+  }
 
   private fun warnChangedNumber(from: Float, to: Float) = warn(
     "Two shaders differ only in a number, $from and $to. If it changes while the app runs, pass " +

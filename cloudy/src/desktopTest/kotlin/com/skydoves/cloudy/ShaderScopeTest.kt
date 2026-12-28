@@ -330,6 +330,20 @@ internal class ShaderScopeTest :
       printed.toString() shouldContain "needs 230 uniform vectors"
     }
 
+    test("Skia does not get to know a divisor whose reciprocal is too small for a GPU") {
+      // Bodies of one shape share what they learned about a number, so each one is another shape.
+      fun divided(by: Float, shape: Int) = MirageShader.imageFilter {
+        var x = xy.x
+        repeat(shape) { x = abs(x) }
+        content(xy) * (1f + x / by)
+      }
+      divided(by = 8.6e37f, shape = 11).vectors() shouldBe 1
+      divided(by = Float.MAX_VALUE, shape = 12).vectors() shouldBe 1
+      divided(by = -1e38f, shape = 13).vectors() shouldBe 1
+      divided(by = 1e6f, shape = 14).vectors() shouldBe 0
+      MirageShader.imageFilter { content(xy) * (float1(3e-38f) * 0.2f) }.vectors() shouldBe 1
+    }
+
     test("a sum of zeros is found without following each path") {
       MirageShader.imageFilter {
         var v = float2(0f, 0f)

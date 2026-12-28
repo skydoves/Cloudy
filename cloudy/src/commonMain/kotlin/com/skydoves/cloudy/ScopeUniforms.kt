@@ -151,18 +151,21 @@ internal fun <S : ShaderScope> recordBody(
   return RecordedBody(kernel.source, kernel.shape, uniforms)
 }
 
-/** How many uniforms of up to four numbers OpenGL ES allows on every device. */
+/** How many uniforms of up to four numbers OpenGL ES 3.0 allows in a fragment shader on every device. */
 private const val GUARANTEED_VECTORS = 224
+
+/** The resolution, the time and the density, which a shader may read too. */
+private const val STANDARD_VECTORS = 3
 
 /** OpenGL ES gives each element of an array a vector of its own. */
 private val UniformEntry.vectors: Int
   get() = if (isTexture) 0 else glslType.substringAfter('[', "1").removeSuffix("]").toInt()
 
 private fun warnManyUniforms(vectors: Int) {
-  if (vectors <= GUARANTEED_VECTORS) return
+  if (vectors + STANDARD_VECTORS <= GUARANTEED_VECTORS) return
   warn(
-    "A shader needs $vectors uniform vectors. Above $GUARANTEED_VECTORS, an Android device may " +
-      "draw nothing. Pass the values that its Kotlin numbers come from as uniform { … }, and " +
-      "calculate with those in the body.",
+    "A shader needs $vectors uniform vectors for its values. Above about $GUARANTEED_VECTORS, an " +
+      "Android device may draw nothing. Use smaller arrays, and pass the values that Kotlin " +
+      "numbers come from as uniform { … } to calculate with those in the body.",
   )
 }
