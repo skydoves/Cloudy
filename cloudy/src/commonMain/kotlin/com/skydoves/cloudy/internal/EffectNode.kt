@@ -217,6 +217,10 @@ internal class EffectNode(
     }
     pipelineUsesTime = usesTime
     startNanos = -1L
+    if (enabled) {
+      val overSky = sky != null
+      skippedStages(stages, overSky).forEach { warnSkippedStage(it, overSky) }
+    }
 
     frameLoopJob?.cancel()
     frameLoopJob = if (clock is MirageClock.Auto && usesTime) {
