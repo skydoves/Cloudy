@@ -131,7 +131,7 @@ fun Modifier.tinted(amount: () -> Float) = mirage {
 
 ## Reading a large area
 
-A shader that reads a few points out of a large area, such as a mosaic, hits and misses the strokes of a text. Its colors jump while the content scrolls. Write such a shader with a class, as above, and pass `contentBlur` to blur the content before the shader reads it. Each point then stands for the area around it. A shader that is only a lambda has no `contentBlur`:
+A shader that reads a few points out of a large area, such as a mosaic, hits and misses the strokes of a text. Its colors jump while the content scrolls. Write such a shader with a class, as above, and pass `contentBlur` to blur the content before the shader reads it. Each point then stands for the area around it:
 
 ```kotlin
 class CellUniforms : ShaderUniforms() {
@@ -148,6 +148,8 @@ val Cells = MirageShader.imageFilter(
   content.eval(clamp(middle, float2(0.5f), mirageResolution - 0.5f))
 }
 ```
+
+A shader that is only a lambda has no `contentBlur`.
 
 The block gives a radius in `dp` on the same scale as `cloudy(radius)`, and runs for each draw. It does not know the density of the screen, so keep the size that it depends on in `dp`, and let the body turn it into pixels. About half the distance between two points is a good start. A radius that is not above `0` does not blur, and the largest is 920 px. The blur costs GPU time in every frame that draws the filter again.
 
