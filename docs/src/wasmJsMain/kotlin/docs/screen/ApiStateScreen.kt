@@ -69,17 +69,18 @@ fun ApiStateScreen() {
 
     CodeBlock(
       code = """
-        sealed interface CloudyState {
-          data object Nothing : CloudyState
-          data object Loading : CloudyState
+        // Only Cloudy makes states, and a later version can add more.
+        abstract class CloudyState {
+          data object Idle : CloudyState()
+          data object Loading : CloudyState()
 
-          sealed interface Success : CloudyState {
-            data object Applied : Success // GPU blur
-            data class Captured(val bitmap: PlatformBitmap) : Success // CPU blur
-            data object Scrim : Success // Backdrop blur fallback
+          abstract class Success : CloudyState() {
+            data object Applied : Success() // GPU blur
+            data class Captured(val bitmap: PlatformBitmap) : Success() // CPU blur
+            data object ColorOverlay : Success() // Backdrop blur fallback
           }
 
-          data class Error(val throwable: Throwable) : CloudyState
+          data class Error(val throwable: Throwable) : CloudyState()
         }
       """,
     )
@@ -88,7 +89,7 @@ fun ApiStateScreen() {
 
     // State Details
     StateCard(
-      name = "CloudyState.Nothing",
+      name = "CloudyState.Idle",
       description = "Initial state before any blur processing begins.",
       when_ = "Default state when the modifier is first applied.",
     )
@@ -122,7 +123,7 @@ fun ApiStateScreen() {
     Spacer(modifier = Modifier.height(16.dp))
 
     StateCard(
-      name = "CloudyState.Success.Scrim",
+      name = "CloudyState.Success.ColorOverlay",
       description = "The backdrop was drawn sharp under a color instead of blurred. " +
         "See BlurFallback.ColorOverlay for which color that is.",
       when_ = "Modifier.cloudy(sky = ...) on Android 30- with the default " +
@@ -151,7 +152,7 @@ fun ApiStateScreen() {
 
     CodeBlock(
       code = """
-        var blurState by remember { mutableStateOf<CloudyState>(CloudyState.Nothing) }
+        var blurState by remember { mutableStateOf<CloudyState>(CloudyState.Idle) }
 
         Box(
           modifier = Modifier.cloudy(
@@ -164,7 +165,7 @@ fun ApiStateScreen() {
 
         // React to state changes
         when (val state = blurState) {
-          CloudyState.Nothing -> {
+          CloudyState.Idle -> {
             // Initial state, blur not started
           }
           CloudyState.Loading -> {
@@ -180,12 +181,15 @@ fun ApiStateScreen() {
             val blurredBitmap = state.bitmap
             // Can use bitmap for other purposes
           }
-          CloudyState.Success.Scrim -> {
+          CloudyState.Success.ColorOverlay -> {
             // Only Modifier.cloudy(sky = ...) reports this (Android 30-)
           }
           is CloudyState.Error -> {
             // Handle error
             Text("Blur failed: ${'$'}{state.throwable.message}")
+          }
+          else -> {
+            // A state added in a later version
           }
         }
       """,
