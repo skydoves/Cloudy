@@ -282,7 +282,9 @@ internal class BackdropReplayTest {
   ) { activity ->
     repeat(6) { round ->
       // The blur waits for one of these threads, until long after the last refresh of the change.
-      repeat(64) { CoroutineScope(Dispatchers.Default).launch { Thread.sleep(700) } }
+      repeat(Runtime.getRuntime().availableProcessors()) {
+        CoroutineScope(Dispatchers.Default).launch { Thread.sleep(700) }
+      }
       onMain { tick.intValue++ }
       assertShowsLastValue(activity, "round $round")
     }
