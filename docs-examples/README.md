@@ -15,6 +15,9 @@ There is no list to update. A wrong name fails the build of the site.
   ```
 
   Write the arguments as literals, because the site reads them from the source. A key has only letters, digits and `_`.
+- A color is `props.color("shadow", 0xFF1B1B3A)`, opaque and in capitals. The page shows `Color(0xFF1B1B3A)`.
+- The page also lists the imports of the file, without those from `stage`.
+- Examples of one page share the values that have the same key.
 - `Covers`, `PlayerBar` and `LocalMoving` in `stage/` are for all examples. Stop your own motion when `LocalMoving` is false.
 
 `./gradlew :docs-examples:wasmJsBrowserDistribution` builds all of them into `build/dist/wasmJs/productionExecutable`.

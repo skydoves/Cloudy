@@ -35,15 +35,17 @@ export function put(key: string, value: string) {
   for (const { host, name } of stages) if (name !== 'Bands') set(host.id, key, value);
   for (const control of all<HTMLInputElement>(`[data-key="${key}"]`)) {
     if (control.type === 'checkbox') control.checked = value === 'true';
+    else if (control.type === 'color') control.value = `#${value.slice(4).toLowerCase()}`;
     else if (control.value !== value) control.value = value;
   }
-  for (const out of all(`[data-show="${key}"]`)) out.textContent = value + suffix(out.dataset.unit);
+  for (const out of all(`[data-show="${key}"]`)) out.textContent = shown(value, out.dataset.unit);
   for (const listener of listeners) listener(key, value);
 }
 
 export const onPut = (listener: (key: string, value: string) => void) => listeners.push(listener);
 
-const suffix = (unit?: string) => (unit === undefined ? '' : unit === 'dp' ? '.dp' : 'f');
+const shown = (value: string, unit?: string) =>
+  unit === undefined ? value : unit === 'color' ? `Color(${value})` : value + (unit === 'dp' ? '.dp' : 'f');
 
 const missing = () => {
   const garbageCollection = new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 95, 1, 120, 0]);
@@ -157,6 +159,7 @@ for (const example of all('.example')) {
     value.textContent = range.toString();
     value.dataset.show = key;
     if (kind === 'number') value.dataset.unit = unit;
+    if (kind === 'color') value.dataset.unit = kind;
     range.deleteContents();
     range.insertNode(value);
   }
@@ -172,13 +175,18 @@ const share = (key: string, value: string) => {
 for (const control of all<HTMLInputElement>('[data-key]')) {
   const key = control.dataset.key!;
   if (control.closest('[data-home]')) continue;
-  const read = () => (control.type === 'checkbox' ? String(control.checked) : control.value);
+  const read = () => {
+    if (control.type === 'checkbox') return String(control.checked);
+    return control.type === 'color' ? `0xFF${control.value.slice(1).toUpperCase()}` : control.value;
+  };
   control.addEventListener('input', () => put(key, read()));
   control.addEventListener('change', () => share(key, read()));
   const start = shared.get(key);
   if (start === null) continue;
   // The control accepts only what it could be set to.
   if (control.type === 'checkbox') control.checked = start === 'true';
-  else control.value = start;
+  else if (control.type === 'color') {
+    if (/^0xFF[0-9A-F]{6}$/.test(start)) control.value = `#${start.slice(4).toLowerCase()}`;
+  } else control.value = start;
   if (read()) put(key, read());
 }
