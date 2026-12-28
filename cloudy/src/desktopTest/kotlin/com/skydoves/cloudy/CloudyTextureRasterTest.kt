@@ -30,7 +30,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
+import com.skydoves.cloudy.edsl.clamp
 import com.skydoves.cloudy.edsl.float2
+import com.skydoves.cloudy.edsl.minus
+import com.skydoves.cloudy.edsl.mirageResolution
 import com.skydoves.cloudy.edsl.plus
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.doubles.shouldBeGreaterThan
@@ -180,7 +183,8 @@ private class ShiftUniforms : ShaderUniforms() {
 }
 
 private val Shift = MirageShader.imageFilter("shift", ::ShiftUniforms) { content, xy ->
-  content.eval(xy + float2(0f, by))
+  // Outside it would read transparent, which shows the fallback in cloudy and the backdrop in mirage.
+  content.eval(clamp(xy + float2(0f, by), float2(0.5f, 0.5f), mirageResolution - 0.5f))
 }
 
 private fun fill(name: String, color: String) =
