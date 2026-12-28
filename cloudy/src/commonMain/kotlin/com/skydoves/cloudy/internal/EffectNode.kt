@@ -593,6 +593,7 @@ internal class EffectNode(
       postProcess.cover.isSpecified -> ({ drawRect(postProcess.cover) })
       else -> recordRaw
     }
+    blitPending = !glesBackdrop.hasResult(area)
     applyPostProcess(postProcess, area, postProcessCache, clipRectangle = false) {
       drawOverCover {
         with(glesBackdrop) {
@@ -627,6 +628,7 @@ internal class EffectNode(
   /** Draws [effect], over the cover if that [lies under it][PostProcess.coverLiesUnder]. */
   private inline fun ContentDrawScope.drawOverCover(effect: ContentDrawScope.() -> Unit) {
     if (!postProcess.coverLiesUnder) return effect()
+    FirstFrames.drew?.invoke(this@EffectNode, !blitPending, overlayLayer != null)
     // At the edge of a clip each drawing blends on its own, so the cover would show there as a line around
     // the effect. A layer blends once.
     val blendsAtEdge = postProcess.shape !== RectangleShape
@@ -636,8 +638,11 @@ internal class EffectNode(
     if (blendsAtEdge) drawContext.canvas.restore()
   }
 
+  private var blitPending = false
+
   private fun ContentDrawScope.drawCover() {
     if (postProcess.cover.isUnspecified) return
+    if (postProcess.coverLiesUnder) FirstFrames.drew?.invoke(this@EffectNode, false, overlayLayer != null)
     val area = IntSize(size.width.toInt(), size.height.toInt())
     clipToShape(postProcess.shape, area, postProcessCache, clipRectangle = false) {
       drawRect(postProcess.cover)
@@ -761,3 +766,8 @@ private fun colorMatrixOf(stage: Stage.Program): ColorMatrix? {
  */
 internal fun offsetOnScreen(own: Offset, source: Offset): Offset? =
   if (own.isSpecified && source.isSpecified) own - source else null
+
+/** For the measurement only: the node, whether its texture showed, and whether a layer is above it. */
+internal object FirstFrames {
+  var drew: ((Any, Boolean, Boolean) -> Unit)? = null
+}

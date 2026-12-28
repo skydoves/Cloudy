@@ -150,6 +150,8 @@ internal class MirageGlesBackdrop {
     }
   }
 
+  fun hasResult(size: IntSize) = result?.key?.size == size
+
   fun release() {
     job?.cancel()
     job = null
