@@ -112,4 +112,55 @@ internal class RestFromTheStartTest {
     }
     assertEquals("frames of a still screen", emptyList<String>(), endless)
   }
+
+  /** A list that was scrolled without a finger, and then left alone. */
+  @Test(timeout = 1_500_000)
+  fun afterAScroll() {
+    val instrumentation = InstrumentationRegistry.getInstrumentation()
+    val onMain = instrumentation::runOnMainSync
+    for (glass in Glass.entries) {
+      val list = androidx.compose.foundation.lazy.LazyListState()
+      onMain { shown = true }
+      ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
+        var frames = 0
+        scenario.onActivity {
+          it.setContentView(
+            ComposeView(it).apply {
+              setContent {
+                if (shown) {
+                  val sky = remember { Sky() }.also { skyVersion = { it.contentVersion } }
+                  Box(Modifier.size(200.dp).sky(sky)) {
+                    LazyColumn(Modifier.fillMaxSize(), list) {
+                      items(200) { Box(Modifier.size(80.dp, 40.dp).glass(glass, sky)) }
+                    }
+                  }
+                }
+              }
+            },
+          )
+          it.window.decorView.viewTreeObserver.addOnDrawListener(ViewTreeObserver.OnDrawListener { frames++ })
+        }
+        Thread.sleep(1500)
+        repeat(12) {
+          onMain { list.dispatchRawDelta(60f) }
+          Thread.sleep(33)
+        }
+        Thread.sleep(3000)
+        val seen = (1..6).map {
+          var before = 0
+          var version = 0L
+          onMain { before = frames; version = skyVersion() }
+          Thread.sleep(10_000)
+          var line = ""
+          onMain { line = "${frames - before}/${skyVersion() - version}" }
+          line
+        }
+        onMain {
+          Log.i("PROBE", "SCROLLED $glass at=${list.firstVisibleItemIndex} frames/refreshes per 10 s: $seen")
+          shown = false
+        }
+        Thread.sleep(200)
+      }
+    }
+  }
 }
