@@ -126,14 +126,11 @@ public class Sky internal constructor() {
   }
 
   /**
-   * Schedules a frame for the overlays that drawing did not reach, which happens below two layers: the
-   * outer one is already recorded, and an invalidation made while drawing schedules nothing.
+   * Takes the overlays that drawing did not reach. They need another drawing but no other capture, and only
+   * once: one that its parent does not draw would be asked forever.
    */
-  internal fun finishRedraws() {
-    if (redrawAfterCapture.isEmpty()) return
-    redrawAfterCapture.clear()
-    frameDriver.requestRefresh()
-  }
+  internal fun takePendingRedraws(): List<() -> Unit> =
+    if (redrawAfterCapture.isEmpty()) emptyList() else redrawAfterCapture.toList().also { redrawAfterCapture.clear() }
 
   /** Runs [block] with this sky marked as capturing. */
   internal inline fun <T> capturing(block: () -> T): T {

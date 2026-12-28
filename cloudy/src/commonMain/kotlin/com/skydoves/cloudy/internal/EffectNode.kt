@@ -42,6 +42,7 @@ import androidx.compose.ui.layout.positionOnScreen
 import androidx.compose.ui.node.CompositionLocalConsumerModifierNode
 import androidx.compose.ui.node.DrawModifierNode
 import androidx.compose.ui.node.GlobalPositionAwareModifierNode
+import androidx.compose.ui.node.UnplacedAwareModifierNode
 import androidx.compose.ui.node.TraversableNode
 import androidx.compose.ui.node.currentValueOf
 import androidx.compose.ui.node.invalidateDraw
@@ -93,6 +94,7 @@ internal class EffectNode(
   var onStateChanged: ((CloudyState) -> Unit)?,
 ) : Modifier.Node(),
   DrawModifierNode,
+  UnplacedAwareModifierNode,
   GlobalPositionAwareModifierNode,
   CompositionLocalConsumerModifierNode,
   TraversableNode {
@@ -192,7 +194,16 @@ internal class EffectNode(
   private var frameLoopJob: Job? = null
 
   // Stable re-blur invalidator (a field, not a fresh lambda) so the frame driver can identity-match it.
-  private val reblur: () -> Unit = { if (isAttached) invalidateDraw() }
+  // One that is not placed, such as an item that a list made in advance, has no layer of its own yet: its
+  // invalidation would redraw the whole list. It draws when it is placed.
+  private val reblur: () -> Unit = { if (isAttached && placed) invalidateDraw() }
+
+  /** Whether this node was drawn since it was last taken off the screen. */
+  private var placed = false
+
+  override fun onUnplaced() {
+    placed = false
+  }
 
   /** Whether nothing of the sky ever shows here, so it needs no capture. */
   private val showsOnlyCover: Boolean
@@ -325,6 +336,7 @@ internal class EffectNode(
 
   override fun ContentDrawScope.draw() {
     if (drawContext.canvas.isComparing) return compareDrawing()
+    placed = true
     // The last drawing of a sky that is capturing stays on the screen, with what it read.
     if (sky?.isCapturing != true) drawnStates.clear()
     Snapshot.observe(readObserver = { drawnStates += it }) { drawNode() }
@@ -377,7 +389,7 @@ internal class EffectNode(
         // A layer sits between the sky and this node, and the screen shows the recording made here, so
         // drawing nothing would erase the overlay. Draw it as a layer the capture can hide, and
         // refresh that layer when the capture is over. Below two layers the refresh misses this frame, see
-        // [Sky.finishRedraws], so a new layer starts with the cover.
+        // [Sky.takePendingRedraws], so a new layer starts with the cover.
         val isNew = overlayLayer == null
         val overlay = overlayLayer(sky)
         if (isNew && enabled &&

@@ -352,7 +352,9 @@ internal class SkyModifierNode(private var sky: Sky) :
 
     drawContent()
     reachOverlays(layer)
-    recordedSky.finishRedraws()
+    val missed = recordedSky.takePendingRedraws()
+    // An invalidation made while drawing schedules nothing.
+    if (missed.isNotEmpty()) coroutineScope.launch { missed.forEach { it() } }
   }
 
   /**

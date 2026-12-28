@@ -141,18 +141,18 @@ jobs:
       fail-fast: false
       matrix:
         api-level: [ 28, 30, 34, 36 ]
-        run: [ dialogs, depth, depth-before, rest, suite ]
+        run: [ dialogs, items, items-before, rest, suite ]
         include:
           - run: dialogs
             tests: PopupBackdropTest#probeAnimations
-          - run: depth
-            tests: DepthOfTheBackdropTest
-          - run: depth-before
-            tests: DepthOfTheBackdropTest
+          - run: items
+            tests: (GlassItemsTest|DepthOfTheBackdropTest)
+          - run: items-before
+            tests: GlassItemsTest
           - run: rest
             tests: (RestFromTheStartTest|RedrawInEveryPlaceTest)
           - run: suite
-            tests: ^(?!.*(probeAnimations|RestFromTheStart|RedrawInEveryPlace|DepthOfTheBackdrop|ColorErrorProbe)).*Test.*
+            tests: ^(?!.*(probeAnimations|RestFromTheStart|RedrawInEveryPlace|DepthOfTheBackdrop|GlassItems|ColorErrorProbe)).*Test.*
     steps:
       - name: Check out code
         uses: actions/checkout@v6.0.1
@@ -160,7 +160,7 @@ jobs:
           persist-credentials: false   # this job never pushes
 
       - name: Compare after the capture only
-        if: matrix.run == 'depth-before'
+        if: matrix.run == 'items-before'
         run: |
           git fetch --depth 1 https://github.com/skydoves/Cloudy $BEFORE
           git checkout FETCH_HEAD -- cloudy/src/commonMain cloudy/src/androidMain cloudy/src/skikoMain
