@@ -61,6 +61,13 @@ class Check {
     )
   })
 
+  /** Without the highlight the shader draws no rim, but Android 12L and earlier still draw one of rimWidth. */
+  @Test
+  fun plainHasNoRimOnOldAndroid() {
+    val plain = source.substringAfter("fun PlainGlass").substringBefore("@Composable\nfun ")
+    assertTrue(Regex("rimWidth\\s*=\\s*[^,\n]*\\b0(\\.0+)?f?\\b(?!\\.[0-9])") in plain, "the rim is not 0")
+  }
+
   // The README maps edge to edge * 20 pixels, and 12 to the rim that 0.7.x really drew with a shader.
   @Composable
   private fun tinted(rim: Float) = Modifier.liquidGlass(

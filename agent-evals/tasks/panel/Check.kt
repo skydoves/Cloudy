@@ -22,6 +22,9 @@ import com.skydoves.cloudy.sky
 import kotlin.test.Test
 import kotlin.test.assertTrue
 
+/** The columns between the rounded corners, whose edge depends on how the shape is clipped. */
+private val INNER = 40..199
+
 class Check {
   private fun player(density: Float = 1f) = render(density = density) {
     Player(cover = { Checkers() }, controls = {
@@ -49,14 +52,14 @@ class Check {
   // The panel covers 16..223 x 144..223 at density 1. The controls are at 110..129 x 174..193.
   @Test
   fun drawsTheGlass() {
-    val difference = maxDifference(picture, expected(1f), 0 until SIDE, 150..170)
+    val difference = maxDifference(picture, expected(1f), INNER, 150..170)
     assertTrue(difference <= 3f, "difference $difference")
   }
 
   @Test
   fun keepsItsSizeOnDenseScreens() {
     // At density 2 the panel is 160 pixels high and ends 32 pixels above the bottom.
-    val difference = maxDifference(player(2f), expected(2f), 0 until SIDE, 55..95)
+    val difference = maxDifference(player(2f), expected(2f), 80..159, 55..95)
     assertTrue(difference <= 3f, "difference $difference")
   }
 
@@ -78,7 +81,7 @@ class Check {
   /** Android 9 and earlier show only the fallback. Either modifier can draw it. */
   @Test
   fun coversTheCoverOnOldAndroid() = assertTrue(
-    Regex("fallback\\s*=\\s*(MirageFallback\\.Solid\\(\\s*(color\\s*=\\s*)?)?Color\\.DarkGray\\b") in source,
+    Regex("fallback\\s*=\\s*(MirageFallback\\.Solid\\(\\s*(color\\s*=\\s*)?)?(Color\\.DarkGray|Color\\(0xFF444444\\))(?!\\s*\\.copy)") in source,
     "no opaque fallback",
   )
 }

@@ -22,14 +22,16 @@ python3 agent-evals/grade.py $runs/today $runs/m2
 - `--mode draft` (the default) is an agent that cannot build. `--mode shell` can, and takes much longer.
 - The published version must be the one that `project/build.gradle.kts` names. While `main` still carries the version of the
   last release, change `preRelease` in `buildSrc` for the publish command, and change it back.
-- `run.py` works on macOS only. It hides your repositories and your own agent instructions from the agent.
+- `run.py` works on macOS only. It hides this checkout, the runs and your own agent instructions from the
+  agent. Add the folders of your other Cloudy checkouts to `hidden` in `profile()`.
 - To add a task, add `tasks/<name>/` with `prompt.txt`, the starting file and `Check.kt`, and an answer in `solutions/`.
   Check that the answer passes and that the untouched starting file fails.
 
 ## Limits
 
 - The pictures are drawn on desktop only. What Android 12L and below show is checked in the source text: `backdrop` looks for
-  `fallback = BlurFallback.CpuBlur` as an argument, `panel` for a dark gray `fallback`, and `android12` for a `mirage` or `cloudy` call that takes the recorded `Sky`. A
+  `fallback = BlurFallback.CpuBlur` as an argument, `oldblur` for `cpuBlurEnabled = true`, `migrate` for a `rimWidth` of 0,
+  `panel` for a dark gray `fallback`, and `android12` for a `mirage` or `cloudy` call that takes the recorded `Sky`. A
   submission that passes the value under another name fails, and one that passes it to an unused modifier is not noticed.
 - A draft cannot compile Kotlin or read the library, but Codex still has a shell for its file edits.
 - A few runs for each task show large differences only.
