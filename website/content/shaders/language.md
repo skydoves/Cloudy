@@ -53,6 +53,7 @@ In the body of a shader with a `ShaderUniforms` class, a function that reads the
 - **A value keeps the color it was read with.** After `val old = pixel`, a later `pixel = …` does not change `old`.
 - **`If` and `loop` need an effect.** A block must write to a `local` from outside it, or have a `guard`. Otherwise it throws. An ordinary Kotlin variable does not count. Its assignment runs once, while the shader is recorded, whatever the condition or the number of iterations is. It goes unnoticed in a block that also changes a `local` or has a `guard`, and in a `branch` or a `When`.
 - **A value stays in its block and function.**
+- **Add up many steps in a `local`.** A Kotlin `var` that a `for` changes again and again becomes one long expression. In a test with a stack of 512 KB, 200 operations in a row worked, and 400 threw a `StackOverflowError`. Declare it as `var v by local(…)`, and each step becomes a statement of its own.
 
 ## Built-in values
 
