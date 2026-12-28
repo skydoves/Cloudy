@@ -85,7 +85,9 @@ internal data class TextureWithUniforms<P : ShaderUniforms>(
  * @param fallback the color in place of the texture in every frame that cannot draw it, under the [tint]. It
  *   also lies under the texture where that is transparent. By default it is [tint] made opaque, which is
  *   black without a tint. Keep it opaque for a texture that has to hide the backdrop, because a translucent
- *   color lets the backdrop show through. [Color.Unspecified] is the same as the default.
+ *   color lets the backdrop show through. [Color.Unspecified] is the same as the default. It can also show for
+ *   a few frames when the node appears. Pass [Color.Transparent] to show the backdrop in those frames, if the
+ *   texture does not have to hide it.
  * @param shape the shape that the backdrop is clipped to. The node's own content is not clipped.
  */
 @ExperimentalMirage
