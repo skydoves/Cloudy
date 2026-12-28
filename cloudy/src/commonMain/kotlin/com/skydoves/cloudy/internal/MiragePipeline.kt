@@ -195,7 +195,12 @@ internal class MiragePipelineBuilder : MirageScopeImplementation {
     }
     val source = recorded.source
     val shader =
-      GeneratorShader(MirageShader.nameOf(source), recorded.uniforms::copy, source, source)
+      GeneratorShader(
+        MirageShader.nameOf("overlay", source),
+        recorded.uniforms::copy,
+        source,
+        source,
+      )
     stages += Stage.Overlay(
       shader,
       shader.uniformsFactory(),

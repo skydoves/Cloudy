@@ -188,20 +188,21 @@ internal class ShaderScopeTest :
       lateinit var array: ShaderArray
       lateinit var image: ShaderTexture
       lateinit var position: Float2
+      // Each one is the first uniform of its body, as in the bodies below.
       MirageShader.imageFilter {
         position = xy
         number = uniform { 0.8f }
-        array = uniformArray(3) { FloatArray(3) }
-        image = texture { null }
         content(xy)
       }
+      MirageShader.imageFilter { content(xy).also { array = uniformArray(3) { FloatArray(3) } } }
+      MirageShader.imageFilter { content(xy).also { image = texture { null } } }
 
       // Each body is the one of a correct shader, apart from the value that it takes.
       val bodies = mapOf<String, Pair<ImageFilterScope.() -> Half4, ImageFilterScope.() -> Half4>>(
-        "number" to
-          Pair({
-            content(xy) * uniform { 0.1f }
-          }, { content(xy) * number.also { uniform { 0.1f } } }),
+        "number" to Pair(
+          { uniform { 0.1f }.let { content(xy) * it } },
+          { uniform { 0.1f }.let { content(xy) * number } },
+        ),
         "element" to Pair(
           { uniformArray(3) { FloatArray(3) }.let { content(xy) * it[1] } },
           { uniformArray(3) { FloatArray(3) }.let { content(xy) * array[1] } },
@@ -220,6 +221,9 @@ internal class ShaderScopeTest :
         test(name) {
           val (correct, mistaken) = pair
           MirageShader.imageFilter(correct)
+          val written = KernelCache.written
+          MirageShader.imageFilter(correct)
+          KernelCache.written shouldBe written
           shouldThrow<MirageShaderException> { MirageShader.imageFilter(mistaken) }.code shouldBe
             MirageDiagnosticCode.VALUE_OUT_OF_SCOPE
         }

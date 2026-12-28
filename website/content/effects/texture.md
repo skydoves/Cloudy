@@ -57,10 +57,10 @@ The block belongs to the texture, not to `cloudy`. It runs again for each draw. 
 
 In graphics, a texture is often a bitmap. Cloudy has both, under similar names:
 
-| | `CloudyTexture` | `UniformTexture`, from `texture()` |
+| | `CloudyTexture` | `UniformTexture` and `ShaderTexture`, from `texture` in a shader |
 | --- | --- | --- |
 | What it is | The look of a surface | An image that a shader reads, such as noise or a mask |
-| Where it goes | `Modifier.cloudy(sky, texture = …)` | A property of `ShaderUniforms` |
+| Where it goes | `Modifier.cloudy(sky, texture = …)` | A property of `ShaderUniforms`, or `texture { … }` in the lambda of a shader |
 | What you pass | A shader | An `ImageBitmap` |
 
 This texture reads an image. `grain` is the image, and `Grain` is the look:

@@ -129,8 +129,8 @@ A mistake that the library finds throws a `MirageShaderException`, which is an `
 A Kotlin body also throws for:
 
 - `==` between two different shader values or int uniforms, or the `value` of a uniform
-- a number that is NaN or infinite, or a division by the number 0
-- a uniform of another `ShaderUniforms` object
+- a number that is NaN or infinite, or a division by the number 0, in the body of a shader with a `ShaderUniforms` class. The body of a lambda calculates with the numbers of the moment, such as a width before the first layout, so it does not throw. The pixels that use such a number are not defined
+- a uniform of another `ShaderUniforms` object, or one that the body of another shader declared
 - a uniform or a `shaderFunction` whose name is taken, or has other characters than A to Z, digits and `_`
 - an index outside of an array uniform
 - a `loop` whose `maxIterations` is not from 1 to 99,999. A `count` outside that range is fine: it is known only when the shader runs, and `maxIterations` limits it

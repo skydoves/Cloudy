@@ -50,7 +50,7 @@ A value is a `Float`, `Int`, `Dp`, `Offset`, `Size` or `Color`. It belongs to th
 
 A number that the body uses without `uniform` works too. When it changes, Cloudy compiles one more shader and then treats the number like `uniform(value)`.
 
-The body runs whenever the modifier is made. Do not put the modifier in a `remember`: it would keep the values of the first composition.
+The body runs whenever the modifier is made. That does not compile the shader again, because Cloudy recognizes a body that records the same. So a `remember` is not needed, and it would keep the values of the first composition.
 
 ## Colors
 

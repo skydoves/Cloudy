@@ -165,8 +165,10 @@ public abstract class ShaderScope internal constructor() : ShaderFunctions() {
     ShaderArray(uniforms.array(size, values))
 
   /**
-   * Brings an image of the app into the shader, such as noise or a mask. [image] runs on every draw, and
-   * `null` reads as transparent. Android 10 to 12L skip a shader with an image.
+   * Brings an image that the shader reads into it, such as noise or a mask. It is not the look of a surface
+   * that `Modifier.cloudy(sky, texture)` takes, which is a [CloudyTexture].
+   *
+   * [image] runs on every draw, and `null` reads as transparent. Android 10 to 12L skip a shader with an image.
    *
    * An image counts as the same one until [image] returns another object. A glass over another sky does not
    * notice when the pixels of one [ImageBitmap] change.
@@ -270,56 +272,55 @@ public abstract class ShaderScope internal constructor() : ShaderFunctions() {
   public fun loop(count: Float1, maxIterations: Int, body: (index: LoopIndex) -> Unit): Unit =
     loopStatement(count, maxIterations, body)
 
-  // Without these, the compiler lists every operator and does not say what is missing. They return a type
-  // that goes on in the expression, so that this is the only error.
+  // Without these, the compiler lists every operator and does not say what is missing.
 
   @Deprecated(FORGOT_UNIFORM, level = DeprecationLevel.ERROR)
-  public operator fun ShaderValue.plus(value: () -> Any?): Float1 = error(FORGOT_UNIFORM)
+  public operator fun <T : ShaderValue> T.plus(value: () -> Float): T = error(FORGOT_UNIFORM)
 
   @Deprecated(FORGOT_UNIFORM, level = DeprecationLevel.ERROR)
-  public operator fun (() -> Any?).plus(value: ShaderValue): Float1 = error(FORGOT_UNIFORM)
+  public operator fun <T : ShaderValue> (() -> Float).plus(value: T): T = error(FORGOT_UNIFORM)
 
   @Deprecated(FORGOT_UNIFORM, level = DeprecationLevel.ERROR)
-  public operator fun Float.plus(value: () -> Any?): Float1 = error(FORGOT_UNIFORM)
+  public operator fun Float.plus(value: () -> Float): Float1 = error(FORGOT_UNIFORM)
 
   @Deprecated(FORGOT_UNIFORM, level = DeprecationLevel.ERROR)
-  public operator fun (() -> Any?).plus(value: Float): Float1 = error(FORGOT_UNIFORM)
+  public operator fun (() -> Float).plus(value: Float): Float1 = error(FORGOT_UNIFORM)
 
   @Deprecated(FORGOT_UNIFORM, level = DeprecationLevel.ERROR)
-  public operator fun ShaderValue.minus(value: () -> Any?): Float1 = error(FORGOT_UNIFORM)
+  public operator fun <T : ShaderValue> T.minus(value: () -> Float): T = error(FORGOT_UNIFORM)
 
   @Deprecated(FORGOT_UNIFORM, level = DeprecationLevel.ERROR)
-  public operator fun (() -> Any?).minus(value: ShaderValue): Float1 = error(FORGOT_UNIFORM)
+  public operator fun <T : ShaderValue> (() -> Float).minus(value: T): T = error(FORGOT_UNIFORM)
 
   @Deprecated(FORGOT_UNIFORM, level = DeprecationLevel.ERROR)
-  public operator fun Float.minus(value: () -> Any?): Float1 = error(FORGOT_UNIFORM)
+  public operator fun Float.minus(value: () -> Float): Float1 = error(FORGOT_UNIFORM)
 
   @Deprecated(FORGOT_UNIFORM, level = DeprecationLevel.ERROR)
-  public operator fun (() -> Any?).minus(value: Float): Float1 = error(FORGOT_UNIFORM)
+  public operator fun (() -> Float).minus(value: Float): Float1 = error(FORGOT_UNIFORM)
 
   @Deprecated(FORGOT_UNIFORM, level = DeprecationLevel.ERROR)
-  public operator fun ShaderValue.times(value: () -> Any?): Float1 = error(FORGOT_UNIFORM)
+  public operator fun <T : ShaderValue> T.times(value: () -> Float): T = error(FORGOT_UNIFORM)
 
   @Deprecated(FORGOT_UNIFORM, level = DeprecationLevel.ERROR)
-  public operator fun (() -> Any?).times(value: ShaderValue): Float1 = error(FORGOT_UNIFORM)
+  public operator fun <T : ShaderValue> (() -> Float).times(value: T): T = error(FORGOT_UNIFORM)
 
   @Deprecated(FORGOT_UNIFORM, level = DeprecationLevel.ERROR)
-  public operator fun Float.times(value: () -> Any?): Float1 = error(FORGOT_UNIFORM)
+  public operator fun Float.times(value: () -> Float): Float1 = error(FORGOT_UNIFORM)
 
   @Deprecated(FORGOT_UNIFORM, level = DeprecationLevel.ERROR)
-  public operator fun (() -> Any?).times(value: Float): Float1 = error(FORGOT_UNIFORM)
+  public operator fun (() -> Float).times(value: Float): Float1 = error(FORGOT_UNIFORM)
 
   @Deprecated(FORGOT_UNIFORM, level = DeprecationLevel.ERROR)
-  public operator fun ShaderValue.div(value: () -> Any?): Float1 = error(FORGOT_UNIFORM)
+  public operator fun <T : ShaderValue> T.div(value: () -> Float): T = error(FORGOT_UNIFORM)
 
   @Deprecated(FORGOT_UNIFORM, level = DeprecationLevel.ERROR)
-  public operator fun (() -> Any?).div(value: ShaderValue): Float1 = error(FORGOT_UNIFORM)
+  public operator fun <T : ShaderValue> (() -> Float).div(value: T): T = error(FORGOT_UNIFORM)
 
   @Deprecated(FORGOT_UNIFORM, level = DeprecationLevel.ERROR)
-  public operator fun Float.div(value: () -> Any?): Float1 = error(FORGOT_UNIFORM)
+  public operator fun Float.div(value: () -> Float): Float1 = error(FORGOT_UNIFORM)
 
   @Deprecated(FORGOT_UNIFORM, level = DeprecationLevel.ERROR)
-  public operator fun (() -> Any?).div(value: Float): Float1 = error(FORGOT_UNIFORM)
+  public operator fun (() -> Float).div(value: Float): Float1 = error(FORGOT_UNIFORM)
 }
 
 /** The scope of an image filter, which draws the pixel at [xy] from any part of the [content]. */

@@ -96,6 +96,9 @@ public sealed class MirageShader<P : ShaderUniforms> protected constructor(
      *   content(xy + float2(uniform(distance), 0f))
      * }
      * ```
+     * Making the filter again at each recomposition compiles nothing: a body that records the same uses the
+     * same shader. Do not put it in a `remember`, which would keep the values of the first composition.
+     *
      * To use a shader in one place only, write [MirageScope.imageFilter] there. For a public shader with many
      * parameters, declare them in a [ShaderUniforms] class instead: a new one then does not change the
      * signature of a function, and the caller sets only the ones it needs.
@@ -104,7 +107,7 @@ public sealed class MirageShader<P : ShaderUniforms> protected constructor(
       val recorded = recordBody("image", ::ImageFilterScope, body) { module, uniformNames ->
         emitMain(module, uniformNames, declaresContent = true)
       }
-      return filterOf(recorded) { name, source ->
+      return filterOf("imageFilter", recorded) { name, source ->
         ImageFilterShader(name, recorded.uniforms::copy, source, source)
       }
     }
@@ -124,23 +127,25 @@ public sealed class MirageShader<P : ShaderUniforms> protected constructor(
         recordBody("color", ::ColorFilterScope, body) { module, uniformNames ->
           emitColorFilterKernel(module, uniformNames)
         }
-      return filterOf(recorded) { name, source ->
+      return filterOf("colorFilter", recorded) { name, source ->
         val matrix = colorMatrix?.let(::SourceMatrix)
         ColorFilterShader(name, recorded.uniforms::copy, source, source, matrix)
       }
     }
 
     private fun filterOf(
+      kind: String,
       recorded: RecordedBody,
       shader: (name: String, source: String) -> FilterShader<ScopeUniforms>,
     ) = MirageFilter(
-      shader(nameOf(recorded.source), recorded.source),
+      shader(nameOf(kind, recorded.source), recorded.source),
       SourceBinding(recorded.uniforms.sources),
       recorded.shape,
     )
 
-    /** Tells the shaders without a name apart in a message. */
-    internal fun nameOf(source: String): String = "body " + source.hashCode().toUInt().toString(16)
+    /** Tells the shaders without a name apart in a message, as in `imageFilter 3f2a91c0`. */
+    internal fun nameOf(kind: String, source: String): String =
+      "$kind ${source.hashCode().toUInt().toString(16)}"
 
     /**
      * Creates a shader that draws each pixel from any part of the content.
