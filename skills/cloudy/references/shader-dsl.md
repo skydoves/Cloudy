@@ -123,8 +123,9 @@ Use it with `mirage { filter(Cells) { cell(32f) } }` or `cloudy(sky, texture = C
 
 A mistake that the library detects in a Kotlin body throws a `MirageShaderException` where the shader is created. For a body
 written in place that is while the modifier is made, so usually in composition. Its `hint` tells the fix. Mistakes in source
-text show only when the shader is compiled for drawing, and a syntax error throws the platform's own exception. Android 12L and
-earlier skip such a shader instead.
+text show only when the shader is compiled for drawing. A token that the library forbids, or `content` where there is none,
+throws a `MirageShaderException` on every version. A syntax error throws the platform's own exception, and Android 12L and
+earlier skip that shader instead.
 
 ## From AGSL
 

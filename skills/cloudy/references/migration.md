@@ -38,7 +38,7 @@ that stays on an older version, use that version's column.
 `lensCenter` stays in pixels, like pointer positions. To keep the exact old size, convert each pixel value with the
 density: `with(LocalDensity.current) { DpSize(350f.toDp(), 350f.toDp()) }`. A plain `Dp` value looks the same on every screen.
 
-- **A length that the old call left out changes too**, without a warning if it left out `lensSize`. The old defaults were 350 x 350 and 50 pixels, the new ones are
+- **A length that the old call left out changes too**, without a warning if it passes no pixel length and no old argument name. The old defaults were 350 x 350 and 50 pixels, the new ones are
   130 x 130 and 20 dp. To keep the look, pass the old value converted to `Dp`.
 - **`edge` passed by position** is the tenth argument, after `tint`. It is now read as `rimWidth` in pixels, and
   every call with pixels gets the same warning. Multiply it by 20, and for 0 also pass `NoSpecular`.

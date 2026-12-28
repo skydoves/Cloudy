@@ -41,7 +41,8 @@ On Android 10-12L, `mirage(sky)` and `cloudy(sky, texture)` cannot run overlays,
 `mirage` throws nothing when it skips a stage: the content or the backdrop shows unchanged. When no stage can run, its argument
 `fallback` draws something else: `MirageFallback.Content(modifier)`, or `MirageFallback.Solid(color)`, which lies under the
 composable's own content. Over a `sky`, only `Solid` also covers the frames before the first result. To always hide the
-backdrop, use `cloudy(sky, texture)`, which has an opaque `fallback` by default.
+backdrop, use `cloudy(sky, texture)`, which has an opaque `fallback` by default. That `fallback` is only a color, and the
+`tint` is drawn over it too, so do not mix the tint into it.
 
 Tell the user when the app's `minSdk` includes a version that does not draw what they asked for.
 
@@ -175,7 +176,7 @@ fun ReededPanel(background: @Composable () -> Unit, controls: @Composable BoxSco
           sky = sky,
           texture = CloudyTextures.Reeded { ribWidth(16.dp) },
           tint = Color.Black.copy(alpha = 0.3f), // over the texture
-          fallback = Color.DarkGray, // where the texture cannot draw; an opaque tint by default
+          fallback = Color.DarkGray, // under the tint, where the texture cannot draw; an opaque tint by default
           shape = RoundedCornerShape(24.dp),
         ),
       content = controls,
