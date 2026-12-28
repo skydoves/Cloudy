@@ -32,9 +32,12 @@ import com.skydoves.cloudy.edsl.branch
 import com.skydoves.cloudy.edsl.greaterThan
 import com.skydoves.cloudy.edsl.half4
 import com.skydoves.cloudy.edsl.x
+import com.skydoves.cloudy.mirage
+import snippets.Cells
 import snippets.FrostedNavigation
 import snippets.GlassLoupe
 import snippets.ReededPanel
+import snippets.dim
 import snippets.renderPng
 import snippets.spotlight
 import java.awt.image.BufferedImage
@@ -81,9 +84,22 @@ class SkillExamplesTest {
 
   @Test
   fun spotlightShadesOutsideItsCircle() {
-    val picture = render { Stripes(Modifier.spotlight({ Offset(200f, 200f) }, { 100f })) }
+    val picture = render { Stripes(Modifier.spotlight({ Offset(200f, 200f) }, { 50.dp })) }
     assertTrue(difference(picture, plain, 190..210, 150..250) <= 1)
     assertTrue(difference(picture, plain, 0..40) > 150)
+  }
+
+  @Test
+  fun dimDarkensTheContent() {
+    val picture = render { Stripes(Modifier.mirage { filter(dim { 0.5f }) }) }
+    // The third row is inside a white stripe.
+    assertTrue((picture.getRGB(200, 3) and 0xFF) in 120..135)
+  }
+
+  @Test
+  fun cellsHideTheStripes() {
+    val picture = render { Stripes(Modifier.mirage { filter(Cells) { cell(20f) } }) }
+    assertTrue(contrast(picture, 100..300) < contrast(plain, 100..300) / 3)
   }
 
   /** When the first part fails, the library no longer needs the type: remove the advice from the skill. */
@@ -97,6 +113,9 @@ class SkillExamplesTest {
     }
     MirageShader.generate("typed", ::TwoGains) { xy ->
       half4(branch<Float1>(xy.x greaterThan 1f) { first } Else { second })
+    }
+    MirageShader.imageFilter {
+      content(xy) * branch(xy.x greaterThan 1f) { uniform(1f) }.Else { uniform(2f) }
     }
   }
 

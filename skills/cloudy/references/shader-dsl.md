@@ -1,8 +1,9 @@
 # Write a Mirage shader in Kotlin
 
-The body is ordinary Kotlin that runs once, when the shader is built, and records a shader. It becomes AGSL, SkSL and
-GLSL ES. Values in it (`Float1`, `Float2`, `Half4`) are expressions, not numbers. This page is for the version after
-`1.0.0-alpha01`; for alpha01 see the last section.
+The body is ordinary Kotlin that records a shader, which becomes AGSL, SkSL and GLSL ES. Values in it (`Float1`, `Float2`,
+`Half4`) are expressions, not numbers. This page is for the version after `1.0.0-alpha01`; for alpha01 see the last section.
+
+Write the shader where it is used:
 
 ```kotlin
 @file:OptIn(ExperimentalMirage::class)
@@ -10,68 +11,115 @@ GLSL ES. Values in it (`Float1`, `Float2`, `Half4`) are expressions, not numbers
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.Dp
+import com.skydoves.cloudy.ExperimentalMirage
+import com.skydoves.cloudy.MirageFilter
+import com.skydoves.cloudy.MirageShader
+import com.skydoves.cloudy.edsl.Float1
+import com.skydoves.cloudy.edsl.Float2
+import com.skydoves.cloudy.edsl.shaderFunction
+import com.skydoves.cloudy.mirage
+
+fun Modifier.spotlight(center: () -> Offset, radius: () -> Dp): Modifier = mirage {
+  imageFilter {
+    val disc by shaderFunction(Float2, Float1, Float1) { p, r -> length(p) / r }
+
+    val d = disc(xy - uniform(center), uniform(radius)) // a Dp arrives in pixels
+    var pixel by local(content(xy))
+    val original = pixel
+    If(d greaterThan 1f) {
+      pixel = mix(pixel, color(Color.Black), 0.8f)
+    }
+    mix(original, pixel, smoothstep(0.9f, 1.1f, d))
+  }
+}
+
+/** The same kind of shader as a value, for `filter(dim(...))` and for `cloudy(sky, texture = dim(...))`. */
+fun dim(amount: () -> Float): MirageFilter = MirageShader.colorFilter {
+  src.copy(rgb = src.rgb * (1f - uniform(amount)))
+}
+```
+
+| In `mirage { }` | As a value | The body reads |
+|---|---|---|
+| `imageFilter { }` | `MirageShader.imageFilter { }` | `xy`, the position in pixels, and `content(position)` anywhere |
+| `colorFilter { }` | `MirageShader.colorFilter { }` | `src`, the color of the pixel. Not the content |
+| `overlay(blendMode) { }` | none | `xy`. It draws over the content and cannot read it |
+
+Each body also has `resolution` (size in pixels), `mirageTime` (seconds) and `mirageDensity`, and returns a `Half4`. The
+functions and operators need no import. Only `shaderFunction`, `unroll`, the type names such as `Float2`, and helpers outside of
+a body do, from `com.skydoves.cloudy.edsl`. Such a helper can extend the scope:
+`fun ImageFilterScope.shifted(p: Float2): Half4 = content(p + 4f)`.
+
+Values of the app come in through these, which take a lambda that runs on every draw:
+
+- `uniform(value)` or `uniform { state.value }`: a `Float`, `Int` or `Dp` becomes a `Float1`, an `Offset` or `Size` a `Float2`,
+  and a `Color` a `Half4` that is not multiplied by its alpha. Without a lambda, as in `uniform(0.5f)`, it is the value of this
+  composition.
+- `uniformArray(size) { floats }`, then `weights[i]`.
+- `texture { imageBitmap }`, then `noise(position)` in the pixels of the image.
+
+To make a color filter draw on Android 12L and earlier too, also pass a matrix with the same result:
+`colorFilter(colorMatrix = { ColorMatrix() }) { ... }`.
+
+## With a class for the values
+
+Prefer this form for a public shader with many values, and use it for a shader that is source text or that needs a
+`contentBlur`, which only this form has. `contentBlur` blurs the content before the body reads it, so that a few points can
+stand for a large area:
+
+```kotlin
+@file:OptIn(ExperimentalMirage::class)
+
+import androidx.compose.ui.unit.dp
 import com.skydoves.cloudy.ExperimentalMirage
 import com.skydoves.cloudy.MirageShader
 import com.skydoves.cloudy.ShaderUniforms
 import com.skydoves.cloudy.edsl.*
-import com.skydoves.cloudy.mirage
 
-class SpotlightUniforms : ShaderUniforms() {
-  val center by uniform(Offset.Zero)
-  val radius by uniform(120f)
-  val shade by uniformColor(Color.Black)
+class CellUniforms : ShaderUniforms() {
+  val cell by uniform(24f) // in dp
 }
 
-val Spotlight = MirageShader.imageFilter("spotlight", ::SpotlightUniforms) { content, xy ->
-  val disc by shaderFunction(Float2, Float1, Float1) { p, r -> length(p) / r }
-
-  val d = disc(xy - center, radius)
-  var pixel by local(content.eval(xy))
-  val original = pixel
-  If(d greaterThan 1f) {
-    pixel = mix(pixel, shade, 0.8f)
-  }
-  mix(original, pixel, smoothstep(0.9f, 1.1f, d))
-}
-
-fun Modifier.spotlight(center: () -> Offset, radius: () -> Float): Modifier = mirage {
-  filter(Spotlight) {
-    center(center())
-    radius(radius())
-  }
+val Cells = MirageShader.imageFilter(
+  name = "cells",
+  uniformsFactory = ::CellUniforms,
+  contentBlur = { (cell.value / 2).dp },
+) { content, xy ->
+  val size = cell * mirageDensity
+  val middle = (floor(xy / size) + 0.5f) * size
+  content.eval(clamp(middle, float2(0.5f), mirageResolution - 0.5f))
 }
 ```
 
-Import `com.skydoves.cloudy.edsl.*`. Operators, swizzles and `greaterThan` are extensions, so single imports are easy to
-miss.
+Use it with `mirage { filter(Cells) { cell(32f) } }` or `cloudy(sky, texture = Cells { cell(32f) })`. The differences:
 
-## Choose the factory
-
-| Factory | Body | May read the content |
-|---|---|---|
-| `MirageShader.imageFilter(name, ::Uniforms) { content, xy -> }` | the content, and the pixel position in pixels | anywhere, with `content.eval(position)` |
-| `MirageShader.colorFilter(name, ::Uniforms) { src -> }` | the pixel's color, a `Half4` | only `src` |
-| `MirageShader.generate(name, ::Uniforms) { xy -> }` | the pixel position; use it with `overlay`, not `filter` | no |
-
-A Kotlin helper that reads the content takes it as an argument:
-`fun shifted(content: ContentScope, xy: Float2): Half4 = content.eval(xy + 4f)`.
-
-Uniforms: `uniform(Float | Offset | Size | Int | FloatArray)`, `uniform3(FloatArray)`, `uniform4(FloatArray)`,
-`uniformColor(Color)`, `texture(ImageBitmap?)`. In a body, use the uniform itself, without `.value`. An `Int` needs
-`.toFloat1()`. `mirageResolution` (size in pixels), `mirageTime` (seconds) and `mirageDensity` are always there.
+- `MirageShader.imageFilter(name, ::Uniforms) { content, xy -> }`, `colorFilter(name, ::Uniforms) { src -> }`, and
+  `generate(name, ::Uniforms) { xy -> }` for `overlay(...)`.
+- Uniforms: `uniform(Float | Offset | Size | Int | FloatArray)`, `uniform3(FloatArray)`, `uniform4(FloatArray)`,
+  `uniformColor(Color)`, `texture(ImageBitmap?)`. In the body, use the uniform itself, without `.value`. An `Int` needs
+  `.toFloat1()`.
+- The size is `mirageResolution`, and an image is read with `noise.eval(position)`.
+- Import `com.skydoves.cloudy.edsl.*`. Operators and swizzles are extensions, so single imports are easy to miss.
 
 ## Frequent mistakes
 
 | Written | What happens | Write |
 |---|---|---|
-| `branch(c) { gain } Else { otherGain }`, when every arm is a uniform or a loop index; the same in `When` | compiles, then a `ClassCastException` when the shader is built | name the type: `branch<Float1>(c) { gain } Else { otherGain }`, `When<Float1> { ... }` |
+| `content(xy) * strength()` or `* state.value` in a body written in place | keeps the value of the last composition | `uniform(strength)`, `uniform { state.value }` |
+| `remember { ... }` around a modifier or filter that reads parameters | keeps the first parameters. Making it again costs little | no `remember` |
+| `mirage { dim { 0.5f } }` | compiles, draws nothing | `mirage { filter(dim { 0.5f }) }` |
+| `branch(c) { gain } Else { otherGain }` in the class form, when every arm is a uniform or a loop index; the same in `When` | compiles, then a `ClassCastException` when the shader is built | name the type: `branch<Float1>(c) { gain } Else { otherGain }`, `When<Float1> { ... }` |
 | a plain `var` assigned inside `If` or `loop` | throws, or ignores the condition when the block also changes a `local` | `var x by local(...)` |
-| `a == b`, `radius.value` | throws when the shader is built | `a equalTo b`, `radius` |
+| `a == b`, `radius.value` | throws | `a equalTo b`, `radius` |
 | Kotlin `if` on a shader value | does not compile | `If`, `select`, `branch` |
 | `color.rgb = x` | does not compile | `color = color.copy(rgb = x)` |
 | `color.copy(a = color.a * 0.5f)` to fade a pixel | wrong picture: colors are premultiplied by alpha | `color * 0.5f` |
-| `xy` or a `local` of the body inside a `shaderFunction` | throws when the shader is built | pass it as a parameter |
-| a position outside of the content | reads transparent | to repeat the edge: `content.eval(clamp(p, float2(0.5f), mirageResolution - 0.5f))` |
+| `xy` or a `local` of the body inside a `shaderFunction` | throws | pass it as a parameter |
+| a uniform of another `ShaderUniforms` object, or a value of another body | throws | declare it in this shader |
+| a uniform or `shaderFunction` named like a function of the language, twice, or with letters other than A to Z | throws | another name |
+| `x / 0f`, a number that is NaN or infinite, in the class form | throws | a divisor that cannot be 0: `max(size, 1f)` |
+| a position outside of the content | reads transparent | to repeat the edge: `content(clamp(p, float2(0.5f), resolution - 0.5f))` |
 
 A mistake that the library detects throws a `MirageShaderException` where the shader is created. Its `hint` tells the fix.
 
@@ -81,17 +129,18 @@ Functions, operators and swizzles have the same names. These differ:
 
 | AGSL | Kotlin body |
 |---|---|
+| `content.eval(p)`, `uniform float x` | `content(p)`, `uniform(x)` |
 | `float x = 1.0; x = ...;` | `var x by local(float1(1f)); x = ...` (any type). A `val` that never changes needs no `local` |
 | `if (c) { ... } else { ... }` | `If(c) { ... } Else { ... }`. `Else` follows directly |
 | `if (c) return v;` | `guard(c) { v }`, where `v` is a `Half4` |
 | `c ? a : b` | `select(c, a, b)`, or `branch(c) { a } Else { b }` when a value is expensive |
 | `if` / `else if` / `else` that gives a value | `When { c1 then { a }; c2 then { b }; otherwise { c } }` |
-| `<`, `<=`, `>`, `>=`, `==`, `!=` | `lessThan`, `lessThanEqual`, `greaterThan`, `greaterThanEqual`, `equalTo`, `notEqualTo`, with a shader value on the left |
+| `<`, `<=`, `>`, `>=`, `==`, `!=` | `lessThan`, `lessThanEqual`, `greaterThan`, `greaterThanEqual`, `equalTo`, `notEqualTo`: `a lessThan b` or `lessThan(a, b)`. A number may come first only in the second form |
 | `&&`, `\|\|`, `!` | `and`, `or`, `!`. Put each comparison in parentheses |
 | `float f(float2 p) { ... }` | `val f by shaderFunction(Float2, Float1) { p -> ... }`: the parameter types, then the result type, up to 5 parameters. The name must not be a shader built-in |
-| `for (int i = 0; i < 4; i++)` | `unroll(4) { i -> ... }`, where `i` is a Kotlin `Int` |
+| `for (int i = 0; i < 4; i++)` | a Kotlin `for (i in 0 until 4)`, or `unroll(4) { i -> ... }` |
 | a loop with a computed count | `loop(count, maxIterations = 16) { i -> ... }`, where `i` is a `Float1` that also reads an array: `weights[i]` |
-| `uniform shader noise; noise.eval(p)` | `val noise by texture()`, then `noise.eval(p)` |
+| `uniform shader noise; noise.eval(p)` | `val noise = texture { image }`, then `noise(p)` |
 | `fwidth`, `dFdx`, `#define`, `half2`, matrices | not available |
 
 - `Float` and `Half` vectors do not mix in one operation. Convert: `half3(float3Value)`, `float3(half3Value)`.
@@ -103,6 +152,9 @@ Functions, operators and swizzles have the same names. These differ:
 Nothing else exists. `Float` is a Kotlin number. "Mixes with numbers" means that a scalar may stand where GLSL allows one,
 as in `v * 2f`, `clamp(v, 0f, 1f)`, `smoothstep(0f, 1f, v)` and `half4(rgb, 1f)`. The constructors `float2` to `half4` take
 one scalar for all components, one scalar for each, or shorter vectors that add up.
+
+In a body written in place, `color(Long)`, `offset`, `size` and `mix` with a Compose `Color` need an import from
+`com.skydoves.cloudy.edsl`, and `mirageResolution` is `resolution`.
 
 <!-- Generated from the library source. Run ./gradlew :skills-check:desktopTest -PupdateSkills to update. -->
 ```text
@@ -119,7 +171,7 @@ toFloat1: (UniformInt1) -> Float1
 []: (UniformFloatArray, Int) -> Float1 | (UniformFloatArray, LoopIndex) -> Float1
 +, -, *, /: (T, T) -> T for Float1, Float2, Float3, Float4, Half1, Half3, Half4, and mixes with numbers
 unary -, abs, sign, floor, ceil, fract, sqrt, inversesqrt, exp, exp2, log, log2, radians, degrees, sin, cos, tan, asin, acos: (T) -> T for Float1, Float2, Float3, Float4, Half1, Half3, Half4
-lessThan, lessThanEqual, greaterThan, greaterThanEqual, equalTo, notEqualTo: (Float1, Float1) -> Bool | (Float1, Half1) -> Bool | (Float1, Float) -> Bool | (Half1, Float1) -> Bool | (Half1, Half1) -> Bool | (Half1, Float) -> Bool
+lessThan, lessThanEqual, greaterThan, greaterThanEqual, equalTo, notEqualTo: (Float1, Float1) -> Bool | (Float1, Half1) -> Bool | (Float1, Float) -> Bool | (Half1, Float1) -> Bool | (Half1, Half1) -> Bool | (Half1, Float) -> Bool | (Float, Float1) -> Bool | (Float, Half1) -> Bool
 and, or: (Bool, Bool) -> Bool
 !: (Bool) -> Bool
 float1: (Float) -> Float1 | (Half1) -> Float1

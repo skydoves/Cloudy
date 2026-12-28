@@ -28,6 +28,6 @@ fun renderPng(file: File, width: Int = 600, height: Int = 600, content: @Composa
 1. Draw a background with detail, such as stripes or a checkerboard. A flat color hides blur and refraction.
 2. Write one picture with the effect and one without it, then open both. If they are equal, the effect did not run.
 3. Change a uniform and render again. If the picture stays the same, the shader does not read it.
-4. For a shader that uses `mirageTime`, pass `clock = MirageClock.Fixed(1f)`.
+4. For a shader that uses `mirageTime`, pass `clock = MirageClock.Fixed(1f)` to `mirage`.
 
 This does not show what Android 12L and earlier draw. Check those on an emulator with API 30, or say that you did not.

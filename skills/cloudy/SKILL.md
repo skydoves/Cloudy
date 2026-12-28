@@ -17,13 +17,12 @@ lists them. Keep to those of the installed version unless the task is to upgrade
 | Blur a composable's own content | `Modifier.cloudy(radius = 6.dp)` |
 | Blur what is behind a composable (frosted glass) | `Modifier.sky(sky)` on the background, `Modifier.cloudy(sky = sky)` on the surface |
 | A glass lens that bends a composable's own content | `Modifier.liquidGlass(lensCenter = ...)` |
-| A shader over a composable's own content | `Modifier.mirage { filter(...) }` |
-| A shader over what is behind a composable | `Modifier.sky(sky)` on the background, `Modifier.mirage(sky = sky) { filter(...) }` on the surface |
-| Reeded (fluted) glass over what is behind a composable | the same as above, with `filter(CloudyShaders.Reeded)` from `cloudy-shaders` |
-| Your own shader | `MirageShader.imageFilter` or `colorFilter` with a Kotlin body: read [references/shader-dsl.md](references/shader-dsl.md) first |
+| Reeded (fluted) glass, sand-blasted glass, a mosaic or a duotone over what is behind a composable | `Modifier.sky(sky)` on the background, `Modifier.cloudy(sky = sky, texture = CloudyTextures.Reeded)` on the surface, from `cloudy-shaders` |
+| Your own shader over a composable's own content | `Modifier.mirage { imageFilter { ... } }`: read [references/shader-dsl.md](references/shader-dsl.md) first |
+| Your own shader over what is behind a composable | the same body in `cloudy(sky = sky, texture = MirageShader.imageFilter { ... })`, or in `Modifier.mirage(sky = sky) { ... }` for several stages |
 
-Everything is in the package `com.skydoves.cloudy`, except the shader DSL in `com.skydoves.cloudy.edsl` and
-`CloudyShaders` in `com.skydoves.cloudy.shaders`. Mirage needs `@OptIn(ExperimentalMirage::class)`.
+Everything is in the package `com.skydoves.cloudy`, except `CloudyTextures` in `com.skydoves.cloudy.shaders` and the parts
+of the shader DSL in `com.skydoves.cloudy.edsl`. Mirage and textures need `@OptIn(ExperimentalMirage::class)`.
 
 What each Android version draws. iOS, macOS, desktop and web draw everything.
 
@@ -32,23 +31,25 @@ What each Android version draws. iOS, macOS, desktop and web draw everything.
 | `cloudy(radius)` | CPU blur | CPU blur | blur | blur |
 | `cloudy(sky)` | **no blur**, a color over the sharp background, unless `fallback = BlurFallback.CpuBlur` | same as 6-9 | blur | blur |
 | `liquidGlass` | zoom, tint and rim, **no refraction** | same | same | everything |
-| `mirage { }` | `MirageShaders.Duotone` only | **nothing** | **nothing** | everything |
-| `mirage(sky)` | `MirageShaders.Duotone` only | the first filter only | the first filter only | everything |
+| `mirage { }` | only color filters with a `colorMatrix`, such as `CloudyTextures.Duotone` | same as 6-9 | same as 6-9 | everything |
+| `mirage(sky)` | same as `mirage { }` | the first filter that can run | the first filter that can run | everything |
+| `cloudy(sky, texture)` | `CloudyTextures.Duotone`; for others the `fallback` color | the texture | the texture | everything |
 
-On Android 10-12L, `mirage(sky)` skips overlays, and it skips a filter that uses `mirageTime`, a `texture` or
-`MirageShader.raw`. Nothing is thrown when an effect is skipped: the content is drawn unchanged. Tell the user when the
-app's `minSdk` includes a version that does not draw what they asked for.
+On Android 10-12L, `mirage(sky)` and `cloudy(sky, texture)` cannot run overlays, `MirageShader.raw`, or a shader that reads
+`mirageTime` or an image. `mirage` throws nothing when it skips a stage: the content or the backdrop shows unchanged. Its
+argument `fallback = MirageFallback.Solid(color)` or `MirageFallback.Content(modifier)` draws something else when no stage can
+run. Tell the user when the app's `minSdk` includes a version that does not draw what they asked for.
 
 ## When to use something else
 
 - Only Android 12 and later, and one even blur of a composable's own content: Compose's `Modifier.blur` is enough.
-- Glass that refracts the background behind it: `liquidGlass` cannot do it, because it only sees its own content.
+- A lens that refracts the background behind it: `liquidGlass` cannot do it, because it only sees its own content.
 
 ## Set up
 
-Add `com.github.skydoves:cloudy` to `commonMain` (or to the Android module). `CloudyShaders` needs
-`com.github.skydoves:cloudy-shaders` too, in the same version; `1.0.0-alpha01` and earlier do not have it. It needs Kotlin 2.4.0, Compose
-Multiplatform 1.11.1, `minSdk` 23 and `compileSdk` 35 or later.
+Add `com.github.skydoves:cloudy` to `commonMain` (or to the Android module). `CloudyTextures` needs
+`com.github.skydoves:cloudy-shaders` too, in the same version; `1.0.0-alpha01` and earlier do not have it.
+Cloudy needs Kotlin 2.4.0, Compose Multiplatform 1.11.1, `minSdk` 23 and `compileSdk` 35 or later.
 
 Frosted glass:
 
@@ -129,8 +130,7 @@ fun GlassLoupe(map: @Composable () -> Unit, label: @Composable () -> Unit) {
 }
 ```
 
-A panel of reeded glass over a moving background, from the package `cloudy-shaders`. A single filter with `sky` is also the
-form that works on Android 10-12L:
+A panel of reeded glass over a moving background, from the package `cloudy-shaders`:
 
 ```kotlin
 @file:OptIn(ExperimentalMirage::class)
@@ -144,12 +144,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.skydoves.cloudy.ExperimentalMirage
-import com.skydoves.cloudy.mirage
+import com.skydoves.cloudy.cloudy
 import com.skydoves.cloudy.rememberSky
-import com.skydoves.cloudy.shaders.CloudyShaders
+import com.skydoves.cloudy.shaders.CloudyTextures
 import com.skydoves.cloudy.sky
 
 @Composable
@@ -163,30 +163,54 @@ fun ReededPanel(background: @Composable () -> Unit, controls: @Composable BoxSco
         .padding(16.dp)
         .fillMaxWidth()
         .height(72.dp)
-        .clip(RoundedCornerShape(24.dp))
-        .mirage(sky = sky) { filter(CloudyShaders.Reeded) { ribWidth(16.dp) } },
+        .cloudy(
+          sky = sky,
+          texture = CloudyTextures.Reeded { ribWidth(16.dp) },
+          tint = Color.Black.copy(alpha = 0.3f), // over the texture
+          fallback = Color.DarkGray, // where the texture cannot draw; an opaque tint by default
+          shape = RoundedCornerShape(24.dp),
+        ),
       content = controls,
     )
   }
 }
 ```
 
-`MirageShaders` in the main package has `ThinFilm` (iridescence), `Duotone` and the overlay `Foil`. They are lenses with a
-rounded shape: for a full rectangle, pass `cornerRadius(0f)` to `ThinFilm` and `Foil`.
+`CloudyTextures` has these and no others. Lengths are in dp. `amount` goes from 0, the plain backdrop, to 1.
+
+| Texture | Values |
+|---|---|
+| `Reeded` | `ribWidth`, `angle`, `refraction`, `softness`, `shading`, `amount` |
+| `Frosted`, sand-blasted glass with a fine grain | `softness`, `amount` |
+| `Mosaic`, flat cells. It is not a security feature: text under it can be recovered | `cellSize`, `amount` |
+| `Duotone`, two colors in place of all others | `shadow`, `highlight`, `amount` |
+
+A texture is also a filter: `Modifier.mirage { filter(CloudyTextures.Duotone) { shadow(Color.Blue) } }` draws it over the
+composable's own content. A texture covers a blur of the same `sky` instead of mixing with it.
 
 ## Common mistakes
 
 - **Wrong modifier for the job.** `cloudy(radius)`, `liquidGlass` and `mirage { }` change the content of the composable
   they are on. Only the overloads with `sky` read what is behind it.
-- **Pixels taken as dp.** Lengths of `cloudy` and `liquidGlass` are `Dp`. `lensCenter` and the uniforms of `MirageShaders`,
-  also `lensSize` and `cornerRadius`, are numbers in pixels. The lengths of `CloudyShaders` are in dp. For the same size on every screen, convert:
-  `with(LocalDensity.current) { 8.dp.toPx() }`.
-- **A stale background.** Only scrolling refreshes the blur by itself. After another change, such as a loaded image, call
-  `sky.invalidate()`. For an animated change, such as a cross-fade, call `sky.invalidate(durationMillis)` when it starts.
+- **Pixels taken as dp.** Lengths of `cloudy`, `liquidGlass` and `CloudyTextures` are in dp. `lensCenter` and all positions in
+  a shader are in pixels. `uniform` turns a `Dp` into pixels.
+- **Rounded glass made with `clip`.** Pass `shape` to `cloudy(sky, ...)`, for a blur and for a texture. With a
+  `Modifier.clip`, a thin line of a texture's `fallback` can show at the edge, and a glass inside its own `sky` gets slower on
+  Android and misses some changes elsewhere. `shape` does not clip the glass's own content. `mirage(sky)` has no `shape`, so
+  it does need `clip`.
+- **Needless `sky.invalidate()`.** The glass follows scrolls, animations and new content by itself. Call it only for what
+  Compose cannot see, such as a video in an `AndroidView`, or on Android a change of only a render effect or a shadow. The
+  KDoc of `Sky.invalidate` lists the rest. For a change that lasts, pass its length: `sky.invalidate(durationMillis = 240)`.
+- **A shader or texture without `filter`.** `mirage { CloudyTextures.Reeded { ... } }` compiles and draws nothing. Write
+  `mirage { filter(CloudyTextures.Reeded) { ... } }`.
 - **Two `Modifier.sky` with one `Sky`.** A `Sky` holds one background. Use one `rememberSky()` for each.
-- **State read too early.** Read changing values inside the `filter(...) { }` block. It runs on every draw, without
-  recomposition.
-- **Uniforms set with `=`.** Call them: `cornerRadius(0f)`, not `cornerRadius = 0f`.
+- **State read too early.** Read changing values inside the block of a texture or of `filter(...) { }`, or in a shader body
+  through `uniform { state.value }`. Those run on every draw, without recomposition.
+- **`light.direction = ...`.** `direction` is read-only. For a fixed light, create a `LiquidGlassLight(Offset(0f, -1f))`. For
+  one that moves, use `rememberGyroLightSource` or `rememberTransformLightSource`, with
+  `@OptIn(ExperimentalLiquidGlassMotion::class)`. Read `light.direction` while drawing to light something else the same way:
+  it points toward the light, y grows down, and its length has no meaning and can be zero.
+- **Uniforms set with `=`.** Call them: `ribWidth(16.dp)`, not `ribWidth = 16.dp`.
 
 ## Migrate
 

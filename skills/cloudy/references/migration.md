@@ -61,18 +61,24 @@ density: `with(LocalDensity.current) { DpSize(350f.toDp(), 350f.toDp()) }`. A pl
 | `UFloat`, `UOffset`, `USize`, `UInt1`, `UVec3`, `UVec4`, `UFloatArray`, `UColor`, `UTexture` | same as 0.7.x | `UniformFloat`, `UniformOffset`, `UniformSize`, `UniformInt1`, ... |
 | `iLight` uniform | same as 0.7.x | `lightDir` |
 
+A class with uniforms and a named shader keep working after these renames. A new shader is shorter with the body written in
+place, see [shader-dsl.md](shader-dsl.md). `MirageScope` is sealed, so an app cannot implement it anymore. A body passed in a
+variable needs its name: `MirageShader.imageFilter("name", ::Uniforms, body = body)`.
+
 These names have no deprecated aliases, so the compiler finds all of them. `sksl` now defaults to `agsl`: leave it out when
 both are the same text.
 
 ### Bundled shaders
 
-| 0.7.x `MirageOptics`, alpha01 `MirageShaders` | Current `MirageShaders` |
+`MirageOptics` (0.7.x) and `MirageShaders` (alpha01) are gone.
+
+| Before | Current |
 |---|---|
-| `Duotone`, `Foil` | same |
-| `Chromatic` | `ThinFilm`, which looks the same. Its uniforms `chromatic...` are now `thinFilm...`, also in `Foil` |
-| `OilSlick`, `SoapBubble`, `MetallicFoil`, `Pearl` | `ThinFilm` with the uniforms below |
-| `Specular` | removed: `Modifier.liquidGlass` with a `LiquidGlassSpecular` |
-| `RainyWindow` | removed, without a replacement |
+| `Duotone`, `DuotoneParams` | `CloudyTextures.Duotone` and `DuotoneUniforms` in `com.skydoves.cloudy.shaders`. Add `com.github.skydoves:cloudy-shaders` in the same version. Translucent pixels get a little darker |
+| `Chromatic` | removed: copy the [ThinFilm example](https://github.com/skydoves/Cloudy/blob/main/docs/src/wasmJsMain/kotlin/docs/example/ThinFilm.kt) into the app. Its uniforms `chromatic...` are now `thinFilm...` |
+| `OilSlick`, `SoapBubble`, `MetallicFoil`, `Pearl` | removed: the same example with the uniforms below |
+| `Specular` | removed: `Modifier.liquidGlass` with a `LiquidGlassSpecular`. The picture is not the same |
+| `Foil`, `RainyWindow` | removed, without a replacement |
 
 | Look | `thinFilmGain` | `thinFilmKRGB` | `thinFilmFloor` | `thinFilmWashout` | `thinFilmModulate` | `thinFilmRimBoost` |
 |---|---|---|---|---|---|---|
@@ -100,11 +106,15 @@ both are the same text.
 on Android 10-14, `content.eval` outside of the content is now transparent instead of the color of the edge; to keep the
 old picture, limit the position as in [shader-dsl.md](shader-dsl.md).
 
+A shader can also throw now where it drew before: for a uniform of another object, a division by the number 0, and for names
+that are not only A to Z, digits and `_`, or that are used twice. `clamp` of a `Half1` returns a `Half1`.
+
 ## Before 0.3
 
 `cloudy(radius, graphicsLayer = ...)` lost its `graphicsLayer` argument. `CloudyState.Success(bitmap)` became
-`CloudyState.Success.Applied`, which has no bitmap (Android 12+, iOS), and `CloudyState.Success.Captured(bitmap)`. Later
-versions added `CloudyState.Success.Scrim`.
+`CloudyState.Success.Applied`, which has no bitmap (Android 12+, iOS), and `CloudyState.Success.Captured(bitmap)`. In
+the current version, `CloudyState.Success.Scrim` is `Success.ColorOverlay` and `CloudyState.Nothing` is `Idle`, with deprecated
+aliases, and a `when` over a `CloudyState` needs an `else` branch.
 
 ## When you are done
 

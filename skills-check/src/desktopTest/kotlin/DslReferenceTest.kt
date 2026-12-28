@@ -60,7 +60,7 @@ class DslReferenceTest {
           .map { it.substringAfter(":").substringBefore("=").trim() }
         listOfNotNull(receiver.ifEmpty { null }) + types to result
       }
-      .map { (name, overloads) -> Operation(symbols[name] ?: name, overloads) }
+      .map { (name, overloads) -> Operation(symbols[name] ?: name, overloads.distinct()) }
 
     val lines = operations.groupBy { it.shape }.values.map { same ->
       same.joinToString { it.name } + ": " + describe(same.first().overloads)
