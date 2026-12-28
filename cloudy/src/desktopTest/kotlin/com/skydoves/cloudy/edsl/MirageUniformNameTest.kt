@@ -22,9 +22,12 @@ import com.skydoves.cloudy.MirageShader
 import com.skydoves.cloudy.ShaderUniforms
 import com.skydoves.cloudy.UniformFloat
 import com.skydoves.cloudy.UniformFloatArray
+import com.skydoves.cloudy.internal.CONTENT_EDGE_NAMES
 import com.skydoves.cloudy.internal.Dialect
+import com.skydoves.cloudy.internal.FORBIDDEN_IDENTIFIER_TOKENS
 import com.skydoves.cloudy.internal.MirageCompiler
 import com.skydoves.cloudy.internal.MirageGlslEs
+import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import org.jetbrains.skia.RuntimeEffect
@@ -117,6 +120,45 @@ internal class MirageUniformNameTest :
       } shouldBe emptyList()
     }
 
+    test("a name that the shader languages cannot read is rejected") {
+      for (name in listOf("반지름", "my gain", "2x", "a-b", "größe", "")) {
+        rejection { generate(name) { _, u -> u } } shouldBe MirageDiagnosticCode.RESERVED_IDENTIFIER
+        rejection {
+          generate("gain") { xy, _ ->
+            val property = NamedUniformProperty(::RASTER, name)
+            val function = shaderFunction(Float1, Float1) { it }.provideDelegate(null, property)
+            function.getValue(null, property)(xy.x)
+          }
+        } shouldBe MirageDiagnosticCode.RESERVED_IDENTIFIER
+      }
+    }
+
+    test("two uniforms with one name are rejected") {
+      rejection {
+        MirageShader.generate("twice", ::SameNameUniforms) { half4(half(amount)) }
+      } shouldBe
+        MirageDiagnosticCode.RESERVED_IDENTIFIER
+    }
+
+    test("a name that Android 13 and 14 or the source check refuse is rejected") {
+      for (name in CONTENT_EDGE_NAMES) {
+        rejection {
+          MirageShader.imageFilter("uniform-$name", { NamedUniforms(name) }) { content, xy ->
+            content.eval(xy) * value
+          }
+        } shouldBe MirageDiagnosticCode.RESERVED_IDENTIFIER
+        // Only a shader that reads the content gets them.
+        centerRed(generate(name) { _, u -> u }) shouldBe HALF_GRAY
+      }
+      for (name in FORBIDDEN_IDENTIFIER_TOKENS) {
+        rejection { generate(name) { _, u -> u } } shouldBe MirageDiagnosticCode.RESERVED_IDENTIFIER
+      }
+    }
+
+    test("an array uniform without elements is refused") {
+      shouldThrow<IllegalArgumentException> { EmptyArrayUniforms() }
+    }
+
     test("a hand-written kernel may use the names it does not declare itself") {
       val kernel = "half4 main(float2 pos) { return half4(half3(xy), 1.0); }"
       centerRed(
@@ -131,6 +173,20 @@ private class NamedUniforms(val name: String) : ShaderUniforms() {
     val property = NamedUniformProperty(::RASTER, name)
     provider.provideDelegate(this, property).getValue(this, property)
   }
+}
+
+private open class PrivateNameUniforms : ShaderUniforms() {
+  @Suppress("unused")
+  private val amount by uniform(0f)
+}
+
+private class SameNameUniforms : PrivateNameUniforms() {
+  val amount by uniform(0f)
+}
+
+private class EmptyArrayUniforms : ShaderUniforms() {
+  @Suppress("unused")
+  val values by uniform(FloatArray(0))
 }
 
 private class NamedArray(name: String) : ShaderUniforms() {

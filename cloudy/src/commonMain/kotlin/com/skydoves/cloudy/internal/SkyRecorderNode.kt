@@ -18,6 +18,7 @@ package com.skydoves.cloudy.internal
 import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.node.TraversableNode
 import androidx.compose.ui.node.traverseAncestors
+import androidx.compose.ui.node.traverseDescendants
 import com.skydoves.cloudy.Sky
 
 internal object SkyRecorderKey
@@ -29,7 +30,56 @@ internal interface SkyRecorderNode : TraversableNode {
   /** The canvas this recorder last drew its own content into. */
   val contentCanvas: Canvas?
 
+  /** Called before the frame in which the content shows a result that took longer than its frame. */
+  fun onLateResult()
+
   override val traverseKey: Any get() = SkyRecorderKey
+}
+
+private fun EffectNode.recordersAround(): List<SkyRecorderNode> = buildList {
+  traverseAncestors(SkyRecorderKey) { add(it as SkyRecorderNode) }
+}
+
+/**
+ * Reports a late result of this node to the skies around it. Nothing else shows them that their content
+ * changed.
+ *
+ * A sky whose refresh causes the next late result of this node is left out, or a still screen would never
+ * stop drawing. All glasses of such a sky keep the older picture of this node, until the sky is refreshed for
+ * another reason.
+ */
+internal fun EffectNode.tellSkiesAboutLateResult() {
+  val sources = buildSet {
+    val own = sky
+    if (own != null) {
+      add(own)
+    } else {
+      // The result shows the content, with the glasses in it.
+      traverseDescendants(EffectNode.TraverseKey) {
+        (it as EffectNode).sky?.let(::add)
+        TraversableNode.Companion.TraverseDescendantsAction.ContinueTraversal
+      }
+    }
+  }
+  for (recorder in recordersAround()) {
+    if (!recorder.recordedSky.refreshReaches(sources)) recorder.onLateResult()
+  }
+}
+
+/** Whether a refresh of this sky leads to one of [skies], through the glasses that it redraws. */
+private fun Sky.refreshReaches(skies: Set<Sky>): Boolean {
+  val seen = mutableSetOf(this)
+  val open = ArrayDeque(seen)
+  while (open.isNotEmpty()) {
+    val sky = open.removeFirst()
+    if (sky in skies) return true
+    for (glass in sky.overlayNodes) {
+      for (recorder in glass.recordersAround()) {
+        if (seen.add(recorder.recordedSky)) open += recorder.recordedSky
+      }
+    }
+  }
+  return false
 }
 
 /** Where an overlay sits relative to the sky it samples, as seen by its current draw. */
@@ -60,18 +110,14 @@ internal fun Sky.isForeignTo(node: EffectNode): Boolean {
   return foreign
 }
 
-/** Whether the content of this node holds a glass whose sky is recording right now. */
-internal fun EffectNode.holdsGlassOfRecordingSky(): Boolean {
-  var holds = false
-  traverseDescendants(EffectNode.TraverseKey) {
-    if ((it as EffectNode).sky?.isCapturing == true) holds = true
-    if (holds) {
-      TraversableNode.Companion.TraverseDescendantsAction.CancelTraversal
-    } else {
-      TraversableNode.Companion.TraverseDescendantsAction.ContinueTraversal
-    }
+/** Whether a sky around this node is recording its content, so that a draw may not reach the screen. */
+internal fun EffectNode.isInsideRecording(): Boolean {
+  var recording = false
+  traverseAncestors(SkyRecorderKey) {
+    recording = (it as SkyRecorderNode).recordedSky.isCapturing
+    !recording
   }
-  return holds
+  return recording
 }
 
 /**
