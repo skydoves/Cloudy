@@ -62,18 +62,21 @@ internal data class TextureWithUniforms<P : ShaderUniforms>(
  * )
  * ```
  *
- * The node's own content is drawn on top. The backdrop needs a `Modifier.sky(sky)` ancestor.
+ * The node's own content is drawn on top. `Modifier.sky(sky)` records the backdrop, on a parent of this node
+ * or on a sibling behind it.
  *
  * ## Together with a blur
  * `Modifier.cloudy(sky, 8.dp).cloudy(sky, texture)` does not mix the two. Each draws the backdrop anew, so
  * the texture covers the blur. To blur the result of a texture, put a [cloudy] with only a radius before it,
  * on a node without content of its own: `Modifier.cloudy(radius = 6.dp).cloudy(sky, texture)`. The blur
- * spreads over the edge, so add a `Modifier.clip` in front.
+ * spreads over the edge, so add a `Modifier.clip` in front. On Android 11 and older, do this only on a node
+ * outside the `Modifier.sky`. Inside it, the blur would blur its own last result again and again.
  *
  * ## Platform support
  * A texture draws where [mirage] over a sky draws the same shader. On Android 6 to 9 that is only a color
- * filter with a color matrix. On Android 10 to 12L a shader that reads `mirageTime` or an image does not
- * draw, and the first result arrives a few frames late. [fallback] shows in the meantime.
+ * filter with a color matrix. On Android 10 to 12L the first result arrives a few frames late, and a
+ * [raw][MirageShader.raw] shader or one that reads `mirageTime` or an image does not draw, except for a color
+ * filter with a color matrix. [fallback] shows instead.
  *
  * @param sky the backdrop to draw.
  * @param texture the look to draw it with.
@@ -97,27 +100,8 @@ public fun Modifier.cloudy(
   val over = tint.takeOrElse { Color.Transparent }
   val under = fallback.takeOrElse { over.copy(alpha = 1f) }
   val stages = MiragePipelineBuilder().apply { draw(texture) }.stages
-  // The color is a node of its own and not a background, which the sky would capture as part of the backdrop.
-  return this
-    .then(
-      mirageElement(
-        sky,
-        MirageClock.Auto,
-        enabled,
-        stages = emptyList(),
-        PostProcess(shape, Color.Transparent, light = null, cover = under),
-      ),
-    )
-    .then(
-      mirageElement(
-        sky,
-        MirageClock.Auto,
-        enabled,
-        stages,
-        // Covers with nothing, so that a frame without the texture shows the node below.
-        PostProcess(shape, over, light = null, cover = Color.Transparent),
-      ),
-    )
+  val postProcess = PostProcess(shape, over, light = null, cover = under, coverLiesUnder = true)
+  return this.then(mirageElement(sky, MirageClock.Auto, enabled, stages, postProcess))
 }
 
 @OptIn(ExperimentalMirage::class)

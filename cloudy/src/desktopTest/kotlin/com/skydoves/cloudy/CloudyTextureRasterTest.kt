@@ -26,6 +26,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -38,6 +39,7 @@ import com.skydoves.cloudy.edsl.plus
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.doubles.shouldBeGreaterThan
 import io.kotest.matchers.doubles.shouldBeLessThan
+import io.kotest.matchers.ints.shouldBeGreaterThan
 import io.kotest.matchers.shouldBe
 
 /** `cloudy(sky, texture)` where every shader runs. CloudyTextureTest covers the Android versions. */
@@ -137,6 +139,35 @@ internal class CloudyTextureRasterTest :
       }
     }
 
+    test("the fallback does not show around a rounded texture") {
+      val shape = RoundedCornerShape(24.dp)
+      val frame = renderScene {
+        val sky = rememberSky()
+        Box(Modifier.size(SURFACE.dp).sky(sky).background(Color.White), Alignment.Center) {
+          Box(Modifier.size(CARD_W.dp, CARD_H.dp).cloudy(sky, Shift, shape = shape))
+        }
+      }
+      frame.minOf { it.toInt() and 0xFF }.shouldBeGreaterThan(250)
+    }
+
+    test("a fallback has its tint from the first frame below two layers") {
+      withScene({
+        BackdropScene { sky ->
+          Box(Modifier.graphicsLayer()) {
+            Box(Modifier.graphicsLayer()) {
+              Box(
+                Modifier.size(CARD_W.dp, CARD_H.dp)
+                  .cloudy(sky, White, tint = Color.Black.copy(alpha = 0.5f), fallback = Color.White),
+              )
+            }
+          }
+        }
+      }) {
+        val gray = card { Modifier.background(Color.White).background(Color.Black.copy(alpha = 0.5f)) }
+        repeat(3) { pump(1) shouldLookLike gray }
+      }
+    }
+
     test("a disabled texture shows nothing") {
       card { Modifier.cloudy(it, Blue, enabled = false) } shouldLookLike
         renderScene { StripedBackdrop() }
@@ -206,5 +237,7 @@ private fun fill(name: String, color: String) =
 private val Blue = fill("blue", "half4(0.0, 0.0, 1.0, 1.0)")
 
 private val Moving = fill("moving", "half4(fract(mirageTime), 0.0, 0.0, 1.0)")
+
+private val White = fill("white", "half4(1.0)")
 
 private val HalfBlue = fill("halfBlue", "half4(0.0, 0.0, 0.5, 0.5)")

@@ -22,6 +22,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
@@ -327,8 +328,34 @@ internal class DrawingComparisonTest {
     assertEquals("the same parameter in a new block", false to false, same)
   }
 
+  /** Noticing it would capture a backdrop for nothing. */
+  @Test
+  fun aDisabledTextureIsNoChange() {
+    val result = compare {
+      val level = if (on.value) 1f else 0f
+      Box(Modifier.size(50.dp).cloudy(rememberSky(), Fill { level(level) }, enabled = false))
+    }
+    assertEquals(false to false, result)
+  }
+
+  /** Drawing that differs each time hides other changes, and `asImageBitmap` makes a new wrapper. */
+  @Test
+  fun aBitmapWrappedInEachDrawHidesNoChange() {
+    val bitmap = Bitmap.createBitmap(4, 4, Bitmap.Config.ARGB_8888)
+    assertNoticed("a box beside the texture") {
+      Row {
+        Box(Modifier.size(50.dp).cloudy(rememberSky(), Pattern { image(bitmap.asImageBitmap()) }))
+        Box(Modifier.size(50.dp).background(if (on.value) Color.Red else Color.Blue))
+      }
+    }
+  }
+
   private class FillUniforms : ShaderUniforms() {
     val level by uniform(0.5f)
+  }
+
+  private class PatternUniforms : ShaderUniforms() {
+    val image by texture()
   }
 
   private companion object {
@@ -341,6 +368,11 @@ internal class DrawingComparisonTest {
     )
 
     val Fill = fill("fill", "half4(level, 0.0, 0.0, 1.0)")
+    val Pattern = MirageShader.imageFilter(
+      "pattern",
+      ::PatternUniforms,
+      agsl = "half4 main(float2 p) { return image.eval(p); }",
+    )
     val OtherFill = fill("otherFill", "half4(0.0, level, 0.0, 1.0)")
   }
 }

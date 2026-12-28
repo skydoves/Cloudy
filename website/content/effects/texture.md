@@ -102,6 +102,8 @@ Modifier
   .cloudy(sky, texture = Ripple)
 ```
 
+> **Android 11 (API 30) and older:** do this only on a composable outside the one with `Modifier.sky(sky)`, as a sibling over it. Inside it, the blur would blur its own last result again and again.
+
 ## When a texture cannot be drawn
 
 `fallback` is the color in place of the texture, under the `tint`. It shows where the device cannot run the shader, and in every frame without a result yet. It also lies under a texture that is transparent in places, such as one that reads [outside the content](../shaders/first-shader.md#outside-the-content). The default is an opaque `tint`, or black without a `tint`.
@@ -150,6 +152,6 @@ There is no `radius` and no `progressive`, because the texture takes the place o
 | Platform | Textures |
 | --- | --- |
 | Android 13 (API 33) and newer | All |
-| Android 10 to 12L (API 29–32) | All except raw shaders and shaders that read `mirageTime` or an image. The first result arrives a few frames late |
+| Android 10 to 12L (API 29–32) | All except raw shaders and shaders that read `mirageTime` or an image. A color filter with a `colorMatrix` draws even then. The first result arrives a few frames late |
 | Android 6 to 9 (API 23–28) | Only color filters with a [`colorMatrix`](../shaders/first-shader.md#color-filters-on-older-android) |
 | iOS, macOS, desktop, web | All |

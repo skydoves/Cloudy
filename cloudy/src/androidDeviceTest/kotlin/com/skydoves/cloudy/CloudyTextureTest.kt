@@ -140,6 +140,20 @@ internal class CloudyTextureTest {
     awaitPixel(Color.Blue.copy(alpha = 0.5f).compositeOver(Color.Green))
   }
 
+  /** The fallback is black here, and would darken the edge of the round corners. */
+  @Test
+  @SdkSuppress(minSdkVersion = 29)
+  fun theFallbackDoesNotShowAroundTheTexture() {
+    backdrop = Color.White
+    setCard { Modifier.cloudy(it, Plain, shape = RoundedCornerShape(20.dp)) }
+    awaitPixel(Color.White)
+    val root = rule.onNodeWithTag("root").captureToImage().asAndroidBitmap()
+    val pixels = IntArray(root.width * root.height)
+    root.getPixels(pixels, 0, root.width, 0, 0, root.width, root.height)
+    val darkest = pixels.minOf { AndroidColor.red(it) }
+    assertTrue("darkest pixel: $darkest", darkest > 235)
+  }
+
   @Test
   fun aColorFilterWithAMatrixIsATextureOnEveryVersion() {
     setCard { Modifier.cloudy(it, RedToBlue) }
@@ -223,6 +237,8 @@ internal class CloudyTextureTest {
       MirageShader.imageFilter(name, ::NoUniforms, agsl = "half4 main(float2 p) { $body }")
 
     val Hide = filter("hide", "half4 c = content.eval(p); return half4(0.0, 0.0, c.r, c.a);")
+
+    val Plain = filter("plain", "return content.eval(clamp(p, float2(0.5), mirageResolution - 0.5));")
 
     val HalfBlue = filter("halfBlue", "return half4(0.0, 0.0, 0.5, 0.5);")
 
