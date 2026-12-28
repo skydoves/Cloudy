@@ -70,7 +70,7 @@ internal class BackdropClearBlurrer {
     val offset = node.sampleOffset()
     val canBlur = radius > 0 && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     val live = if (canBlur && sky.canSampleLive(node, drawContext.canvas)) {
-      with(sky.snapshots) { obtainLive(layer, sky.contentVersion, scale) }
+      with(sky.snapshots) { obtainLive(layer, sky.observeRecordedVersion(), scale) }
     } else {
       null
     }
@@ -82,7 +82,7 @@ internal class BackdropClearBlurrer {
         translate(-region.srcOffset.x.toFloat(), -region.srcOffset.y.toFloat()) { drawLayer(live) }
       }
     } else {
-      val snapshot = with(sky.snapshots) { obtain(layer, sky.contentVersion, scale) }
+      val snapshot = with(sky.snapshots) { obtain(layer, sky.observeRecordedVersion(), scale) }
       if (snapshot == null || !node.shownContent.accept(sky, snapshot)) {
         // Nothing usable captured yet: draw nothing, the blur appears when the first capture lands.
         val error = sky.snapshots.error
@@ -166,7 +166,13 @@ internal fun downscaledBlurRadius(radius: Float, scale: Float): Float =
 internal fun Sky.canSampleLive(node: EffectNode, canvas: Canvas): Boolean {
   val recorder = recorder ?: return false
   if (snapshots.hasLayeredOverlays || !recorder.node.isAttached) return false
-  if (recorder.requireView() !== node.requireView()) return false
+  if (isInOtherWindowThan(node)) return false
   val placement = placementOf(node, canvas)
   return placement == OverlayPlacement.Outside || placement == OverlayPlacement.Inline
+}
+
+/** Whether the recorder of this sky draws in another window than [node]. */
+internal fun Sky.isInOtherWindowThan(node: EffectNode): Boolean {
+  val recorder = recorder?.takeIf { it.node.isAttached } ?: return false
+  return recorder.requireView() !== node.requireView()
 }

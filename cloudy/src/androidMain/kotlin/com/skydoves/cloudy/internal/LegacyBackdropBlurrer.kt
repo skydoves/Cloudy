@@ -100,7 +100,8 @@ internal class LegacyBackdropBlurrer {
       return
     }
 
-    val snapshot = with(sky.snapshots) { obtain(layer, sky.contentVersion, CAPTURE_SCALE) }
+    val snapshot =
+      with(sky.snapshots) { obtain(layer, sky.observeRecordedVersion(), CAPTURE_SCALE) }
     if (snapshot == null || !node.shownContent.accept(sky, snapshot)) {
       // No usable capture yet (API < 28 captures asynchronously): draw nothing until it lands.
       val error = sky.snapshots.error
