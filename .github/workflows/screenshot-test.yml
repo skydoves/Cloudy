@@ -140,19 +140,32 @@ jobs:
       # gallery for triage even if one leg dies (esp. the SwiftShader-sensitive API 30 GLES path below).
       fail-fast: false
       matrix:
-        api-level: [ 30, 34 ]
-        run: [ scroll ]
+        api-level: [ 28, 30, 34, 36 ]
+        run: [ dialogs, depth, depth-before, rest, suite ]
+        include:
+          - run: dialogs
+            tests: PopupBackdropTest#probeAnimations
+          - run: depth
+            tests: DepthOfTheBackdropTest
+          - run: depth-before
+            tests: DepthOfTheBackdropTest
+          - run: rest
+            tests: (RestFromTheStartTest|RedrawInEveryPlaceTest)
+          - run: suite
+            tests: ^(?!.*(probeAnimations|RestFromTheStart|RedrawInEveryPlace|DepthOfTheBackdrop|ColorErrorProbe)).*Test.*
     steps:
       - name: Check out code
         uses: actions/checkout@v6.0.1
         with:
           persist-credentials: false   # this job never pushes
 
-      - name: Use the version as a state
-        if: matrix.run == 'with-state'
+      - name: Compare after the capture only
+        if: matrix.run == 'depth-before'
         run: |
-          git fetch --depth 1 https://github.com/skydoves/Cloudy 2f8448521ab69dd7d346271a13c0a7059514b9e1
-          git checkout FETCH_HEAD -- cloudy/src/commonMain
+          git fetch --depth 1 https://github.com/skydoves/Cloudy $BEFORE
+          git checkout FETCH_HEAD -- cloudy/src/commonMain cloudy/src/androidMain cloudy/src/skikoMain
+        env:
+          BEFORE: af56bc3a1c68d3405fbd958206312a24b9958e7f
 
       - name: Set up JDK 21
         uses: actions/setup-java@v5.1.0
@@ -204,7 +217,7 @@ jobs:
           # :cloudy-shaders has its own run, without the benchmark arguments. The rest still runs when it fails.
           script: >-
             ./gradlew :cloudy:connectedAndroidDeviceTest
-            -Pandroid.testInstrumentationRunnerArguments.tests_regex=RestFromTheStartTest#afterAScroll
+            -Pandroid.testInstrumentationRunnerArguments.tests_regex='${{ matrix.tests }}'
             -Pandroid.testInstrumentationRunnerArguments.androidx.benchmark.suppressErrors=EMULATOR,UNLOCKED,LOW-BATTERY,ENG-BUILD
 
       # AGP's additionalTestOutputDir mechanism pulls the on-device PNGs

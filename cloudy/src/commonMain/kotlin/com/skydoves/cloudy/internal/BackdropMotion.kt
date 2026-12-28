@@ -67,6 +67,9 @@ internal expect class DrawingComparison() {
   /** Whether [layer] draws something else than in the last call. */
   fun hasChanged(layer: GraphicsLayer): Boolean
 
+  /** Draws [layer] nowhere, which records every layer inside it that waits for a redraw. */
+  fun reach(layer: GraphicsLayer)
+
   /** Whether the last layer draws something that can change without [hasChanged] seeing any of it. */
   val isBlind: Boolean
 }

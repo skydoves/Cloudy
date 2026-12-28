@@ -109,12 +109,18 @@ internal actual class DrawingComparison {
     return values != previous && lastStates == values
   }
 
+  actual fun reach(layer: GraphicsLayer) {
+    if (layer.isReleased || layer.size.width <= 0 || layer.size.height <= 0) return
+    // A canvas of its own: the other one still tells whether the backdrop is blind.
+    replay(layer, HashingCanvas(layer.size))
+  }
+
   private fun replay(layer: GraphicsLayer, canvas: HashingCanvas) {
     canvas.start()
     states.clear()
     try {
       Snapshot.observe(readObserver = { if (!canvas.ignoresStates) states += it }) {
-        scope.draw(Density(1f), LayoutDirection.Ltr, ComposeCanvas(canvas), size.toSize()) {
+        scope.draw(Density(1f), LayoutDirection.Ltr, ComposeCanvas(canvas), layer.size.toSize()) {
           drawLayer(layer)
         }
       }

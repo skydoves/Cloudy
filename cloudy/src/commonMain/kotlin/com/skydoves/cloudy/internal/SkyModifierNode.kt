@@ -15,6 +15,7 @@
  */
 package com.skydoves.cloudy.internal
 
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Canvas
@@ -135,6 +136,15 @@ internal class SkyModifierNode(private var sky: Sky) :
   /** Whether the backdrop changed in the last frame [check] looked at. */
   private var moving = false
 
+  /** Whether a capture since the last look of [check] showed something else than the one before. */
+  private var changedInCapture = false
+
+  /** Whether the last capture was made without a look at what it shows. */
+  private var unknownCapture = false
+
+  /** Whether [comparison] draws the content only to reach the overlays in it. */
+  private var reaching = false
+
   /** Whether the last frame refreshed the captures although nobody knew whether the backdrop changed. */
   private var guessed = false
 
@@ -240,11 +250,15 @@ internal class SkyModifierNode(private var sky: Sky) :
         continue
       }
       unchecked = false
-      moving = comparison.hasChanged(sky.backgroundLayer ?: return)
+      val layer = sky.backgroundLayer ?: return
+      val outdated = comparison.hasChanged(layer) || unknownCapture
+      unknownCapture = false
+      moving = outdated || changedInCapture
+      changedInCapture = false
       // Comparing records a layer that waits for a redraw, with the last drawing of the overlay in it. The
       // overlay may have been what it waited for.
       sky.requestPendingRedraws()
-      if (moving) refreshCaptures()
+      if (outdated) refreshCaptures()
     }
   }
 
@@ -272,6 +286,8 @@ internal class SkyModifierNode(private var sky: Sky) :
     check = null
     unchecked = false
     moving = false
+    changedInCapture = false
+    unknownCapture = false
     guessed = false
     owed = false
     echoes = 0
@@ -312,11 +328,16 @@ internal class SkyModifierNode(private var sky: Sky) :
     contentCanvas = drawContext.canvas
     val recordedSky = sky
     layer.record {
-      recordedSky.capturing {
-        recordedSky.captureCanvas = drawContext.canvas
+      if (reaching) {
         this@draw.drawContent()
+      } else {
+        recordedSky.capturing {
+          recordedSky.captureCanvas = drawContext.canvas
+          this@draw.drawContent()
+        }
       }
     }
+    if (recordedSky.contentVersion != recordedSky.recordedVersion) compareBeforeCapture(layer)
     recordedSky.markRecorded()
     with(recordedSky.snapshots) { captureRequested(layer, recordedSky.recordedVersion) }
     // An overlay in a layer that was recorded with the sky redraws in one more frame.
@@ -330,7 +351,34 @@ internal class SkyModifierNode(private var sky: Sky) :
     sky.onSourceChanged.forEach { it() }
 
     drawContent()
+    reachOverlays(layer)
     recordedSky.finishRedraws()
+  }
+
+  /**
+   * Compares the content at the moment of the capture that follows. Compose records a changed layer inside
+   * an unchanged one only after this draw, so without this the capture would show the frame before.
+   */
+  private fun compareBeforeCapture(layer: GraphicsLayer) {
+    if (!sky.snapshots.samplesCaptures) return
+    if (scrollRest() > Duration.ZERO) {
+      unknownCapture = true
+      return
+    }
+    // The sky does not draw what the layers inside it read.
+    if (Snapshot.withoutReadObservation { comparison.hasChanged(layer) }) changedInCapture = true
+    unknownCapture = false
+  }
+
+  /** Draws the overlays below two layers, which the drawing of an unchanged outer one does not reach. */
+  private fun reachOverlays(layer: GraphicsLayer) {
+    if (sky.redrawAfterCapture.isEmpty() || scrollRest() > Duration.ZERO) return
+    reaching = true
+    try {
+      Snapshot.withoutReadObservation { comparison.reach(layer) }
+    } finally {
+      reaching = false
+    }
   }
 
   override fun onDetach() {
