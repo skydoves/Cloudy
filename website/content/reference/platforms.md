@@ -18,7 +18,7 @@ Cloudy runs on Android, iOS, macOS, desktop (JVM) and the web (Wasm). iOS, macOS
 
 | Platform | Blur | Liquid glass and shaders |
 | --- | --- | --- |
-| Android | `RenderEffect` from Android 12 (API 31). C++ with NEON or SIMD before that | `RuntimeShader` (AGSL) from Android 13 (API 33). Shaders use OpenGL ES 3.0 on API 29–32 and `ColorMatrix` on API 23–28 |
+| Android | `RenderEffect` from Android 12 (API 31). C++ with NEON or SIMD before that | `RuntimeShader` (AGSL) from Android 13 (API 33). Shaders use OpenGL ES 3.0 or `ColorMatrix` on API 29–32 and `ColorMatrix` on API 23–28 |
 | iOS, macOS, desktop, web | Skia `BlurEffect` | Skia `RuntimeEffect` (SkSL) |
 
 Cloudy does not use the deprecated `RenderScript`.

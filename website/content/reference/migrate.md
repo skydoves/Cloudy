@@ -52,7 +52,7 @@ The older `Modifier.liquidGlassTuned` is deprecated too. Pass `specular` to `Mod
 
 The highlight itself is also drawn in a new way, so it looks different from 0.7.x on purpose. The fixed light keeps its direction.
 
-```kotlin
+```kotlin old
 // 0.7.x
 Modifier.liquidGlass(
   lensCenter = center,
@@ -60,7 +60,9 @@ Modifier.liquidGlass(
   curve = 0.2f,
   glow = LiquidGlassGlow(intensity = 0.5f),
 )
+```
 
+```kotlin
 // 1.0
 Modifier.liquidGlass(
   lensCenter = center,
@@ -142,12 +144,14 @@ These changes in a shader body are not caught by the compiler:
 | `Pearl` | 2.4 | 1, 1.07, 1.18 | 0.46 | 0.58 | 0.20 | 0.45 |
 
 ```kotlin
-filter(MirageShaders.ThinFilm) { // OilSlick
-  thinFilmGain(5.5f)
-  thinFilmKRGB(1f, 1.30f, 1.72f, 0f)
-  thinFilmFloor(0.05f)
-  thinFilmWashout(0.07f)
-  thinFilmModulate(0.75f)
+Modifier.mirage {
+  filter(MirageShaders.ThinFilm) { // OilSlick
+    thinFilmGain(5.5f)
+    thinFilmKRGB(1f, 1.30f, 1.72f, 0f)
+    thinFilmFloor(0.05f)
+    thinFilmWashout(0.07f)
+    thinFilmModulate(0.75f)
+  }
 }
 ```
 
