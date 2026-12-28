@@ -35,3 +35,19 @@ elif sys.argv[1]=='log':
 """))
 elif sys.argv[1]=='guard':
     edit('LegacyForegroundBlurrer.kt',("    owner?.effect?.onContentDrawn()\n","    if (!comparing) owner?.effect?.onContentDrawn()\n"))
+
+elif sys.argv[1]=='placed':
+    p='cloudy/src/commonMain/kotlin/com/skydoves/cloudy/internal/EffectNode.kt'
+    s=open(p).read(); a="  private val reblur: () -> Unit = { if (isAttached) invalidateDraw() }"
+    assert s.count(a)==1
+    s=s.replace(a,"  private val reblur: () -> Unit = {\n    if (isAttached) {\n      com.skydoves.cloudy.GlassLog.redraw(this)\n      invalidateDraw()\n    }\n  }")
+    open(p,'w').write(s)
+    open('cloudy/src/commonMain/kotlin/com/skydoves/cloudy/GlassLog.kt','w').write("""package com.skydoves.cloudy
+
+internal object GlassLog {
+  var onRedraw: ((Any) -> Unit)? = null
+  fun redraw(node: Any) {
+    onRedraw?.invoke(node)
+  }
+}
+""")

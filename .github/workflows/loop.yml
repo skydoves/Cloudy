@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        version: [ before, main ]
+        version: [ main ]
         api: [ 30, 34 ]
     steps:
       - uses: actions/checkout@v6.0.1
@@ -38,6 +38,7 @@ jobs:
           if [ $V != main ] && [ $V != before ]; then python3 .loop/patch.py quiet; fi
           if [ $V != before ]; then python3 .loop/patch.py log; fi
           if [ $V = guard ]; then python3 .loop/patch.py guard; fi
+          python3 .loop/patch.py placed
           cp .loop/Test.kt cloudy/src/androidDeviceTest/kotlin/com/skydoves/cloudy/ReportedStateLoopTest.kt
           cp .loop/PreparedItemTest.kt cloudy/src/androidDeviceTest/kotlin/com/skydoves/cloudy/PreparedItemTest.kt
           ./gradlew :cloudy:assembleAndroidDeviceTest

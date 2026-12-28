@@ -42,6 +42,21 @@ internal class PreparedItemTest {
   private var changed by mutableStateOf(false)
 
   private var top = 0
+  private val redraws = AtomicInteger()
+  private val unplaced = AtomicInteger()
+  private val unplacedGlasses = java.util.Collections.synchronizedSet(mutableSetOf<Any>())
+
+  private fun watchRedraws() {
+    val find = Class.forName("androidx.compose.ui.node.DelegatableNodeKt").methods.first { it.name == "requireLayoutNode" }
+    GlassLog.onRedraw = { node ->
+      redraws.incrementAndGet()
+      val layoutNode = find.invoke(null, node)!!
+      if (layoutNode.javaClass.getMethod("isPlaced").invoke(layoutNode) == false) {
+        unplaced.incrementAndGet()
+        unplacedGlasses += node
+      }
+    }
+  }
   private var scrolled = ""
 
   /** A finger that drags the list up by 90 dp in 400 ms. */
@@ -59,6 +74,7 @@ internal class PreparedItemTest {
   private fun count(change: () -> Unit, finger: Boolean = false, content: @Composable () -> Unit) {
     val instrumentation = InstrumentationRegistry.getInstrumentation()
     val frames = AtomicInteger()
+    watchRedraws()
     ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
       scenario.onActivity {
         it.window.addOnFrameMetricsAvailableListener(
@@ -76,13 +92,16 @@ internal class PreparedItemTest {
       if (finger) swipe()
       instrumentation.runOnMainSync(change)
       Thread.sleep(3_000)
+      redraws.set(0)
+      unplaced.set(0)
+      unplacedGlasses.clear()
       val counts = List(5) {
         val before = frames.get()
         val versions = sky.contentVersion
         Thread.sleep(1_000)
         "${frames.get() - before}/${sky.contentVersion - versions}"
       }
-      android.util.Log.i("StateLoop", "refreshes/reports: frames/refreshes in each second: $counts $scrolled")
+      android.util.Log.i("StateLoop", "refreshes/reports: frames/refreshes in each second: $counts $scrolled redraws=$redraws ofUnplaced=$unplaced unplacedGlasses=${unplacedGlasses.size}")
       // A screen that never rests would not close.
       scenario.onActivity { it.setContentView(android.view.View(it)) }
     }
@@ -140,7 +159,7 @@ internal class PreparedItemTest {
   fun scrolledListThatPreparesNothing() = list(LazyListState(prefetchStrategy = NoPrefetch))
 
   /** No list and no scroll: two glasses under a layer. The second one is measured, and placed or not. */
-  private fun twoGlasses(placed: Boolean, second: Modifier = Modifier.graphicsLayer(), then: () -> Unit = {}) = count({
+  private fun twoGlasses(placed: Boolean, clips: Boolean = false, second: Modifier = Modifier.graphicsLayer(), then: () -> Unit = {}) = count({
     changed = true
     then()
   }) {
@@ -150,7 +169,7 @@ internal class PreparedItemTest {
           Box(Modifier.graphicsLayer()) { GlassItem() }
           Box(second) { GlassItem() }
         },
-        Modifier.size(200.dp).graphicsLayer().clipToBounds()
+        Modifier.size(200.dp).graphicsLayer().then(if (clips) Modifier.clipToBounds() else Modifier)
           .drawBehind { drawRect(if (changed) Color.White else Color.Gray) },
       ) { measurables, constraints ->
         val placeables = measurables.map { it.measure(constraints.copy(minWidth = 0, minHeight = 0)) }
@@ -169,8 +188,15 @@ internal class PreparedItemTest {
   fun glassThatIsNotPlacedThenInvalidate() = twoGlasses(placed = false) { sky.invalidate() }
 
   /** Placed, but its parent does not draw it, and no layer lies between them. */
+  /** One more layer between the sky and the glasses. */
   @Test
-  fun glassThatItsParentDoesNotDraw() = twoGlasses(placed = true, second = Modifier.drawWithContent { })
+  fun glassThatIsNotPlacedBelowOneMoreLayer() = twoGlasses(placed = false, clips = true) { sky.invalidate() }
+
+  @Test
+  fun control_bothGlassesArePlacedThenInvalidate() = twoGlasses(placed = true) { sky.invalidate() }
+
+  @Test
+  fun glassThatItsParentDoesNotDraw() = twoGlasses(placed = true, second = Modifier.drawWithContent { }) { sky.invalidate() }
 
   @Test
   fun control_bothGlassesArePlaced() = twoGlasses(placed = true)
