@@ -96,8 +96,8 @@ public annotation class MirageWhenDsl
  * else { if (c2) { _vN = <case2>; } else { _vN = <otherwise>; } }
  * ```
  *
- * Skia refuses blocks that are nested too deeply, so with more than [MAX_NESTED_CASES] cases a `bool` tells
- * whether a case was taken, and the blocks follow each other.
+ * Skia refuses blocks that are nested too deeply. With more than 4 cases, or with other blocks in the
+ * `otherwise`, the cases follow each other instead, and a `bool` tells whether one was taken.
  *
  * The `otherwise` is required at **runtime** (trace time), not compile time: forgetting it returns a value
  * not produced by [WhenScope.otherwise], detected by an identity check and reported as
@@ -183,17 +183,21 @@ public class WhenScope<T : ShaderValue> internal constructor() {
     val otherwise = otherStmts + Reassign(temp, otherValue)
 
     trace.statements += DeclareLocal(temp, type)
-    trace.statements += if (arms.size <= MAX_NESTED_CASES) {
-      nested(arms, otherwise)
-    } else {
-      inSequence(arms, otherwise, isTaken = trace.freshName())
-    }
+    trace.statements +=
+      if (arms.size <= 1 || (arms.size <= MAX_NESTED_CASES && otherwise.none(::hasBlock))) {
+        nested(arms, otherwise)
+      } else {
+        inSequence(arms, otherwise, isTaken = trace.freshName())
+      }
     return wrapNode(type, trace.read(variable, type)) as T
   }
 }
 
 /** The most cases of a [When] that become an `else` in each other. */
 private const val MAX_NESTED_CASES = 4
+
+private fun hasBlock(statement: Statement): Boolean =
+  statement is IfBlock || statement is LoopStatement || statement is EarlyReturn
 
 /** `if (c1) { arm1 } else { if (c2) { arm2 } else { otherwise } }` */
 private fun nested(
