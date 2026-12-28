@@ -19,7 +19,6 @@ import com.skydoves.cloudy.MirageShader
 import com.skydoves.cloudy.ShaderUniforms
 import com.skydoves.cloudy.edsl.a
 import com.skydoves.cloudy.edsl.div
-import com.skydoves.cloudy.edsl.half
 import com.skydoves.cloudy.edsl.half4
 import com.skydoves.cloudy.edsl.length
 import com.skydoves.cloudy.edsl.minus
@@ -47,5 +46,5 @@ val Loupe = MirageShader.imageFilter("loupe", ::LoupeUniforms) { content, xy ->
   val bend = mix(1f / zoom, 1f, reach * reach * reach)
   val color = content.eval(center + ray * bend)
   val shade = 1f - 0.45f * smoothstep(0.72f, 1f, reach)
-  half4(color.rgb * half(shade), color.a)
+  half4(color.rgb * shade, color.a)
 }
