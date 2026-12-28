@@ -14,7 +14,8 @@
  * limitations under the License.
  */
 @file:OptIn(ExperimentalMirage::class)
-// Compiled apps know these functions by the file that they were in first.
+// Compiled apps know these functions by the file that they were in first. So TraceContext.kt can have no function
+// outside of its class, or two files would make the same JVM class.
 @file:JvmName("TraceContextKt")
 
 package com.skydoves.cloudy.edsl
