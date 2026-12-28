@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -55,6 +56,7 @@ internal class MirageGlesBackdropRetryTest {
   private var frame by mutableIntStateOf(0)
   private var version by mutableIntStateOf(0)
   private var uniform by mutableIntStateOf(0)
+  private var hasInput by mutableStateOf(true)
   private var blits = 0
   private var draws = 0
   private var placeholders = 0
@@ -86,6 +88,7 @@ internal class MirageGlesBackdropRetryTest {
                 uniforms = listOf(uniform),
                 contentBlur = 0f,
               ),
+              hasInput = hasInput,
               recordRaw = { placeholders++ },
               recordInput = {},
               captureInput = { capture() },
@@ -201,6 +204,32 @@ internal class MirageGlesBackdropRetryTest {
     drawFrames(3)
     assertTrue("drew again", draws > 0)
     assertEquals("every draw shows the unfiltered backdrop", draws, placeholders)
+  }
+
+  /** A result of an older capture would stay under the new version until the backdrop changes again. */
+  @Test
+  fun waitsForACaptureOfTheVersionItDraws() {
+    blit = { filtered }
+    hasInput = false
+    setNode()
+    drawFrames(FRAMES)
+    assertEquals("nothing to filter yet", 0, blits)
+    assertEquals("the placeholder shows until then", draws, placeholders)
+
+    hasInput = true
+    drawFrames(FRAMES)
+    assertEquals("the first capture", 1, blits)
+
+    hasInput = false
+    version++
+    val before = placeholders
+    drawFrames(FRAMES)
+    assertEquals("the capture is older than the backdrop", 1, blits)
+    assertEquals("the last result stays", before, placeholders)
+
+    hasInput = true
+    drawFrames(FRAMES)
+    assertEquals("the new capture", 2, blits)
   }
 
   private companion object {

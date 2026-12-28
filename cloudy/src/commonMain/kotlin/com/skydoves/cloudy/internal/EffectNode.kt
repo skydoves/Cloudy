@@ -468,20 +468,22 @@ internal class EffectNode(
       }
 
       var captured = true
+      var snapshot: SkySnapshotCache.Snapshot? = null
       val layered = overlayLayer != null
       if (layered || backdropNeedsAcyclicSnapshot()) {
         // Android: sample the sky's shared rasterized capture rather than a live
         // drawLayer(backgroundLayer), which would close the issue-112 RenderNode cycle. Blur samples a
         // capture at its own scale and ignores this source, so it must not pay for a full-size one.
         val blur = stages.singleOrNull() as? Stage.PlatformFilter
-        val snapshot = if (blur != null && backdropNeedsAcyclicSnapshot()) {
+        snapshot = if (blur != null && backdropNeedsAcyclicSnapshot()) {
           null
         } else {
           val scale = if (blur != null) captureScaleFor(radiusPx(blur)) else 1
           with(sky.snapshots) { obtain(backgroundLayer, sky.observeRecordedVersion(), scale) }
         }
-        captured = snapshot != null && snapshot.covers(backgroundLayer, backdropOffset, size)
-        recordSource = { snapshot?.let { drawSnapshotRegion(it, backdropOffset) } }
+        val drawn = snapshot
+        captured = drawn != null && drawn.covers(backgroundLayer, backdropOffset, size)
+        recordSource = { drawn?.let { drawSnapshotRegion(it, backdropOffset) } }
       } else {
         // Skiko: the capture reaches no overlay that draws here, so sample the live sky layer directly,
         // synchronous in this draw pass (no async snapshot latency).
@@ -499,7 +501,8 @@ internal class EffectNode(
       // never resolved on skiko: prepareGlesBlit returns null there), backdrop-only, and mirage-only
       // (blur is never a Blit); every other band falls through to the generic path below.
       val covers = postProcess.cover.isSpecified
-      if (drawBackdropGles(sky, backgroundLayer, backdropOffset, intSize, recordSource)) {
+      val isCurrent = snapshot?.isCurrent(backgroundLayer, sky.observeRecordedVersion()) == true
+      if (drawBackdropGles(sky, isCurrent, backdropOffset, intSize, recordSource)) {
         drawContent()
         relayState()
         return
@@ -544,14 +547,14 @@ internal class EffectNode(
    * Returns `false` for every other case (self-lit is filtered upstream; blur is never a Blit; AGSL /
    * skiko / API < 33 apply through the generic chain path), leaving the caller to run the normal path.
    *
-   * The blit INPUT is captured off-screen from a live `drawLayer` and released within the runner, never
-   * reachable from the on-screen tree, so it does not cycle under PixelCopy — and staying live keeps the
-   * version-keyed blit from caching a not-yet-ready snapshot. The on-screen placeholder is the acyclic
-   * snapshot ([recordRaw]) or the [PostProcess.cover].
+   * The input is the part of the shared snapshot behind this node, which [recordRaw] draws. A capture of the
+   * sky per node does not work: on API 30 and 32 only the first of several in a row has pixels. The blit only
+   * runs while [isCurrent], or it would cache an older backdrop under the current version. Until then the
+   * last result stays, or the placeholder: the snapshot itself or the [PostProcess.cover].
    */
   private fun ContentDrawScope.drawBackdropGles(
     sky: com.skydoves.cloudy.Sky,
-    backgroundLayer: androidx.compose.ui.graphics.layer.GraphicsLayer,
+    isCurrent: Boolean,
     offset: Offset,
     area: IntSize,
     recordRaw: DrawScope.() -> Unit,
@@ -586,12 +589,6 @@ internal class EffectNode(
       contentBlur = { blitStage.contentBlur(density) },
     ) ?: return false
 
-    val recordInput: DrawScope.() -> Unit = {
-      drawContext.canvas.save()
-      drawContext.canvas.translate(-offset.x, -offset.y)
-      drawLayer(backgroundLayer)
-      drawContext.canvas.restore()
-    }
     val placeholder: DrawScope.() -> Unit = when {
       postProcess.coverLiesUnder -> ({})
       postProcess.cover.isSpecified -> ({ drawRect(postProcess.cover) })
@@ -616,9 +613,10 @@ internal class EffectNode(
               uniforms = uniformValues(blitStage.uniforms),
               contentBlur = blitStage.contentBlur(density),
             ),
+            hasInput = isCurrent,
             recordRaw = placeholder,
-            recordInput = recordInput,
-            captureInput = { sky.snapshots.withoutLayeredOverlays { it.toImageBitmap() } },
+            recordInput = recordRaw,
+            captureInput = { it.toImageBitmap() },
             invalidate = { if (isAttached) invalidateDraw() },
           )
         }
