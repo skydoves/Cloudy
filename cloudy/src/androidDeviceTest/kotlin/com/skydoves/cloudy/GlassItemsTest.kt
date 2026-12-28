@@ -192,14 +192,16 @@ internal class GlassItemsTest {
           change(start, round)
           // A fling goes on after the finger, and one more capture follows a second after its end.
           if (start == Start.Finger) {
-            // Once the list stands still, and before the capture that follows a second later.
+            // Once the list stands still. The capture that follows a second later comes after this look.
             var moving = true
             while (moving) {
               val was = list.firstVisibleItemIndex * 100_000 + list.firstVisibleItemScrollOffset
               Thread.sleep(100)
               moving = was != list.firstVisibleItemIndex * 100_000 + list.firstVisibleItemScrollOffset
             }
-            Thread.sleep(200)
+            // Below API 33 a filter, and below API 31 a blur, comes out of a run of its own: within a second.
+            val slow = android.os.Build.VERSION.SDK_INT < if (glass == Glass.Mirage) 33 else 31
+            Thread.sleep(if (slow) 900 else 200)
             val soon = worst(glass)
             Log.i("PROBE", "ITEMS $glass Soon $round picture=${soon ?: "right"} frames=0")
             if (soon != null) problems += "$start $round soon: $soon"
