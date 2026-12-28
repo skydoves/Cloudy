@@ -49,4 +49,7 @@ internal actual fun DelegatableNode.beforeEachFrame(block: () -> Unit): () -> Un
 
 internal actual fun DelegatableNode.requestFrame() = requireView().invalidate()
 
+// The dispatcher of Android always posts.
+internal actual suspend fun awaitEndOfDrawing() = Unit
+
 internal actual fun popupsKeepTheirPicture(): Boolean = false

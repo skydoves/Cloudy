@@ -167,11 +167,13 @@ internal class SkySnapshotCache(
     val samplesCaptures: Boolean
 
     /**
-     * Draws once more if it last drew before the sky was recorded as [version], such as an overlay in the
-     * backdrop of a sky that draws earlier. Returns whether it does, and does so once per version: one that its
-     * parent does not draw would be asked forever.
+     * Whether it last drew before the sky was recorded as [version], such as an overlay in the backdrop of a sky
+     * that draws earlier. Only once per version: one that its parent does not draw would be asked forever.
      */
-    fun catchUp(version: Long): Boolean
+    fun isBehind(version: Long): Boolean
+
+    /** Draws once more, see [isBehind]. */
+    fun catchUp(version: Long)
   }
 
   private val overlays = mutableListOf<Overlay>()
@@ -185,8 +187,13 @@ internal class SkySnapshotCache(
     overlays.removeAll { it === overlay }
   }
 
-  /** Redraws the overlays that missed the last recording of the sky. Returns whether there are any. */
-  fun catchUp(version: Long): Boolean = overlays.count { it.catchUp(version) } > 0
+  /** Whether an overlay missed the recording of the sky as [version]. */
+  fun hasOverlayBehind(version: Long): Boolean = overlays.any { it.isBehind(version) }
+
+  /** Redraws the overlays that missed it. */
+  fun catchUp(version: Long) {
+    for (overlay in overlays) if (overlay.isBehind(version)) overlay.catchUp(version)
+  }
 
   /** Whether any overlay shows captures. */
   val samplesCaptures: Boolean

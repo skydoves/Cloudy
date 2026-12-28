@@ -85,6 +85,12 @@ internal object Rules {
  */
 internal expect fun DelegatableNode.requestFrame()
 
+/**
+ * Waits until an invalidation counts again, in a coroutine that was launched while drawing. Where the dispatcher
+ * of a scene runs it at once, that is the start of the next frame, which this then causes.
+ */
+internal expect suspend fun awaitEndOfDrawing()
+
 /** Whether what is drawn here is only compared by a [DrawingComparison]. */
 internal expect val Canvas.isComparing: Boolean
 

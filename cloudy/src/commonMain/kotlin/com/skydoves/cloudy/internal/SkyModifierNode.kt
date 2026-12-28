@@ -239,6 +239,7 @@ internal class SkyModifierNode(private var sky: Sky) :
    */
   private fun followBackdrop(changes: StateChanges) {
     if (!isAttached) return
+    if (sky.isInCircle) return followCircle(changes)
     if (!sky.snapshots.samplesCaptures) {
       missedChanges = true
       return
@@ -259,6 +260,11 @@ internal class SkyModifierNode(private var sky: Sky) :
     if (moving || guessed || scrollRest() > Duration.ZERO) refreshCaptures(ownChange = true)
     unchecked = true
     lookSoon()
+  }
+
+  /** Records with every change of the app, because nothing tells whether it changed the background. */
+  private fun followCircle(changes: StateChanges) {
+    if (changes.take()) refreshCaptures(ownChange = true)
   }
 
   /** Whether the last refresh caused this frame. */
@@ -359,6 +365,7 @@ internal class SkyModifierNode(private var sky: Sky) :
     changedInCapture = false
     unknownCapture = false
     missedChanges = false
+    sky.isInCircle = false
     insideChanged = false
     // Nobody knows the content that comes next.
     ownChange = true
@@ -436,8 +443,12 @@ internal class SkyModifierNode(private var sky: Sky) :
     // An invalidation made while drawing schedules nothing, and only the end of the frame tells which of the
     // overlays drew before this.
     coroutineScope.launch {
+      val sky = sky
+      if (missed.isEmpty() && !sky.snapshots.hasOverlayBehind(sky.recordedVersion)) return@launch
+      awaitEndOfDrawing()
       missed.forEach { it() }
-      if (sky.snapshots.catchUp(sky.recordedVersion) || missed.isNotEmpty()) requestFrame()
+      sky.snapshots.catchUp(sky.recordedVersion)
+      requestFrame()
     }
   }
 

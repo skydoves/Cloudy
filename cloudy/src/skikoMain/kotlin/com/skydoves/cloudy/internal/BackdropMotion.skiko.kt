@@ -15,15 +15,34 @@
  */
 package com.skydoves.cloudy.internal
 
+import androidx.compose.runtime.snapshots.Snapshot
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.node.DelegatableNode
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.launch
 
-/** Compose offers no such signal here. Only an overlay below another layer needs it, see [SkySnapshotCache]. */
-internal actual fun DelegatableNode.beforeEachFrame(block: () -> Unit): () -> Unit = {}
+/**
+ * Compose offers no such signal here. It does tell of changed states, on whatever thread applied them, and the
+ * frame that shows the change starts with the frame clock.
+ */
+internal actual fun DelegatableNode.beforeEachFrame(block: () -> Unit): () -> Unit {
+  val news = Channel<Unit>(Channel.CONFLATED)
+  val observer = Snapshot.registerApplyObserver { _, _ -> news.trySend(Unit) }
+  val job = node.coroutineScope.launch {
+    for (change in news) withFrameNanos { block() }
+  }
+  return {
+    observer.dispose()
+    job.cancel()
+  }
+}
 
 /** An invalidation always schedules a frame here. */
 internal actual fun DelegatableNode.requestFrame() = Unit
+
+internal actual suspend fun awaitEndOfDrawing() = withFrameNanos { }
 
 /** Unused, see [beforeEachFrame]. */
 internal actual class DrawingComparison {

@@ -181,6 +181,12 @@ public class Sky internal constructor() {
    */
   internal var changes: Long = 0L
 
+  /**
+   * Whether this sky and another one show each other, where overlays draw layers instead of captures. One of them
+   * has to use a capture then, and nothing there tells when the background changed.
+   */
+  internal var isInCircle: Boolean = false
+
   /** The [contentVersion] that [backgroundLayer] shows. */
   internal var recordedVersion: Long = 0L
     private set
