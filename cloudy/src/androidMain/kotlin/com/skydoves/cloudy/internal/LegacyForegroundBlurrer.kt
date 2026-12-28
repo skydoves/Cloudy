@@ -196,12 +196,12 @@ internal class LegacyForegroundBlurrer(private val blur: BitmapBlur = NativeBlur
   private fun rest(hurry: Boolean): Long {
     val now = System.nanoTime()
     val compared = if (BlurCost.paces && !hurry && !moves) {
-      lastComparison + (comparisonCost * PAUSE_PER_COST * BlurCost.watching).coerceAtMost(MAX_PAUSE_NANOS)
+      lastComparison + (comparisonCost * PAUSE_PER_COST * BlurCost.watching).coerceAtMost(BlurCost.longestPause * 1_000_000L)
     } else {
       now
     }
     val captured = if (BlurCost.spreads) {
-      lastCapture + (captureTime * PAUSE_PER_CAPTURE).coerceAtMost(MAX_PAUSE_NANOS)
+      lastCapture + (captureTime * BlurCost.perCapture).coerceAtMost(MAX_PAUSE_NANOS)
     } else {
       now
     }
@@ -561,8 +561,6 @@ internal class LegacyForegroundBlurrer(private val blur: BitmapBlur = NativeBlur
     /** Comparisons that find nothing take at most about a hundredth of the main thread together. */
     const val PAUSE_PER_COST = 100
 
-    /** Captures hold the main thread for at most about a quarter of the time. */
-    const val PAUSE_PER_CAPTURE = 3
     const val MAX_PAUSE_NANOS = 250_000_000L
   }
 

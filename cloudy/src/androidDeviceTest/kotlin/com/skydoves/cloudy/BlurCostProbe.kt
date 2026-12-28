@@ -35,6 +35,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -54,6 +55,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.test.core.app.ActivityScenario
@@ -63,7 +65,7 @@ import java.util.Collections
 
 /** What `cloudy(radius)` costs. Uses the public API only, so that older versions run the same file. */
 internal class BlurCostProbe {
-  private enum class Scene { FortyCards, OneCard, BlurredList, BehindADialog }
+  private enum class Scene { Flat, FortyCards, OneCard, BlurredList, BehindADialog }
 
   /** What changes: nothing in the content, what a layer in it draws, or only the alpha of such a layer. */
   private enum class Change { Beside, Drawing, Alpha }
@@ -72,7 +74,9 @@ internal class BlurCostProbe {
   private var beside by mutableIntStateOf(0)
   private var drawing by mutableIntStateOf(0)
   private var alpha by mutableIntStateOf(0)
+  private var place by mutableIntStateOf(0)
   private var shown by mutableStateOf(true)
+  private var lastBlur = 0L
   private var draws = 0
   private var blurs = 0
 
@@ -85,11 +89,20 @@ internal class BlurCostProbe {
     soft.copy(Bitmap.Config.HARDWARE, false).asImageBitmap()
   }
 
-  private fun Modifier.blurred() = cloudy(radius = 12.dp) { if (it is CloudyState.Success.Captured) blurs++ }
+  private fun Modifier.blurred() = cloudy(radius = 12.dp) {
+    if (it is CloudyState.Success.Captured) {
+      blurs++
+      lastBlur = System.nanoTime()
+    }
+  }
 
-  /** The part of a content that changes, in a layer of its own. */
+  /** The part of a content that changes, in a layer of its own unless [flat]. */
   @Composable
-  private fun Badge() = Canvas(Modifier.size(80.dp, 30.dp).graphicsLayer { this.alpha = 1f - (this@BlurCostProbe.alpha % 10) / 20f }) {
+  private fun Badge(flat: Boolean = false) = Canvas(
+    Modifier.offset { IntOffset(place % 5 * 9, 0) }.size(80.dp, 30.dp).then(
+      if (flat) Modifier else Modifier.graphicsLayer { this.alpha = 1f - (this@BlurCostProbe.alpha % 10) / 20f },
+    ),
+  ) {
     draws++
     drawRect(Color(0xFF3A7BE8))
     drawCircle(Color.White, 12f, Offset((drawing * 7 % 200).toFloat(), 40f))
@@ -127,6 +140,13 @@ internal class BlurCostProbe {
   private fun Screen(scene: Scene) = Box(Modifier.fillMaxSize().background(Color.LightGray)) {
     if (shown) {
       when (scene) {
+        // No layer inside, so that every version follows it.
+        Scene.Flat -> Column(Modifier.align(Alignment.Center).blurred().background(Color.White).padding(12.dp)) {
+          Image(picture, null, Modifier.size(200.dp, 120.dp))
+          Badge(flat = true)
+          BasicText("Some lines of text that wrap, as they do in a real app. They tell what the card is about, and a little more than that.")
+        }
+
         Scene.FortyCards -> Box(Modifier.fillMaxSize().blurred()) { FortyCards() }
 
         Scene.OneCard -> Box(Modifier.align(Alignment.Center).blurred()) { Card(0, badge = true) }
@@ -161,6 +181,7 @@ internal class BlurCostProbe {
     switches?.getMethod("set", String::class.java)?.invoke(instance, variant)
     val thread = HandlerThread("frame-metrics").apply { start() }
     for (scene in Scene.entries) for (change in Change.entries) {
+      if (scene == Scene.Flat && change == Change.Alpha) continue
       ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
         val frames = Collections.synchronizedList(mutableListOf<Double>())
         val listener = Window.OnFrameMetricsAvailableListener { _, metrics, _ ->
@@ -232,6 +253,57 @@ internal class BlurCostProbe {
       }
     }
     thread.quitSafely()
+  }
+
+  /** How long one change of the content takes to show, while something beside it changes all the time. */
+  @Test(timeout = 300_000)
+  fun lag() {
+    val arguments = InstrumentationRegistry.getArguments()
+    val version = arguments.getString("version") ?: "?"
+    val variant = arguments.getString("variant") ?: ""
+    val switches = runCatching { Class.forName("com.skydoves.cloudy.internal.BlurCost") }.getOrNull()
+    switches?.getMethod("set", String::class.java)?.invoke(switches.getField("INSTANCE").get(null), variant)
+    for (scene in listOf(Scene.FortyCards, Scene.OneCard, Scene.BlurredList, Scene.BehindADialog)) {
+      ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
+        shown = true
+        scenario.onActivity { it.setContentView(ComposeView(it).apply { setContent { Screen(scene) } }) }
+        Thread.sleep(1500)
+        for (kind in listOf("drawing", "alpha", "place")) {
+          val took = mutableListOf<Double>()
+          repeat(8) {
+            var changed = 0L
+            var stop = false
+            var n = 0
+            while (!stop) {
+              instrumentation.runOnMainSync {
+                beside++
+                if (n == 40) {
+                  changed = System.nanoTime()
+                  when (kind) {
+                    "drawing" -> drawing++
+                    "alpha" -> alpha++
+                    else -> place++
+                  }
+                }
+                if (changed != 0L && lastBlur > changed) {
+                  took += (lastBlur - changed) / 1e6
+                  stop = true
+                }
+              }
+              n++
+              if (n > 160) {
+                took += 9999.0
+                stop = true
+              }
+              Thread.sleep(16)
+            }
+          }
+          took.sort()
+          Log.i("PROBE", "LAG $version ${variant.ifEmpty { "-" }} $scene $kind median=%.0f longest=%.0f".format(took[took.size / 2], took.last()))
+        }
+        instrumentation.runOnMainSync { shown = false }
+      }
+    }
   }
 
   private companion object {

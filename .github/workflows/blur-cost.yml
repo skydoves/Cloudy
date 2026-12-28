@@ -17,12 +17,12 @@ jobs:
         what: [ cost ]
         variant: [ '' ]
         include:
-          - { api-level: 28, what: content, variant: onepass }
-          - { api-level: 30, what: content, variant: onepass }
-          - { api-level: 28, what: content, variant: pace+reads+spread }
-          - { api-level: 30, what: content, variant: pace+reads+spread }
-          - { api-level: 28, what: content, variant: all }
-          - { api-level: 30, what: content, variant: all }
+          - { api-level: 28, what: lag, variant: '' }
+          - { api-level: 30, what: lag, variant: '' }
+          - { api-level: 28, what: content, variant: all+pause500 }
+          - { api-level: 30, what: content, variant: all+pause500 }
+          - { api-level: 28, what: content, variant: all+spread1 }
+          - { api-level: 30, what: content, variant: all+spread1 }
     env:
       old: 46ab2f16db6fa05e15c4319f3862c6fa7dd70dd9
       main: ca2b2480a19a6d8b7572f9228e58aaa4e984c2a4

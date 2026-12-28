@@ -34,6 +34,13 @@ internal object BlurCost {
   /** Leaves time between two captures, in proportion to how long one holds the main thread. */
   var spreads = false
 
+  /** The longest pause between two comparisons, and how many times as long as a capture the pause after it is. */
+  var longestPause = 250
+  var perCapture = 3
+
+  /** Only to measure: runs the drawing for a comparison without adding up what it draws. */
+  var isMute = false
+
   /** How many blurred contents watch for changes. */
   var watching = 0
 
@@ -49,6 +56,9 @@ internal object BlurCost {
     hurriesForReads = all || "reads" in parts
     spreads = all || "spread" in parts
     smaller = "small" in parts
+    longestPause = if ("pause500" in parts) 500 else 250
+    perCapture = if ("spread1" in parts) 1 else 3
+    isMute = "mute" in parts
   }
 
   class Part {

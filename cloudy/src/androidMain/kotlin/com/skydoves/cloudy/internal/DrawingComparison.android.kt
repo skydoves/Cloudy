@@ -235,6 +235,7 @@ private class HashingCanvas(size: IntSize, val ofPictures: Boolean) :
   fun objects(): IntArray = identities.copyOf(identityCount)
 
   private fun add(value: Long) {
+    if (BlurCost.isMute) return
     hash = (hash xor value) * -0x61c8864680b583ebL
     hash = hash xor (hash ushr 32)
   }
