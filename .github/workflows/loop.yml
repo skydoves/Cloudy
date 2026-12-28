@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        version: [ before, main, quiet, same ]
+        version: [ before, main, quiet, guard, pr269 ]
     steps:
       - uses: actions/checkout@v6.0.1
         with:
@@ -30,8 +30,13 @@ jobs:
             cp -r .loop /tmp/loop && git checkout -q -f 46ab2f16 && rm -rf .loop && cp -r /tmp/loop .loop && chmod +x ./gradlew
             sed -i 's/CloudyState.Idle/CloudyState.Nothing/g' .loop/Test.kt
           fi
-          if [ $V = quiet ] || [ $V = same ]; then python3 .loop/patch.py quiet; fi
-          if [ $V = same ]; then python3 .loop/patch.py same; fi
+          if [ $V = pr269 ]; then
+            cp -r .loop /tmp/loop && git fetch -q origin 0663e824f2a87643b24e0db8f66b958696ba2241 && git checkout -q -f 0663e824f2a87643b24e0db8f66b958696ba2241
+            rm -rf .loop && cp -r /tmp/loop .loop && chmod +x ./gradlew
+          fi
+          if [ $V != main ] && [ $V != before ]; then python3 .loop/patch.py quiet; fi
+          if [ $V != before ]; then python3 .loop/patch.py log; fi
+          if [ $V = guard ]; then python3 .loop/patch.py guard; fi
           cp .loop/Test.kt cloudy/src/androidDeviceTest/kotlin/com/skydoves/cloudy/ReportedStateLoopTest.kt
           ./gradlew :cloudy:assembleAndroidDeviceTest
       - name: Enable KVM

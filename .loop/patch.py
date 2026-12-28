@@ -15,7 +15,7 @@ if sys.argv[1]=='quiet':
     edit('LegacyForegroundBlurrer.kt',('''    lastState = CloudyState.Loading
 ''','''    if (validCache == null || settledRadius != radius) lastState = CloudyState.Loading
 '''))
-else:
+elif sys.argv[1]=='same':
     edit('LegacyBackdropBlurrer.kt',('''    result.onSuccess { bitmap ->
 ''','''    result.onSuccess { bitmap ->
       val old = blurred
@@ -27,3 +27,11 @@ else:
         return@onSuccess
       }
 '''))
+
+elif sys.argv[1]=='log':
+    edit('LegacyForegroundBlurrer.kt',("    owner?.effect?.onContentDrawn()\n","""    val comparing = drawContext.canvas.isComparing
+    android.util.Log.i("StateLoop", "content ran, comparing=$comparing")
+    owner?.effect?.onContentDrawn()
+"""))
+elif sys.argv[1]=='guard':
+    edit('LegacyForegroundBlurrer.kt',("    owner?.effect?.onContentDrawn()\n","    if (!comparing) owner?.effect?.onContentDrawn()\n"))

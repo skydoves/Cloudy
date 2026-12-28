@@ -297,4 +297,40 @@ internal class ReportedStateLoopTest {
       Result(layer = Modifier)
     }
   }
+
+  /** The same picture, but a new bitmap does not draw it again. */
+  @Test
+  fun derived_statusOfBlurredContentBehindAGlass() = check {
+    val loading by androidx.compose.runtime.remember {
+      androidx.compose.runtime.derivedStateOf { reported is CloudyState.Loading }
+    }
+    Box(Modifier.fillMaxSize().sky(sky)) {
+      Box(Modifier.fillMaxSize().cloudy(radius = 20.dp, onStateChanged = onState)) { Background() }
+      Box(Modifier.size(20.dp).graphicsLayer().drawBehind { drawRect(if (loading) Color.Red else Color.Green) })
+      Box(Modifier.align(Alignment.Center).size(100.dp).cloudy(sky = sky, radius = 20.dp, fallback = BlurFallback.CpuBlur))
+    }
+  }
+
+  /** Only something with a layer of its own changes in the blurred content. The blur has to end up bright. */
+  @Test
+  fun layerInContent_drawsSomethingElse() = check {
+    Box(Modifier.fillMaxSize().cloudy(radius = 20.dp, onStateChanged = onState)) {
+      Box(Modifier.fillMaxSize().graphicsLayer().drawBehind { drawRect(if (white) Color.White else Color.Gray) })
+    }
+  }
+
+  @Test
+  fun layerInContent_changesItsAlpha() = check {
+    Box(Modifier.fillMaxSize().cloudy(radius = 20.dp, onStateChanged = onState)) {
+      Box(Modifier.fillMaxSize().background(Color.Gray))
+      Box(Modifier.fillMaxSize().graphicsLayer { alpha = if (white) 1f else 0f }.background(Color.White))
+    }
+  }
+
+  @Test
+  fun control_noLayerInContent() = check {
+    Box(Modifier.fillMaxSize().cloudy(radius = 20.dp, onStateChanged = onState)) {
+      Box(Modifier.fillMaxSize().drawBehind { drawRect(if (white) Color.White else Color.Gray) })
+    }
+  }
 }
