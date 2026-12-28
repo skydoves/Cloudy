@@ -43,7 +43,9 @@ Every shader from `MirageShader.imageFilter`, `colorFilter` or `raw` is a textur
 `Ripple` alone has the default values. The block after it sets others, and the result is a value like any other, so you can choose between textures or keep one in a theme:
 
 ```kotlin
-Modifier.cloudy(sky, texture = if (selected) Ripple { strength(12f) } else Ripple)
+val texture = if (selected) Ripple { strength(12f) } else Ripple
+
+Modifier.cloudy(sky, texture = texture)
 ```
 
 The block belongs to the texture, not to `cloudy`. It runs again for each draw. State that you read there redraws the texture without a recomposition.
@@ -78,7 +80,8 @@ fun Modifier.grain(sky: Sky, noise: ImageBitmap): Modifier =
 An image in the place of the look does not compile. For `cloudy(sky, texture = noise)`, the compiler says:
 
 ```text
-Argument type mismatch: actual type is 'ImageBitmap', but 'CloudyTexture' was expected.
+Argument type mismatch: actual type is 'ImageBitmap',
+but 'CloudyTexture' was expected.
 ```
 
 ## Together with a blur
