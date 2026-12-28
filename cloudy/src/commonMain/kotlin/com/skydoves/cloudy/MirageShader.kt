@@ -18,6 +18,7 @@
 package com.skydoves.cloudy
 
 import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.unit.Dp
 import com.skydoves.cloudy.edsl.Content
 import com.skydoves.cloudy.edsl.ContentScope
 import com.skydoves.cloudy.edsl.Float2
@@ -46,11 +47,12 @@ import com.skydoves.cloudy.internal.sameDefaults
  * kernel and differ only there, so a `MutableState` or a `remember` key that holds a shader has to
  * see them as different. [uniformsFactory] is a lambda and is not compared itself. The defaults it
  * declares are compared by value, so a shader rebuilt on each recomposition stays equal. The
- * `colorMatrix` of a [color filter][colorFilter] is a lambda too, and shaders with different ones differ.
+ * `colorMatrix` of a [color filter][colorFilter] and the `contentBlur` of [withContentBlur] are
+ * lambdas too, and shaders with different ones differ.
  *
  * GPU programs are shared by generated source, not by shader equality, so shaders that differ only in
- * their defaults still use one program. [runsSameProgram] is the comparison without the defaults and
- * the color matrix.
+ * their defaults still use one program. [runsSameProgram] is the comparison without the defaults, the
+ * color matrix and the blur.
  *
  * @param P The [ShaderUniforms] subclass declaring this shader's uniforms.
  * @property name Stable identifier used in cache keys and diagnostics.
@@ -73,6 +75,7 @@ public sealed class MirageShader<P : ShaderUniforms> protected constructor(
       other is MirageShader<*> &&
         runsSameProgram(other) &&
         (this as? FilterShader<*>)?.colorMatrix == (other as? FilterShader<*>)?.colorMatrix &&
+        (this as? FilterShader<*>)?.contentBlur == (other as? FilterShader<*>)?.contentBlur &&
         sameDefaults(declaredUniforms, other.declaredUniforms)
       )
 
@@ -97,12 +100,29 @@ public sealed class MirageShader<P : ShaderUniforms> protected constructor(
      * }
      * ```
      *
+     * A body that reads a few points out of a large area picks up single strokes of a text, and its colors
+     * jump while the content scrolls. Pass [contentBlur] to let every point stand for the area around it:
+     * ```kotlin
+     * val Cells = MirageShader.imageFilter(
+     *   name = "cells",
+     *   uniformsFactory = ::CellUniforms,
+     *   contentBlur = { (size.value / 2).dp },
+     * ) { content, xy ->
+     *   content.eval((floor(xy / size) + 0.5f) * size)
+     * }
+     * ```
+     *
      * @param name Stable identifier for cache keys and error messages.
      * @param uniformsFactory Creates the shader's [ShaderUniforms]; see [MirageShader.uniformsFactory].
+     * @param contentBlur The radius of a blur that the content gets before [body] reads it, on the same scale
+     *   as the radius of [cloudy]. It runs on every draw, after the uniforms are set. A radius that is not
+     *   above `0` does not blur, and one above 920 px counts as 920 px. At its edges the content goes on with its outermost pixels. The blur costs
+     *   GPU time in every frame that draws the filter again.
      */
     public fun <P : ShaderUniforms> imageFilter(
       name: String,
       uniformsFactory: () -> P,
+      contentBlur: (P.() -> Dp)? = null,
       body: P.(content: ContentScope, xy: Float2) -> Half4,
     ): ImageFilterShader<P> {
       val kernel = emitMain(
@@ -110,7 +130,13 @@ public sealed class MirageShader<P : ShaderUniforms> protected constructor(
         uniformNames(uniformsFactory),
         declaresContent = true,
       )
-      return imageFilter(name, uniformsFactory, agsl = kernel, sksl = kernel)
+      return ImageFilterShader(
+        name,
+        uniformsFactory,
+        agsl = kernel,
+        sksl = kernel,
+        contentBlur = contentBlur,
+      )
     }
 
     /**
@@ -183,13 +209,16 @@ public sealed class MirageShader<P : ShaderUniforms> protected constructor(
      * @param agsl The source for Android.
      * @param sksl The source for iOS, macOS, Desktop and Wasm. Both languages are the same for most
      *   shaders, so it defaults to [agsl].
+     * @param contentBlur Blurs the content before the shader reads it, see the other [imageFilter].
      */
     public fun <P : ShaderUniforms> imageFilter(
       name: String,
       uniformsFactory: () -> P,
       agsl: String,
       sksl: String = agsl,
-    ): ImageFilterShader<P> = ImageFilterShader(name, uniformsFactory, agsl, sksl)
+      contentBlur: (P.() -> Dp)? = null,
+    ): ImageFilterShader<P> =
+      ImageFilterShader(name, uniformsFactory, agsl, sksl, contentBlur = contentBlur)
 
     /**
      * Creates a color filter from source text that defines `half4 kernel(float2 p, half4 src)`: the
@@ -290,6 +319,8 @@ public sealed class MirageShader<P : ShaderUniforms> protected constructor(
  * @property colorMatrix The matrix that draws the filter where the kernel cannot run, see
  *   [MirageShader.colorFilter]. It belongs to the shader and not to its compiled program, which every
  *   shader with the same source shares.
+ * @property contentBlur The blur of the content before the kernel reads it, see
+ *   [MirageShader.imageFilter].
  */
 @ExperimentalMirage
 public sealed class FilterShader<P : ShaderUniforms> protected constructor(
@@ -300,6 +331,7 @@ public sealed class FilterShader<P : ShaderUniforms> protected constructor(
   internal val category: ShaderCategory,
   internal val skipLint: Boolean = false,
   internal val colorMatrix: (P.() -> ColorMatrix)? = null,
+  internal val contentBlur: (P.() -> Dp)? = null,
 ) : MirageShader<P>(name, uniformsFactory),
   CloudyTexture {
 
@@ -367,7 +399,16 @@ public class ImageFilterShader<P : ShaderUniforms> internal constructor(
   agsl: String,
   sksl: String,
   skipLint: Boolean = false,
-) : FilterShader<P>(name, uniformsFactory, agsl, sksl, ShaderCategory.ImageFilter, skipLint)
+  contentBlur: (P.() -> Dp)? = null,
+) : FilterShader<P>(
+  name,
+  uniformsFactory,
+  agsl,
+  sksl,
+  ShaderCategory.ImageFilter,
+  skipLint,
+  contentBlur = contentBlur,
+)
 
 /**
  * A content-free generator for an overlay (declared via [MirageScope.overlay]). The

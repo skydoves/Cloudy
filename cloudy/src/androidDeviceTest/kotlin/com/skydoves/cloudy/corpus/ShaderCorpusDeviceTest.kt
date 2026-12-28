@@ -105,7 +105,7 @@ private fun renderWithAgsl(case: ShaderCase): Bitmap? {
   )
   val filtered = RenderNode("filtered").apply {
     setPosition(0, 0, CORPUS_SIZE, CORPUS_SIZE)
-    setRenderEffect(program.asContentRenderEffect().asAndroidRenderEffect())
+    setRenderEffect(program.asContentRenderEffect(contentBlur = 0f).asAndroidRenderEffect())
     beginRecording().drawBitmap(content, 0f, 0f, null)
     endRecording()
   }

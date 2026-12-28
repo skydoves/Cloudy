@@ -73,6 +73,7 @@ import kotlin.concurrent.thread
  * Cloudy runs the drawing of the backdrop again to compare it, see
  * [com.skydoves.cloudy.internal.DrawingComparison]. That must not show in the app.
  */
+@OptIn(ExperimentalMirage::class)
 @SdkSuppress(minSdkVersion = 26) // PixelCopy
 internal class BackdropReplayTest {
 
@@ -259,6 +260,35 @@ internal class BackdropReplayTest {
   @Test
   @SdkSuppress(minSdkVersion = 33)
   fun shaderUniformsBehindAMirage() = shaderUniforms(layers = 0)
+
+  /** A blur wide enough to darken the bar comes with a new shader, and drawing reads no state for it. */
+  @Test
+  @SdkSuppress(minSdkVersion = 33)
+  fun contentBlurOfAShader() = show(
+    backdrop = {
+      val radius = if (tick.intValue % 2 == 0) 100.dp else 0.dp
+      val shader = MirageShader.imageFilter(
+        name = "soft",
+        uniformsFactory = ::NoUniforms,
+        contentBlur = { radius },
+      ) { content, xy -> content.eval(xy) }
+      Box(Modifier.fillMaxSize().graphicsLayer().mirage { filter(shader) }) {
+        Canvas(Modifier.fillMaxSize()) {
+          drawRect(Color.Black)
+          val bar = 40.dp.toPx()
+          drawRect(Color.White, Offset((size.width - bar) / 2, 0f), size.copy(width = bar))
+        }
+      }
+    },
+  ) { activity ->
+    repeat(8) { round ->
+      onMain { tick.intValue++ }
+      assertShowsLastValue(activity, "round $round")
+    }
+    assertStandsStill(activity)
+  }
+
+  private class NoUniforms : ShaderUniforms()
 
   private fun shaderUniforms(layers: Int) {
     val shader: Shader = RuntimeShader(

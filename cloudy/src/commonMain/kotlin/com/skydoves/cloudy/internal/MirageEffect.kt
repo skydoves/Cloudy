@@ -73,7 +73,7 @@ internal object MirageEffect : Effect, EffectFactory {
           val cached = stage.programInPlace
           if (cached != null) {
             bindUniforms(cached, stage.uniforms, stage.uniformsBlock, width, height, density, time)
-            cached.backend.filterApplication()
+            cached.backend.filterApplication(stage.contentBlur(density))
           } else {
             FilterApplication.ColorFilter(colorMatrixFilter(stage))
           }
