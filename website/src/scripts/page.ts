@@ -76,30 +76,39 @@ const dialog = document.querySelector<HTMLDialogElement>('#search')!;
 const field = dialog.querySelector('input')!;
 const list = dialog.querySelector('ul')!;
 const note = dialog.querySelector('p')!;
-let index: any;
+let index: Promise<any> | undefined;
 let turn = 0;
 let searching = Promise.resolve();
 
-async function open() {
+function open() {
   dialog.showModal();
   field.select();
-  const file = `${document.documentElement.dataset.base}pagefind/pagefind.js`;
-  index ??= await import(/* @vite-ignore */ file).catch(() => null);
-  if (!index) note.textContent = 'The search could not be loaded.';
-  else searching = find(); // for what was typed while it loaded
+  searching = find(); // for what was typed before, and to load the index
+}
+
+function load() {
+  index ??= import(/* @vite-ignore */ `${document.documentElement.dataset.base}pagefind/pagefind.js`);
+  index.catch(() => (index = undefined));
+  return index;
 }
 
 async function find() {
   const mine = ++turn;
   const query = field.value.trim();
-  if (!index || !query) {
-    note.textContent = '';
-    return list.replaceChildren();
+  let pages: any[] = [];
+  let problem = '';
+  try {
+    const pagefind = await load();
+    if (query && mine === turn) {
+      const found = await pagefind.search(query);
+      pages = await Promise.all(found.results.slice(0, 5).map((it: any) => it.data()));
+      if (!pages.length) problem = `Nothing matches “${query}”.`;
+    }
+  } catch {
+    problem = 'The search could not be loaded.';
   }
-  const found = await index.search(query);
-  const pages = await Promise.all(found.results.slice(0, 5).map((it: any) => it.data()));
   if (mine !== turn) return;
-  note.textContent = pages.length ? '' : `Nothing matches “${query}”.`;
+  note.textContent = problem;
   list.replaceChildren(
     ...pages.flatMap((page: any) =>
       page.sub_results.slice(0, 3).map((part: any) => {

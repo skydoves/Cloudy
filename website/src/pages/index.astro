@@ -6,7 +6,7 @@ import { bands } from '../lib/bands';
 import { path } from '../lib/docs';
 import { exampleView } from '../lib/exampleHtml.mjs';
 import { examples } from '../lib/exampleList.mjs';
-import { version } from '../lib/version.mjs';
+import { notice, version } from '../lib/version.mjs';
 
 const summary = 'Blur, liquid glass and shader effects for Compose Multiplatform.';
 const inApp = examples.get('BackdropBlur')!;
@@ -40,6 +40,7 @@ const inApp = examples.get('BackdropBlur')!;
     <section class="install" aria-labelledby="install">
       <h2 id="install">Add it to your project</h2>
       <div class="code"><pre tabindex="0"><code>{`implementation("com.github.skydoves:cloudy:${version}")`}</code></pre></div>
+      {notice && <p class="unreleased">{notice}</p>}
       <p><a href={path('start/quick-start/')}>Quick start</a> <a href={path('start/choose/')}>Which effect?</a></p>
     </section>
   </main>

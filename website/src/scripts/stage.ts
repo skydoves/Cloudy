@@ -55,8 +55,8 @@ const missing = () => {
   }
 };
 
-function tell(text: string, retry = true) {
-  for (const { frame, notice } of stages) {
+function tell(text: string, retry = true, about = stages) {
+  for (const { frame, notice } of about) {
     if (frame.classList.contains('live')) continue;
     notice.querySelector('span')!.textContent = text;
     notice.querySelector('button')!.hidden = !retry;
@@ -64,12 +64,16 @@ function tell(text: string, retry = true) {
   }
 }
 
-// Until the first example has drawn, an error on the page most likely stopped the runtime.
+// Until the first example has drawn, an error on the page most likely stopped the runtime. After that it
+// can only be about an example that has started and not drawn. Loading the runtime again would stop the
+// ones that work, so those get no button.
 let drawn = false;
+const started = new Set<(typeof stages)[number]>();
 const failed = (event: Event) => {
   // The browser rejects a page transition that it skips with a DOMException.
   if (event instanceof PromiseRejectionEvent && event.reason instanceof DOMException) return;
   if (!drawn) tell('The live examples did not start.');
+  else tell('This example did not start. Reload the page to try again.', false, [...started]);
 };
 
 let script: HTMLScriptElement | undefined;
@@ -84,8 +88,10 @@ function load() {
   document.head.append(script);
 }
 
-function mount({ host, name }: (typeof stages)[number]) {
+function mount(stage: (typeof stages)[number]) {
+  const { host, name } = stage;
   if (host.childElementCount || host.shadowRoot) return;
+  started.add(stage);
   for (const [key, value] of values.get(host.id) ?? []) CloudyExamples!.set(host.id, key, value);
   CloudyExamples!.mount(host.id, name);
 }

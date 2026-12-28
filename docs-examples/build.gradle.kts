@@ -91,13 +91,17 @@ abstract class PageSnippets : DefaultTask() {
       mkdirs()
     }
     val source = library.get().asFile.walk().filter { it.extension == "kt" }
-      .joinToString("") { plain(it.readText()) }
+      .joinToString("\n") { plain(it.readText()) }
       .replace("=IgnoreState", "={}") // An empty lambda with a stable identity
     val missing = mutableListOf<String>()
     for (page in root.walk().filter { it.extension == "md" }) {
       val path = page.relativeTo(root).invariantSeparatorsPath.removeSuffix(".md")
       val text = page.readText().replace("\r\n", "\n")
-      for (match in Regex("(?ms)^```kotlin(.*?)\n(.*?)^```$").findAll(text)) {
+      val blocks = Regex("(?ms)^```kotlin(.*?)\n(.*?)^```$").findAll(text).toList()
+      check(blocks.size == FENCE.findAll(text).count()) {
+        "${page.name}: start each block of Kotlin code with ```kotlin and end it with ```, without spaces around them"
+      }
+      for (match in blocks) {
         val (kind, code) = match.destructured
         val line = text.take(match.range.first).count { it == '\n' } + 1
         val place = "${page.name}:$line"
@@ -107,8 +111,10 @@ abstract class PageSnippets : DefaultTask() {
             target.resolve("$name.kt").writeText(file(path, name, place, code))
           }
 
-          "signature" -> for (declaration in declarations(code)) {
-            if (declaration !in source) missing += "$place: the library has no `$declaration`"
+          "signature" -> for (declaration in declarations(code, place)) {
+            // What follows must not go on with the declaration: `Sk` is not `Sky`, and `Sky` is not `Sky?`.
+            val whole = Regex(Regex.escape(declaration) + "(?<!\\w(?=\\w))(?![?<.:])")
+            if (!whole.containsMatchIn(source)) missing += "$place: the library has no `$declaration`"
           }
 
           "gradle", "old" -> Unit
@@ -137,26 +143,30 @@ abstract class PageSnippets : DefaultTask() {
   }
 
   /** Each declaration of [code] on one line, without the braces of a body. */
-  private fun declarations(code: String): List<String> {
+  private fun declarations(code: String, place: String): List<String> {
     val found = mutableListOf<String>()
     var open = ""
     for (line in code.replace(COMMENT, "").lines()) {
-      open += line
+      open += "$line\n"
       if (open.count { it == '(' } > open.count { it == ')' }) continue
       found += plain(open).trimEnd('{', '}')
       open = ""
     }
+    check(open.isBlank()) { "$place: a declaration has no closing parenthesis" }
     return found.filter { it.isNotEmpty() }
   }
 
+  /** [code] without comments, annotations and the spaces that do not separate two words. */
   private fun plain(code: String): String = code
     .replace(COMMENT, "")
     .replace(Regex("(?m)^\\s*@\\w+"), "")
     .replace("public ", "")
-    .replace(Regex("\\s"), "")
+    .replace(Regex("(?<=\\w)\\s+(?=\\w)"), " ")
+    .replace(Regex("(?<!\\w)\\s+|\\s+(?!\\w)"), "")
     .replace(",)", ")")
 
   private companion object {
+    val FENCE = Regex("(?im)^[\\s>*+\\d.-]*(`{3,}|~{3,})\\s*(kotlin|kt)\\b")
     val COMMENT = Regex("(?s)/\\*.*?\\*/|//[^\n]*")
     val IMPORTS = listOf(
       "androidx.compose.animation.core",

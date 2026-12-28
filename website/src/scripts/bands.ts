@@ -1,4 +1,5 @@
 /** Opens the lines of code on the first screen, and lets a drag along a line change its value. */
+import { frame as box } from '../lib/line';
 import { all, onPut, put, set, still } from './stage';
 
 const host = document.getElementById('bands');
@@ -10,12 +11,27 @@ const input = (band: HTMLElement) => band.querySelector<HTMLInputElement>('.drag
 const unselect = () => getSelection()?.removeAllRanges();
 const index = (band: HTMLElement) => band.dataset.band!;
 
+let slid = false;
+
 /** Puts the value at a place along the line, from 0 to 1. */
 function slide(band: HTMLElement, at: number) {
   const control = input(band);
   const [min, max] = [Number(control.min), Number(control.max)];
   control.value = String(min + (max - min) * Math.min(1, Math.max(0, at)));
   show(band);
+  slid = true;
+}
+
+/** Ends a drag. The control then tells that it changed, as after a key, and the address gets the value. */
+function finish(band: HTMLElement) {
+  if (slid && !home) input(band).dispatchEvent(new Event('change'));
+  slid = false;
+}
+
+/** Makes the still line as wide as the band again after its value got more or fewer digits. */
+function fit(band: HTMLElement) {
+  const line = band.querySelector('.line')!;
+  line.setAttribute('viewBox', box(line.textContent!.trim().length));
 }
 
 function show(band: HTMLElement) {
@@ -24,10 +40,17 @@ function show(band: HTMLElement) {
   set(host!.id, `v${index(band)}`, value);
   const number = band.querySelector('[data-show]');
   if (number) number.textContent = value;
+  fit(band);
 }
 
 if (host && bands.length) {
-  if (!home) onPut((key, value) => key === input(bands[0]).dataset.key && set(host.id, `v${index(bands[0])}`, value));
+  if (!home) {
+    onPut((key, value) => {
+      if (key !== input(bands[0]).dataset.key) return;
+      set(host.id, `v${index(bands[0])}`, value);
+      fit(bands[0]);
+    });
+  }
 
   // The bands of the first screen share its height. The canvas behind them gets the same shares.
   const share = [0.62, 0.62, 1.9, 0.86];
@@ -95,8 +118,12 @@ if (host && bands.length) {
         else slide(band, at(event));
       }
       from = undefined;
+      finish(band);
     });
-    band.addEventListener('pointercancel', () => (from = undefined));
+    band.addEventListener('pointercancel', () => {
+      from = undefined;
+      finish(band);
+    });
   }
 
   // Dragging across an example is the same as dragging along the heading.
@@ -111,7 +138,12 @@ if (host && bands.length) {
         dragging = event.button === 0 && !(event.target as Element).closest('button');
         if (dragging) unselect();
       });
-      for (const end of ['pointerup', 'pointercancel']) view.addEventListener(end, () => (dragging = false));
+      for (const end of ['pointerup', 'pointercancel']) {
+        view.addEventListener(end, () => {
+          dragging = false;
+          finish(bands[0]);
+        });
+      }
       view.addEventListener('pointermove', (event) => {
         if (!dragging || !event.buttons) return;
         view.setPointerCapture(event.pointerId);
