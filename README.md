@@ -732,15 +732,21 @@ The matrix works on colors that are not multiplied by alpha. To match it on tran
 
 `content` exists only in an `imageFilter` body, so a color filter or an overlay that reads the content does not compile. Positions are in pixels. A body can also read `mirageResolution` and `mirageTime`.
 
-A body that reads a few points out of a large area, such as a mosaic, hits and misses the strokes of a text, and its colors jump while the content scrolls. Pass `contentBlur` to blur the content first, so that each point stands for the area around it. The block returns a radius on the same scale as `cloudy(radius)`, up to 920 px:
+A body that reads a few points out of a large area, such as a mosaic, hits and misses the strokes of a text, and its colors jump while the content scrolls. Pass `contentBlur` to blur the content first, so that each point stands for the area around it. The block returns a radius in dp on the same scale as `cloudy(radius)`, up to 920 px. It does not know the density of the screen, so keep the size that it depends on in dp too:
 
 ```kotlin
+class CellUniforms : ShaderUniforms() {
+  val cell by uniform(24f) // in dp
+}
+
 val Cells = MirageShader.imageFilter(
   name = "cells",
   uniformsFactory = ::CellUniforms,
-  contentBlur = { (size.value / 6).dp }, // `size` is a uniform with the size of a cell in px
+  contentBlur = { (cell.value / 2).dp },
 ) { content, xy ->
-  content.eval((floor(xy / size) + 0.5f) * size)
+  val size = cell * mirageDensity
+  val middle = (floor(xy / size) + 0.5f) * size
+  content.eval(clamp(middle, float2(0.5f), mirageResolution - 0.5f))
 }
 ```
 
