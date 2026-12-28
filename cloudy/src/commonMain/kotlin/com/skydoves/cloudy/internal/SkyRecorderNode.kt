@@ -45,7 +45,8 @@ private fun EffectNode.recordersAround(): List<SkyRecorderNode> = buildList {
  * changed.
  *
  * A sky whose refresh causes the next late result of this node is left out, or a still screen would never
- * stop drawing. Such a glass is part of its own backdrop, and keeps an older picture of itself.
+ * stop drawing. All glasses of such a sky keep the older picture of this node, until the sky is refreshed for
+ * another reason.
  */
 internal fun EffectNode.tellSkiesAboutLateResult() {
   val sources = buildSet {
