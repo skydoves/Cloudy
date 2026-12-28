@@ -293,7 +293,7 @@ internal fun activeTrace(): TraceContext = currentTrace ?: throw MirageShaderExc
   "call it only inside the body lambda of a shader",
 )
 
-/** The seconds of the animation clock. A shader that reads it draws again in each frame. */
+/** The seconds of the animation clock. A shader that reads it draws again in each frame while the clock runs. */
 @ExperimentalMirage
 public val mirageTime: Float1 get() = Float1(StandardUniform(FrameUniform.Time))
 

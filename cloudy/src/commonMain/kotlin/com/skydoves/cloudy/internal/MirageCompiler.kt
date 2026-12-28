@@ -77,7 +77,7 @@ internal object MirageCompiler {
     // loop running. A whole-identifier match, not a substring one, is what keeps an unrelated name like
     // `mirageTimeScale` from tripping it.)
     val frameUniforms =
-      FrameUniform.entries.filter { referencesIdentifier(code, it.uniformName) }.toSet()
+      FrameUniform.entries.filter { referencesIdentifier(code, it.uniformName) }
 
     // A raw shader owns its full source (uniform declarations included) and is treated as ImageFilter,
     // so it always samples content. Emit it verbatim: no preamble, no generated declarations, no wrap.
@@ -219,7 +219,7 @@ internal object MirageCompiler {
   private fun declarationsOf(
     schema: UniformSchema,
     category: ShaderCategory,
-    frameUniforms: Set<FrameUniform>,
+    frameUniforms: List<FrameUniform>,
     usesContent: Boolean,
   ): String = buildString {
     // ColorFilter is point-wise and does not read the lens field, so it gets no preamble.
@@ -228,10 +228,8 @@ internal object MirageCompiler {
       append('\n')
     }
 
-    for (uniform in FrameUniform.entries) {
-      if (uniform in frameUniforms) {
-        appendLine("uniform ${typeToken(uniform.type)} ${uniform.uniformName};")
-      }
+    for (uniform in frameUniforms) {
+      appendLine("uniform ${typeToken(uniform.type)} ${uniform.uniformName};")
     }
 
     // Schema uniforms, one per entry, in declaration (= bind) order.

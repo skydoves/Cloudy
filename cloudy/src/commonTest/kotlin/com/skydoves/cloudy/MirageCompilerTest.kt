@@ -217,9 +217,9 @@ internal class MirageCompilerTest :
       }
 
       // Android's RuntimeShader throws IllegalArgumentException if the node binds a standard uniform
-      // the shader never declared, so a kernel that names no standard uniform must report every uses*
-      // flag false and the node must bind none.
-      test("a kernel that names no standard uniform reports every uses* flag false") {
+      // the shader never declared, so a kernel that names no standard uniform must report
+      // none and the node must bind none.
+      test("a kernel that names no standard uniform reports none") {
         val shader = MirageShader.colorFilter(
           name = "duotone",
           uniformsFactory = ::CompilerDuotoneUniforms,

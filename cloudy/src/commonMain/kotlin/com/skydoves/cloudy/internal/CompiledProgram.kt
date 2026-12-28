@@ -80,7 +80,7 @@ internal class CompiledProgram(
   val source: String,
   val schema: UniformSchema,
   val usesContent: Boolean,
-  val frameUniforms: Set<FrameUniform>,
+  val frameUniforms: List<FrameUniform>,
   val category: ShaderCategory,
   val isRaw: Boolean = false,
   val linesBeforeKernel: Int = 0,

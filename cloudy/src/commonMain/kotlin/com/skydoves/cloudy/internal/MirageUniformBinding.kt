@@ -87,8 +87,8 @@ internal fun bindUniformsInto(
 
   val compiled = cached.compiled
   if (compiled.usesContent) sink.contentSize(width, height)
-  for (uniform in compiled.frameUniforms) {
-    when (uniform) {
+  for (i in compiled.frameUniforms.indices) { // An iterator would be a new object in each draw.
+    when (val uniform = compiled.frameUniforms[i]) {
       FrameUniform.Resolution -> sink.float2(uniform.uniformName, width, height)
       FrameUniform.Time -> sink.float(uniform.uniformName, time)
       FrameUniform.Density -> sink.float(uniform.uniformName, density)

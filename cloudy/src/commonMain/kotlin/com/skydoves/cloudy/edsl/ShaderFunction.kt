@@ -154,6 +154,7 @@ private fun <R, F> helperProperty(
   function: (call: (List<Expression>) -> R) -> F,
 ): PropertyDelegateProvider<Any?, ReadOnlyProperty<Any?, F>> =
   PropertyDelegateProvider { _, property ->
+    check(params.size <= HELPER_PARAMETERS.size) { "a parameter has no name" }
     val name = reservedGuard(property.name)
     val declaration = Any()
     val named = HELPER_PARAMETERS.zip(params) { parameter, type -> parameter to type.shaderType }
