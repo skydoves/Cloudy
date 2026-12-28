@@ -74,5 +74,9 @@ tasks.withType<Test>().configureEach {
   inputs.files(fileTree(rootProject.file("cloudy/src/commonMain/kotlin/com/skydoves/cloudy/edsl")))
     .withPathSensitivity(PathSensitivity.RELATIVE)
   systemProperty("cloudy.root", rootProject.projectDir.path)
-  if (providers.gradleProperty("updateSkills").isPresent) systemProperty("cloudy.updateSkills", "true")
+  val update = providers.gradleProperty("updateSkills").isPresent
+  if (update) systemProperty("cloudy.updateSkills", "true")
+  // An update writes the page, which a result from the cache would not.
+  outputs.cacheIf { !update }
+  outputs.upToDateWhen { !update }
 }
