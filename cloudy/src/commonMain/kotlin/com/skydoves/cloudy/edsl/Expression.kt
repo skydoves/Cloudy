@@ -18,6 +18,7 @@ package com.skydoves.cloudy.edsl
 import com.skydoves.cloudy.ExperimentalMirage
 import com.skydoves.cloudy.ShaderUniforms
 import kotlin.math.abs
+import kotlin.math.max
 
 /**
  * A shader value's dialect-neutral type. Carries precision as an attribute (not a separate node kind)
@@ -60,13 +61,11 @@ internal sealed class ExpressionNode : Expression {
   fun identityHash(): Int = super.hashCode()
 
   /**
-   * Whether a component of the value is known to be zero, which Skia refuses as a divisor. Kept by each node,
-   * because following the children again for every division would visit shared nodes many times.
+   * The components of the value that are plain numbers, with `null` for the others, or `null` when none is.
+   * Skia refuses to divide by a zero among them. Each node keeps its own, because following the children again
+   * for every division would visit shared nodes many times.
    */
-  open val hasZero: Boolean get() = constant?.any { it == 0f } == true
-
-  /** The components of the value when it is built from numbers only. */
-  open val constant: List<Float>? get() = null
+  open val numbers: List<Float?>? get() = null
 }
 
 /** GPUs treat a smaller number as zero, and Skia refuses to parse it. */
@@ -104,11 +103,8 @@ internal data class Literal(val value: Float, override val type: ShaderType = Sh
     }
   }
 
-  override val constant: List<Float> get() = listOf(
-    value.takeIf {
-      abs(it) >= SMALLEST_LITERAL
-    } ?: 0f,
-  )
+  override val numbers: List<Float>
+    get() = listOf(value.takeIf { abs(it) >= SMALLEST_LITERAL } ?: 0f)
 }
 
 /** A node that reads a uniform of [owner]. [resolveReads] checks the owner and clears it. */
@@ -183,7 +179,7 @@ internal data class Binary(
   val right: Expression,
   override val type: ShaderType,
 ) : ExpressionNode() {
-  override val constant: List<Float>? = foldConstants(operator, left, right, type.components)
+  override val numbers: List<Float>? = calculate(operator, left, right, type.components)
 }
 
 /** A unary operator node (`-x`). */
@@ -192,8 +188,8 @@ internal data class Unary(
   val operand: Expression,
   override val type: ShaderType,
 ) : ExpressionNode() {
-  override val constant: List<Float>? =
-    if (operator == "-") operand.constant?.map { -it } else null
+  override val numbers: List<Float?>? =
+    if (operator == "-") operand.numbers?.map { it?.unaryMinus() } else null
 }
 
 /** A comparison node (`> < >= <= == !=`), always [ShaderType.Bool]. */
@@ -212,31 +208,31 @@ internal data class Call(
   override val type: ShaderType,
   val helperOf: TraceContext? = null,
 ) : ExpressionNode() {
-  private val isConstructor get() = functionName == typeToken(type)
-
-  override val constant: List<Float>? = if (isConstructor && args.all { it.constant != null }) {
-    args.flatMap { it.constant!! }.broadcast(type.components)
-  } else {
-    null
-  }
-
-  override val hasZero: Boolean = constant?.any { it == 0f }
-    ?: (isConstructor && args.any { (it as ExpressionNode).hasZero })
+  override val numbers: List<Float?>? =
+    if (functionName == typeToken(type) && args.any { it.numbers != null }) {
+      args.flatMap { it.numbers ?: List(it.type.components) { null } }.broadcast(type.components)
+    } else {
+      null
+    }
 }
 
-private val Expression.constant: List<Float>? get() = (this as ExpressionNode).constant
+internal val Expression.numbers: List<Float?>? get() = (this as ExpressionNode).numbers
 
-private fun List<Float>.broadcast(size: Int): List<Float> =
+private fun <T> List<T>.broadcast(size: Int): List<T> =
   if (this.size == 1) List(size) { first() } else this
 
-private fun foldConstants(
+/** The value of an operation on numbers only, or on anything times zero. */
+private fun calculate(
   operator: String,
   left: Expression,
   right: Expression,
   size: Int,
 ): List<Float>? {
-  val a = left.constant?.broadcast(size)
-  val b = right.constant?.broadcast(size)
+  fun allOf(node: Expression) =
+    node.numbers?.filterNotNull()?.takeIf { it.size == node.type.components }?.broadcast(size)
+
+  val a = allOf(left)
+  val b = allOf(right)
   if (operator == "*" && listOf(a, b).any { it != null && it.all { v -> v == 0f } }) {
     return List(size) { 0f }
   }
@@ -256,7 +252,12 @@ internal data class Swizzle(
   val base: Expression,
   val components: String,
   override val type: ShaderType,
-) : ExpressionNode()
+) : ExpressionNode() {
+  override val numbers: List<Float?>? = base.numbers?.let { from ->
+    // ShareValues copies a node with a single number in place of its base.
+    components.map { from.getOrNull(max("xyzw".indexOf(it), "rgba".indexOf(it))) }
+  }
+}
 
 /**
  * A ternary select, e.g. `p.x >= 0.0 ? 1.0 : -1.0`. Kotlin has no ternary operator to overload, so the

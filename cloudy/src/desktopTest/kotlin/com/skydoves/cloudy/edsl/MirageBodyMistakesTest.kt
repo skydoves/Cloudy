@@ -157,8 +157,6 @@ internal class MirageBodyMistakesTest :
         { (it.x greaterThan 1f) == (it.y greaterThan 1f) },
         { it.x in listOf(it.y) },
         { count == other },
-        { list == Uniforms().list },
-        { image != Uniforms().image },
       )
       for (compare in comparisons) {
         fails(KOTLIN_EQUALS_IN_BODY, "equalTo") { xy ->
@@ -201,6 +199,16 @@ internal class MirageBodyMistakesTest :
       for (read in reads) fails(VALUE_OUT_OF_SCOPE, "receiver") { xy -> gray(read(xy)) }
     }
 
+    test("a body can ask which array or texture it got") {
+      build { xy ->
+        val images = listOf(image, Uniforms().image)
+        images.indexOf(image) shouldBe 0
+        (images[1] == image) shouldBe false
+        (list == list) shouldBe true
+        gray(xy.x)
+      }
+    }
+
     test("shaders can share a class, an object or a function of uniforms") {
       fun Uniforms.shade(xy: Float2) = gray(xy.x * scalar + twice + list[0] + count.toFloat1())
       build { xy -> shade(xy) }
@@ -229,6 +237,11 @@ internal class MirageBodyMistakesTest :
         { 1f / (float1(2f) - float1(2f)) },
         { it.x / (it.x * 0f) },
         { it.x / -float1(0f) },
+        { it.x / -0f },
+        { it.x / float2(1f, 0f).y },
+        { it.x / float3(it, 0f).z },
+        { (it / float3(0f, it).xz).x },
+        { (it / -float2(it.x, 0f)).y },
       )
       for (divide in divisions) {
         fails(NON_FINITE_LITERAL, "divisor") { xy -> gray(divide(xy)) }
@@ -241,9 +254,18 @@ internal class MirageBodyMistakesTest :
         zero = zero + 1f
         var step = float1(0.5f)
         repeat(200) { step = step * step + step }
+        val partly = xy.x / float3(xy, 0f).x + xy.x / float1(half4(0f, 0f, 0f, 1f).a)
         gray(
-          0f / xy.x + xy.x / 2f + (xy / float2(1f, 2f)).y + xy.x / zero + xy.y / (xy.x * 0.5f + 1f),
+          partly + 0f / xy.x + xy.x / 2f + (xy / float2(1f, 2f)).y + xy.x / zero +
+            xy.y / (xy.x * 0.5f + 1f),
         )
+      }
+    }
+
+    test("a part of a vector of numbers works") {
+      build { xy ->
+        val v = float3(1f, 0f, 0.5f)
+        gray(v.zx.y + v.y * xy.x + float1(half4(0f, 1f, 0f, 1f).g))
       }
     }
 

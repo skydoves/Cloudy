@@ -418,12 +418,6 @@ public class UniformFloatArray internal constructor(
       field = v.copyOf()
     }
 
-  override fun equals(other: Any?): Boolean = isSameObject(other)
-
-  override fun hashCode(): Int = super.hashCode().also { noteHashed() }
-
-  override fun toString(): String = "an array uniform of a shader"
-
   public operator fun invoke(v: FloatArray) {
     value = v
   }
@@ -493,12 +487,6 @@ public class UniformTexture internal constructor(
 
   /** The tile mode of the declaration, which a uniforms block cannot change. */
   internal val declaredTileMode: TileMode = tileMode
-
-  override fun equals(other: Any?): Boolean = isSameObject(other)
-
-  override fun hashCode(): Int = super.hashCode().also { noteHashed() }
-
-  override fun toString(): String = "a texture uniform of a shader"
 
   public operator fun invoke(v: ImageBitmap?) {
     value = v

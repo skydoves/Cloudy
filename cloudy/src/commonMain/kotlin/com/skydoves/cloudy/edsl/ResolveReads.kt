@@ -221,7 +221,9 @@ private class ReadResolver(
 
       else -> {
         if (node is UniformNode) checkOwner(node)
-        if (node is Binary && node.operator == "/" && (node.right as ExpressionNode).hasZero) {
+        if (node is Binary && node.operator == "/" &&
+          node.right.numbers.orEmpty().any { it == 0f }
+        ) {
           throw MirageShaderException(
             MirageDiagnosticCode.NON_FINITE_LITERAL,
             "a shader divides by the number 0",

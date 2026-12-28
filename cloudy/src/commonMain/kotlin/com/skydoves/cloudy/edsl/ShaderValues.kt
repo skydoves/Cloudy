@@ -22,7 +22,6 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import com.skydoves.cloudy.ExperimentalMirage
 import com.skydoves.cloudy.UniformFloatArray
-import com.skydoves.cloudy.UniformHandle
 import com.skydoves.cloudy.UniformInt1
 import com.skydoves.cloudy.UniformTexture
 
@@ -188,16 +187,19 @@ internal abstract class ShaderNode : ShaderValue {
 }
 
 /**
- * The `equals` of every shader value and uniform. Two values are equal only when they are the same object, and a shader
- * body that compares others is mistaken: `if (a == b)` would keep one of the two paths for every pixel.
+ * The `equals` of every shader value and int uniform. Two values are equal only when they are the same object,
+ * and a shader body that compares others is mistaken: `if (a == b)` would keep one of the two paths for every
+ * pixel. Array and texture uniforms have none of this, because a body cannot compare them in the shader and
+ * may well ask which of them it got.
  */
 internal fun Any.isSameObject(other: Any?): Boolean {
   if (this === other) return true
-  if ((other is ShaderValue || other is UniformHandle) && currentTrace?.hasHashedValues == false) {
+  if ((other is ShaderValue || other is UniformInt1) && currentTrace?.hasHashedValues == false) {
     throw MirageShaderException(
       MirageDiagnosticCode.KOTLIN_EQUALS_IN_BODY,
       "a shader body compares two shader values with '==' or '!='",
-      "use equalTo or notEqualTo with select, If, branch or When",
+      "use equalTo or notEqualTo with select, If, branch or When" +
+        if (other is UniformInt1) ", after toFloat1()" else "",
     )
   }
   return false
