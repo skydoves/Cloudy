@@ -39,7 +39,7 @@ jobs:
       number: ${{ steps.pr.outputs.number }}
     steps:
       - name: Download PR number artifact
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with:
           name: pr
           path: ${{ runner.temp }}/pr
@@ -82,7 +82,7 @@ jobs:
       # Absent when the comparison job failed. The comment then says that there is no comparison.
       - name: Download the screenshot report
         continue-on-error: true
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with:
           name: screenshot-changes
           path: ${{ runner.temp }}/screenshot-changes
