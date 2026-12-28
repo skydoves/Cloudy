@@ -95,10 +95,6 @@ internal class LegacyBackdropBlurrer {
   var lastState: CloudyState = CloudyState.Idle
     private set
 
-  /** What the last blur shows. Before that, the backdrop is behind it as it is. */
-  val shown: Shown
-    get() = blurred?.let { Shown(it.picture, it.key.params) } ?: Shown.Placeholder
-
   /** Whether [draw] asks for a capture. While a blur runs it shows the last result instead. */
   val needsCapture: Boolean get() = blurJob?.isActive != true
 
@@ -109,22 +105,22 @@ internal class LegacyBackdropBlurrer {
     layer: GraphicsLayer,
     radius: Int,
     progressive: CloudyProgressive,
-  ) {
-    if (size.width < 1f || size.height < 1f) return
+  ): Shown {
+    if (size.width < 1f || size.height < 1f) return Shown.Nothing
     // A capture of another sky shows what the screen does, and starts nothing.
     if (!needsCapture || DrawingReplay.isOn(drawContext.canvas)) {
-      drawBlurred()
-      return
+      return drawBlurred()
     }
 
     val snapshot =
       with(sky.snapshots) { obtain(layer, sky.observeRecordedVersion(), CAPTURE_SCALE) }
     if (snapshot == null || !node.shownContent.accept(sky, snapshot)) {
-      // No usable capture yet (API < 28 captures asynchronously): draw nothing until it lands.
+      // No usable capture yet (API < 28 captures asynchronously, and a capture at this scale can be gone while
+      // the last blur ran): the last blur stays until it lands.
       val error = sky.snapshots.error
       if (error != null) Log.e(TAG, "Failed to capture layer as bitmap", error)
       lastState = if (error != null) CloudyState.Error(error) else CloudyState.Loading
-      return
+      return drawBlurred()
     }
 
     val params = Params(radius, progressive, node.sampleOffset(), size)
@@ -152,7 +148,7 @@ internal class LegacyBackdropBlurrer {
         }
       }
     }
-    drawBlurred()
+    return drawBlurred()
   }
 
   private fun adopt(key: Key, region: SkyRegion, picture: Picture?, result: Result<Bitmap>) {
@@ -222,8 +218,9 @@ internal class LegacyBackdropBlurrer {
     return output
   }
 
-  private fun ContentDrawScope.drawBlurred() {
-    val current = blurred ?: return
+  /** Draws the last blur. Before the first one, the backdrop behind the node shows as it is. */
+  private fun ContentDrawScope.drawBlurred(): Shown {
+    val current = blurred ?: return Shown.Nothing
     val image = current.bitmap.bitmap.asImageBitmap()
     val reduction = cpuBlurReduction(current.key.params.radius)
     val region = current.region.srcSize
@@ -234,6 +231,7 @@ internal class LegacyBackdropBlurrer {
         drawImage(image, dstSize = IntSize(image.width * reduction, image.height * reduction))
       }
     }
+    return Shown(current.picture, current.key.params)
   }
 
   /** The app got [bitmap]. */

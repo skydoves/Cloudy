@@ -54,10 +54,6 @@ internal class BackdropClearBlurrer {
   private var cachedBlurEffect: ComposeRenderEffect? = null
   private var cachedBlurRadius: Float = -1f
 
-  /** What the last [draw] showed. */
-  var shown: Shown = Shown.Nothing
-    private set
-
   var lastState: CloudyState = CloudyState.Idle
     private set
 
@@ -67,8 +63,8 @@ internal class BackdropClearBlurrer {
     layer: GraphicsLayer,
     radius: Int,
     progressive: CloudyProgressive,
-  ) {
-    if (size.width < 1f || size.height < 1f) return
+  ): Shown {
+    if (size.width < 1f || size.height < 1f) return Shown.Nothing
 
     val scale = captureScaleFor(radius)
     val offset = node.sampleOffset()
@@ -78,7 +74,7 @@ internal class BackdropClearBlurrer {
     } else {
       null
     }
-    shown = Shown.Nothing
+    val shown: Shown
     val region: SkyRegion
     val drawRegion: DrawScope.() -> Unit
     if (live != null) {
@@ -94,7 +90,7 @@ internal class BackdropClearBlurrer {
         val error = sky.snapshots.error
         if (error != null) Log.e(TAG, "Failed to capture backdrop layer", error)
         lastState = if (error != null) CloudyState.Error(error) else CloudyState.Loading
-        return
+        return Shown.Nothing
       }
       shown = Shown(snapshot.picture)
       region = snapshot.regionFor(offset, size)
@@ -130,6 +126,7 @@ internal class BackdropClearBlurrer {
       }
     }
     lastState = CloudyState.Success.Applied
+    return shown
   }
 
   @RequiresApi(Build.VERSION_CODES.S)

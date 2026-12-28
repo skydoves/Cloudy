@@ -43,6 +43,7 @@ import com.skydoves.cloudy.internal.EffectFactory
 import com.skydoves.cloudy.internal.EffectNode
 import com.skydoves.cloudy.internal.LegacyForegroundBlurrer
 import com.skydoves.cloudy.internal.PostProcess
+import com.skydoves.cloudy.internal.Shown
 import com.skydoves.cloudy.internal.Stage
 import com.skydoves.cloudy.internal.contentProbe
 import org.junit.After
@@ -137,15 +138,16 @@ internal class ForegroundBlurMoveTest {
   private fun setContent() {
     val blurrer = LegacyForegroundBlurrer { capture, output, _ -> blur(capture, output) }
     val effect = object : Effect {
-      override fun ContentDrawScope.draw(node: EffectNode, recordSource: DrawScope.() -> Unit) {
+      override fun ContentDrawScope.draw(node: EffectNode, recordSource: DrawScope.() -> Unit): Shown? {
         with(blurrer) {
           draw(node, node.radiusPx(node.stages.single() as Stage.PlatformFilter), recordSource)
         }
+        return null
       }
 
       override fun onContentDrawn() = blurrer.onContentDrawn()
 
-      override fun shown(node: EffectNode) = blurrer.shown(node)
+      override fun contentShown(node: EffectNode) = blurrer.shown(node)
 
       override fun currentState(node: EffectNode): CloudyState = blurrer.lastState
 

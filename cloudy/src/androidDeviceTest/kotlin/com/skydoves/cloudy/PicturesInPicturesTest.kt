@@ -32,8 +32,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -41,6 +43,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.unit.dp
@@ -110,11 +113,12 @@ internal class PicturesInPicturesTest {
 
   /** A fast and a slow glass of one sky, and one below them that shows both. */
   @Composable
-  private fun Mixed(outer: Glass, slow: Glass) {
+  private fun Mixed(outer: Glass, slow: Glass, layered: Boolean) {
+    val layer = if (layered) Modifier.graphicsLayer() else Modifier
     Box(Modifier.at(0, 0, 3, 2).sky(skies[1])) {
       Box(Modifier.sky(skies[0])) { Number({ number }, 3, 2, layer = true) }
-      Box(Modifier.at(1, 0, 1, 2).glass(Glass.Overlay, skies[0]))
-      Box(Modifier.at(2, 0, 1, 2).glass(slow, skies[0]))
+      Box(Modifier.at(1, 0, 1, 2).then(layer).glass(Glass.Overlay, skies[0]))
+      Box(Modifier.at(2, 0, 1, 2).then(layer).glass(slow, skies[0]))
     }
     Box(Modifier.at(0, 1, 3, 1).glass(outer, skies[1]))
   }
@@ -129,7 +133,9 @@ internal class PicturesInPicturesTest {
     for (sky in 0 until count) {
       Box(Modifier.at(0, 0, 3, count).sky(skies[sky])) {
         Box(Modifier.at(0, sky, 2)) { Number({ if (sky == 0) number else other }, 2, layer = true) }
-        Box(Modifier.at(1, (sky + 1) % count).glass(glass, skies[(sky + 1) % count]))
+        // The one in the last sky is on top, and also covers the glass in the first sky.
+        val rows = if (sky == count - 1) 2 else 1
+        Box(Modifier.at(1, (sky + 1) % count, rows = rows).glass(glass, skies[(sky + 1) % count]))
       }
     }
   }
@@ -286,7 +292,7 @@ internal class PicturesInPicturesTest {
 
   private fun mixed(outer: Glass, slow: Glass) {
     assumeTrue(Build.VERSION.SDK_INT >= 29 || outer != Glass.Mark && slow != Glass.Mark)
-    follow("mixed $slow below $outer", 2, { Mixed(outer, slow) }) {
+    for (layered in listOf(false, true)) follow("mixed $slow below $outer layered=$layered", 2, { Mixed(outer, slow, layered) }) {
       mapOf(
         (0 to 0) to (number to 255),
         (1 to 0) to (number to white(Glass.Overlay)),
@@ -304,12 +310,19 @@ internal class PicturesInPicturesTest {
   @Test(timeout = 400_000)
   fun aSlowGlassShowsAFastAndASlowOne() = mixed(Glass.Blur, Glass.Mark)
 
-  /** Only the glass in the last sky is not covered. It shows the number of the first one. */
+  /**
+   * Only the glass in the last sky is not covered. It shows the number of the first one, and the glass there with
+   * the number of the second one. A glass that is missing there would leave a black place.
+   */
   private fun circle(count: Int) {
     for (glass in Glass.entries) {
       if (Build.VERSION.SDK_INT < 29 && glass == Glass.Mark) continue
       follow("circle of $count $glass", count, { Circle(glass) }) {
-        mapOf((0 to 0) to (number to 255), (1 to 0) to (number to white(glass)))
+        mapOf(
+          (0 to 0) to (number to 255),
+          (1 to 0) to (number to white(glass)),
+          (1 to 1) to (other to white(glass, glass)),
+        )
       }
     }
   }
@@ -319,6 +332,166 @@ internal class PicturesInPicturesTest {
 
   @Test(timeout = 600_000)
   fun threeSkiesInACircle() = circle(3)
+
+  private var on by mutableStateOf(true)
+  private var turn by mutableIntStateOf(0)
+
+  /** The number, a slow glass over a part of it, and one more over a part of that. */
+  @Composable
+  private fun TwoGlasses(outer: @Composable (Modifier) -> Unit, inner: @Composable (Modifier) -> Unit) {
+    Box(Modifier.at(0, 0, 3).sky(skies[1])) {
+      key(turn / 10) { Box(Modifier.sky(skies[0])) { Number({ number }, 3, layer = true) } }
+      inner(Modifier.at(1, 0, 2))
+    }
+    outer(Modifier.at(2, 0))
+  }
+
+  /** The outer glass misses the result of the inner one while it is off. */
+  @Test(timeout = 400_000)
+  fun aGlassThatIsTurnedOnAgain() {
+    val problems = mutableListOf<String>()
+    scene(2, {
+      TwoGlasses({
+        val overlay = BlurFallback.ColorOverlay(red)
+        Box(it.cloudy(sky = skies[1], radius = 4.dp, tint = red, fallback = overlay, enabled = on))
+      }) { Box(it.glass(Glass.Blur, skies[0])) }
+    }) {
+      for (delay in listOf(0L, 8L, 16L, 32L, 64L, 200L)) {
+        val value = (number xor 4095).let { if (it == 0) 1365 else it }
+        onMain { number = value }
+        Thread.sleep(delay)
+        onMain { on = false }
+        Thread.sleep(700)
+        onMain { on = true }
+        val (wrong, _) = wait(mapOf((1 to 0) to (value to 191), (2 to 0) to (value to 143)))
+        if (wrong.isNotEmpty()) problems += "off after $delay ms: $wrong instead of $value"
+        restFrames().let { if (it > 0) problems += "off after $delay ms: $it frames at rest" }
+      }
+    }
+    Log.i("PROBE", "GATE turned on again problems=$problems")
+    assertEquals(emptyList<String>(), problems)
+  }
+
+  /** The glasses stay, and only the element with the backdrop is another one. */
+  @Test(timeout = 400_000)
+  fun aBackdropElementThatIsReplaced() {
+    val problems = mutableListOf<String>()
+    for (glass in Glass.entries) {
+      if (Build.VERSION.SDK_INT < 29 && glass == Glass.Mark) continue
+      scene(2, {
+        TwoGlasses({ Box(it.glass(Glass.Overlay, skies[1])) }) { Box(it.glass(glass, skies[0])) }
+      }) {
+        for (value in listOf(4095, 1365, 2730, 291)) {
+          onMain {
+            number = value
+            turn += 10
+          }
+          val wanted = mapOf(
+            (1 to 0) to (value to white(glass)),
+            (2 to 0) to (value to white(glass, Glass.Overlay)),
+          )
+          val (wrong, _) = wait(wanted)
+          if (wrong.isNotEmpty()) problems += "$glass: $wrong instead of $value"
+          restFrames().let { if (it > 0) problems += "$glass: $it frames at rest" }
+        }
+      }
+    }
+    Log.i("PROBE", "GATE replaced backdrop problems=$problems")
+    assertEquals(emptyList<String>(), problems)
+  }
+
+  /** The outer glass shows what the inner one does in the same picture, whatever of it changes. */
+  @Test(timeout = 400_000)
+  fun aSettingOfTheGlassInside() {
+    val settings = mapOf<String, @Composable (Modifier, Boolean) -> Unit>(
+      "tint" to { place, changed ->
+        val tint = Color.Black.copy(alpha = if (changed) 0.7f else 0.1f)
+        Box(place.cloudy(sky = skies[0], radius = 4.dp, tint = tint, fallback = BlurFallback.CpuBlur))
+      },
+      "fallback" to { place, changed ->
+        val color = Color.Black.copy(alpha = if (changed) 0.7f else 0.1f)
+        val fallback = BlurFallback.ColorOverlay(color)
+        Box(place.cloudy(sky = skies[0], radius = 4.dp, tint = color, fallback = fallback))
+      },
+      "shape" to { place, changed ->
+        val shape = if (changed) CutCornerShape(50) else RectangleShape
+        val tint = Color.Black.copy(alpha = 0.7f)
+        Box(place.cloudy(sky = skies[0], radius = 4.dp, tint = tint, fallback = BlurFallback.CpuBlur, shape = shape))
+      },
+      "enabled" to { place, changed ->
+        val tint = Color.Black.copy(alpha = 0.7f)
+        Box(place.cloudy(sky = skies[0], radius = 4.dp, tint = tint, fallback = BlurFallback.CpuBlur, enabled = changed))
+      },
+      "uniform" to { place, changed -> Box(place.marked(skies[0], gain = if (changed) 0.2f else 0.9f)) },
+    )
+    val problems = mutableListOf<String>()
+    for ((name, inner) in settings) {
+      if (name == "uniform" && Build.VERSION.SDK_INT < 29) continue
+      onMain {
+        number = 4095
+        turn = 0
+      }
+      scene(2, {
+        TwoGlasses({ Box(it.glass(Glass.Overlay, skies[1])) }) { inner(it, turn % 2 == 1) }
+      }) {
+        var before = -1
+        repeat(4) {
+          Thread.sleep(2000)
+          val picture = copy(activity)
+          val density = root.resources.displayMetrics.density
+          val at = IntArray(2)
+          onMain { root.getLocationInWindow(at) }
+          // The corner of the inner glass on its left, and the same height in the outer one.
+          val y = at[1] + ((TOP + 6) * density).toInt()
+          val left = picture.getPixel(at[0] + ((LEFT + COLUMN + 6) * density).toInt(), y) shr 8 and 255
+          // Mirrored, as the shape is.
+          val right = picture.getPixel(at[0] + ((LEFT + COLUMN * 3 - 6) * density).toInt(), y) shr 8 and 255
+          if (kotlin.math.abs(right - left * 0.75f) > 8) problems += "$name: $right over $left"
+          if (before >= 0 && kotlin.math.abs(left - before) < 40) problems += "$name did not change $before"
+          before = left
+          onMain { turn++ }
+        }
+        restFrames().let { if (it > 0) problems += "$name: $it frames at rest" }
+      }
+    }
+    Log.i("PROBE", "GATE settings problems=$problems")
+    assertEquals(emptyList<String>(), problems)
+  }
+
+  /** Blurred content whose only element leaves. */
+  @Test(timeout = 400_000)
+  fun theLastElementOfBlurredContentLeaves() {
+    val problems = mutableListOf<String>()
+    onMain {
+      number = 4095
+      on = true
+    }
+    scene(1, {
+      Box(Modifier.at(0, 0, 3)) {
+        Box(Modifier.sky(skies[0])) { Number({ number }, 1, layer = true) }
+        Box(Modifier.at(0, 0).cloudy(radius = 4.dp)) {
+          if (on) Box(Modifier.at(0, 0).glass(Glass.Overlay, skies[0]))
+        }
+      }
+    }) {
+      repeat(4) {
+        val (wrong, _) = wait(mapOf((0 to 0) to (4095 to 191)))
+        val red = copy(activity).let { picture ->
+          val density = root.resources.displayMetrics.density
+          val at = IntArray(2)
+          onMain { root.getLocationInWindow(at) }
+          picture.getPixel(at[0] + (50 * density).toInt(), at[1] + (116 * density).toInt()) shr 8 and 255
+        }
+        if (wrong.isNotEmpty()) problems += "$wrong"
+        if (kotlin.math.abs(red - if (on) 191 else 255) > 8) problems += "on=$on but $red"
+        restFrames().let { if (it > 0) problems += "on=$on: $it frames at rest" }
+        onMain { on = !on }
+        Thread.sleep(3000)
+      }
+    }
+    Log.i("PROBE", "GATE last element problems=$problems")
+    assertEquals(emptyList<String>(), problems)
+  }
 
   private companion object {
     const val CELL = 28

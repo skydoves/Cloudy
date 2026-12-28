@@ -353,7 +353,8 @@ internal class LegacyForegroundBlurrer(private val blur: BitmapBlur = NativeBlur
 
         if (node.isAttached) {
           val isEmpty = isTransparentBitmap(result.bitmap)
-          if (isEmpty) {
+          // Content can be transparent, such as one whose last element left.
+          if (isEmpty && emptyCaptureRetries < MAX_EMPTY_CAPTURE_RETRIES) {
             result.dispose()
             contentMayHaveChanged = true
             emptyCaptureRetries++

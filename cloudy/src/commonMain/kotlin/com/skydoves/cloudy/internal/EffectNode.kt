@@ -385,7 +385,7 @@ internal class EffectNode(
       reportShown(
         when {
           sky != null -> if (enabled) drawn else Shown.Nothing
-          holdsContent -> effect.shown(this@EffectNode)
+          holdsContent -> effect.contentShown(this@EffectNode)
           else -> null
         },
       )
@@ -423,7 +423,11 @@ internal class EffectNode(
     }
     drawContext.canvas.compare(drawnStates.stateValues())
     drawContext.canvas.compare(timeSeconds)
-    drawContext.canvas.compare(stages.filterIsInstance<Stage.PlatformFilter>().map { it.radius })
+    drawContext.canvas.compare(
+      stages.filterIsInstance<Stage.PlatformFilter>().map { it.radius to it.progressive },
+    )
+    drawContext.canvas.compare(postProcess)
+    drawContext.canvas.compare(effectFactory)
     if (enabled) {
       val skipped = skippedStages(stages, overSky = sky != null)
       for (stage in stages) if (stage is Stage.Program && stage !in skipped) compareStage(stage)
@@ -588,7 +592,12 @@ internal class EffectNode(
         }
       }
 
-      drawn = Shown(if (snapshot != null) snapshot.picture else sky.snapshots.picture)
+      drawn = when {
+        snapshot != null -> Shown(snapshot.picture)
+        // Nothing captured yet, and nothing to draw. The effect tells when it takes a capture of its own.
+        layered || backdropNeedsAcyclicSnapshot() -> Shown.Nothing
+        else -> Shown(sky.snapshots.picture)
+      }
 
       // API 29-32 GLES band: a mirage filter is a Blit (async FBO capture) the synchronous chain cannot
       // run, so it is routed to the async GLES runner here — before the generic Effect path, which
@@ -617,9 +626,8 @@ internal class EffectNode(
     if (effect.shouldDrawContentBehind(this@EffectNode)) {
       val contentScope = this
       clipToShape(postProcess.shape, intSize, postProcessCache, clipRectangle = true) {
-        with(effect) { contentScope.drawScrim(this@EffectNode, recordSource) }
+        with(effect) { contentScope.drawScrim(this@EffectNode, recordSource) }?.let { drawn = it }
       }
-      noteShown()
       if (sky != null) drawContent()
       relayState()
       return
@@ -629,18 +637,15 @@ internal class EffectNode(
     // over siblings); the content-source blur is deliberately unclipped so its bloom bleeds like the
     // pre-pipeline graphicsLayer render effect did. See [clipToShape].
     applyPostProcess(postProcess, intSize, postProcessCache, clipRectangle = sky != null) {
-      drawOverCover { with(effect) { draw(this@EffectNode, recordSource) } }
+      drawOverCover {
+        with(effect) { draw(this@EffectNode, recordSource) }?.let { drawn = it }
+      }
     }
-    noteShown()
 
     // A content-source pipeline's filters replace the content, so the chain already drew it. A backdrop
     // grades the region behind the node, so the node's own content is drawn on top.
     if (sky != null) drawContent()
     relayState()
-  }
-
-  private fun noteShown() {
-    if (sky != null) effect.shown(this)?.let { drawn = it }
   }
 
   /**
@@ -700,7 +705,7 @@ internal class EffectNode(
     applyPostProcess(postProcess, area, postProcessCache, clipRectangle = false) {
       drawOverCover {
         with(glesBackdrop) {
-          draw(
+          drawn = draw(
             context = graphicsContext(),
             scope = coroutineScope,
             blit = glesBlit,
@@ -718,12 +723,12 @@ internal class EffectNode(
             ),
             hasInput = isCurrent,
             picture = picture,
+            placeholder = Shown(picture.takeIf { !postProcess.cover.isSpecified }, "placeholder"),
             recordRaw = placeholder,
             recordInput = recordRaw,
             captureInput = { it.toImageBitmap() },
             invalidate = { if (isAttached) invalidateDraw() },
           )
-          drawn = shown ?: Shown.Placeholder
         }
       }
     }
@@ -768,7 +773,6 @@ internal class EffectNode(
     sky.frameDriver.addOverlay(reblur)
     sky.onSourceChanged += followWindows
     sky.snapshots.addOverlay(captureOverlay)
-    (sky.recorder as? SkyRecorderNode)?.onOverlayJoined()
   }
 
   /** Unregisters from [sky], freeing its captures when this was the last overlay sampling it. */

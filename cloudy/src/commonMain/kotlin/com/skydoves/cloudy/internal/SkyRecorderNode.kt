@@ -24,9 +24,6 @@ import com.skydoves.cloudy.Sky
 internal interface SkyRecorderNode : TraversableNode, PictureHolder {
   val recordedSky: Sky
 
-  /** Called when an overlay starts to show the sky. */
-  fun onOverlayJoined()
-
   /** The canvas this recorder last drew its own content into. */
   val contentCanvas: Canvas?
 

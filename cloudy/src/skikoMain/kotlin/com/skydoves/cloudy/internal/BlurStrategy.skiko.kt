@@ -44,13 +44,13 @@ internal class BlurStrategy : Effect {
   private var cachedBlurRadius: Float = -1f
   private var lastState: CloudyState = CloudyState.Idle
 
-  override fun ContentDrawScope.draw(node: EffectNode, recordSource: DrawScope.() -> Unit) {
+  override fun ContentDrawScope.draw(node: EffectNode, recordSource: DrawScope.() -> Unit): Shown? {
     val stage = node.stages.firstOrNull { it is Stage.PlatformFilter } as? Stage.PlatformFilter
     val radius = stage?.let(node::radiusPx) ?: 0
     if (radius <= 0) {
       recordSource()
       lastState = CloudyState.Success.Applied
-      return
+      return null
     }
 
     // BlurEffect takes a radius in pixels; the Skiko backend converts it to sigma internally (same
@@ -85,9 +85,8 @@ internal class BlurStrategy : Effect {
     }
 
     lastState = CloudyState.Success.Applied
+    return null
   }
-
-  override fun shown(node: EffectNode): Shown? = null
 
   override fun currentState(node: EffectNode): CloudyState = lastState
 
