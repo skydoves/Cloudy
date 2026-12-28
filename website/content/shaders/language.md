@@ -125,7 +125,10 @@ A mistake that the library finds throws a `MirageShaderException`, which is an `
 
 A Kotlin body also throws for:
 
-- `==` between two shader values, or the `value` of a uniform
-- a number that is NaN or infinite
+- `==` between two shader values or uniforms, or the `value` of a uniform
+- a number that is NaN or infinite, or a division by the number 0
+- a uniform of another `ShaderUniforms` object
+- a uniform or a function whose name is taken, or has other characters than A to Z, digits and `_`
+- an index outside of an array uniform
 - a `loop` whose `maxIterations` is not from 1 to 99,999. A `count` outside that range is fine: it is known only when the shader runs, and `maxIterations` limits it
 - a `guard` in a shader function that does not return a `Half4`
