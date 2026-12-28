@@ -28,6 +28,7 @@ Cloudy does not use the deprecated `RenderScript`.
 - [Content blur](../effects/content-blur.md#platform-support): the state that each platform reports
 - [Backdrop blur](../effects/backdrop-blur.md#older-android-devices): choose what Android 11 and older show
 - [Progressive blur](../effects/backdrop-blur.md#fade-the-blur-out): needs `BlurFallback.CpuBlur` on Android 11 and older
+- [Texture](../effects/texture.md#platform-support): the shaders that older Android versions can run over a background
 - [Liquid glass](../effects/liquid-glass.md#parameters): the parameters that work without a shader
 - [Moving light](../effects/liquid-glass.md#moving-light): sensors and reduced motion
 - [Shader effects](../shaders/mirage.md#platform-support): the shaders that older Android versions can run

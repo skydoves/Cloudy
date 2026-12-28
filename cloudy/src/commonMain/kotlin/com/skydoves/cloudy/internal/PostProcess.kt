@@ -43,13 +43,15 @@ import com.skydoves.cloudy.highlightPoolRadius
  * code was byte-for-byte duplicated between androidMain and skikoMain.
  *
  * [cover] is drawn over a sky in place of the raw backdrop in the frames that cannot draw the effect.
- * Unspecified draws the backdrop.
+ * Unspecified draws the backdrop. With [coverLiesUnder] it also lies under a drawn effect, where that is
+ * transparent.
  */
 internal data class PostProcess(
   val shape: Shape,
   val tint: Color,
   val light: LiquidGlassLight?,
   val cover: Color = Color.Unspecified,
+  val coverLiesUnder: Boolean = false,
 )
 
 /**
