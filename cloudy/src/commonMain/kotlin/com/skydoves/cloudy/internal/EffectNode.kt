@@ -42,6 +42,7 @@ import androidx.compose.ui.layout.positionOnScreen
 import androidx.compose.ui.node.CompositionLocalConsumerModifierNode
 import androidx.compose.ui.node.DrawModifierNode
 import androidx.compose.ui.node.GlobalPositionAwareModifierNode
+import androidx.compose.ui.node.UnplacedAwareModifierNode
 import androidx.compose.ui.node.TraversableNode
 import androidx.compose.ui.node.currentValueOf
 import androidx.compose.ui.node.invalidateDraw
@@ -94,11 +95,13 @@ internal class EffectNode(
   var onStateChanged: ((CloudyState) -> Unit)?,
 ) : Modifier.Node(),
   DrawModifierNode,
+  UnplacedAwareModifierNode,
+  PictureHolder,
   GlobalPositionAwareModifierNode,
   CompositionLocalConsumerModifierNode,
   TraversableNode {
 
-  override val traverseKey: Any get() = TraverseKey
+  override val traverseKey: Any get() = SkyTreeKey
 
   var effect: Effect = effectFactory.create()
     private set
@@ -193,7 +196,54 @@ internal class EffectNode(
   private var frameLoopJob: Job? = null
 
   // Stable re-blur invalidator (a field, not a fresh lambda) so the frame driver can identity-match it.
-  private val reblur: () -> Unit = { if (isAttached) invalidateDraw() }
+  // One that is not placed, such as an item that a list made in advance, has no layer of its own yet: its
+  // invalidation would redraw the whole list. It draws when it is placed.
+  private val reblur: () -> Unit = { if (isAttached && (placed || !Rules.skipsUnplaced)) invalidateDraw() }
+
+  /** What this node shows on the screen, or `null` when nobody has to know. */
+  var shown: Shown? = null
+    private set
+
+  /** Tells this node from others in a [Picture]. Another one after it was gone, as for any new overlay. */
+  var pictureKey: Any = Any()
+    private set
+
+  override val insiders = Insiders()
+
+  /** Whether [insiders] belong to a picture of this node. */
+  val holdsContent: Boolean get() = sky == null && enabled && effect.holdsContent(this)
+
+  private var holders: Map<PictureHolder, Set<Sky>> = emptyMap()
+
+  /** Tells those whose pictures contain this node when it shows something else than before. */
+  fun reportShown(now: Shown?) {
+    val found = if (now == null) emptyMap() else pictureHolders()
+    if (found != holders) {
+      for (holder in holders.keys) if (holder !in found) holder.insiders.remove(this)
+      for ((holder, leftOutOf) in found) holder.insiders.add(this, leftOutOf)
+      holders = found
+    } else if (now == shown) {
+      return
+    }
+    shown = now
+    for (holder in found.keys) holder.onPictureInside()
+  }
+
+  override fun onPictureInside() = effect.onPictureInside(this)
+
+  private fun leaveHolders() {
+    for (holder in holders.keys) holder.insiders.remove(this)
+    holders = emptyMap()
+    shown = null
+  }
+
+  /** Whether this node was drawn since it was last taken off the screen. */
+  private var placed = false
+
+  override fun onUnplaced() {
+    placed = false
+    leaveHolders()
+  }
 
   /** Whether nothing of the sky ever shows here, so it needs no capture. */
   private val showsOnlyCover: Boolean
@@ -326,9 +376,40 @@ internal class EffectNode(
 
   override fun ContentDrawScope.draw() {
     if (drawContext.canvas.isComparing) return compareDrawing()
+    if (DrawingReplay.isOn(drawContext.canvas)) return replayDrawing()
+    placed = true
     // The last drawing of a sky that is capturing stays on the screen, with what it read.
     if (sky?.isCapturing != true) drawnStates.clear()
     Snapshot.observe(readObserver = { drawnStates += it }) { drawNode() }
+    if (sky?.isCapturing != true) {
+      reportShown(
+        when {
+          sky != null -> if (enabled) drawn else Shown.Nothing
+          holdsContent -> effect.shown(this@EffectNode)
+          else -> null
+        },
+      )
+    }
+    if (sky != null && DrawingReplay.isRunning) DrawingReplay.recorded(reblur)
+  }
+
+  /**
+   * Stands in for [draw] while a sky around this node is captured, see [DrawingReplay]. Where it does not
+   * draw, it reads what [draw] did for the same reason as [compareDrawing].
+   */
+  private fun ContentDrawScope.replayDrawing() {
+    val sky = sky
+    if (sky != null && DrawingReplay.leavesOut(sky.snapshots)) {
+      drawnStates.stateValues()
+    } else if (sky != null && sky.isCapturing) {
+      // A sky further out is being recorded. Its overlays keep their last drawing until that is done.
+      overlayLayer?.let { drawLayer(it) }
+      drawnStates.stateValues()
+    } else {
+      // It may draw less than on the screen, such as a finished blur without the content below it.
+      drawEffect()
+      drawnStates.stateValues()
+    }
   }
 
   /**
@@ -347,7 +428,10 @@ internal class EffectNode(
       val skipped = skippedStages(stages, overSky = sky != null)
       for (stage in stages) if (stage is Stage.Program && stage !in skipped) compareStage(stage)
     }
-    drawContent()
+    // The content below a blur is not on the screen. The blur compares it, and reports what it shows.
+    val hidesContent = holdsContent && effect.hidesContent
+    drawContext.canvas.compare(hidesContent)
+    if (!hidesContent) drawContent()
   }
 
   /** A recomposition can put other values into the blocks of a stage without a state that they read. */
@@ -378,7 +462,7 @@ internal class EffectNode(
         // A layer sits between the sky and this node, and the screen shows the recording made here, so
         // drawing nothing would erase the overlay. Draw it as a layer the capture can hide, and
         // refresh that layer when the capture is over. Below two layers the refresh misses this frame, see
-        // [Sky.finishRedraws], so a new layer starts with the cover.
+        // [Sky.takePendingRedraws], so a new layer starts with the cover.
         val isNew = overlayLayer == null
         val overlay = overlayLayer(sky)
         if (isNew && enabled &&
@@ -387,7 +471,12 @@ internal class EffectNode(
           recordOverlay(overlay) { drawCover() }
         }
         drawLayer(overlay)
-        if (reblur !in sky.redrawAfterCapture) sky.redrawAfterCapture += reblur
+        // In a replay the redraw comes in this frame, see [DrawingReplay.recorded].
+        if (!DrawingReplay.isRunning &&
+          reblur !in sky.redrawAfterCapture
+        ) {
+          sky.redrawAfterCapture += reblur
+        }
       }
       return
     }
@@ -431,9 +520,13 @@ internal class EffectNode(
     overlayLayer = null
   }
 
+  /** What the last [drawEffect] of a node with a sky showed. */
+  private var drawn: Shown = Shown.Nothing
+
   private fun ContentDrawScope.drawEffect() {
     val sky = sky
     drawnOffset = Offset.Unspecified
+    drawn = Shown.Nothing
     if (!enabled || (stages.isEmpty() && postProcess.cover.isUnspecified)) {
       drawContent()
       return
@@ -495,6 +588,8 @@ internal class EffectNode(
         }
       }
 
+      drawn = Shown(if (snapshot != null) snapshot.picture else sky.snapshots.picture)
+
       // API 29-32 GLES band: a mirage filter is a Blit (async FBO capture) the synchronous chain cannot
       // run, so it is routed to the async GLES runner here — before the generic Effect path, which
       // cannot express a suspend blit. Returns true if it handled this frame. Android-only (GLES is
@@ -502,12 +597,13 @@ internal class EffectNode(
       // (blur is never a Blit); every other band falls through to the generic path below.
       val covers = postProcess.cover.isSpecified
       val isCurrent = snapshot?.isCurrent(backgroundLayer, sky.observeRecordedVersion()) == true
-      if (drawBackdropGles(sky, isCurrent, backdropOffset, intSize, recordSource)) {
+      if (drawBackdropGles(sky, isCurrent, backdropOffset, intSize, recordSource, snapshot?.picture)) {
         drawContent()
         relayState()
         return
       }
       if (covers && (!captured || !pipelineRenders(stages))) {
+        drawn = Shown.Nothing
         drawCover()
         drawContent()
         relayState()
@@ -523,6 +619,7 @@ internal class EffectNode(
       clipToShape(postProcess.shape, intSize, postProcessCache, clipRectangle = true) {
         with(effect) { contentScope.drawScrim(this@EffectNode, recordSource) }
       }
+      noteShown()
       if (sky != null) drawContent()
       relayState()
       return
@@ -534,11 +631,16 @@ internal class EffectNode(
     applyPostProcess(postProcess, intSize, postProcessCache, clipRectangle = sky != null) {
       drawOverCover { with(effect) { draw(this@EffectNode, recordSource) } }
     }
+    noteShown()
 
     // A content-source pipeline's filters replace the content, so the chain already drew it. A backdrop
     // grades the region behind the node, so the node's own content is drawn on top.
     if (sky != null) drawContent()
     relayState()
+  }
+
+  private fun noteShown() {
+    if (sky != null) effect.shown(this)?.let { drawn = it }
   }
 
   /**
@@ -558,6 +660,7 @@ internal class EffectNode(
     offset: Offset,
     area: IntSize,
     recordRaw: DrawScope.() -> Unit,
+    picture: Picture?,
   ): Boolean {
     val (width, height) = size
     val density = density()
@@ -614,11 +717,13 @@ internal class EffectNode(
               contentBlur = blitStage.contentBlur(density),
             ),
             hasInput = isCurrent,
+            picture = picture,
             recordRaw = placeholder,
             recordInput = recordRaw,
             captureInput = { it.toImageBitmap() },
             invalidate = { if (isAttached) invalidateDraw() },
           )
+          drawn = shown ?: Shown.Placeholder
         }
       }
     }
@@ -663,6 +768,7 @@ internal class EffectNode(
     sky.frameDriver.addOverlay(reblur)
     sky.onSourceChanged += followWindows
     sky.snapshots.addOverlay(captureOverlay)
+    (sky.recorder as? SkyRecorderNode)?.onOverlayJoined()
   }
 
   /** Unregisters from [sky], freeing its captures when this was the last overlay sampling it. */
@@ -734,6 +840,8 @@ internal class EffectNode(
   }
 
   override fun onDetach() {
+    leaveHolders()
+    pictureKey = Any()
     sky?.let(::leaveSky)
     frameLoopJob?.cancel()
     frameLoopJob = null
@@ -743,8 +851,6 @@ internal class EffectNode(
     glesBackdrop.release()
   }
 
-  /** Identifies [EffectNode]s to a [contentProbe] below them. */
-  object TraverseKey
 }
 
 /** The matrix that draws [stage] where its shader does not run, from its current uniform values. */

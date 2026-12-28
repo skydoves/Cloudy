@@ -54,6 +54,10 @@ internal class BackdropClearBlurrer {
   private var cachedBlurEffect: ComposeRenderEffect? = null
   private var cachedBlurRadius: Float = -1f
 
+  /** What the last [draw] showed. */
+  var shown: Shown = Shown.Nothing
+    private set
+
   var lastState: CloudyState = CloudyState.Idle
     private set
 
@@ -74,9 +78,11 @@ internal class BackdropClearBlurrer {
     } else {
       null
     }
+    shown = Shown.Nothing
     val region: SkyRegion
     val drawRegion: DrawScope.() -> Unit
     if (live != null) {
+      shown = Shown(sky.snapshots.picture)
       region = skyRegion(live.size, layer.size, offset, size)
       drawRegion = {
         translate(-region.srcOffset.x.toFloat(), -region.srcOffset.y.toFloat()) { drawLayer(live) }
@@ -90,6 +96,7 @@ internal class BackdropClearBlurrer {
         lastState = if (error != null) CloudyState.Error(error) else CloudyState.Loading
         return
       }
+      shown = Shown(snapshot.picture)
       region = snapshot.regionFor(offset, size)
       drawRegion = {
         drawImage(

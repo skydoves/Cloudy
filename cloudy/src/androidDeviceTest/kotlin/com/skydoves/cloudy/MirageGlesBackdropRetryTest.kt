@@ -89,6 +89,7 @@ internal class MirageGlesBackdropRetryTest {
                 contentBlur = 0f,
               ),
               hasInput = hasInput,
+              picture = null,
               recordRaw = { placeholders++ },
               recordInput = {},
               captureInput = { capture() },

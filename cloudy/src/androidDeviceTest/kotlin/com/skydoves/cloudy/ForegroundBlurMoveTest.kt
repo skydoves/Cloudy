@@ -145,6 +145,8 @@ internal class ForegroundBlurMoveTest {
 
       override fun onContentDrawn() = blurrer.onContentDrawn()
 
+      override fun shown(node: EffectNode) = blurrer.shown(node)
+
       override fun currentState(node: EffectNode): CloudyState = blurrer.lastState
 
       override fun detach(node: EffectNode) = blurrer.dispose()

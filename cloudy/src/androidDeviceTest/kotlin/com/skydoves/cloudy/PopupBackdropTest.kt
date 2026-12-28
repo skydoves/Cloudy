@@ -254,6 +254,14 @@ internal class PopupBackdropTest {
         val a = glass.getPixel(x, y)
         val b = behind.getPixel(x, y)
         // The backdrop has no blue. A system dialog above the scene would make both pictures the same.
+        if (b and 0xFF >= 8) {
+          val list = instrumentation.uiAutomation.executeShellCommand("dumpsys window windows")
+          android.os.ParcelFileDescriptor.AutoCloseInputStream(list).bufferedReader().useLines { lines ->
+            lines.filter { "Window #" in it || "mCurrentFocus" in it || "isOnScreen=true" in it }
+              .forEach { android.util.Log.i("PROBE", "COVER $it") }
+          }
+          android.util.Log.i("PROBE", "COVER at $x $y of $bounds: ${Integer.toHexString(b)}")
+        }
         assertTrue("$name: another window covers the scene", b and 0xFF < 8)
         for (shift in listOf(16, 8, 0)) {
           difference += abs((a shr shift and 0xFF) - (b shr shift and 0xFF))
@@ -283,6 +291,23 @@ internal class PopupBackdropTest {
 
   @Test
   fun dialog() = forEachGlass(Host.Dialog) { followsTheScroll() }
+
+  /** Temporary: how often each place loses the end of an animation. */
+  @Test(timeout = 2_400_000)
+  fun probeAnimations() {
+    for (host in Host.entries) {
+      val lost = mutableListOf<String>()
+      val times = 12
+      repeat(times) { n ->
+        try {
+          forEachGlass(host) { followsAnAnimation() }
+        } catch (e: AssertionError) {
+          lost += "$n: ${e.message?.take(70)}"
+        }
+      }
+      android.util.Log.i("PROBE", "ANIMATION $host lost=${lost.size} of $times $lost")
+    }
+  }
 
   /** Neither a touch nor `Sky.invalidate()` tells of the change, as in an animation. */
   @Test

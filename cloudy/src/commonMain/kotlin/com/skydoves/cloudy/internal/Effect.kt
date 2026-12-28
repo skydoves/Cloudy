@@ -47,6 +47,21 @@ internal interface Effect {
   /** Whether [draw] shows captures of the sky, also while it needs no new one. */
   fun samplesCaptures(node: EffectNode): Boolean = captureScale(node) != null
 
+  /**
+   * What the last [draw] or [drawScrim] showed, or `null` when that was the source it was given. An effect whose
+   * result arrives later than its input has to say which one is on the screen, so there is no default.
+   */
+  fun shown(node: EffectNode): Shown?
+
+  /** Whether the content of the node only shows as a blur of its own picture, see [PictureHolder]. */
+  fun holdsContent(node: EffectNode): Boolean = false
+
+  /** Whether the content itself is not drawn at the moment, because a blur stands in for it. */
+  val hidesContent: Boolean get() = false
+
+  /** An overlay inside the content shows another picture. Only reported when [holdsContent]. */
+  fun onPictureInside(node: EffectNode) {}
+
   /** Releases effect-owned caches (blur layer/effect, legacy bitmap machines). Called on detach and structural update. */
   fun detach(node: EffectNode) {}
 

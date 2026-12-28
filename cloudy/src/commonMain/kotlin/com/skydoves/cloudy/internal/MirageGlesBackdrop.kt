@@ -63,10 +63,14 @@ internal data class GlesBackdropKey(
  */
 internal class MirageGlesBackdrop {
 
-  private class Result(val key: GlesBackdropKey, val image: ImageBitmap)
+  private class Result(val key: GlesBackdropKey, val image: ImageBitmap, val shown: Shown)
 
   private var result: Result? = null
   private var job: Job? = null
+
+  /** What the last [draw] showed, or `null` for the placeholder. */
+  var shown: Shown? = null
+    private set
 
   /** Blits that failed since the last one that worked. */
   private var failures = 0
@@ -89,6 +93,7 @@ internal class MirageGlesBackdrop {
    * @param key what this draw wants rendered.
    * @param hasInput whether [recordInput] draws the backdrop of [key]. Without it nothing new is rendered, and
    *   the caller draws again once it has one.
+   * @param picture what [recordInput] draws.
    * @param recordRaw records the offset backdrop region for the on-screen placeholder (acyclic).
    * @param recordInput records the offset backdrop region for the offscreen blit input.
    * @param captureInput rasterizes the recorded blit input.
@@ -100,6 +105,7 @@ internal class MirageGlesBackdrop {
     blit: suspend (ImageBitmap) -> ImageBitmap,
     key: GlesBackdropKey,
     hasInput: Boolean,
+    picture: Picture?,
     recordRaw: DrawScope.() -> Unit,
     recordInput: DrawScope.() -> Unit,
     captureInput: suspend (GraphicsLayer) -> ImageBitmap,
@@ -110,8 +116,11 @@ internal class MirageGlesBackdrop {
     // Showing the previous result until the next one lands keeps an animated uniform, a moving node or a
     // scrolling backdrop, which changes every frame, from showing the unfiltered backdrop on every step.
     if (current != null) drawImage(current.image, dstSize = size) else recordRaw()
+    shown = current?.shown
     if (!hasInput) return
     if (current?.key == key || abandoned == key || job?.isActive == true) return
+    // A capture of another sky shows what the screen does, and starts nothing.
+    if (DrawingReplay.isOn(drawContext.canvas)) return
 
     val layer = context.createGraphicsLayer()
     layer.record(size = size) { recordInput() }
@@ -131,7 +140,8 @@ internal class MirageGlesBackdrop {
         context.releaseGraphicsLayer(layer)
       }
       if (output != null) {
-        result = Result(key, output)
+        // The version only counts refreshes. What they changed is in the picture.
+        result = Result(key, output, Shown(picture, key.copy(contentVersion = 0L)))
         failures = 0
         abandoned = null
       } else {
@@ -154,6 +164,7 @@ internal class MirageGlesBackdrop {
     job?.cancel()
     job = null
     result = null
+    shown = null
     failures = 0
     abandoned = null
   }

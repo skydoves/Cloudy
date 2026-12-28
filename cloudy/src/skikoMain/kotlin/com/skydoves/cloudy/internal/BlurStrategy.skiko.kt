@@ -87,6 +87,8 @@ internal class BlurStrategy : Effect {
     lastState = CloudyState.Success.Applied
   }
 
+  override fun shown(node: EffectNode): Shown? = null
+
   override fun currentState(node: EffectNode): CloudyState = lastState
 
   override fun detach(node: EffectNode) {

@@ -16,12 +16,8 @@
 package com.skydoves.cloudy
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.Stable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.layer.GraphicsLayer
@@ -130,14 +126,11 @@ public class Sky internal constructor() {
   }
 
   /**
-   * Schedules a frame for the overlays that drawing did not reach, which happens below two layers: the
-   * outer one is already recorded, and an invalidation made while drawing schedules nothing.
+   * Takes the overlays that drawing did not reach. They need another drawing but no other capture, and only
+   * once: one that its parent does not draw would be asked forever.
    */
-  internal fun finishRedraws() {
-    if (redrawAfterCapture.isEmpty()) return
-    redrawAfterCapture.clear()
-    frameDriver.requestRefresh()
-  }
+  internal fun takePendingRedraws(): List<() -> Unit> =
+    if (redrawAfterCapture.isEmpty()) emptyList() else redrawAfterCapture.toList().also { redrawAfterCapture.clear() }
 
   /** Runs [block] with this sky marked as capturing. */
   internal inline fun <T> capturing(block: () -> T): T {
@@ -166,9 +159,6 @@ public class Sky internal constructor() {
     requestRefresh = { frameDriver.requestRefresh() },
   )
 
-  /** The state behind [contentVersion], so that a write to it can be told from a change by the app. */
-  internal val contentVersionState: MutableState<Long> = mutableStateOf(0L)
-
   /**
    * Content version counter that increments every time [invalidate] (or the legacy capture path)
    * signals a background change. Used by the API < 31 bitmap blur to key its cache.
@@ -177,13 +167,19 @@ public class Sky internal constructor() {
    * the overlay's draw, re-invalidating it and self-perpetuating the idle redraw loop. The frame
    * driver now drives per-frame refresh, and this counter only marks discrete, explicit changes.
    */
-  internal var contentVersion: Long by contentVersionState
+  internal var contentVersion: Long = 0L
     private set
 
   /** Increments the content version, signaling a discrete background-content change. */
   internal fun incrementContentVersion() {
     contentVersion++
   }
+
+  /**
+   * How often the background itself changed, whichever node recorded it. See
+   * [com.skydoves.cloudy.internal.Picture].
+   */
+  internal var changes: Long = 0L
 
   /** The [contentVersion] that [backgroundLayer] shows. */
   internal var recordedVersion: Long = 0L
@@ -198,7 +194,7 @@ public class Sky internal constructor() {
    * The version to key captures of [backgroundLayer] with. It differs from [contentVersion] while an
    * overlay in another window draws before the sky does. The reader still redraws with [contentVersion].
    */
-  internal fun observeRecordedVersion(): Long = contentVersionState.value.let { recordedVersion }
+  internal fun observeRecordedVersion(): Long = recordedVersion
 
   /**
    * Invalidates the captured background content.

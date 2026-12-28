@@ -74,7 +74,12 @@ internal class LegacyBackdropBlurrer {
   /** Everything a result depends on: a change in any of it makes the result stale. */
   private data class Key(val version: Long, val params: Params)
 
-  private class Blurred(val key: Key, val bitmap: PlatformBitmap, val region: SkyRegion) {
+  private class Blurred(
+    val key: Key,
+    val bitmap: PlatformBitmap,
+    val region: SkyRegion,
+    val picture: Picture?,
+  ) {
     /** Whether the app has [bitmap], which it may keep. */
     var isReported = false
 
@@ -90,6 +95,10 @@ internal class LegacyBackdropBlurrer {
   var lastState: CloudyState = CloudyState.Idle
     private set
 
+  /** What the last blur shows. Before that, the backdrop is behind it as it is. */
+  val shown: Shown
+    get() = blurred?.let { Shown(it.picture, it.key.params) } ?: Shown.Placeholder
+
   /** Whether [draw] asks for a capture. While a blur runs it shows the last result instead. */
   val needsCapture: Boolean get() = blurJob?.isActive != true
 
@@ -102,7 +111,8 @@ internal class LegacyBackdropBlurrer {
     progressive: CloudyProgressive,
   ) {
     if (size.width < 1f || size.height < 1f) return
-    if (!needsCapture) {
+    // A capture of another sky shows what the screen does, and starts nothing.
+    if (!needsCapture || DrawingReplay.isOn(drawContext.canvas)) {
       drawBlurred()
       return
     }
@@ -129,14 +139,14 @@ internal class LegacyBackdropBlurrer {
     } else if (key != failedKey) {
       val region = snapshot.regionFor(params.offset, params.size)
       if (blurred == null) {
-        adopt(key, region, runCatching { blur(snapshot, region, params) })
+        adopt(key, region, snapshot.picture, runCatching { blur(snapshot, region, params) })
       } else {
         lastState = CloudyState.Loading
         blurJob = node.coroutineScope.launch(Dispatchers.Main, CoroutineStart.UNDISPATCHED) {
           val result = runCatching {
             withContext(Dispatchers.Default) { blur(snapshot, region, params) }
           }
-          adopt(key, region, result)
+          adopt(key, region, snapshot.picture, result)
           blurJob = null
           node.invalidate()
         }
@@ -145,11 +155,11 @@ internal class LegacyBackdropBlurrer {
     drawBlurred()
   }
 
-  private fun adopt(key: Key, region: SkyRegion, result: Result<Bitmap>) {
+  private fun adopt(key: Key, region: SkyRegion, picture: Picture?, result: Result<Bitmap>) {
     result.onSuccess { bitmap ->
       blurred?.release()
       val next = PlatformBitmap(bitmap)
-      blurred = Blurred(key, next, region)
+      blurred = Blurred(key, next, region, picture)
       failedKey = null
       lastState = CloudyState.Success.Captured(next)
     }.onFailure { e ->

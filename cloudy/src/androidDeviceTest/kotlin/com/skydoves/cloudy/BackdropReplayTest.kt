@@ -26,6 +26,7 @@ import android.os.SystemClock
 import android.view.FrameMetrics
 import android.view.MotionEvent
 import android.view.PixelCopy
+import android.view.View
 import android.view.Window
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.Canvas
@@ -194,6 +195,74 @@ internal class BackdropReplayTest {
         Thread.sleep(100)
       }
     }
+  }
+
+  /**
+   * The recording of the sky does not reach this glass, but a capture that runs the drawing again does. The
+   * glass has to show that capture afterwards, and must not ask for another one.
+   */
+  @Test
+  fun glassBelowTwoLayersFollowsAndComesToRest() = show(
+    layers = 2,
+    backdrop = {
+      Canvas(Modifier.fillMaxSize().graphicsLayer()) {
+        drawRect(if (tick.intValue % 2 == 0) Color.Black else Color.White)
+      }
+    },
+  ) { activity ->
+    repeat(4) { round ->
+      onMain { tick.intValue++ }
+      Thread.sleep(900)
+      val expected = if (tick.intValue % 2 == 0) {
+        android.graphics.Color.BLACK
+      } else {
+        android.graphics.Color.WHITE
+      }
+      assertEquals("round $round", expected, pixel(activity, 0.5f, 0.5f))
+      assertStandsStill(activity)
+    }
+  }
+
+  /** A capture that runs the drawing again reaches this content, too. It must not disturb its blur. */
+  @Test
+  fun blurredContentBehindTheGlassKeepsUp() = show(
+    backdrop = {
+      Box(Modifier.fillMaxSize()) {
+        Canvas(Modifier.fillMaxSize().graphicsLayer()) {
+          drawRect(if (tick.intValue % 2 == 0) Color.Black else Color.White)
+        }
+        Box(Modifier.size(100.dp).cloudy(radius = 12.dp)) {
+          Canvas(Modifier.fillMaxSize()) {
+            drawRect(if (tick.intValue % 2 == 0) Color.Red else Color.Green)
+          }
+        }
+      }
+    },
+  ) { activity ->
+    val density = activity.resources.displayMetrics.density
+    val decor = activity.window.decorView
+    val x = 50 * density / decor.width
+    val y = lazy {
+      val place = IntArray(2)
+      onMain { activity.findViewById<View>(android.R.id.content).getLocationInWindow(place) }
+      (place[1] + 50 * density) / decor.height
+    }
+    repeat(6) { round ->
+      onMain { tick.intValue++ }
+      Thread.sleep(1200)
+      val even = tick.intValue % 2 == 0
+      assertEquals(
+        "round $round, blurred content",
+        if (even) android.graphics.Color.RED else android.graphics.Color.GREEN,
+        pixel(activity, x, y.value),
+      )
+      assertEquals(
+        "round $round, glass",
+        if (even) android.graphics.Color.BLACK else android.graphics.Color.WHITE,
+        pixel(activity, 0.5f, 0.5f),
+      )
+    }
+    assertStandsStill(activity)
   }
 
   /** Such objects equal nothing but themselves. */

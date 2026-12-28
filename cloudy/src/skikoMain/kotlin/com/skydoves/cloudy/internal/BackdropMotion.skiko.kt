@@ -22,11 +22,16 @@ import androidx.compose.ui.node.DelegatableNode
 /** Compose offers no such signal here. Only an overlay below another layer needs it, see [SkySnapshotCache]. */
 internal actual fun DelegatableNode.beforeEachFrame(block: () -> Unit): () -> Unit = {}
 
+/** An invalidation always schedules a frame here. */
+internal actual fun DelegatableNode.requestFrame() = Unit
+
 /** Unused, see [beforeEachFrame]. */
 internal actual class DrawingComparison {
   actual fun hasChanged(layer: GraphicsLayer): Boolean = false
 
   actual val isBlind: Boolean get() = false
+
+  actual val canReplay: Boolean get() = false
 }
 
 internal actual val Canvas.isComparing: Boolean get() = false

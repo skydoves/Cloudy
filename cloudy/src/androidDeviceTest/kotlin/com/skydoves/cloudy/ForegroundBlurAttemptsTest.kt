@@ -183,6 +183,8 @@ internal class ForegroundBlurAttemptsTest {
 
       override fun onContentDrawn() = blurrer.onContentDrawn()
 
+      override fun shown(node: EffectNode) = blurrer.shown(node)
+
       override fun currentState(node: EffectNode): CloudyState = blurrer.lastState.also {
         if (it is CloudyState.Success.Captured) bitmaps += it.bitmap.bitmap
       }

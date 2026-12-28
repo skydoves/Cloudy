@@ -44,6 +44,8 @@ internal object MirageEffect : Effect, EffectFactory {
   /** Stateless, so every node shares it. */
   override fun create(): Effect = this
 
+  override fun shown(node: EffectNode): Shown? = null
+
   override fun captureScale(node: EffectNode): Int? =
     if (backdropNeedsAcyclicSnapshot()) 1 else null
 

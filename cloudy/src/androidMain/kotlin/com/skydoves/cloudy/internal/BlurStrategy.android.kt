@@ -207,6 +207,21 @@ internal class BlurStrategy(private val fallback: BlurFallback, private val tint
 
   override fun onContentDrawn() = legacyForeground.onContentDrawn()
 
+  private fun isCpu() =
+    BlurTier.resolve(Build.VERSION.SDK_INT >= Build.VERSION_CODES.S, fallback) == BlurTier.Cpu
+
+  override fun shown(node: EffectNode): Shown? = when {
+    node.sky == null -> if (isCpu()) legacyForeground.shown(node) else null
+    isCpu() && (stageOf(node)?.let(node::radiusPx) ?: 0) > 0 -> legacyBackdrop.shown
+    else -> backdropClear.shown
+  }
+
+  override fun holdsContent(node: EffectNode): Boolean = isCpu() && !node.isInspecting()
+
+  override val hidesContent: Boolean get() = legacyForeground.hidesContent
+
+  override fun onPictureInside(node: EffectNode) = legacyForeground.onPictureInside(node)
+
   override fun shouldDrawContentBehind(node: EffectNode): Boolean =
     BlurTier.resolve(Build.VERSION.SDK_INT >= Build.VERSION_CODES.S, fallback) ==
       BlurTier.Scrim && (stageOf(node)?.let(node::radiusPx) ?: 0) > 0
