@@ -1,0 +1,44 @@
+name: Cost of following
+on:
+  push:
+    branches: [ proto/follow-cost ]
+permissions:
+  contents: read
+jobs:
+  cost:
+    name: Cost (API ${{ matrix.api-level }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        api-level: [ 30, 34 ]
+    env:
+      old: 46ab2f16db6fa05e15c4319f3862c6fa7dd70dd9
+      main: 838066e12af31fbfe1babcaff32f586de5e10575
+      new: 134ddbc76ddf0c909586090ed77f1cf71a87af75
+    steps:
+      - uses: actions/checkout@v6.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5.1.0
+        with:
+          distribution: zulu
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+      - run: .github/cost.sh build
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api-level }}
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          ram-size: 4096M
+          disable-animations: true
+          disable-spellchecker: true
+          script: .github/cost.sh run
