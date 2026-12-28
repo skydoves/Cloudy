@@ -14,6 +14,19 @@ if [ "$1" = all ]; then
   look end
   exit $r
 fi
+if [ "$1" = throws ]; then
+  # The listener takes the test app itself for the hung one.
+  F=cloudy/src/deviceTestSupport/kotlin/com/skydoves/cloudy/test/HangingAppDialogs.kt
+  sed -i 's/val hanging = hangingProcesses()/val hanging = setOf(InstrumentationRegistry.getInstrumentation().targetContext.packageName)/' $F
+  grep -n "val hanging" $F
+  for m in cloudy cloudy-shaders; do
+    ./gradlew :$m:connectedAndroidDeviceTest $S > hang/$m.txt 2>&1
+    echo "$m ended with $?"
+    grep -E "FAILED|not responding|Finished|BUILD|Test mechanism" hang/$m.txt | head -12
+    echo "setting: $(adb shell settings get global hide_error_dialogs)"
+  done
+  exit 0
+fi
 hang() {
   adb root > /dev/null; adb wait-for-device; sleep 3
   adb shell input keyevent HOME; sleep 3

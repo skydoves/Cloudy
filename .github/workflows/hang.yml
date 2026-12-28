@@ -23,7 +23,7 @@ jobs:
       fail-fast: false
       matrix:
         api-level: [ 28, 30, 34 ]
-        way: [ hung-launcher, all ]
+        way: [ hung-launcher, all, throws ]
     steps:
       - name: Check out code
         uses: actions/checkout@v6.0.1
