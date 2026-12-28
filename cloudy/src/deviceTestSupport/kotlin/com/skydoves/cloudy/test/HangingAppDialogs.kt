@@ -87,11 +87,14 @@ public class HangingAppDialogs : RunListener() {
   private fun hangingProcesses(): Set<String> = Regex("Application Not Responding: ([\\w.:]+)")
     .findAll(shell("dumpsys window windows")).map { it.groupValues[1] }.toSet()
 
-  /** A process can have a longer name than its app, such as `com.google.android.gms.persistent`. */
+  /**
+   * A process can have a longer name than its app, such as `com.google.android.gms.persistent`. A name without
+   * a dot is not looked up: `android` is the system itself.
+   */
   private fun packageOf(process: String): String? =
-    generateSequence(process.substringBefore(':')) { name ->
-      name.substringBeforeLast('.', "").ifEmpty { null }
-    }.firstOrNull { shell("pm path $it").startsWith("package:") }
+    generateSequence(process.substringBefore(':')) { it.substringBeforeLast('.', "") }
+      .takeWhile { '.' in it }
+      .firstOrNull { shell("pm path $it").startsWith("package:") }
 
   private fun shell(command: String): String = ParcelFileDescriptor.AutoCloseInputStream(
     InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand(command),
