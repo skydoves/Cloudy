@@ -132,7 +132,7 @@ sky.invalidate(durationMillis = 240)
 
 ## Older Android devices
 
-Android 11 (API 30) and older cannot blur while drawing. By default they show a color over the sharp background, which costs almost nothing, and report `CloudyState.Success.Scrim`. Choose what they show with `fallback`:
+Android 11 (API 30) and older cannot blur while drawing. By default they show a color over the sharp background, which costs almost nothing, and report `CloudyState.Success.ColorOverlay`. Choose what they show with `fallback`:
 
 ```kotlin
 // The tint, or CloudyDefaults.DefaultScrimColor without one. The default
