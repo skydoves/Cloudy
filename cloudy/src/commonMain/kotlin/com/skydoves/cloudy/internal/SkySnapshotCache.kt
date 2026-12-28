@@ -60,7 +60,7 @@ import kotlin.math.floor
  */
 internal class SkySnapshotCache(
   private val invalidateOverlays: () -> Unit,
-  private val requestRefresh: () -> Unit,
+  private val requestCapture: () -> Unit,
 ) {
 
   /** A capture of the whole sky. [skySize] is the full-resolution size [bitmap] stands for. */
@@ -246,7 +246,7 @@ internal class SkySnapshotCache(
     // A failing capture must not keep the frames coming.
     val current = slot.snapshot?.isCurrent(layer, version) == true
     if (!current && slot.job?.isActive != true && error == null) {
-      requestRefresh()
+      requestCapture()
     }
     return slot.snapshot
   }

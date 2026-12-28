@@ -92,6 +92,21 @@ internal class SkyModifierNode(private var sky: Sky) :
     invalidateDraw()
   }
 
+  /** Whether [requestCapture] waits for the sky to be recorded. */
+  private var captureRequested = false
+
+  // Not a refresh for a while: each of its frames would outdate the capture that an overlay starts a slow blur
+  // with, and the overlay would ask again once that is done.
+  override fun requestCapture() {
+    if (captureRequested) return
+    captureRequested = true
+    coroutineScope.launch {
+      awaitEndOfDrawing()
+      if (sky.contentVersion == sky.recordedVersion) refreshCaptures(ownChange = false)
+      requestFrame()
+    }
+  }
+
   /** Whether the next capture shows a change of the sky itself, not only of an overlay inside it. */
   private var ownChange = true
 
@@ -370,6 +385,7 @@ internal class SkyModifierNode(private var sky: Sky) :
     changedInCapture = false
     unknownCapture = false
     missedChanges = false
+    captureRequested = false
     sky.circle = null
     insideChanged = false
     // Nobody knows the content that comes next.
@@ -430,6 +446,7 @@ internal class SkyModifierNode(private var sky: Sky) :
       takePicture()
     }
     recordedSky.markRecorded()
+    captureRequested = false
     val canvas = drawContext.canvas
     val size = drawContext.size
     val parentLayer = drawContext.graphicsLayer

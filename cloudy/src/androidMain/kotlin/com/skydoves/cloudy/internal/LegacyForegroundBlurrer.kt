@@ -20,6 +20,7 @@ package com.skydoves.cloudy.internal
 import android.graphics.Bitmap
 import android.os.Build
 import androidx.compose.ui.Modifier
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.asAndroidBitmap
@@ -173,19 +174,14 @@ internal class LegacyForegroundBlurrer(private val blur: BitmapBlur = NativeBlur
   /** Whether [comparison] knows what [captured] showed. */
   private var hasBaseline = false
 
-  /**
-   * Whether the last capture showed something new. Another thread may have written a state while it was
-   * made, which then already is in what [comparison] knows, but not in the capture. Compose tells of that
-   * write only later, so the next change after such a capture leads to another one.
-   */
-  private var changedInCapture = false
+  private var changes: StateChanges? = null
   private var look: Job? = null
   private var stopWatching: (() -> Unit)? = null
 
   /** Changes of the app reach a layer inside the content without a draw of the content itself. */
   private fun watch(node: EffectNode) {
     if (stopWatching != null || !node.isAttached) return
-    val changes = StateChanges(Unit)
+    val changes = StateChanges(Unit).also { changes = it }
     val stop = node.beforeEachFrame { if (changes.take()) compareSoon() }
     stopWatching = {
       stop()
@@ -201,8 +197,7 @@ internal class LegacyForegroundBlurrer(private val blur: BitmapBlur = NativeBlur
       val layer = captured ?: return@launch
       // A capture that is still to come looks for itself.
       if (!hasBaseline) return@launch
-      if (comparison.hasChanged(layer) || changedInCapture) ownChange = true
-      changedInCapture = false
+      if (comparison.hasChanged(layer)) ownChange = true
       val key = node.pictureKey
       if (!ownChange && taken?.inside == node.insiders.pictures(key)) return@launch
       contentMayHaveChanged = true
@@ -323,7 +318,7 @@ internal class LegacyForegroundBlurrer(private val blur: BitmapBlur = NativeBlur
         // [dispose] released the layer.
         ensureActive()
         val capturedBitmap: Bitmap = try {
-          captureSmallLayer(graphicsLayer)
+          captureSmallLayer(graphicsLayer).also { captureAgainAfterWrite(node) }
         } catch (e: CancellationException) {
           throw e
         } catch (e: Exception) {
@@ -460,12 +455,30 @@ internal class LegacyForegroundBlurrer(private val blur: BitmapBlur = NativeBlur
 
   /** At the moment of the capture. This also records the layers inside that wait for a redraw. */
   private fun compareBeforeCapture(layer: GraphicsLayer) {
+    // Marks the layers inside that wait for a redraw because of a write until now, and forgets those writes.
+    Snapshot.sendApplyNotifications()
+    changes?.take()
     changedInCapture = comparison.hasChanged(layer)
     hasBaseline = true
     if (changedInCapture || ownChange) number++
     ownChange = false
     val node = node ?: return
     taken = Picture(node.pictureKey, number, node.insiders.pictures(node.pictureKey))
+  }
+
+  private var changedInCapture = false
+
+  /**
+   * Captures again when another thread wrote a state while the last capture was made: [comparison] may know that
+   * write already, and the capture not. Only after a capture that showed something new, or content that writes a
+   * state each time it is drawn would never come to rest.
+   */
+  private fun captureAgainAfterWrite(node: EffectNode) {
+    Snapshot.sendApplyNotifications()
+    if (changes?.take() != true || !changedInCapture) return
+    ownChange = true
+    contentMayHaveChanged = true
+    requestCapture(node)
   }
 
   private suspend fun captureSmallLayer(layer: GraphicsLayer): Bitmap {

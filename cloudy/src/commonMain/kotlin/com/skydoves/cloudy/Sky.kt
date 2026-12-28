@@ -24,6 +24,7 @@ import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.node.TraversableNode
 import com.skydoves.cloudy.internal.SkyCircle
+import com.skydoves.cloudy.internal.SkyRecorderNode
 import com.skydoves.cloudy.internal.SkySnapshotCache
 
 /**
@@ -157,7 +158,7 @@ public class Sky internal constructor() {
   /** Rasterized captures of [backgroundLayer], shared by all overlays. Skiko only uses them for overlays below another layer. */
   internal val snapshots: SkySnapshotCache = SkySnapshotCache(
     invalidateOverlays = frameDriver::invalidateOverlays,
-    requestRefresh = { frameDriver.requestRefresh() },
+    requestCapture = { (recorder as? SkyRecorderNode)?.requestCapture() },
   )
 
   /**
