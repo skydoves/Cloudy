@@ -23,5 +23,5 @@ export const version = parseVersion(
 /** A note for every page while the pages describe names that the released version does not have. */
 export const notice =
   version === '1.0.0-alpha01'
-    ? 'Not released yet: these pages describe the version after 1.0.0-alpha01. That version takes lengths in pixels and has the 0.7.x names, which are listed in Migrate to 1.0.'
+    ? 'Not released yet: these pages describe the version after 1.0.0-alpha01. That version takes lengths in pixels and has other names, which are listed in Migrate from 1.0.0-alpha01.'
     : undefined;

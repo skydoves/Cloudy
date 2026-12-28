@@ -1,9 +1,11 @@
 ---
-title: Migrate to 1.0
-summary: Names and lengths that changed from 0.7.x, and the new names in the shader API.
+title: Migrate from 0.7.x
+summary: Lengths, names and shader code to change when you move from 0.7.x to 1.0.
 section: Reference
 order: 2
 ---
+
+This page is for apps on 0.7.x. If you already use `1.0.0-alpha01`, start with [Migrate from 1.0.0-alpha01](migrate-alpha01.md).
 
 Lengths are now in `Dp`, so an effect looks the same on every screen density, and `Modifier.liquidGlass` uses the usual graphics terms. `Modifier.sky`, `Modifier.cloudy` and `Modifier.liquidGlass` are no longer `@Composable`, except for the deprecated pixel versions.
 
@@ -45,7 +47,7 @@ The old names are the same objects as the new ones, so `is`, `==` and `when` mat
 
 ## Liquid glass names
 
-The refraction and specular renames do not change the rendering of a call that also passes its lengths. A call without `lensSize` or `cornerRadius` moves from the pixel defaults of the old names to the `Dp` defaults of the new ones, so its lens changes size. To keep the size, convert 350 and 50 pixels to `Dp` and pass them. The same goes for a call without `edge`: its rim was 4 pixels wide where the shader does not run, and is now `1.5.dp`.
+The refraction and specular renames do not change the rendering of a call that also passes its lengths. A call without `lensSize` or `cornerRadius` moves from the pixel defaults of the old names to the `Dp` defaults of the new ones, so its lens changes size. To keep the size, convert 350 and 50 pixels to `Dp` and pass them. If you do not pass `edge`, the rim also changes on devices that cannot run the shader: it was 4 pixels wide and is now `1.5.dp`.
 
 | 0.7.x name | 1.0 name | Old name |
 | --- | --- | --- |
@@ -100,50 +102,41 @@ A library compiled against 0.7.x that calls `liquidGlass` keeps working without 
 
 `LiquidGlassShaderSource` is deprecated, because it is the source that the library runs and not an API. Its text can change, but it keeps its uniform names (`refraction`, `curve`, `specStrength`, `specPower`). To change the glass, copy the source into your own project.
 
-## Shader API names
+## Shader API
 
-The experimental Mirage API now uses shader and uniform terminology. Update imports and call sites, then recompile consumers.
+This part is only for code that uses `Modifier.mirage`. The shader API is experimental, so the old names are gone and not deprecated. Update the imports too.
 
-| Previous name | Current name |
+| 0.7.x | 1.0 |
 | --- | --- |
 | `MirageOptics` | `MirageShaders` |
-| `RainyWindowOptic`, `RainyWindowParams` | Removed, with no replacement |
-| `MirageParams`, preset `*Params` | `ShaderUniforms`, preset `*Uniforms` |
-| `paramsFactory`, modifier `params` argument | `uniformsFactory`, `uniforms` |
+| `Optic`, `FilterOptic` | `MirageShader`, `FilterShader` |
+| `Optic.composite`, `CompositeOptic` | `MirageShader.imageFilter`, `ImageFilterShader` |
+| `Optic.colorize`, `ColorizeOptic` | `MirageShader.colorFilter`, `ColorFilterShader` |
+| `Optic.generate`, `GenerateOptic` | `MirageShader.generate`, `GeneratorShader` |
+| `Optic.raw` | `MirageShader.raw` |
+| `optic` and `params` arguments of `filter` and `overlay` | `shader`, `uniforms` |
+| `plan` argument of `Modifier.mirage` | `pipeline` |
+| `MirageParams`, `MirageLensParams` | `ShaderUniforms`, `MirageLensUniforms` |
+| `ChromaticParams`, `FoilParams`, `DuotoneParams` | `ThinFilmUniforms`, `FoilUniforms`, `DuotoneUniforms` |
+| `paramsFactory` argument | `uniformsFactory` |
 | `UFloat`, `UOffset`, `USize` | `UniformFloat`, `UniformOffset`, `UniformSize` |
 | `UInt1`, `UVec3`, `UVec4` | `UniformInt1`, `UniformVec3`, `UniformVec4` |
 | `UFloatArray`, `UColor`, `UTexture` | `UniformFloatArray`, `UniformColor`, `UniformTexture` |
-| `UBool` | `Bool` |
-| `MirageShader.composite`, `CompositeShader` | `MirageShader.imageFilter`, `ImageFilterShader` |
-| `MirageShader.colorize`, `ColorizeShader` | `MirageShader.colorFilter`, `ColorFilterShader` |
-| `{ xy -> sampleContent(xy) }` in a body | `{ content, xy -> content.eval(xy) }` |
-| `color.rgb = …`, `color.a = …` in a body | `color = color.copy(rgb = …)`, `color = color.copy(a = …)` |
-| `LocalFloat1`, `LocalFloat2`, `LocalHalf4` | `ShaderLocal` |
-| `Float1Type`, `Half4Type` and the other type tokens | `Float1`, `Half4` and so on |
-| `ShaderFunction1` to `ShaderFunction5` | A Kotlin function type, such as `(Float1) -> Half4` |
-| `boxRoundedSDF` | `sdRoundedBox` |
-| `signSelect(v)` | `select(v.greaterThanEqual(0f), float1(1f), float1(-1f))` |
-| `processColor`, `lensNormalDirection`, `foilHash` | Removed: copy the code that you need into a `shaderFunction` |
 | `iLight` uniform | `lightDir` |
-| `MirageDiagnosticCode.CONTENT_IN_COLORIZE` | `CONTENT_NOT_AVAILABLE` |
-| `MirageShaders.Chromatic`, `ChromaticParams` | `MirageShaders.ThinFilm`, `ThinFilmUniforms` |
 | `chromatic*` uniforms | `thinFilm*` |
-| `MirageShaders.OilSlick`, `SoapBubble`, `MetallicFoil`, `Pearl` | `MirageShaders.ThinFilm` with the values below |
-| `MirageShaders.Specular`, `SpecularParams` | Removed: use `Modifier.liquidGlass` with a `LiquidGlassSpecular` |
+| `Chromatic` | `ThinFilm` |
+| `OilSlick`, `SoapBubble`, `MetallicFoil`, `Pearl` | `ThinFilm`, with the values in [Thin film looks](#thin-film-looks) |
+| `Specular`, `SpecularParams` | Removed: use `Modifier.liquidGlass` with a `LiquidGlassSpecular` |
 
-If you upgrade from 0.7.x, also apply these renames, which first shipped in `1.0.0-alpha01`:
+In the source text of a shader:
 
-| 0.7.x name | Current name |
-| --- | --- |
-| `Optic`, `FilterOptic` | `MirageShader`, `FilterShader` |
-| `ColorizeOptic`, `CompositeOptic`, `GenerateOptic` | `ColorFilterShader`, `ImageFilterShader`, `GeneratorShader` |
-| `optic` argument of `filter` and `overlay` | `shader` |
+- `boxRoundedSDF` is now `sdRoundedBox`.
+- Rename `iLight` and the `chromatic*` uniforms if your shader reads them.
+- One string is enough when AGSL and SkSL are the same, because `sksl` now defaults to `agsl`.
 
-These changes in a shader body are not caught by the compiler:
+You can now also write a shader in Kotlin instead of source text. See [Your first shader](../shaders/first-shader.md).
 
-- **A value keeps the color it was read with.** After `val old = pixel`, a later `pixel = …` no longer changes `old`. A shader that relied on the change draws another picture.
-- **`If` and `loop` need an effect.** A block that neither writes to a `local` from outside it nor has a `guard` throws a `MirageShaderException`. It usually assigned to an ordinary Kotlin variable, which ignored the condition: declare the variable with `var c by local(…)`.
-- **A value stays in its block and function.** A `shaderFunction` that uses `xy` or a `local` of the shader now throws with an explanation. Before, the shader failed to compile on the device. Pass the value as a parameter.
+### Thin film looks
 
 `MirageShaders.ThinFilm` has the look that `Chromatic` had. Set these uniforms for the other looks:
 
@@ -166,20 +159,6 @@ Modifier.mirage {
 }
 ```
 
-If one assignment reads the result of the one before it, such as `color.rgb = …` and then `color.a = color.rgb.r`, use two `copy` calls. A helper that changed its `Half4` argument now has to return the new color.
-
-A helper that reads the content takes it as an argument:
-
-```kotlin
-fun shifted(content: ContentScope, xy: Float2): Half4 = content.eval(xy + float2(4f, 0f))
-```
-
-A mistake that the library detects in a shader throws a `MirageShaderException`, which is still an `IllegalArgumentException`. Its `code` tells what is wrong, and its `hint` how to fix it. A mistake in a Kotlin body throws where you create the shader. A source that uses a forbidden token, or `content` where there is none, throws later, when the shader is compiled for drawing. A syntax error in a source is reported by the platform, with its own exception.
-
-These mistakes in a shader body now throw it too: `==` between two shader values, the `value` of a uniform, a number that is NaN or infinite, a `loop` whose `maxIterations` is not from 1 to 99,999, and a `guard` in a shader function that does not return a `Half4`.
-
-In a shader body, `clamp` of a `Half1` now returns a `Half1` instead of a `Float1`. Write `float1(clamp(v, 0f, 1f))` where a `Float1` is needed.
+### Edges on Android 10 to 14
 
 On Android 10 to 14, `content.eval` used to repeat the color of the edge outside the content. It now reads transparent, as on Android 15 and the other platforms. A shader that moves or spreads the content can look different along the edges there. To keep the old picture, limit the coordinates as shown in [Outside the content](../shaders/first-shader.md#outside-the-content).
-
-`UniformInt1` retains the scalar suffix and represents a signed integer. Read it in a body with `toFloat1()`. `Bool` represents a shader expression; the `Uniform` prefix is reserved for uniform handles. `lensCenter` and `lensSize` retain their names.
