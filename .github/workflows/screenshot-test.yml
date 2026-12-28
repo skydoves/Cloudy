@@ -139,7 +139,7 @@ jobs:
       fail-fast: false
       matrix:
         api-level: [ 28, 29, 30, 32, 34, 36 ]
-        run: [ nested, others, circles, dialogs, suite ]
+        run: [ nested, others, circles, dialogs, long, suite ]
         include:
           - run: nested
             tests: PicturesInPicturesTest#nested.*
@@ -149,8 +149,10 @@ jobs:
             tests: PopupBackdropTest#probeAnimations
           - run: circles
             tests: PicturesInPicturesTest#.*InACircle
+          - run: long
+            tests: (RestFromTheStart|RedrawInEveryPlace|DepthOfTheBackdrop|GlassItems|BlurredContent|OneMoment|LagBelowLayers)Test
           - run: suite
-            tests: ^(?!.*(PicturesInPictures|TwoSkies|probeAnimations|ColorErrorProbe)).*Test.*
+            tests: ^(?!.*(PicturesInPictures|TwoSkies|probeAnimations|ColorErrorProbe|RestFromTheStart|RedrawInEveryPlace|DepthOfTheBackdrop|GlassItems|BlurredContent|OneMoment|LagBelowLayers)).*Test.*
           - api-level: 30
             run: main
             tests: PicturesInPicturesTest#(a|the|.*Circle).*
