@@ -260,11 +260,17 @@ internal fun withChildren(node: Expression, transform: (Expression) -> Expressio
     is Call -> node.copy(args = node.args.map(transform))
   }
 
-/** This module with [replacement] in place of each node that it is not `null` for. */
-internal fun ShaderModule.replacing(replacement: (Expression) -> Expression?): ShaderModule {
+/**
+ * This module with [replacement] in place of each node that it is not `null` for. The others go through [after]
+ * once their children are replaced.
+ */
+internal fun ShaderModule.replacing(
+  after: (Expression) -> Expression,
+  replacement: (Expression) -> Expression?,
+): ShaderModule {
   val replaced = HashMap<Identity, Expression>()
   fun replace(node: Expression): Expression = replaced.getOrPut(Identity(node)) {
-    replacement(node) ?: withChildren(node, ::replace)
+    replacement(node) ?: after(withChildren(node, ::replace))
   }
 
   fun replace(statement: Statement): Statement = when (statement) {
