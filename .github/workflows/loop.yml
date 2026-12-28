@@ -1,0 +1,56 @@
+name: Reported state loop
+on:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  loop:
+    name: ${{ matrix.version }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 80
+    strategy:
+      fail-fast: false
+      matrix:
+        version: [ before, main, quiet, same ]
+    steps:
+      - uses: actions/checkout@v6.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-java@v5.1.0
+        with:
+          distribution: zulu
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Prepare the version
+        run: |
+          chmod +x ./gradlew
+          V=${{ matrix.version }}
+          if [ $V = before ]; then
+            cp -r .loop /tmp/loop && git checkout -q -f 46ab2f16 && rm -rf .loop && cp -r /tmp/loop .loop && chmod +x ./gradlew
+            sed -i 's/CloudyState.Idle/CloudyState.Nothing/' .loop/Test.kt
+          fi
+          if [ $V = quiet ] || [ $V = same ]; then python3 .loop/patch.py quiet; fi
+          if [ $V = same ]; then python3 .loop/patch.py same; fi
+          cp .loop/Test.kt cloudy/src/androidDeviceTest/kotlin/com/skydoves/cloudy/ReportedStateLoopTest.kt
+          ./gradlew :cloudy:assembleAndroidDeviceTest
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          ram-size: 4096M
+          disable-animations: true
+          disable-spellchecker: true
+          script: sh .loop/run.sh ${{ matrix.version }}
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: results-${{ matrix.version }}
+          path: results.txt
