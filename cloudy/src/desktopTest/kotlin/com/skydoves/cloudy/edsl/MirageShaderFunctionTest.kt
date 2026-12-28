@@ -253,6 +253,7 @@ internal class MirageShaderFunctionTest :
       val names = listOf(
         "distance", "sign", "reflect", "saturate", "vec2", "half2", "float3x3", "struct", "double",
         "xy", "src", "p0", "content", "mirageTime", "SMOOTH_EDGE_PX", "_v0", "_t12", "_i",
+        "_mirageContentSize", "_mirageReadContent", "sk_FragCoord",
       )
       names.filter { name ->
         runCatching { declare(name) }.exceptionOrNull().let {

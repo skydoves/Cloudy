@@ -22,6 +22,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import com.skydoves.cloudy.ExperimentalMirage
 import com.skydoves.cloudy.UniformFloatArray
+import com.skydoves.cloudy.UniformHandle
 import com.skydoves.cloudy.UniformInt1
 import com.skydoves.cloudy.UniformTexture
 
@@ -187,12 +188,12 @@ internal abstract class ShaderNode : ShaderValue {
 }
 
 /**
- * The `equals` of every shader value. Two values are equal only when they are the same object, and a shader
+ * The `equals` of every shader value and uniform. Two values are equal only when they are the same object, and a shader
  * body that compares others is mistaken: `if (a == b)` would keep one of the two paths for every pixel.
  */
-internal fun ShaderValue.isSameObject(other: Any?): Boolean {
+internal fun Any.isSameObject(other: Any?): Boolean {
   if (this === other) return true
-  if (other is ShaderValue && currentTrace?.hasHashedValues == false) {
+  if ((other is ShaderValue || other is UniformHandle) && currentTrace?.hasHashedValues == false) {
     throw MirageShaderException(
       MirageDiagnosticCode.KOTLIN_EQUALS_IN_BODY,
       "a shader body compares two shader values with '==' or '!='",
@@ -385,13 +386,13 @@ public fun mix(a: Half4, b: Color, t: Float1): Half4 = mix(a, color(b), t)
  */
 @ExperimentalMirage
 public fun UniformTexture.eval(coord: Float2): Half4 =
-  Half4(SampleTexture(UniformRef(slot, ShaderType.Half4), coord.e))
+  Half4(SampleTexture(UniformRef(slot, ShaderType.Half4, owner), coord.e))
 
 /** The value of an `int` uniform, which a body can only use as a float. */
 @ExperimentalMirage
 public fun UniformInt1.toFloat1(): Float1 =
   // The node is typed float, but only this conversion ever reads it.
-  Float1(Call("float", listOf(UniformRef(slot, ShaderType.Float1)), ShaderType.Float1))
+  Float1(Call("float", listOf(UniformRef(slot, ShaderType.Float1, owner)), ShaderType.Float1))
 
 /**
  * `<array>[index]` — reads one element of a `float[N]` uniform as a [Float1] (`weights[3]`). The index
@@ -403,8 +404,14 @@ public fun UniformInt1.toFloat1(): Float1 =
  */
 @ExperimentalMirage
 public operator fun UniformFloatArray.get(index: Int): Float1 {
-  require(index in 0 until size) { "index $index out of bounds for float[$size]" }
-  return Float1(UniformIndexRef(slot, index))
+  if (index !in 0 until size) {
+    throw MirageShaderException(
+      MirageDiagnosticCode.INVALID_LOOP_BOUND,
+      "index $index is outside an array uniform of $size elements",
+      "use an index from 0 to ${size - 1}",
+    )
+  }
+  return Float1(UniformIndexRef(slot, index, owner))
 }
 
 /**
@@ -420,5 +427,5 @@ public operator fun UniformFloatArray.get(index: LoopIndex): Float1 {
       "pass $size or less as maxIterations",
     )
   }
-  return Float1(UniformLoopIndexRef(slot, index.e))
+  return Float1(UniformLoopIndexRef(slot, index.e, owner))
 }

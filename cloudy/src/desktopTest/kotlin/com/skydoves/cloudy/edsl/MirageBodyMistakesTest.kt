@@ -27,6 +27,7 @@ import com.skydoves.cloudy.edsl.MirageDiagnosticCode.INVALID_LOOP_BOUND
 import com.skydoves.cloudy.edsl.MirageDiagnosticCode.KOTLIN_EQUALS_IN_BODY
 import com.skydoves.cloudy.edsl.MirageDiagnosticCode.NON_FINITE_LITERAL
 import com.skydoves.cloudy.edsl.MirageDiagnosticCode.UNIFORM_VALUE_IN_BODY
+import com.skydoves.cloudy.edsl.MirageDiagnosticCode.VALUE_OUT_OF_SCOPE
 import com.skydoves.cloudy.internal.Dialect
 import com.skydoves.cloudy.internal.MirageCompiler
 import io.kotest.assertions.throwables.shouldThrow
@@ -155,6 +156,9 @@ internal class MirageBodyMistakesTest :
         { tint == half4(0f) },
         { (it.x greaterThan 1f) == (it.y greaterThan 1f) },
         { it.x in listOf(it.y) },
+        { count == other },
+        { list == Uniforms().list },
+        { image != Uniforms().image },
       )
       for (compare in comparisons) {
         fails(KOTLIN_EQUALS_IN_BODY, "equalTo") { xy ->
@@ -171,8 +175,82 @@ internal class MirageBodyMistakesTest :
       }
     }
 
+    test("the uniforms of another object cannot be read") {
+      val another = Uniforms()
+      val reads = listOf<(Float2) -> Float1>(
+        { another.scalar },
+        { another.point.x },
+        { another.extent.x },
+        { another.count.toFloat1() },
+        { another.three.x },
+        { another.four.x },
+        { another.list[1] },
+        { float1(another.tint.r) },
+        { float1(another.image.eval(it).r) },
+        { another.twice },
+        { xy ->
+          var sum by local(xy.x)
+          loop(count = float1(2f), maxIterations = 2) { i -> sum = sum + another.list[i] }
+          sum
+        },
+        { xy ->
+          val scaled by shaderFunction(Float1, Float1) { it * another.scalar }
+          scaled(xy.x)
+        },
+      )
+      for (read in reads) fails(VALUE_OUT_OF_SCOPE, "receiver") { xy -> gray(read(xy)) }
+    }
+
+    test("shaders can share a class, an object or a function of uniforms") {
+      fun Uniforms.shade(xy: Float2) = gray(xy.x * scalar + twice + list[0] + count.toFloat1())
+      build { xy -> shade(xy) }
+      build { xy -> with(this) { shade(xy) } }
+      val shared = Uniforms()
+      repeat(2) {
+        val shader = MirageShader.generate("shared", {
+          shared
+        }) { xy -> gray(shared.scalar + xy.x) }
+        RuntimeEffect.makeForShader(MirageCompiler.compile(shader, Dialect.Sksl).source).close()
+      }
+    }
+
+    test("an index outside of an array fails") {
+      fails(INVALID_LOOP_BOUND, "from 0 to 1") { gray(list[2]) }
+      fails(INVALID_LOOP_BOUND, "from 0 to 1") { gray(list[-1]) }
+    }
+
+    test("a division by the number zero fails") {
+      val divisions = listOf<(Float2) -> Float1>(
+        { it.x / 0f },
+        { it.x / 1e-40f },
+        { (it / float2(1f, 0f)).x },
+        { (it / float2(it.x, 0f)).x },
+        { float1(half4(1f).r / half(0f)) },
+        { 1f / (float1(2f) - float1(2f)) },
+        { it.x / (it.x * 0f) },
+        { it.x / -float1(0f) },
+      )
+      for (divide in divisions) {
+        fails(NON_FINITE_LITERAL, "divisor") { xy -> gray(divide(xy)) }
+      }
+    }
+
+    test("a division by anything else works") {
+      build { xy ->
+        var zero by local(float1(0f))
+        zero = zero + 1f
+        var step = float1(0.5f)
+        repeat(200) { step = step * step + step }
+        gray(
+          0f / xy.x + xy.x / 2f + (xy / float2(1f, 2f)).y + xy.x / zero + xy.y / (xy.x * 0.5f + 1f),
+        )
+      }
+    }
+
     test("outside of a body, a shader value equals only itself") {
       val uniforms = Uniforms()
+      (uniforms.count == uniforms.count) shouldBe true
+      uniforms.count.equals(Uniforms().count) shouldBe false
       (uniforms.scalar == uniforms.scalar) shouldBe true
       uniforms.scalar.equals(Uniforms().scalar) shouldBe false
       uniforms.scalar.hashCode() shouldBe uniforms.scalar.hashCode()
@@ -189,4 +267,6 @@ private class Uniforms : ShaderUniforms() {
   val list by uniform(floatArrayOf(1f, 2f))
   val tint by uniformColor(Color.Blue)
   val image by texture()
+  val other by uniform(2)
+  val twice = scalar * 2f
 }
