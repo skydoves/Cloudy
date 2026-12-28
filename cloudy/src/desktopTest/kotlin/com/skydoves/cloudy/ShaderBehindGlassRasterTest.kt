@@ -17,11 +17,14 @@
 
 package com.skydoves.cloudy
 
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -117,6 +120,17 @@ internal class ShaderBehindGlassRasterTest :
       }
       cardMeanAbsDiff(card(Modifier.clipToBounds()), card(Modifier)).shouldBeLessThan(0.5)
     }
+
+    // Taller than the largest texture of a GPU. ClippedContentTest checks how much of it is drawn.
+    for ((name, effect) in mapOf(
+      "a filter" to Modifier.mirage { filter(Same) },
+      "a liquid glass" to
+        Modifier.liquidGlass(lensCenter = Offset.Zero, lensSize = DpSize(20.dp, 20.dp)),
+    )) {
+      test("$name over a long scrolled content shows the part in view") {
+        renderScene { LongContent(effect) } shouldLookLike renderScene { LongContent(Modifier) }
+      }
+    }
   })
 
 private const val GLASS = 60
@@ -165,6 +179,17 @@ private fun ClippedCorners(backdrop: Modifier) {
     }
   }
 }
+
+@Composable
+private fun LongContent(effect: Modifier) {
+  Box(Modifier.size(SURFACE.dp).verticalScroll(ScrollState(initial = LONG / 2))) {
+    Column(Modifier.then(effect)) {
+      repeat(LONG / SURFACE) { Box(Modifier.size(SURFACE.dp)) { Stripes() } }
+    }
+  }
+}
+
+private const val LONG = SURFACE * 84
 
 private infix fun ByteArray.shouldLookLike(whole: ByteArray) =
   cornersMeanAbsDiff(this, whole).shouldBeLessThan(0.5)

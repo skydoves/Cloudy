@@ -25,6 +25,8 @@ import org.jetbrains.skia.RuntimeShaderBuilder
 import org.jetbrains.skia.Surface
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 /** A shader that reads its content outside the clip it is drawn in, on every platform with Skia. */
 internal class ClippedContentTest {
@@ -51,6 +53,40 @@ internal class ClippedContentTest {
     pixels.allocN32Pixels(100, 100)
     surface.readPixels(pixels, 0, 0)
     for (y in 10 until 30) for (x in 10 until 30) assertEquals(RED, pixels.getColor(x, y), "$x, $y")
+  }
+
+  /** The GPU has no texture for a very large layer, and Skia would draw nothing. */
+  @Test
+  fun onlyALayerOfUpToAScreenIsDrawnWhole() {
+    for (contentBlur in listOf(0f, 2f)) {
+      assertTrue(isDrawnWhole(width = 100, height = 4000, contentBlur))
+      assertTrue(isDrawnWhole(width = 100, height = 8192, contentBlur))
+      assertFalse(isDrawnWhole(width = 100, height = 8193, contentBlur))
+      assertFalse(isDrawnWhole(width = 20_000, height = 100, contentBlur))
+      assertFalse(isDrawnWhole(width = 8000, height = 8000, contentBlur))
+    }
+  }
+
+  /** Whether a shader finds the content at the start of a layer while only the end is in view. */
+  private fun isDrawnWhole(width: Int, height: Int, contentBlur: Float): Boolean {
+    val shader = RuntimeEffect.makeForShader(
+      "uniform shader content; uniform float2 size; " +
+        "half4 main(float2 xy) { return content.eval(size - xy); }",
+    )
+    val builder = RuntimeShaderBuilder(shader)
+    builder.uniform("size", width.toFloat(), height.toFloat())
+    val surface = Surface.makeRasterN32Premul(20, 20)
+    val canvas = surface.canvas
+    canvas.translate(20f - width, 20f - height)
+    val layer = Rect.makeWH(width.toFloat(), height.toFloat())
+    val filter = builder.contentFilter(Size(layer.width, layer.height), contentBlur)
+    canvas.saveLayer(layer, Paint().apply { imageFilter = filter })
+    canvas.drawRect(layer, Paint().apply { color = RED })
+    canvas.restore()
+    val pixels = Bitmap()
+    pixels.allocN32Pixels(20, 20)
+    surface.readPixels(pixels, 0, 0)
+    return pixels.getColor(10, 10) == RED
   }
 
   private companion object {

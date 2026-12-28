@@ -36,6 +36,7 @@ import org.jetbrains.skia.RuntimeShaderBuilder
 import kotlin.concurrent.atomics.AtomicReference
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlin.math.ceil
+import kotlin.math.max
 import org.jetbrains.skia.Shader as SkShader
 
 /**
@@ -157,6 +158,9 @@ internal actual fun MirageBackendProgram.asContentRenderEffect(
  * Skia assumes that a shader reads its content only where it draws, and skiko cannot tell it otherwise. In
  * a clip, such as a glass that draws its part of the sky, it would then leave out the content that the
  * shader reads from elsewhere. A tile over the whole layer asks for all of it.
+ *
+ * A layer beyond [MAX_WHOLE_SIDE] or [MAX_WHOLE_AREA] keeps what Skia does, so there a shader still finds
+ * only the content in the clip.
  */
 internal fun RuntimeShaderBuilder.contentFilter(size: Size, contentBlur: Float = 0f): ImageFilter {
   val blur = if (contentBlur > 0f) {
@@ -170,11 +174,24 @@ internal fun RuntimeShaderBuilder.contentFilter(size: Size, contentBlur: Float =
   } else {
     null
   }
+  if (max(size.width, size.height) > MAX_WHOLE_SIDE || size.width * size.height > MAX_WHOLE_AREA) {
+    return ImageFilter.makeRuntimeShader(this, "content", blur)
+  }
   // The blur draws up to three standard deviations around the layer.
   val around = ceil(contentBlur * 3)
   val all = Rect.makeLTRB(-around, -around, size.width + around, size.height + around)
   return ImageFilter.makeRuntimeShader(this, "content", ImageFilter.makeTile(all, all, blur))
 }
+
+/**
+ * The longest side, in px, of a layer that is drawn whole for its shader. Only a scrolled layer is longer, as
+ * an 8K screen has 7680 px. Skia draws nothing at all for a layer that exceeds the largest texture of the GPU,
+ * which is 16384 px on current Apple devices and 8192 px on older GPUs.
+ */
+private const val MAX_WHOLE_SIDE = 8192f
+
+/** The same for the area: an 8K screen fits, while a canvas of 8192 px both ways would take 256 MB. */
+private const val MAX_WHOLE_AREA = MAX_WHOLE_SIDE * MAX_WHOLE_SIDE / 2
 
 internal actual val contentRenderEffectNeedsClip: Boolean = false
 
