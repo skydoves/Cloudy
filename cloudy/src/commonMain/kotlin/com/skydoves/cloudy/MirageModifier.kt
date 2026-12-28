@@ -61,9 +61,11 @@ public sealed interface MirageClock {
  *
  * This scope *declares* the shaders of a pipeline; it does not write uniforms — a stage's uniforms are
  * bound each draw from its `uniforms` block against the shader's [ShaderUniforms].
+ *
+ * Only Cloudy implements it, so that a later version can add functions to it.
  */
 @ExperimentalMirage
-public interface MirageScope {
+public sealed interface MirageScope {
   /**
    * Declares a content-transforming stage (a [ColorFilterShader] / [ImageFilterShader] / raw filter). The
    * content pixels feed the shader and its output replaces them. Declared filters apply in the order
@@ -89,6 +91,10 @@ public interface MirageScope {
     uniforms: (P.() -> Unit)? = null,
   )
 }
+
+/** The part of [MirageScope] that other packages of the library can implement. */
+@ExperimentalMirage
+internal interface MirageScopeImplementation : MirageScope
 
 /**
  * What to draw when a mirage pipeline cannot render on the current device — e.g. a lens shader on

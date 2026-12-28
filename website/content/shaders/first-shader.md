@@ -40,7 +40,7 @@ The line at the top of this page is drawn with this shader. It splits the conten
 Colors are premultiplied: red, green and blue are already multiplied by alpha. To make a pixel more transparent, scale all of it:
 
 ```kotlin
-src * half(0.5f)
+src * 0.5f
 ```
 
 To change only one part, use `copy`. It does not multiply `rgb` by a new `a`:
@@ -76,7 +76,7 @@ The matrix works on colors that are not multiplied by alpha. To match it on tran
 To repeat the color of the edge instead, limit the position to the centers of the outermost pixels:
 
 ```kotlin
-content.eval(clamp(p, float2(0.5f, 0.5f), mirageResolution - 0.5f))
+content.eval(clamp(p, float2(0.5f), mirageResolution - 0.5f))
 ```
 
 Next, read [Shader language](language.md) for conditions, loops, functions and errors.

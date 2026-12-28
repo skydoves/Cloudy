@@ -683,9 +683,9 @@ class VignetteUniforms : ShaderUniforms() {
 
 val Vignette = MirageShader.imageFilter("vignette", ::VignetteUniforms) { content, xy ->
   val src = content.eval(xy)
-  val fromCenter = length(xy / mirageResolution - float2(0.5f, 0.5f))
+  val fromCenter = length(xy / mirageResolution - 0.5f)
   val shade = 1f - strength * smoothstep(0.3f, 0.75f, fromCenter)
-  half4(src.rgb * half(shade), src.a)
+  half4(src.rgb * shade, src.a)
 }
 ```
 
@@ -713,7 +713,7 @@ The matrix works on colors that are not multiplied by alpha. To match it on tran
 
 `content` exists only in an `imageFilter` body, so a color filter or an overlay that reads the content does not compile. Positions are in pixels. A body can also read `mirageResolution` and `mirageTime`.
 
-Colors are premultiplied by alpha. To make a pixel more transparent, scale all of it: `src * half(0.5f)`. To change only a part, make a new color with `copy`: `src.copy(rgb = src.rgb * tint.rgb)`. It does not multiply `rgb` by a new `a`.
+Colors are premultiplied by alpha. To make a pixel more transparent, scale all of it: `src * 0.5f`. To change only a part, make a new color with `copy`: `src.copy(rgb = src.rgb * tint.rgb)`. It does not multiply `rgb` by a new `a`.
 
 Use `val … by shaderFunction(…)` for a function that the shader calls in more than one place. List the parameter types, and then the result type:
 
@@ -728,9 +728,10 @@ The body cannot use a Kotlin `if` on a shader value, because the value is known 
 | Choose between two values | `select(xy.x lessThan 10f, a, b)`, or `branch(…) { a } Else { b }` when a value is expensive |
 | Choose between more values | `When { … then { a }; otherwise { b } }` |
 | Run statements only for some pixels | `If(…) { … } Else { … }`, which change variables declared with `var c by local(…)` |
-| Repeat statements | `loop(count, maxIterations) { i -> … }`. The index also reads an array uniform: `weights[i]` |
+| Repeat statements a fixed number of times | A Kotlin `for`. An ordinary `var` can add up its results, unless the `for` is in a block of `If`, `branch`, `When` or `loop` |
+| Repeat statements as often as a shader value says | `loop(count, maxIterations) { i -> … }`. The index also reads an array uniform: `weights[i]` |
 
-For the same reason, compare with `equalTo` instead of `==`, and use a uniform itself instead of its `value`. The library throws a `MirageShaderException` for both mistakes, except that `==` goes unnoticed after the body has put shader values in a set or a map.
+For the same reason, compare with `equalTo` instead of `==` (`equalTo(a, b)` and `lessThan(a, b)` work too), and use a uniform itself instead of its `value`. The library throws a `MirageShaderException` for both mistakes, except that `==` goes unnoticed after the body has put shader values in a set or a map.
 
 An `If` or a `loop` has to change a `local` from outside of it, or have a `guard`, and throws otherwise. An assignment to an ordinary Kotlin variable runs once, while the shader is recorded, whatever the condition is. It goes unnoticed in a block that also changes a `local` or has a `guard`, and in a `branch` or a `When`.
 
@@ -758,7 +759,7 @@ half4 main(float2 xy) {
 half4 color = content.eval(clamp(p, float2(0.5), mirageResolution - 0.5));
 ```
 
-In a Kotlin shader body, write `content.eval(clamp(p, float2(0.5f, 0.5f), mirageResolution - 0.5f))`.
+In a Kotlin shader body, write `content.eval(clamp(p, float2(0.5f), mirageResolution - 0.5f))`.
 
 A `colorFilter` source defines `half4 kernel(float2 p, half4 src)` instead of `main`. `MirageShader.raw` uses your source without any change, so you also declare the uniforms in it. The compiler declares the standard uniforms (`mirageResolution`, `mirageTime`, `mirageDensity`) only when the source uses them. It rejects derivative functions, preprocessor directives and `sk_FragCoord`, because no runtime shader has them.
 
@@ -851,6 +852,8 @@ An array uniform now needs at least one element. An index outside of an array st
 In a shader body, `clamp` of a `Half1` now returns a `Half1` instead of a `Float1`. Write `float1(clamp(v, 0f, 1f))` where a `Float1` is needed.
 
 On Android 10 to 14, `content.eval` used to repeat the color of the edge outside the content. It now reads transparent, as on Android 15 and the other platforms. A shader that moves or spreads the content can look different along the edges there. To keep the old picture, limit the coordinates as [shown above](#shader-source-text).
+
+`MirageScope` is now a sealed interface. An app that implements it no longer compiles; call `Modifier.mirage` and use the scope of its block instead.
 
 `UniformInt1` retains the scalar suffix and represents a signed integer. Read it in a body with `toFloat1()`. `Bool` represents a shader expression; the `Uniform` prefix is reserved for uniform handles. `lensCenter` and `lensSize` retain their names.
 
