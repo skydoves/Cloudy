@@ -178,7 +178,7 @@ On Android 10 to 14, `content.eval` used to repeat the color of the edge outside
 
 ## Moving from MirageShaders
 
-`MirageShaders` is gone. Only `Duotone` moved to the [Cloudy Textures](../effects/cloudy-textures.md) package, and the core library has no ready-made shaders any more. Shaders of your own that extend `ShaderUniforms` or `MirageLensUniforms` need no new dependency.
+`MirageShaders` is gone. Only `Duotone` moved to the [Cloudy Textures](../effects/texture-gallery.md) package, and the core library has no ready-made shaders any more. Shaders of your own that extend `ShaderUniforms` or `MirageLensUniforms` need no new dependency.
 
 | Before | Now |
 | --- | --- |

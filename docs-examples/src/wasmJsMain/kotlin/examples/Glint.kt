@@ -26,6 +26,7 @@ import stage.Covers
 import stage.Props
 
 // docs:start
+// A band of light across the content
 fun MirageScope.glint(at: () -> Float, spread: () -> Float) = overlay {
   val along = (xy.x + xy.y) / (resolution.x + resolution.y)
   val light = 1f - smoothstep(0f, uniform(spread), abs(along - uniform(at)))

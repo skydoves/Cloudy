@@ -1,5 +1,5 @@
 ---
-title: Cloudy Textures
+title: Texture gallery
 symbol: CloudyTextures
 summary: Ready-made textures for a panel over a moving background, from reeded glass to a duotone.
 section: Effects
@@ -84,10 +84,28 @@ Two colors replace all others: dark parts take one, and bright parts the other. 
 | `highlight` | `Color(0xFFFFE8C7)` | The color that white turns into |
 | `amount` | `1f` | Strength of the whole texture |
 
+## Combine effects
+
+The effects of a modifier also change what is inside its composable. So the glass is a layer of its own here, behind the text. In your app, put your own content in the place of `Covers` and `PlayerBar`.
+
+### Liquid glass over reeded glass
+
+The lens bends the ribs along the edge of the panel.
+
+::example[ReededGlass]
+
+### Reeded glass over a blur
+
+The blur makes the background smooth before the ribs split it, so the ribs need no `softness` of their own.
+
+::example[ReededBlur]
+
 ## Platform support
 
-| Platform | Textures |
-| --- | --- |
-| Android 10 (API 29) and newer | All. On Android 10 to 12L the first result arrives a few frames late |
-| Android 6 to 9 (API 23–28) | `Duotone`. The others show their `fallback` color |
-| iOS, macOS, desktop, web | All |
+iOS, macOS, desktop and the web draw everything on this page in full. Android depends on the version:
+
+| Android | Reeded, Frosted, Mosaic | Duotone | Liquid glass over reeded glass | Reeded glass over a blur |
+| --- | --- | --- | --- | --- |
+| 13 (API 33) and newer | Full effect | Full effect | Full effect | Full effect |
+| 10 to 12L (API 29–32) | Full effect. `fallback` for a few frames when the panel appears or changes its size | Full effect | Reeded glass. The lens does not refract | Only the [backdrop blur](backdrop-blur.md#older-android-devices) |
+| 6 to 9 (API 23–28) | `fallback`, a plain color | Full effect | `fallback`, a plain color | Only the [backdrop blur](backdrop-blur.md#older-android-devices) |
