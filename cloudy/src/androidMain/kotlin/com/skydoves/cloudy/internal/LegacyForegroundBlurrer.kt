@@ -44,6 +44,7 @@ import com.skydoves.cloudy.toPlatformBitmap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.coroutines.cancellation.CancellationException
@@ -139,6 +140,10 @@ internal class LegacyForegroundBlurrer(private val blur: BitmapBlur = NativeBlur
   var lastState: CloudyState = CloudyState.Idle
     private set
 
+  /** Whether [draw] shows a blur instead of the content. */
+  val hidesContent: Boolean
+    get() = lastSeenRadius > 0 && blurred?.bitmap?.bitmap?.isRecycled == false
+
   /** Draws the blurred (or interim) content, capturing [recordSource] at scale when it is outdated. */
   fun ContentDrawScope.draw(node: EffectNode, radius: Int, recordSource: DrawScope.() -> Unit) {
     this@LegacyForegroundBlurrer.node = node
@@ -177,6 +182,16 @@ internal class LegacyForegroundBlurrer(private val blur: BitmapBlur = NativeBlur
       } else {
         drawContent()
       }
+      return
+    }
+
+    // A glass that this capture draws during the recording of its sky waits for one more redraw, and that
+    // redraw would ask for the next capture. Capture when the content draws on the screen instead. Other
+    // content does not wait: in a layer of its own it may only draw in recordings while the sky scrolls.
+    // Neither does content without a blur yet, or the recording would draw the glass in it all the same.
+    if (validCache != null && node.holdsGlassOfRecordingSky()) {
+      drawCachedUpscaled(validCache)
+      requestCaptureAfterDraw(node)
       return
     }
 
@@ -264,7 +279,7 @@ internal class LegacyForegroundBlurrer(private val blur: BitmapBlur = NativeBlur
             settledRadius = capturedRadius
             blurred = Blurred(result, captureSize, reduction)
             lastState = CloudyState.Success.Captured(result)
-            node.invalidate()
+            node.showLateResult()
           }
         }
       } catch (e: CancellationException) {
@@ -277,14 +292,17 @@ internal class LegacyForegroundBlurrer(private val blur: BitmapBlur = NativeBlur
         fail(node, capturedRadius, e)
       } finally {
         graphicsContext.releaseGraphicsLayer(graphicsLayer)
-        isProcessing = false
-        blurJob = null
-        val queuedRerun = hasQueuedRequest &&
-          (queuedRadius != settledRadius || queuedContentDirty || contentMayHaveChanged)
-        val retryEmpty = emptyCaptureRetries in 1..MAX_EMPTY_CAPTURE_RETRIES
-        hasQueuedRequest = false
-        if ((queuedRerun || retryEmpty) && node.isAttached) {
-          node.invalidate()
+        // A node that moved may run its next blur already, whose flags these are then.
+        if (blurJob === coroutineContext.job) {
+          isProcessing = false
+          blurJob = null
+          val queuedRerun = hasQueuedRequest &&
+            (queuedRadius != settledRadius || queuedContentDirty || contentMayHaveChanged)
+          val retryEmpty = emptyCaptureRetries in 1..MAX_EMPTY_CAPTURE_RETRIES
+          hasQueuedRequest = false
+          if ((queuedRerun || retryEmpty) && node.isAttached) {
+            node.invalidate()
+          }
         }
       }
     }
@@ -306,9 +324,13 @@ internal class LegacyForegroundBlurrer(private val blur: BitmapBlur = NativeBlur
     emptyCaptureRetries = 0
     val node = node ?: return
     if (lastSeenRadius <= 0 || !node.isAttached) return
-    // An invalidation made while drawing is lost, so request the capture after this draw pass. It skips
-    // the debounce, which would freeze the blur for as long as the content keeps changing: the content
-    // draws after the node, so a blur that lands before the next change starts no capture of its own.
+    // It skips the debounce, which would freeze the blur for as long as the content keeps changing: the
+    // content draws after the node, so a blur that lands before the next change starts no capture of its own.
+    requestCaptureAfterDraw(node)
+  }
+
+  /** An invalidation made while drawing is lost, so this makes it after the draw pass. */
+  private fun requestCaptureAfterDraw(node: EffectNode) {
     node.coroutineScope.launch(Dispatchers.Main) { requestCapture(node) }
   }
 

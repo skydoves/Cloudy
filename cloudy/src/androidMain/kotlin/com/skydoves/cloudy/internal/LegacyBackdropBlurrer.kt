@@ -130,7 +130,7 @@ internal class LegacyBackdropBlurrer {
           }
           adopt(key, region, result)
           blurJob = null
-          node.invalidate()
+          if (result.isSuccess) node.showLateResult() else node.invalidate()
         }
       }
     }

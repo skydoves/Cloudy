@@ -281,7 +281,8 @@ internal class EffectNode(
       val skipped = skippedStages(stages, overSky = sky != null)
       for (stage in stages) if (stage is Stage.Program && stage !in skipped) compareStage(stage)
     }
-    drawContent()
+    // Hidden content has no recording. Making one here would look like a change of it.
+    if (!effect.hidesContent) drawContent()
   }
 
   /** A recomposition can put other values into the blocks of a stage without a state that they read. */
@@ -548,7 +549,7 @@ internal class EffectNode(
             recordRaw = placeholder,
             recordInput = recordInput,
             captureInput = { sky.snapshots.withoutLayeredOverlays { it.toImageBitmap() } },
-            invalidate = { if (isAttached) invalidateDraw() },
+            invalidate = ::showLateResult,
           )
         }
       }
@@ -591,12 +592,14 @@ internal class EffectNode(
   }
 
   private fun joinSky(sky: Sky) {
+    sky.overlayNodes += this
     sky.frameDriver.addOverlay(reblur)
     sky.snapshots.addOverlay(captureOverlay)
   }
 
   /** Unregisters from [sky], freeing its captures when this was the last overlay sampling it. */
   private fun leaveSky(sky: Sky) {
+    sky.overlayNodes -= this
     sky.redrawAfterCapture.remove(reblur)
     releaseOverlayLayer()
     sky.frameDriver.removeOverlay(reblur)
@@ -622,6 +625,13 @@ internal class EffectNode(
   // Node-scoped accessors for the [Effect]: these are extension functions on the node's receiver,
   // unreachable from an Effect instance, so the node exposes them.
   fun graphicsContext(): GraphicsContext = requireGraphicsContext()
+
+  /** Redraws with a result that took longer than its frame, also where a sky around this node shows it. */
+  fun showLateResult() {
+    if (!isAttached) return
+    tellSkiesAboutLateResult()
+    invalidateDraw()
+  }
 
   /** Node-scoped `invalidateDraw()` for the [Effect] (an extension unreachable from a plain instance). */
   fun invalidate() {

@@ -346,6 +346,7 @@ Call `Sky.invalidate()` for changes Compose does not know about or Cloudy cannot
 - On Android, a dash effect or a color matrix that a draw block makes from a value it does not read from a state itself, such as a parameter of the composable.
 - On Android, a background with a draw block that draws something else each time it runs, such as random particles, unless a state that a draw block reads changes too.
 - On iOS, macOS, desktop and web, a glass inside the sky with a layer in between, such as a `cloudy(sky)` item of a `LazyColumn` in the sky. Only scroll gestures refresh it.
+- On Android 12L and older, a late result where two glasses are part of the background of each other, or where blurred content holds a glass that samples the background around it.
 
 `invalidate()` refreshes for a short moment. For a change that lasts longer, pass its duration, or the blur stops partway:
 

@@ -199,6 +199,8 @@ internal class BlurStrategy(private val fallback: BlurFallback, private val tint
 
   override fun onContentDrawn() = legacyForeground.onContentDrawn()
 
+  override val hidesContent: Boolean get() = legacyForeground.hidesContent
+
   override fun shouldDrawContentBehind(node: EffectNode): Boolean =
     BlurTier.resolve(Build.VERSION.SDK_INT >= Build.VERSION_CODES.S, fallback) ==
       BlurTier.Scrim && (stageOf(node)?.let(node::radiusPx) ?: 0) > 0
