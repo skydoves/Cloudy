@@ -49,7 +49,7 @@ public class HangingAppDialogs : RunListener() {
     }
   }
 
-  override fun testRunFinished(result: Result) = restoreSetting()
+  override fun testRunFinished(result: Result): Unit = restoreSetting()
 
   private fun closeDialogs() {
     // The setting does not close a dialog that is already there. Ending the app that it is about does.
@@ -83,8 +83,8 @@ public class HangingAppDialogs : RunListener() {
     )
   }
 
-  /** The processes that a dialog on the screen is about. */
-  private fun hangingProcesses(): Set<String> = Regex("Application Not Responding: ([^\\s}]+)")
+  /** The processes that a dialog on the screen is about. More can follow the name, such as `)/@0x67aebcb`. */
+  private fun hangingProcesses(): Set<String> = Regex("Application Not Responding: ([\\w.:]+)")
     .findAll(shell("dumpsys window windows")).map { it.groupValues[1] }.toSet()
 
   /** A process can have a longer name than its app, such as `com.google.android.gms.persistent`. */
