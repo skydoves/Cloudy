@@ -335,6 +335,7 @@ internal class DrawingComparisonTest {
 
   /** A lambda brings its values in itself, also those that no state holds. */
   @Test
+  @SdkSuppress(minSdkVersion = 29) // Older versions run no shader.
   fun aLambdaShaderOverAnotherSky() {
     assertNoticed("another body") {
       val filter = if (on.value) {
@@ -365,17 +366,21 @@ internal class DrawingComparisonTest {
       val filter = MirageShader.imageFilter { half4(uniform(level), 0f, 0f, 1f) }
       Box(Modifier.size(50.dp).cloudy(rememberSky(), filter))
     }
-    assertNoticed("color matrix") {
-      val saturation = if (on.value) 1f else 0f
-      val matrix = { ColorMatrix().apply { setToSaturation(saturation) } }
-      Box(Modifier.size(50.dp).cloudy(rememberSky(), MirageShader.colorFilter(matrix) { src }))
-    }
     val same = compare {
       val level = on.value.let { 1f }
       val filter = MirageShader.imageFilter { half4(uniform { level }, 0f, 0f, 1f) }
       Box(Modifier.size(50.dp).cloudy(rememberSky(), filter))
     }
     assertEquals("the same value in a new lambda", false to false, same)
+  }
+
+  @Test
+  fun theColorMatrixOfALambdaOverAnotherSky() {
+    assertNoticed("color matrix") {
+      val saturation = if (on.value) 1f else 0f
+      val matrix = { ColorMatrix().apply { setToSaturation(saturation) } }
+      Box(Modifier.size(50.dp).cloudy(rememberSky(), MirageShader.colorFilter(matrix) { src }))
+    }
   }
 
   /** Noticing it would capture a backdrop for nothing. */

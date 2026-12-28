@@ -43,6 +43,7 @@ import com.skydoves.cloudy.edsl.KernelCache
 import com.skydoves.cloudy.edsl.LoopIndex
 import com.skydoves.cloudy.edsl.MirageDiagnosticCode
 import com.skydoves.cloudy.edsl.MirageShaderException
+import com.skydoves.cloudy.edsl.ShaderType
 import com.skydoves.cloudy.edsl.div
 import com.skydoves.cloudy.edsl.eval
 import com.skydoves.cloudy.edsl.float1
@@ -69,7 +70,6 @@ import io.kotest.matchers.ints.shouldBeLessThan
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
-import java.lang.ref.WeakReference
 import java.util.concurrent.Callable
 import java.util.concurrent.Executors
 import kotlin.random.Random
@@ -305,22 +305,18 @@ internal class ShaderScopeTest :
       }.red()
     }
 
-    test("the cache does not hold on to the values of a body") {
-      var screen: ByteArray? = ByteArray(1000)
-      val held = WeakReference(screen)
-      fun record(bytes: ByteArray) = MirageShader.imageFilter {
-        content(xy) *
-          uniform { bytes.size * 0.977f }
+    test("the cache keeps only names, types and places of a body") {
+      val image = ImageBitmap(1, 1)
+      val screen = ByteArray(1000)
+      val body: ImageFilterScope.() -> Half4 = {
+        val weights = uniformArray(2) { FloatArray(2) { screen.size * 0.5f } }
+        val picture = texture { image }
+        var shade by local(uniform { screen.size * 0.977f })
+        If(lessThan(xy.x, 1f)) { shade = weights[1] }
+        content(xy) * shade + picture(xy)
       }
-      record(checkNotNull(screen))
-      screen = null
-      repeat(20) {
-        if (held.get() != null) {
-          System.gc()
-          Thread.sleep(20)
-        }
-      }
-      held.get() shouldBe null
+      val kept = MirageShader.imageFilter(body).shape.parts.map { it::class }.toSet()
+      kept shouldBe setOf(String::class, Int::class, ShaderType::class)
     }
 
     test("the source of a body is written once") {
@@ -367,6 +363,21 @@ internal class ShaderScopeTest :
       }
     }
 
+    test("another blend mode starts the clock again") {
+      val shader = MirageShader.generate("clock", ::ClockUniforms) {
+        half4(mirageTime * 0.5f, 0f, 0f, 1f)
+      }
+      var mode by mutableStateOf(BlendMode.SrcOver)
+      withScene({
+        val now = mode
+        Box(Modifier.size(SURFACE.dp).mirage { overlay(shader, now) })
+      }) {
+        (pump(100)[0].toInt() and 0xFF) shouldBeGreaterThan 100
+        mode = BlendMode.Src
+        (pump(3)[0].toInt() and 0xFF) shouldBeLessThan 20
+      }
+    }
+
     test("a filter is a texture of cloudy, and follows a state and the composition") {
       var state by mutableFloatStateOf(1f)
       var number by mutableFloatStateOf(1f)
@@ -391,6 +402,8 @@ internal class ShaderScopeTest :
       }
     }
   })
+
+private class ClockUniforms : ShaderUniforms()
 
 private data class Holder(var value: Float)
 

@@ -302,10 +302,11 @@ internal fun sameStructure(a: List<Stage>, b: List<Stage>): Boolean {
 @OptIn(ExperimentalMirage::class)
 internal fun differsOnlyInNumbers(a: List<Stage>, b: List<Stage>): Boolean =
   a.size == b.size && a.zip(b).all { (x, y) ->
-    x::class == y::class && (
-      x !is Stage.Program || y !is Stage.Program ||
-        (x.shape == y.shape && (x.shape != null || x.shader.runsSameProgram(y.shader)))
-      )
+    x::class == y::class && (x as? Stage.Overlay)?.blendMode == (y as? Stage.Overlay)?.blendMode &&
+      (
+        x !is Stage.Program || y !is Stage.Program ||
+          (x.shape == y.shape && (x.shape != null || x.shader.runsSameProgram(y.shader)))
+        )
   }
 
 /** True when [a] and [b] declare the same uniforms with the same defaults. */

@@ -108,7 +108,7 @@ internal object KernelCache {
  * What a body recorded, as a flat list without its numbers. It outlives the body in the cache, so it must not
  * lead to a value of the app.
  */
-internal class Shape(private val parts: List<Any>) {
+internal class Shape(val parts: List<Any>) {
   private val hash = parts.hashCode()
 
   override fun hashCode(): Int = hash

@@ -30,6 +30,8 @@ import org.jetbrains.skia.Image
 import org.jetbrains.skia.ImageFilter
 import org.jetbrains.skia.RuntimeEffect
 import org.jetbrains.skia.RuntimeShaderBuilder
+import kotlin.concurrent.atomics.AtomicReference
+import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import org.jetbrains.skia.Shader as SkShader
 
 /**
@@ -98,7 +100,18 @@ internal actual fun createBackendProgram(compiled: CompiledProgram): MirageBacke
   return MirageBackendProgram(RuntimeShaderBuilder(effect), effect)
 }
 
-internal actual fun warn(message: String) = println("Cloudy: $message")
+@OptIn(ExperimentalAtomicApi::class)
+private val warnings = AtomicReference<Set<String>>(emptySet())
+
+@OptIn(ExperimentalAtomicApi::class)
+internal actual fun warn(message: String) {
+  while (true) {
+    val known = warnings.load()
+    if (message in known) return
+    if (warnings.compareAndSet(known, known + message)) break
+  }
+  println("Cloudy: $message")
+}
 
 /** Skiko runs every stage. */
 internal actual fun warnSkippedStage(stage: Stage.Program, overSky: Boolean) = Unit
