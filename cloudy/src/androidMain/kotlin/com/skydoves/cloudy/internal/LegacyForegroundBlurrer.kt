@@ -19,6 +19,7 @@ package com.skydoves.cloudy.internal
 
 import android.graphics.Bitmap
 import android.os.Build
+import android.os.Debug
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.FilterQuality
@@ -41,11 +42,11 @@ import com.skydoves.cloudy.PlatformBitmap
 import com.skydoves.cloudy.dispose
 import com.skydoves.cloudy.internals.render.RenderScriptToolkit
 import com.skydoves.cloudy.toPlatformBitmap
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.coroutines.cancellation.CancellationException
@@ -69,7 +70,7 @@ internal fun contentCaptureScale(radius: Int): Int = when {
   radius <= 6 -> 1
   radius <= 12 -> 2
   else -> 4
-}
+} * (if (BlurCost.smaller) 2 else 1)
 
 /**
  * Blurs a capture taken for a radius in screen pixels. The output is the capture's size divided by
@@ -126,6 +127,9 @@ internal class LegacyForegroundBlurrer(private val blur: BitmapBlur = NativeBlur
   private var queuedContentDirty: Boolean = false
   private var hasQueuedRequest: Boolean = false
   private var blurJob: Job? = null
+
+  /** Which blur the flags belong to. One can end before [blurJob] is set. */
+  private var currentRun: Any? = null
   private var contentMayHaveChanged: Boolean = false
   private var emptyCaptureRetries: Int = 0
 
@@ -151,30 +155,83 @@ internal class LegacyForegroundBlurrer(private val blur: BitmapBlur = NativeBlur
   /** Changes of the app reach a layer inside the content without a draw of the content itself. */
   private fun watch(node: EffectNode) {
     if (stopWatching != null || !node.isAttached) return
-    val changes = StateChanges(Unit)
-    val stop = node.beforeEachFrame { if (changes.take()) compareSoon() }
+    val changes = StateChanges(Unit, keepsStates = BlurCost.hurriesForReads)
+    val stop = node.beforeEachFrame {
+      if (changes.take()) {
+        val states = if (BlurCost.hurriesForReads) changes.takeStates() else emptySet()
+        compareSoon(hurry = states == null || comparison.readsAnyOf(states))
+      }
+    }
     stopWatching = {
       stop()
       changes.dispose()
     }
   }
 
+  /** The size of the content in the last draw, and at the last recording. */
+  private var drawnSize = IntSize.Zero
+  private var recordedSize = IntSize.Zero
+
+  /** Whether something changed while a blur ran, and whether that was urgent. */
+  private var changedMeanwhile = false
+  private var hurriesAfterwards = false
+
+  private var waiting = false
+  private var lastComparison = 0L
+  private var comparisonCost = 0L
+
+  /** How long to leave the main thread alone after a comparison: longer for a large content. */
+  private fun rest(): Long {
+    if (!BlurCost.paces) return 0
+    val pause = (comparisonCost * PAUSE_PER_COST).coerceAtMost(MAX_PAUSE_NANOS)
+    return ((lastComparison + pause - System.nanoTime()) / 1_000_000).coerceAtLeast(0)
+  }
+
   /** Compares the content with the last capture, once this frame is drawn. */
-  private fun compareSoon() {
+  private fun compareSoon(hurry: Boolean) {
     val node = node ?: return
-    if (!node.isAttached || look?.isActive == true) return
-    look = node.coroutineScope.launch(Dispatchers.Main) {
-      val layer = captured ?: return@launch
-      // A capture that is still to come looks for itself.
-      if (!hasBaseline) return@launch
-      val outdated = comparison.hasChanged(layer) || changedInCapture
-      changedInCapture = false
-      if (!outdated) return@launch
-      contentMayHaveChanged = true
-      // A real change resets the retry budget: the next transparent capture is a fresh layout race.
-      emptyCaptureRetries = 0
-      if (lastSeenRadius > 0) requestCapture(node)
+    if (!node.isAttached) return
+    if (BlurCost.onePass && isProcessing) {
+      // The blur that runs is outdated already, but the next one has to wait for it.
+      changedMeanwhile = true
+      hurriesAfterwards = hurriesAfterwards || hurry
+      return
     }
+    if (look?.isActive == true) {
+      if (!waiting || !hurry) return
+      look?.cancel()
+    }
+    val pause = if (hurry) 0 else rest()
+    waiting = pause > 0
+    look = node.coroutineScope.launch(Dispatchers.Main) {
+      if (pause > 0) delay(pause)
+      waiting = false
+      compare(node)
+    }
+  }
+
+  private fun compare(node: EffectNode) {
+    val layer = captured ?: return
+    // A capture that is still to come looks for itself.
+    if (!hasBaseline) return
+    val start = Debug.threadCpuTimeNanos()
+    val outdated = BlurCost.part("compare") { comparison.hasChanged(layer) } || changedInCapture
+    comparisonCost = Debug.threadCpuTimeNanos() - start
+    lastComparison = System.nanoTime()
+    changedInCapture = false
+    if (!outdated) return
+    // A real change resets the retry budget: the next transparent capture is a fresh layout race.
+    emptyCaptureRetries = 0
+    if (BlurCost.onePass && !isProcessing && lastSeenRadius > 0 && settledRadius == lastSeenRadius &&
+      failure == null && drawnSize == recordedSize
+    ) {
+      changedInCapture = true
+      isProcessing = true
+      startBlur(node, layer, lastSeenRadius, isCompared = true)
+      return
+    }
+    contentMayHaveChanged = true
+    if (lastSeenRadius > 0) requestCapture(node)
   }
 
   private var debounceJob: Job? = null
@@ -197,6 +254,7 @@ internal class LegacyForegroundBlurrer(private val blur: BitmapBlur = NativeBlur
     }
     this@LegacyForegroundBlurrer.node = node
     watch(node)
+    drawnSize = IntSize(size.width.roundToInt(), size.height.roundToInt())
 
     // Radius change → route through the same debounce + gate as a content change.
     if (radius != lastSeenRadius) {
@@ -245,7 +303,9 @@ internal class LegacyForegroundBlurrer(private val blur: BitmapBlur = NativeBlur
 
     val graphicsContext = node.graphicsContext()
     val graphicsLayer = graphicsContext.createGraphicsLayer()
-    withContentCapture {
+    recordedSize = drawnSize
+    if (BlurCost.onePass) changedMeanwhile = false
+    BlurCost.part("record") { withContentCapture {
       graphicsLayer.record(size = IntSize(captureWidth, captureHeight)) {
         // Not captureScale: the rounded size would leave the last row and column partly transparent.
         scale(
@@ -256,7 +316,7 @@ internal class LegacyForegroundBlurrer(private val blur: BitmapBlur = NativeBlur
           recordSource()
         }
       }
-    }
+    } }
     captured?.let(graphicsContext::releaseGraphicsLayer)
     captured = graphicsLayer
     hasBaseline = false
@@ -277,18 +337,29 @@ internal class LegacyForegroundBlurrer(private val blur: BitmapBlur = NativeBlur
     hasQueuedRequest = false
     lastState = CloudyState.Loading
     node.invalidate()
+    startBlur(node, graphicsLayer, capturedRadius, isCompared = false)
+  }
 
+  private fun startBlur(
+    node: EffectNode,
+    graphicsLayer: GraphicsLayer,
+    capturedRadius: Int,
+    isCompared: Boolean,
+  ) {
+    val run = Any()
+    currentRun = run
     // start = ATOMIC so the finally that releases the layer + resets isProcessing runs even if the
     // node detaches (cancelling coroutineScope) before this launch dispatches.
     blurJob = node.coroutineScope.launch(
       Dispatchers.Main,
-      start = kotlinx.coroutines.CoroutineStart.ATOMIC,
+      // What was just compared is captured in the same moment.
+      start = if (isCompared) CoroutineStart.UNDISPATCHED else CoroutineStart.ATOMIC,
     ) {
       try {
         // [dispose] released the layer.
         ensureActive()
         val capturedBitmap: Bitmap = try {
-          captureSmallLayer(graphicsLayer)
+          captureSmallLayer(graphicsLayer, isCompared)
         } catch (e: CancellationException) {
           throw e
         } catch (e: Exception) {
@@ -300,6 +371,8 @@ internal class LegacyForegroundBlurrer(private val blur: BitmapBlur = NativeBlur
         val reduction = cpuBlurReduction(capturedRadius)
         val result = try {
           withContext(Dispatchers.Default) {
+            val capturedBitmap =
+              if (BlurCost.copiesAside) toSoftware(capturedBitmap) else capturedBitmap
             val output = Bitmap.createBitmap(
               (captureSize.width + reduction - 1) / reduction,
               (captureSize.height + reduction - 1) / reduction,
@@ -307,6 +380,7 @@ internal class LegacyForegroundBlurrer(private val blur: BitmapBlur = NativeBlur
             )
             val success = blur(capturedBitmap, output, capturedRadius)
             if (!success) output.recycle()
+            if (BlurCost.copiesAside) capturedBitmap.recycle()
             check(success) { "Native blur processing failed" }
             output.toPlatformBitmap()
           }
@@ -337,7 +411,8 @@ internal class LegacyForegroundBlurrer(private val blur: BitmapBlur = NativeBlur
         fail(node, capturedRadius, e)
       } finally {
         // A node that moved may run its next blur already, whose flags these are then.
-        if (blurJob === coroutineContext.job) {
+        if (currentRun === run) {
+          currentRun = null
           isProcessing = false
           blurJob = null
           val queuedRerun = hasQueuedRequest &&
@@ -346,6 +421,12 @@ internal class LegacyForegroundBlurrer(private val blur: BitmapBlur = NativeBlur
           hasQueuedRequest = false
           if ((queuedRerun || retryEmpty) && node.isAttached) {
             node.invalidate()
+          }
+          if (changedMeanwhile) {
+            val hurry = hurriesAfterwards
+            changedMeanwhile = false
+            hurriesAfterwards = false
+            compareSoon(hurry)
           }
         }
       }
@@ -362,7 +443,7 @@ internal class LegacyForegroundBlurrer(private val blur: BitmapBlur = NativeBlur
 
   /** Reports that the content was drawn again. Whether that changed anything is for [comparison] to say. */
   fun onContentDrawn() {
-    if (!capturingContent) compareSoon()
+    if (!capturingContent) compareSoon(hurry = BlurCost.hurriesForReads)
   }
 
   private inline fun <T> withContentCapture(block: () -> T): T {
@@ -417,32 +498,40 @@ internal class LegacyForegroundBlurrer(private val blur: BitmapBlur = NativeBlur
 
   /** At the moment of the capture. This also records the layers inside that wait for a redraw. */
   private fun compareBeforeCapture(layer: GraphicsLayer) {
-    changedInCapture = comparison.hasChanged(layer)
+    changedInCapture = BlurCost.part("compare again") { comparison.hasChanged(layer) }
     hasBaseline = true
   }
 
-  private suspend fun captureSmallLayer(layer: GraphicsLayer): Bitmap {
+  private suspend fun captureSmallLayer(layer: GraphicsLayer, isCompared: Boolean): Bitmap {
     // API 28 drops the display lists it rasterized and records them again when it needs them, which
     // draws unchanged content. Rasterizing never suspends there; below it does, and a change of the
     // content meanwhile is real.
+    if (!isCompared) compareBeforeCapture(layer)
     val image = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-      compareBeforeCapture(layer)
-      withContentCapture { layer.toImageBitmap() }
+      BlurCost.part("capture") { withContentCapture { layer.toImageBitmap() } }
     } else {
-      compareBeforeCapture(layer)
       layer.toImageBitmap()
     }
-    var bmp = image.asAndroidBitmap()
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
-      bmp.config == Bitmap.Config.HARDWARE
-    ) {
-      val hardware = bmp
-      bmp = hardware.copy(Bitmap.Config.ARGB_8888, false)
-        ?: throw RuntimeException("Failed to copy HARDWARE bitmap to ARGB_8888")
-      // Recycle the source HARDWARE bitmap only after the copy succeeded (it is never returned).
-      hardware.recycle()
+    val bitmap = image.asAndroidBitmap()
+    return if (BlurCost.copiesAside) bitmap else BlurCost.part("copy") { toSoftware(bitmap) }
+  }
+
+  /** [bitmap] itself, or a copy that the CPU can read. */
+  private fun toSoftware(bitmap: Bitmap): Bitmap {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || bitmap.config != Bitmap.Config.HARDWARE) {
+      return bitmap
     }
-    return bmp
+    val copy = bitmap.copy(Bitmap.Config.ARGB_8888, false)
+      ?: throw RuntimeException("Failed to copy HARDWARE bitmap to ARGB_8888")
+    // Recycle the source HARDWARE bitmap only after the copy succeeded (it is never returned).
+    bitmap.recycle()
+    return copy
+  }
+
+  private companion object {
+    /** A comparison takes at most about a twentieth of the main thread, unless something is urgent. */
+    const val PAUSE_PER_COST = 20
+    const val MAX_PAUSE_NANOS = 250_000_000L
   }
 
   private fun isTransparentBitmap(bitmap: Bitmap, grid: Int = 4): Boolean {
@@ -473,10 +562,15 @@ internal class LegacyForegroundBlurrer(private val blur: BitmapBlur = NativeBlur
     captured = null
     hasBaseline = false
     changedInCapture = false
+    changedMeanwhile = false
+    hurriesAfterwards = false
+    waiting = false
+    comparisonCost = 0
     debounceJob?.cancel()
     debounceJob = null
     blurJob?.cancel()
     blurJob = null
+    currentRun = null
     blurred?.bitmap?.dispose()
     blurred = null
     settledRadius = -1

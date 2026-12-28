@@ -41,3 +41,5 @@ internal actual val Canvas.comparesPictures: Boolean get() = false
 internal actual fun Canvas.compare(value: Any?) = Unit
 
 internal actual fun Canvas.withoutComparing(block: () -> Unit) = block()
+
+internal actual inline fun <T> synchronizedOn(lock: Any, block: () -> T): T = block()

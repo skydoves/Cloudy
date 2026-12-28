@@ -98,6 +98,11 @@ internal actual class DrawingComparison actual constructor(private val ofPicture
     }
     lastDrawing = drawing
     lastObjects = objects
+    if (ofPictures && BlurCost.onePass && drawingChanged && values != previous) {
+      // Another value of a state explains another drawing.
+      lastStates = values
+      return true
+    }
 
     // A second run tells a change from a block that never draws the same twice. Following the latter would
     // keep a still screen drawing.
@@ -113,6 +118,9 @@ internal actual class DrawingComparison actual constructor(private val ofPicture
     }
     return values != previous && lastStates == values
   }
+
+  /** Whether the last run read one of [changed]. */
+  fun readsAnyOf(changed: Set<Any>): Boolean = changed.any { it in states }
 
   private fun replay(layer: GraphicsLayer, canvas: HashingCanvas) {
     canvas.start()

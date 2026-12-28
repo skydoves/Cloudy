@@ -26,12 +26,26 @@ import kotlin.concurrent.Volatile
  * Tells whether the app changed any snapshot state since the last [take]. Whatever moves in Compose goes
  * through such a state. [ignored] is the state Cloudy writes itself.
  */
-internal class StateChanges(private val ignored: Any) {
+internal class StateChanges(private val ignored: Any, private val keepsStates: Boolean = false) {
+  private val kept = mutableSetOf<Any>()
+
+  /** The states that changed since the last call, or null if there were too many to keep. */
+  fun takeStates(): Set<Any>? = synchronizedOn(this) {
+    val taken = kept.toSet()
+    kept.clear()
+    if (taken.size < MAX_KEPT) taken else null
+  }
+
+  private companion object {
+    const val MAX_KEPT = 64
+  }
+
   // Apply observers run on the thread that applied the snapshot.
   @Volatile
   private var changed = false
 
   private val observer = Snapshot.registerApplyObserver { states, _ ->
+    if (keepsStates) synchronizedOn(this) { if (kept.size < MAX_KEPT) kept.addAll(states) }
     if (!changed && states.any { it !== ignored }) changed = true
   }
 
@@ -107,3 +121,6 @@ internal fun Collection<Any>.stateValues(): List<Any?> = map { state ->
     else -> null
   }
 }
+
+/** Prototype. */
+internal expect inline fun <T> synchronizedOn(lock: Any, block: () -> T): T

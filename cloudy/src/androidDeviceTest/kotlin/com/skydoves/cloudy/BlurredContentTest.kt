@@ -143,6 +143,9 @@ internal class BlurredContentTest {
   }
 
   private fun check(around: Around) {
+    com.skydoves.cloudy.internal.BlurCost.set(
+      InstrumentationRegistry.getArguments().getString("variant") ?: "",
+    )
     instrumentation.uiAutomation.executeShellCommand("settings put global hide_error_dialogs 1").close()
     val problems = mutableListOf<String>()
     for (part in Part.entries) {

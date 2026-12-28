@@ -1,0 +1,60 @@
+# Temporary, for a measurement. Not for main.
+name: Cost of a blurred content
+on:
+  push:
+    branches: [ proto/blur-cost ]
+permissions:
+  contents: read
+jobs:
+  measure:
+    name: ${{ matrix.what }} ${{ matrix.variant }} (API ${{ matrix.api-level }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        api-level: [ 28, 30 ]
+        what: [ cost ]
+        variant: [ '' ]
+        include:
+          - { api-level: 28, what: content, variant: onepass }
+          - { api-level: 30, what: content, variant: onepass }
+          - { api-level: 28, what: content, variant: pace+reads }
+          - { api-level: 30, what: content, variant: pace+reads }
+          - { api-level: 28, what: content, variant: all }
+          - { api-level: 30, what: content, variant: all }
+    env:
+      old: 46ab2f16db6fa05e15c4319f3862c6fa7dd70dd9
+      main: ca2b2480a19a6d8b7572f9228e58aaa4e984c2a4
+    steps:
+      - uses: actions/checkout@v6.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5.1.0
+        with:
+          distribution: zulu
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+      - run: .github/blur-cost.sh build ${{ matrix.what }}
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api-level }}
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          ram-size: 4096M
+          disable-animations: true
+          disable-spellchecker: true
+          script: .github/blur-cost.sh ${{ matrix.what }} "${{ matrix.variant }}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: result-${{ matrix.what }}-${{ matrix.variant }}-api${{ matrix.api-level }}
+          path: result.txt
+          if-no-files-found: warn
+          retention-days: 7
