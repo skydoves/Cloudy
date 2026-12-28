@@ -7,6 +7,8 @@ order: 3
 status: stable
 ---
 
+::example[LiquidGlass]
+
 `Modifier.liquidGlass` draws a lens over the composable's own content. Move `lensCenter` with the pointer to make it interactive:
 
 ```kotlin
@@ -24,7 +26,7 @@ Box(
     .liquidGlass(lensCenter = lensCenter),
 ) {
   Image(
-    painter = painterResource(R.drawable.photo),
+    painter = painterResource(Res.drawable.photo),
     contentDescription = null,
     modifier = Modifier.fillMaxSize(),
   )
@@ -56,7 +58,7 @@ For a round lens, set `cornerRadius` to half of `lensSize`.
 
 ## Parameters
 
-```kotlin
+```kotlin signature
 fun Modifier.liquidGlass(
   lensCenter: Offset,
   lensSize: DpSize = LiquidGlassDefaults.LensSize,
@@ -160,7 +162,11 @@ fun GlassCard() {
 
 ### With the composable's own rotation
 
-`rememberTransformLightSource` reads the `rotationX` and `rotationY` that you give to `Modifier.graphicsLayer`. It uses no sensor and works on every platform:
+`rememberTransformLightSource` reads the `rotationX` and `rotationY` that you give to `Modifier.graphicsLayer`. It uses no sensor and works on every platform. Turn the glass to move its highlight:
+
+::example[TiltLight]
+
+In your own code, the rotations usually come from state:
 
 ```kotlin
 @OptIn(ExperimentalLiquidGlassMotion::class)
@@ -182,7 +188,7 @@ The rotations are lambdas, so a new value redraws the glass without a recomposit
 
 ### Signatures
 
-```kotlin
+```kotlin signature
 class LiquidGlassLight
 
 // A fixed light. The direction is in screen space, with y pointing down

@@ -74,8 +74,8 @@ sealed interface com.skydoves.cloudy/CloudyProgressive { // com.skydoves.cloudy/
     }
 }
 
-sealed interface com.skydoves.cloudy/CloudyState { // com.skydoves.cloudy/CloudyState|null[0]
-    sealed interface Success : com.skydoves.cloudy/CloudyState { // com.skydoves.cloudy/CloudyState.Success|null[0]
+abstract class com.skydoves.cloudy/CloudyState { // com.skydoves.cloudy/CloudyState|null[0]
+    abstract class Success : com.skydoves.cloudy/CloudyState { // com.skydoves.cloudy/CloudyState.Success|null[0]
         final class Captured : com.skydoves.cloudy/CloudyState.Success { // com.skydoves.cloudy/CloudyState.Success.Captured|null[0]
             constructor <init>(com.skydoves.cloudy/PlatformBitmap) // com.skydoves.cloudy/CloudyState.Success.Captured.<init>|<init>(com.skydoves.cloudy.PlatformBitmap){}[0]
 
@@ -95,10 +95,10 @@ sealed interface com.skydoves.cloudy/CloudyState { // com.skydoves.cloudy/Cloudy
             final fun toString(): kotlin/String // com.skydoves.cloudy/CloudyState.Success.Applied.toString|toString(){}[0]
         }
 
-        final object Scrim : com.skydoves.cloudy/CloudyState.Success { // com.skydoves.cloudy/CloudyState.Success.Scrim|null[0]
-            final fun equals(kotlin/Any?): kotlin/Boolean // com.skydoves.cloudy/CloudyState.Success.Scrim.equals|equals(kotlin.Any?){}[0]
-            final fun hashCode(): kotlin/Int // com.skydoves.cloudy/CloudyState.Success.Scrim.hashCode|hashCode(){}[0]
-            final fun toString(): kotlin/String // com.skydoves.cloudy/CloudyState.Success.Scrim.toString|toString(){}[0]
+        final object ColorOverlay : com.skydoves.cloudy/CloudyState.Success { // com.skydoves.cloudy/CloudyState.Success.ColorOverlay|null[0]
+            final fun equals(kotlin/Any?): kotlin/Boolean // com.skydoves.cloudy/CloudyState.Success.ColorOverlay.equals|equals(kotlin.Any?){}[0]
+            final fun hashCode(): kotlin/Int // com.skydoves.cloudy/CloudyState.Success.ColorOverlay.hashCode|hashCode(){}[0]
+            final fun toString(): kotlin/String // com.skydoves.cloudy/CloudyState.Success.ColorOverlay.toString|toString(){}[0]
         }
     }
 
@@ -115,16 +115,16 @@ sealed interface com.skydoves.cloudy/CloudyState { // com.skydoves.cloudy/Cloudy
         final fun toString(): kotlin/String // com.skydoves.cloudy/CloudyState.Error.toString|toString(){}[0]
     }
 
+    final object Idle : com.skydoves.cloudy/CloudyState { // com.skydoves.cloudy/CloudyState.Idle|null[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.skydoves.cloudy/CloudyState.Idle.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.skydoves.cloudy/CloudyState.Idle.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // com.skydoves.cloudy/CloudyState.Idle.toString|toString(){}[0]
+    }
+
     final object Loading : com.skydoves.cloudy/CloudyState { // com.skydoves.cloudy/CloudyState.Loading|null[0]
         final fun equals(kotlin/Any?): kotlin/Boolean // com.skydoves.cloudy/CloudyState.Loading.equals|equals(kotlin.Any?){}[0]
         final fun hashCode(): kotlin/Int // com.skydoves.cloudy/CloudyState.Loading.hashCode|hashCode(){}[0]
         final fun toString(): kotlin/String // com.skydoves.cloudy/CloudyState.Loading.toString|toString(){}[0]
-    }
-
-    final object Nothing : com.skydoves.cloudy/CloudyState { // com.skydoves.cloudy/CloudyState.Nothing|null[0]
-        final fun equals(kotlin/Any?): kotlin/Boolean // com.skydoves.cloudy/CloudyState.Nothing.equals|equals(kotlin.Any?){}[0]
-        final fun hashCode(): kotlin/Int // com.skydoves.cloudy/CloudyState.Nothing.hashCode|hashCode(){}[0]
-        final fun toString(): kotlin/String // com.skydoves.cloudy/CloudyState.Nothing.toString|toString(){}[0]
     }
 }
 
@@ -312,12 +312,14 @@ final val com.skydoves.cloudy/com_skydoves_cloudy_CloudyProgressive_BottomToTop$
 final val com.skydoves.cloudy/com_skydoves_cloudy_CloudyProgressive_Edges$stableprop // com.skydoves.cloudy/com_skydoves_cloudy_CloudyProgressive_Edges$stableprop|#static{}com_skydoves_cloudy_CloudyProgressive_Edges$stableprop[0]
 final val com.skydoves.cloudy/com_skydoves_cloudy_CloudyProgressive_None$stableprop // com.skydoves.cloudy/com_skydoves_cloudy_CloudyProgressive_None$stableprop|#static{}com_skydoves_cloudy_CloudyProgressive_None$stableprop[0]
 final val com.skydoves.cloudy/com_skydoves_cloudy_CloudyProgressive_TopToBottom$stableprop // com.skydoves.cloudy/com_skydoves_cloudy_CloudyProgressive_TopToBottom$stableprop|#static{}com_skydoves_cloudy_CloudyProgressive_TopToBottom$stableprop[0]
+final val com.skydoves.cloudy/com_skydoves_cloudy_CloudyState$stableprop // com.skydoves.cloudy/com_skydoves_cloudy_CloudyState$stableprop|#static{}com_skydoves_cloudy_CloudyState$stableprop[0]
 final val com.skydoves.cloudy/com_skydoves_cloudy_CloudyState_Error$stableprop // com.skydoves.cloudy/com_skydoves_cloudy_CloudyState_Error$stableprop|#static{}com_skydoves_cloudy_CloudyState_Error$stableprop[0]
+final val com.skydoves.cloudy/com_skydoves_cloudy_CloudyState_Idle$stableprop // com.skydoves.cloudy/com_skydoves_cloudy_CloudyState_Idle$stableprop|#static{}com_skydoves_cloudy_CloudyState_Idle$stableprop[0]
 final val com.skydoves.cloudy/com_skydoves_cloudy_CloudyState_Loading$stableprop // com.skydoves.cloudy/com_skydoves_cloudy_CloudyState_Loading$stableprop|#static{}com_skydoves_cloudy_CloudyState_Loading$stableprop[0]
-final val com.skydoves.cloudy/com_skydoves_cloudy_CloudyState_Nothing$stableprop // com.skydoves.cloudy/com_skydoves_cloudy_CloudyState_Nothing$stableprop|#static{}com_skydoves_cloudy_CloudyState_Nothing$stableprop[0]
+final val com.skydoves.cloudy/com_skydoves_cloudy_CloudyState_Success$stableprop // com.skydoves.cloudy/com_skydoves_cloudy_CloudyState_Success$stableprop|#static{}com_skydoves_cloudy_CloudyState_Success$stableprop[0]
 final val com.skydoves.cloudy/com_skydoves_cloudy_CloudyState_Success_Applied$stableprop // com.skydoves.cloudy/com_skydoves_cloudy_CloudyState_Success_Applied$stableprop|#static{}com_skydoves_cloudy_CloudyState_Success_Applied$stableprop[0]
 final val com.skydoves.cloudy/com_skydoves_cloudy_CloudyState_Success_Captured$stableprop // com.skydoves.cloudy/com_skydoves_cloudy_CloudyState_Success_Captured$stableprop|#static{}com_skydoves_cloudy_CloudyState_Success_Captured$stableprop[0]
-final val com.skydoves.cloudy/com_skydoves_cloudy_CloudyState_Success_Scrim$stableprop // com.skydoves.cloudy/com_skydoves_cloudy_CloudyState_Success_Scrim$stableprop|#static{}com_skydoves_cloudy_CloudyState_Success_Scrim$stableprop[0]
+final val com.skydoves.cloudy/com_skydoves_cloudy_CloudyState_Success_ColorOverlay$stableprop // com.skydoves.cloudy/com_skydoves_cloudy_CloudyState_Success_ColorOverlay$stableprop|#static{}com_skydoves_cloudy_CloudyState_Success_ColorOverlay$stableprop[0]
 final val com.skydoves.cloudy/com_skydoves_cloudy_ColorFilterShader$stableprop // com.skydoves.cloudy/com_skydoves_cloudy_ColorFilterShader$stableprop|#static{}com_skydoves_cloudy_ColorFilterShader$stableprop[0]
 final val com.skydoves.cloudy/com_skydoves_cloudy_DuotoneUniforms$stableprop // com.skydoves.cloudy/com_skydoves_cloudy_DuotoneUniforms$stableprop|#static{}com_skydoves_cloudy_DuotoneUniforms$stableprop[0]
 final val com.skydoves.cloudy/com_skydoves_cloudy_FilterShader$stableprop // com.skydoves.cloudy/com_skydoves_cloudy_FilterShader$stableprop|#static{}com_skydoves_cloudy_FilterShader$stableprop[0]
@@ -385,12 +387,14 @@ final fun com.skydoves.cloudy/com_skydoves_cloudy_CloudyProgressive_BottomToTop$
 final fun com.skydoves.cloudy/com_skydoves_cloudy_CloudyProgressive_Edges$stableprop_getter(): kotlin/Int // com.skydoves.cloudy/com_skydoves_cloudy_CloudyProgressive_Edges$stableprop_getter|com_skydoves_cloudy_CloudyProgressive_Edges$stableprop_getter(){}[0]
 final fun com.skydoves.cloudy/com_skydoves_cloudy_CloudyProgressive_None$stableprop_getter(): kotlin/Int // com.skydoves.cloudy/com_skydoves_cloudy_CloudyProgressive_None$stableprop_getter|com_skydoves_cloudy_CloudyProgressive_None$stableprop_getter(){}[0]
 final fun com.skydoves.cloudy/com_skydoves_cloudy_CloudyProgressive_TopToBottom$stableprop_getter(): kotlin/Int // com.skydoves.cloudy/com_skydoves_cloudy_CloudyProgressive_TopToBottom$stableprop_getter|com_skydoves_cloudy_CloudyProgressive_TopToBottom$stableprop_getter(){}[0]
+final fun com.skydoves.cloudy/com_skydoves_cloudy_CloudyState$stableprop_getter(): kotlin/Int // com.skydoves.cloudy/com_skydoves_cloudy_CloudyState$stableprop_getter|com_skydoves_cloudy_CloudyState$stableprop_getter(){}[0]
 final fun com.skydoves.cloudy/com_skydoves_cloudy_CloudyState_Error$stableprop_getter(): kotlin/Int // com.skydoves.cloudy/com_skydoves_cloudy_CloudyState_Error$stableprop_getter|com_skydoves_cloudy_CloudyState_Error$stableprop_getter(){}[0]
+final fun com.skydoves.cloudy/com_skydoves_cloudy_CloudyState_Idle$stableprop_getter(): kotlin/Int // com.skydoves.cloudy/com_skydoves_cloudy_CloudyState_Idle$stableprop_getter|com_skydoves_cloudy_CloudyState_Idle$stableprop_getter(){}[0]
 final fun com.skydoves.cloudy/com_skydoves_cloudy_CloudyState_Loading$stableprop_getter(): kotlin/Int // com.skydoves.cloudy/com_skydoves_cloudy_CloudyState_Loading$stableprop_getter|com_skydoves_cloudy_CloudyState_Loading$stableprop_getter(){}[0]
-final fun com.skydoves.cloudy/com_skydoves_cloudy_CloudyState_Nothing$stableprop_getter(): kotlin/Int // com.skydoves.cloudy/com_skydoves_cloudy_CloudyState_Nothing$stableprop_getter|com_skydoves_cloudy_CloudyState_Nothing$stableprop_getter(){}[0]
+final fun com.skydoves.cloudy/com_skydoves_cloudy_CloudyState_Success$stableprop_getter(): kotlin/Int // com.skydoves.cloudy/com_skydoves_cloudy_CloudyState_Success$stableprop_getter|com_skydoves_cloudy_CloudyState_Success$stableprop_getter(){}[0]
 final fun com.skydoves.cloudy/com_skydoves_cloudy_CloudyState_Success_Applied$stableprop_getter(): kotlin/Int // com.skydoves.cloudy/com_skydoves_cloudy_CloudyState_Success_Applied$stableprop_getter|com_skydoves_cloudy_CloudyState_Success_Applied$stableprop_getter(){}[0]
 final fun com.skydoves.cloudy/com_skydoves_cloudy_CloudyState_Success_Captured$stableprop_getter(): kotlin/Int // com.skydoves.cloudy/com_skydoves_cloudy_CloudyState_Success_Captured$stableprop_getter|com_skydoves_cloudy_CloudyState_Success_Captured$stableprop_getter(){}[0]
-final fun com.skydoves.cloudy/com_skydoves_cloudy_CloudyState_Success_Scrim$stableprop_getter(): kotlin/Int // com.skydoves.cloudy/com_skydoves_cloudy_CloudyState_Success_Scrim$stableprop_getter|com_skydoves_cloudy_CloudyState_Success_Scrim$stableprop_getter(){}[0]
+final fun com.skydoves.cloudy/com_skydoves_cloudy_CloudyState_Success_ColorOverlay$stableprop_getter(): kotlin/Int // com.skydoves.cloudy/com_skydoves_cloudy_CloudyState_Success_ColorOverlay$stableprop_getter|com_skydoves_cloudy_CloudyState_Success_ColorOverlay$stableprop_getter(){}[0]
 final fun com.skydoves.cloudy/com_skydoves_cloudy_ColorFilterShader$stableprop_getter(): kotlin/Int // com.skydoves.cloudy/com_skydoves_cloudy_ColorFilterShader$stableprop_getter|com_skydoves_cloudy_ColorFilterShader$stableprop_getter(){}[0]
 final fun com.skydoves.cloudy/com_skydoves_cloudy_DuotoneUniforms$stableprop_getter(): kotlin/Int // com.skydoves.cloudy/com_skydoves_cloudy_DuotoneUniforms$stableprop_getter|com_skydoves_cloudy_DuotoneUniforms$stableprop_getter(){}[0]
 final fun com.skydoves.cloudy/com_skydoves_cloudy_FilterShader$stableprop_getter(): kotlin/Int // com.skydoves.cloudy/com_skydoves_cloudy_FilterShader$stableprop_getter|com_skydoves_cloudy_FilterShader$stableprop_getter(){}[0]

@@ -80,7 +80,7 @@ internal class LegacyBackdropBlurrer {
   private var failedKey: Key? = null
   private var blurJob: Job? = null
 
-  var lastState: CloudyState = CloudyState.Nothing
+  var lastState: CloudyState = CloudyState.Idle
     private set
 
   /** Whether [draw] asks for a capture. While a blur runs it shows the last result instead. */
@@ -224,6 +224,6 @@ internal class LegacyBackdropBlurrer {
     blurred?.bitmap?.dispose()
     blurred = null
     failedKey = null
-    lastState = CloudyState.Nothing
+    lastState = CloudyState.Idle
   }
 }

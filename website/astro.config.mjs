@@ -5,4 +5,5 @@ export default defineConfig({
   base: '/Cloudy',
   trailingSlash: 'always',
   devToolbar: { enabled: false },
+  markdown: { shikiConfig: { theme: 'github-light-high-contrast' } },
 });

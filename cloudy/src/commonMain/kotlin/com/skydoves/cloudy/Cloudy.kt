@@ -64,7 +64,8 @@ internal val IgnoreState: (CloudyState) -> Unit = {}
  *         }
  *         is CloudyState.Loading -> { /* Processing */ }
  *         is CloudyState.Error -> { /* Handle error */ }
- *         CloudyState.Nothing -> { /* Initial state */ }
+ *         CloudyState.Idle -> { /* Initial state */ }
+ *         else -> { /* A state added in a later version */ }
  *       }
  *     }
  *   )

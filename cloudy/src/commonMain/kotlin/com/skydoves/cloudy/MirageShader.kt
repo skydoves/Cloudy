@@ -88,7 +88,7 @@ public sealed class MirageShader<P : ShaderUniforms> protected constructor(
     /**
      * Creates a shader that draws each pixel from any part of the content.
      *
-     * [body] runs once, when the shader is built, and records the shader that every platform then runs.
+     * [body] runs once, when the shader is built, and records the shader.
      * Its receiver is the shader's [ShaderUniforms]. It gets the content to sample with
      * `content.eval(position)` and the position `xy` of the pixel in px, and returns the color:
      * ```kotlin
@@ -255,7 +255,7 @@ public sealed class MirageShader<P : ShaderUniforms> protected constructor(
      * Creates a raw [FilterShader] — an escape hatch with **no codegen**.
      *
      * The dialect sources are used verbatim: the author owns the uniform declarations and must keep
-     * them in sync with [P] by hand (a later debug lint cross-checks the two). Always
+     * them in sync with [P] by hand. The library does not check that the two match. Always
      * [ImageFilter][ShaderCategory.ImageFilter], since a raw kernel is assumed to access content.
      *
      * @param name Stable identifier for cache keys / diagnostics.
@@ -300,7 +300,18 @@ public sealed class FilterShader<P : ShaderUniforms> protected constructor(
   internal val category: ShaderCategory,
   internal val skipLint: Boolean = false,
   internal val colorMatrix: (P.() -> ColorMatrix)? = null,
-) : MirageShader<P>(name, uniformsFactory) {
+) : MirageShader<P>(name, uniformsFactory),
+  CloudyTexture {
+
+  /**
+   * This shader as a [CloudyTexture] with the parameters that [uniforms] sets. The block runs for every draw,
+   * so state that it reads redraws the texture without a recomposition.
+   *
+   * It is for `Modifier.cloudy(sky, texture)`. In a [mirage] block, write `filter(shader) { … }`: a shader
+   * without [filter][MirageScope.filter] compiles there, but draws nothing.
+   */
+  public operator fun invoke(uniforms: P.() -> Unit): CloudyTexture =
+    TextureWithUniforms(this, uniforms)
 
   final override fun runsSameProgram(other: MirageShader<*>): Boolean = this === other ||
     (
