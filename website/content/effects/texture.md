@@ -39,7 +39,7 @@ fun RipplePanel(sky: Sky) {
 }
 ```
 
-Every shader from `MirageShader.imageFilter`, `colorFilter` or `raw` is a texture. [Your first shader](../shaders/first-shader.md) shows how to write one.
+Every shader from `MirageShader.imageFilter`, `colorFilter` or `raw` is a texture. So is a [`MirageFilter`](../shaders/first-shader.md#a-shader-as-a-value), which brings its own values and takes no block. [Your first shader](../shaders/first-shader.md) shows how to write one.
 
 ## Set the values
 

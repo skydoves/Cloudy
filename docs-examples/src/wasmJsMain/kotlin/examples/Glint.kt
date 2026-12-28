@@ -20,31 +20,15 @@ package examples
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import com.skydoves.cloudy.ExperimentalMirage
-import com.skydoves.cloudy.MirageShader
-import com.skydoves.cloudy.ShaderUniforms
-import com.skydoves.cloudy.edsl.abs
-import com.skydoves.cloudy.edsl.div
-import com.skydoves.cloudy.edsl.half4
-import com.skydoves.cloudy.edsl.minus
-import com.skydoves.cloudy.edsl.mirageResolution
-import com.skydoves.cloudy.edsl.plus
-import com.skydoves.cloudy.edsl.smoothstep
-import com.skydoves.cloudy.edsl.times
-import com.skydoves.cloudy.edsl.x
-import com.skydoves.cloudy.edsl.y
+import com.skydoves.cloudy.MirageScope
 import com.skydoves.cloudy.mirage
 import stage.Covers
 import stage.Props
 
 // docs:start
-class GlintUniforms : ShaderUniforms() {
-  val at by uniform(0.5f)
-  val spread by uniform(0.2f)
-}
-
-val Glint = MirageShader.generate("glint", ::GlintUniforms) { xy ->
-  val along = (xy.x + xy.y) / (mirageResolution.x + mirageResolution.y)
-  val light = 1f - smoothstep(0f, spread, abs(along - at))
+fun MirageScope.glint(at: () -> Float, spread: () -> Float) = overlay {
+  val along = (xy.x + xy.y) / (resolution.x + resolution.y)
+  val light = 1f - smoothstep(0f, uniform(spread), abs(along - uniform(at)))
   half4(light * 0.8f) // White, premultiplied
 }
 // docs:end
@@ -55,10 +39,10 @@ fun Glint(props: Props) {
   Covers(
     Modifier.mirage {
       filter(TwoInks)
-      overlay(Glint) {
-        at(props.number("position", 0.5f, 0f..1f))
-        spread(props.number("spread", 0.2f, 0.02f..0.5f))
-      }
+      glint(
+        at = { props.number("position", 0.5f, 0f..1f) },
+        spread = { props.number("spread", 0.2f, 0.02f..0.5f) },
+      )
     },
   )
   // docs:end

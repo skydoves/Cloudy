@@ -24,7 +24,7 @@ A Kotlin `if` cannot test a shader value, because the value is known only when t
 For the same reason:
 
 - Compare with `equalTo`, not with `==`. Every comparison is also a function: `lessThan(a, b)` is `a lessThan b`.
-- Use a uniform itself, not its `value`.
+- Use a uniform itself, not its `value`, in the body of a shader with a `ShaderUniforms` class.
 
 Both mistakes throw a `MirageShaderException`. The exception is `==` after the body has put shader values in a set or a map, which goes unnoticed.
 
@@ -38,11 +38,13 @@ val ring by shaderFunction(Float2, Float1, Float1) { p, radius -> abs(length(p) 
 
 A `shaderFunction` cannot use `xy` or a `local` of the shader. Pass the value as a parameter. Each shader records the body once, at the first call, so a Kotlin variable that it reads keeps the value of that moment.
 
-An ordinary Kotlin function also works. One that reads the content takes it as an argument:
+Usually an ordinary Kotlin function is enough. Make it an extension of the scope of the body, `ShaderScope` for every kind of shader or `ImageFilterScope` for one that reads the content:
 
 ```kotlin
-fun shifted(content: ContentScope, xy: Float2): Half4 = content.eval(xy + float2(4f, 0f))
+fun ImageFilterScope.shifted(p: Float2): Half4 = content(p + float2(4f, 0f))
 ```
+
+In the body of a shader with a `ShaderUniforms` class, a function that reads the content takes it as an argument, as `content: ContentScope`.
 
 ## Scope and effects
 
@@ -54,7 +56,7 @@ fun shifted(content: ContentScope, xy: Float2): Half4 = content.eval(xy + float2
 
 | Name | Value |
 | --- | --- |
-| `mirageResolution` | Size of the content, in pixels |
+| `resolution` | Size of the content, in pixels. `mirageResolution` in source text and with a `ShaderUniforms` class |
 | `mirageTime` | Seconds from the [clock](mirage.md#clock) |
 | `mirageDensity` | Pixels per `dp` |
 
@@ -62,7 +64,7 @@ They exist in the compiled shader only if it uses them.
 
 ## Source text
 
-Each factory also takes the shader as a string, for one that you already have. AGSL, which Android uses, and SkSL, which the other platforms use, are the same text for most shaders. One string is then enough:
+The factories that take a `ShaderUniforms` class also take the shader as a string, for one that you already have. AGSL, which Android uses, and SkSL, which the other platforms use, are the same text for most shaders. One string is then enough:
 
 ```kotlin
 @OptIn(ExperimentalMirage::class)
