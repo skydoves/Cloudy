@@ -101,7 +101,8 @@ public final class com/skydoves/cloudy/CloudyProgressive$TopToBottom : com/skydo
 	public fun toString ()Ljava/lang/String;
 }
 
-public abstract interface class com/skydoves/cloudy/CloudyState {
+public abstract class com/skydoves/cloudy/CloudyState {
+	public static final field $stable I
 }
 
 public final class com/skydoves/cloudy/CloudyState$Error : com/skydoves/cloudy/CloudyState {
@@ -116,6 +117,14 @@ public final class com/skydoves/cloudy/CloudyState$Error : com/skydoves/cloudy/C
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class com/skydoves/cloudy/CloudyState$Idle : com/skydoves/cloudy/CloudyState {
+	public static final field $stable I
+	public static final field INSTANCE Lcom/skydoves/cloudy/CloudyState$Idle;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
 public final class com/skydoves/cloudy/CloudyState$Loading : com/skydoves/cloudy/CloudyState {
 	public static final field $stable I
 	public static final field INSTANCE Lcom/skydoves/cloudy/CloudyState$Loading;
@@ -124,15 +133,8 @@ public final class com/skydoves/cloudy/CloudyState$Loading : com/skydoves/cloudy
 	public fun toString ()Ljava/lang/String;
 }
 
-public final class com/skydoves/cloudy/CloudyState$Nothing : com/skydoves/cloudy/CloudyState {
+public abstract class com/skydoves/cloudy/CloudyState$Success : com/skydoves/cloudy/CloudyState {
 	public static final field $stable I
-	public static final field INSTANCE Lcom/skydoves/cloudy/CloudyState$Nothing;
-	public fun equals (Ljava/lang/Object;)Z
-	public fun hashCode ()I
-	public fun toString ()Ljava/lang/String;
-}
-
-public abstract interface class com/skydoves/cloudy/CloudyState$Success : com/skydoves/cloudy/CloudyState {
 }
 
 public final class com/skydoves/cloudy/CloudyState$Success$Applied : com/skydoves/cloudy/CloudyState$Success {
@@ -155,9 +157,9 @@ public final class com/skydoves/cloudy/CloudyState$Success$Captured : com/skydov
 	public fun toString ()Ljava/lang/String;
 }
 
-public final class com/skydoves/cloudy/CloudyState$Success$Scrim : com/skydoves/cloudy/CloudyState$Success {
+public final class com/skydoves/cloudy/CloudyState$Success$ColorOverlay : com/skydoves/cloudy/CloudyState$Success {
 	public static final field $stable I
-	public static final field INSTANCE Lcom/skydoves/cloudy/CloudyState$Success$Scrim;
+	public static final field INSTANCE Lcom/skydoves/cloudy/CloudyState$Success$ColorOverlay;
 	public fun equals (Ljava/lang/Object;)Z
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;

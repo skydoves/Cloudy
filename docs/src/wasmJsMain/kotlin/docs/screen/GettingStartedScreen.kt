@@ -163,7 +163,7 @@ fun GettingStartedScreen() {
                 // CPU blur with bitmap (Android 30-)
                 val bitmap = state.bitmap
               }
-              is CloudyState.Success.Scrim -> {
+              is CloudyState.Success.ColorOverlay -> {
                 // Only Modifier.cloudy(sky = ...) reports this (Android 30-)
               }
               is CloudyState.Loading -> {
@@ -172,8 +172,11 @@ fun GettingStartedScreen() {
               is CloudyState.Error -> {
                 // Handle error: state.throwable
               }
-              CloudyState.Nothing -> {
+              CloudyState.Idle -> {
                 // Initial state
+              }
+              else -> {
+                // A state added in a later version
               }
             }
           }

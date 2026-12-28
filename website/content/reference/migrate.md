@@ -32,6 +32,17 @@ A call that passes no length now takes the `Dp` default. The defaults match the 
 
 To choose the color on those devices, pass it: `BlurFallback.ColorOverlay(color)` draws `color` instead of `tint`.
 
+## Blur states
+
+| 0.7.x | 1.0 | Old form |
+| --- | --- | --- |
+| `CloudyState.Success.Scrim` | `CloudyState.Success.ColorOverlay` | Deprecated |
+| `CloudyState.Nothing` | `CloudyState.Idle` | Deprecated |
+
+The old names are the same objects as the new ones, so `is`, `==` and `when` match them as before. They need Kotlin 2.3 or newer. The text of a state follows its new name: `toString()` returns `Idle` and `ColorOverlay`, so check code that compares or logs it.
+
+`CloudyState` is no longer sealed, because a later version can add states. A `when` that returns a value now needs an `else` branch, and so does one over `CloudyState.Success`. One that returns nothing compiles as before, but the compiler no longer tells you about a state it misses. Kotlin code can no longer implement either type.
+
 ## Liquid glass names
 
 The refraction and specular renames do not change the rendering of a call that also passes its lengths. A call without `lensSize` or `cornerRadius` moves from the pixel defaults of the old names to the `Dp` defaults of the new ones, so its lens changes size. To keep the size, convert 350 and 50 pixels to `Dp` and pass them. The same goes for a call without `edge`: its rim was 4 pixels wide where the shader does not run, and is now `1.5.dp`.
@@ -85,7 +96,7 @@ Calls that use the 0.7.x argument names still compile, with a deprecation warnin
 
 ## Compiled libraries
 
-A library compiled against 0.7.x that calls `liquidGlass` keeps working without a rebuild. One that calls `sky` or `cloudy` must be rebuilt, because these functions are no longer `@Composable`.
+A library compiled against 0.7.x that calls `liquidGlass` keeps working without a rebuild. One that calls `sky` or `cloudy` must be rebuilt, because these functions are no longer `@Composable`. So must one that uses `CloudyState.Nothing` or `CloudyState.Success.Scrim`.
 
 `LiquidGlassShaderSource` is deprecated, because it is the source that the library runs and not an API. Its text can change, but it keeps its uniform names (`refraction`, `curve`, `specStrength`, `specPower`). To change the glass, copy the source into your own project.
 

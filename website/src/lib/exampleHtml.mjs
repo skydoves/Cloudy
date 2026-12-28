@@ -1,4 +1,4 @@
-import { exampleCode, shown } from './examples.mjs';
+import { kotlin, shown } from './examples.mjs';
 
 const escape = (text) =>
   String(text).replace(/[&<>"]/g, (it) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[it]);
@@ -19,6 +19,10 @@ function controlHtml(control) {
   if (kind === 'choice') {
     const options = control.options.map((it) => `<option>${escape(it)}</option>`).join('');
     return `<label>${name}<select data-key="${key}">${options}</select></label>`;
+  }
+  if (kind === 'color') {
+    const value = control.default.slice(4).toLowerCase();
+    return `<label>${name}<input type="color" value="#${value}" data-key="${key}"></label>`;
   }
   const { min, max, step, unit } = control;
   return (
@@ -41,7 +45,7 @@ export function exampleView({ name, controls }) {
 
 /** An example in a page: running, with its controls, next to the code that runs. */
 export function exampleHtml(example) {
-  const { name, controls, places } = example;
+  const { name, code, imports, controls, places } = example;
   const units = Object.fromEntries(controls.map((it) => [it.key, it.unit ?? '']));
   const kinds = Object.fromEntries(controls.map((it) => [it.key, it.kind]));
   const data = escape(JSON.stringify(places.map((it) => ({ ...it, kind: kinds[it.key], unit: units[it.key] }))));
@@ -51,8 +55,9 @@ export function exampleHtml(example) {
     '<div class="source">',
     `<div class="controls">${controls.map(controlHtml).join('')}</div>`,
     '',
-    exampleCode(example),
+    kotlin(code),
     '',
+    ...(imports ? ['<details class="imports" data-pagefind-ignore><summary>Imports</summary>', '', kotlin(imports), '', '</details>'] : []),
     '</div>',
     '</section>',
   ].join('\n');

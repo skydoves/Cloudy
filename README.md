@@ -167,7 +167,7 @@ GlideImage(
             // Blurred bitmap available: state.bitmap
             val blurredBitmap = state.bitmap
           }
-          is CloudyState.Success.Scrim -> {
+          is CloudyState.Success.ColorOverlay -> {
             // Reported only by backdrop blur (Android 30-)
           }
           is CloudyState.Loading -> {
@@ -176,8 +176,11 @@ GlideImage(
           is CloudyState.Error -> {
             // Handle error: state.throwable
           }
-          CloudyState.Nothing -> {
+          CloudyState.Idle -> {
             // Initial state
+          }
+          else -> {
+            // A state added in a later version
           }
         }
       }
@@ -192,10 +195,12 @@ GlideImage(
 |-------|-------------|------------------|
 | `Success.Applied` | GPU blur applied in rendering pipeline | No |
 | `Success.Captured` | CPU blur completed with bitmap | Yes (`state.bitmap`) |
-| `Success.Scrim` | Sharp backdrop under a scrim instead of blur (backdrop blur only, on Android 30- with `BlurFallback.ColorOverlay`) | No |
+| `Success.ColorOverlay` | Sharp backdrop under a color instead of blur (backdrop blur only, on Android 30- with `BlurFallback.ColorOverlay`) | No |
 | `Loading` | Blur processing in progress | No |
 | `Error` | Blur operation failed | No |
-| `Nothing` | Initial state | No |
+| `Idle` | Initial state | No |
+
+A later version can add more states, so give a `when` an `else` branch. `Success.Scrim` and `Nothing` are the former names of `Success.ColorOverlay` and `Idle`. They still work, with a deprecation warning.
 
 ### Maintaining Blurring Effect on Responsive Composable
 
@@ -378,7 +383,7 @@ It makes no difference for `cloudy(sky)` on Android 31+ without such a layer, wh
 | Android | 30- | Color overlay, or bitmap + CPU with `BlurFallback.CpuBlur` | Supported with `BlurFallback.CpuBlur` |
 | iOS / macOS / Desktop / WASM | – | Skia BlurEffect | Supported |
 
-On Android 30 and below, the default is a translucent color over the sharp backdrop (`CloudyState.Success.Scrim`) instead of a blur, following a performance-first approach. Choose what those devices show with `fallback`:
+On Android 30 and below, the default is a translucent color over the sharp backdrop (`CloudyState.Success.ColorOverlay`) instead of a blur, following a performance-first approach. Choose what those devices show with `fallback`:
 
 ```kotlin
 // The tint, or CloudyDefaults.DefaultScrimColor without one. This is the default.
