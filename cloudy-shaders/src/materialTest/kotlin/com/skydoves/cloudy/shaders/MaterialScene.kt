@@ -218,6 +218,21 @@ internal fun offTheMean(mosaic: IntArray, plain: IntArray, width: Int, height: I
   return most
 }
 
+/** Whether a panel of [width] by [height] px has one color, as a single cell and the fallback have. */
+internal fun isOneColor(pixels: IntArray, width: Int, height: Int): Boolean {
+  val origin = with(SCENE_DENSITY) { PANEL_OFFSET.roundToPx() }
+  val first = pixels[origin * SCENE_WIDTH + origin]
+  return (0 until height).all { y ->
+    (0 until width).all { x ->
+      val pixel = pixels[(origin + y) * SCENE_WIDTH + origin + x]
+      listOf(16, 8, 0).all {
+        abs((pixel shr it and 0xFF) - (first shr it and 0xFF)) <=
+          DETAIL_TOLERANCE
+      }
+    }
+  }
+}
+
 /** Whether the first two cells of [hidingPanel] differ, which they do not in its fallback. */
 internal fun hasCells(pixels: IntArray): Boolean =
   pixels[30 * SCENE_WIDTH + 30] != pixels[30 * SCENE_WIDTH + 50]

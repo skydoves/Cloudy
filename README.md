@@ -600,7 +600,7 @@ Lengths are in dp. `amount` goes from `0`, the plain backdrop, to `1`, and suits
 
 The textures draw on Android 10 and above, iOS, macOS, desktop and the web. Elsewhere the panel shows its `fallback` color, which is an opaque `tint` unless you set another one, and opaque black without a tint. That color also lies under a texture where the sky is transparent, for example when a parent of the `Modifier.sky` paints the background. Set `fallback` to the color of that background.
 
-Each texture is a single filter, so you can also use it in a pipeline of your own with `mirage(sky) { filter(CloudyTextures.Reeded) }`. That does not cover the backdrop by itself, so do not use it for `Mosaic`. Stacking a texture with other effects needs Android 13 or above, iOS, macOS, desktop or the web.
+Each texture is a single filter, so you can also use it in a pipeline of your own with `mirage(sky) { filter(CloudyTextures.Reeded) }`. That does not cover the backdrop by itself, so do not use it for `Mosaic`. A `Mosaic` that has to cover the backdrop also needs its `amount` to stay at `1`: on Android 10 to 12L the backdrop still shows for a moment after `amount` rises to `1`. Stacking a texture with other effects needs Android 13 or above, iOS, macOS, desktop or the web.
 
 ### Clock
 

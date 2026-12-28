@@ -27,6 +27,7 @@ import com.skydoves.cloudy.Sky
 import com.skydoves.cloudy.cloudy
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -81,7 +82,12 @@ internal class HiddenBackdropTest {
       MaterialScene { sky -> Modifier.cloudy(sky, CloudyTextures.Mosaic(uniforms)) }
     }.pixels()
 
+    val plain = render { MaterialScene { Modifier } }.pixels()
+    val fallback = render {
+      MaterialScene(recording = false) { sky -> Modifier.cloudy(sky, CloudyTextures.Mosaic) }
+    }.pixels()
     val usual = drawn {}
+    assertFalse(isOneColor(usual, 120, 80), "the mosaic does not show")
     for (size in listOf(Float.NaN, 0f, -8f, Float.NEGATIVE_INFINITY)) {
       assertNull(mismatch(drawn { cellSize(size) }, usual), "cellSize $size")
     }
@@ -90,8 +96,10 @@ internal class HiddenBackdropTest {
       assertNull(mismatch(drawn { amount(amount) }, usual), "amount $amount")
     }
     val onePlainColor = drawn { cellSize(Float.POSITIVE_INFINITY) }
-    assertNull(detailIn(onePlainColor, 120, 80))
+    assertTrue(isOneColor(onePlainColor, 120, 80), "more than one cell")
+    assertNotNull(mismatch(onePlainColor, fallback), "the mosaic of one cell does not show")
     val none = drawn { amount(0f) }
+    assertNull(mismatch(none, plain), "amount 0")
     assertNull(mismatch(drawn { amount(-0.5f) }, none))
   }
 
@@ -101,6 +109,9 @@ internal class HiddenBackdropTest {
       MaterialScene { sky -> Modifier.cloudy(sky, CloudyTextures.Frosted { amount(amount) }) }
     }.pixels()
 
+    val plain = render { MaterialScene { Modifier } }.pixels()
+    assertNull(mismatch(drawn(0f), plain), "amount 0")
+    assertNotNull(mismatch(drawn(1f), plain), "the glass does not show")
     assertNull(mismatch(drawn(-0.5f), drawn(0f)))
     for (amount in listOf(
       1.5f,
