@@ -88,10 +88,12 @@ A mistake that the library finds throws a public `MirageShaderException`, which 
 - **`==` between two shader values or int uniforms.** It compared the Kotlin objects. Use `equalTo`, for int uniforms on their `toFloat1()`.
 - **The `value` of a uniform in a body.** Use the uniform itself.
 - **Names that the shader languages cannot read:** a uniform or a `shaderFunction` with letters other than A to Z, a name in backticks with a space, `sk_FragCoord`, or two uniforms with one name. A private property of a superclass counts as well.
-- **Names that are taken:** one that the shader language already uses, such as `distance` or `sign`, or two different shader functions with one name.
+- **Two different shader functions with one name.** The second one was ignored.
 - **A `loop` whose `maxIterations` is not from 1 to 99,999,** and a `guard` in a shader function that does not return a `Half4`.
 
-The names `_mirageContentSize` and `_mirageReadContent` are now reserved too, because Cloudy uses them on Android 13 and 14. An array uniform without elements now throws an `IllegalArgumentException` too.
+More names are reserved now: those that the shader language already uses, such as `distance` or `sign`, and `_mirageContentSize` and `_mirageReadContent`, which Cloudy uses on Android 13 and 14. Rename a uniform or a `shaderFunction` that has one.
+
+An array uniform without elements now throws an `IllegalArgumentException` too.
 
 ## Edges on Android 10 to 14
 
