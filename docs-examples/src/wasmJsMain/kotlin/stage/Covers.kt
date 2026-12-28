@@ -73,8 +73,9 @@ fun Covers(modifier: Modifier = Modifier) {
 
 private const val SPEED = 14f
 
-private fun DrawScope.cover(index: Int, side: Float) = clipRect(0f, 0f, side, side) {
-  val whole = Size(side, side)
+private fun DrawScope.cover(index: Int, side: Float) = clipRect(0f, 0f, side + 1f, side + 1f) {
+  // One pixel more, so that no gap shows between two covers.
+  val whole = Size(side + 1f, side + 1f)
   when (index.mod(7)) {
     0 -> {
       drawRect(Orange, size = whole)

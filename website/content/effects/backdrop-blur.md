@@ -7,6 +7,8 @@ order: 2
 status: stable
 ---
 
+::example[BackdropBlur]
+
 A backdrop blur has three parts:
 
 | API | Role |
@@ -167,7 +169,7 @@ fun GlassBar(sky: Sky) {
 
 ## Parameters
 
-```kotlin
+```kotlin signature
 @Composable
 fun rememberSky(): Sky
 
