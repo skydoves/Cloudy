@@ -16,6 +16,7 @@
 package com.skydoves.cloudy.internal
 
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.GraphicsContext
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
@@ -103,12 +104,13 @@ internal class MirageGlesBackdrop {
     recordInput: DrawScope.() -> Unit,
     captureInput: suspend (GraphicsLayer) -> ImageBitmap,
     invalidate: () -> Unit,
+    colorFilter: ColorFilter? = null,
   ) {
     val size = key.size
     val current = result?.takeIf { it.key.size == size }
     // Showing the previous result until the next one lands keeps an animated uniform, a moving node or a
     // scrolling backdrop, which changes every frame, from showing the unfiltered backdrop on every step.
-    if (current != null) drawImage(current.image, dstSize = size) else recordRaw()
+    if (current != null) drawImage(current.image, dstSize = size, colorFilter = colorFilter) else recordRaw()
     if (current?.key == key || abandoned == key || job?.isActive == true) return
 
     val layer = context.createGraphicsLayer()

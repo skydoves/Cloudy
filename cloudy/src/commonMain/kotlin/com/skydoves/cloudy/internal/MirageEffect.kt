@@ -78,6 +78,7 @@ internal object MirageEffect : Effect, EffectFactory {
             FilterApplication.ColorFilter(colorMatrixFilter(stage))
           }
         },
+        colorFilter = node.coverUnder(),
         recordSource = recordSource,
       )
     }

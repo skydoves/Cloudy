@@ -22,10 +22,13 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.toRect
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.GraphicsContext
 import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.isSpecified
@@ -524,7 +527,7 @@ internal class EffectNode(
       drawContext.canvas.restore()
     }
     val placeholder: DrawScope.() -> Unit = when {
-      postProcess.coverLiesUnder -> ({})
+      postProcess.coverLiesUnder && !bringsCover -> ({})
       postProcess.cover.isSpecified -> ({ drawRect(postProcess.cover) })
       else -> recordRaw
     }
@@ -548,6 +551,7 @@ internal class EffectNode(
               contentBlur = blitStage.contentBlur(density),
             ),
             recordRaw = placeholder,
+            colorFilter = coverUnder(),
             recordInput = recordInput,
             captureInput = { sky.snapshots.withoutLayeredOverlays { it.toImageBitmap() } },
             invalidate = { if (isAttached) invalidateDraw() },
@@ -561,13 +565,28 @@ internal class EffectNode(
   /** Draws [effect], over the cover if that [lies under it][PostProcess.coverLiesUnder]. */
   private inline fun ContentDrawScope.drawOverCover(effect: ContentDrawScope.() -> Unit) {
     if (!postProcess.coverLiesUnder) return effect()
-    // At an edge each drawing blends on its own, so the cover would show there as a line around the effect. A
-    // layer blends once. A rectangle needs it too: a clip around the node or a rotation blends its edges.
-    drawContext.canvas.saveLayer(size.toRect(), Paint())
+    // At an edge each drawing blends on its own, so a cover drawn first would show there as a line around the
+    // effect. The effect brings the cover along in its color filter. A color matrix already takes that place.
+    if (bringsCover) return effect()
+    val asLayer = Joining.mode == Joining.LAYER || postProcess.shape !== RectangleShape
+    if (asLayer) drawContext.canvas.saveLayer(size.toRect(), Paint())
     drawRect(postProcess.cover)
     effect()
-    drawContext.canvas.restore()
+    if (asLayer) drawContext.canvas.restore()
   }
+
+  /** Puts the cover under what it filters, if it [lies under the effect][PostProcess.coverLiesUnder]. */
+  fun coverUnder(): ColorFilter? =
+    // Skia makes no filter from a color that would change nothing.
+    if (bringsCover && postProcess.cover.alpha > 0f) {
+      ColorFilter.tint(postProcess.cover, BlendMode.DstOver)
+    } else {
+      null
+    }
+
+  private val bringsCover: Boolean
+    get() = postProcess.coverLiesUnder && Joining.mode == Joining.ONE_DRAW &&
+      stages.all { it is Stage.ProgramFilter && it.program != null }
 
   private fun ContentDrawScope.drawCover() {
     if (postProcess.cover.isUnspecified) return
@@ -667,4 +686,12 @@ private fun colorMatrixOf(stage: Stage.Program): ColorMatrix? {
   @Suppress("UNCHECKED_CAST")
   val matrix = shader.colorMatrix as (ShaderUniforms.() -> ColorMatrix)?
   return matrix?.invoke(stage.uniforms)
+}
+
+/** For the comparison only: how a texture and its cover come together. */
+internal object Joining {
+  const val MAIN = 0
+  const val LAYER = 1
+  const val ONE_DRAW = 2
+  var mode = ONE_DRAW
 }

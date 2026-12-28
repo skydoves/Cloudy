@@ -17,6 +17,7 @@
 
 package com.skydoves.cloudy.internal
 
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.GraphicsContext
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -69,6 +70,7 @@ internal class MirageFilterChain {
     context: GraphicsContext,
     applicable: List<Stage.ProgramFilter>,
     bind: (Stage.ProgramFilter) -> FilterApplication,
+    colorFilter: ColorFilter? = null,
     recordSource: DrawScope.() -> Unit,
   ) {
     if (applicable.isEmpty()) {
@@ -123,6 +125,9 @@ internal class MirageFilterChain {
       }
     }
 
+    if (colorFilter != null && filterLayers[applicable.lastIndex]!!.colorFilter == null) {
+      filterLayers[applicable.lastIndex]!!.colorFilter = colorFilter
+    }
     // The last applicable filter's layer holds the fully chained result.
     drawLayer(filterLayers[applicable.lastIndex]!!)
   }
