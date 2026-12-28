@@ -174,7 +174,11 @@ internal class SkyModifierNode(private var sky: Sky) :
     if (!insideChanged) return
     insideChanged = false
     val picture = sky.snapshots.picture ?: return
-    if (picture.inside != insiders.pictures(sky)) refreshCaptures(ownChange = false)
+    if (picture.inside == insiders.pictures(sky)) return
+    // Android draws an overlay with a render effect into a texture. A capture can come before the render thread
+    // updated the one from the last frame, but it updates those of layers recorded in the same frame itself.
+    insiders.redrawChangedSince(picture)
+    refreshCaptures(ownChange = false)
   }
 
   /** Waits, though not with [followInside]. */
@@ -414,7 +418,13 @@ internal class SkyModifierNode(private var sky: Sky) :
     sky.recorder = this@SkyModifierNode
     contentCanvas = drawContext.canvas
     val recordedSky = sky
+    val sizeBefore = layer.size
     recordContent(layer, recordedSky)
+    // Otherwise a capture of another size would have the same version, and an overlay could not tell.
+    if (layer.size != sizeBefore && recordedSky.contentVersion == recordedSky.recordedVersion) {
+      ownChange = true
+      recordedSky.incrementContentVersion()
+    }
     if (recordedSky.contentVersion != recordedSky.recordedVersion || recordedSky.snapshots.picture == null) {
       compareBeforeCapture(layer)
       takePicture()

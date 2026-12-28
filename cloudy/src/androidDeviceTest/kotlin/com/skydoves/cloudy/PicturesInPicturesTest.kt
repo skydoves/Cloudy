@@ -43,10 +43,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
@@ -344,6 +346,112 @@ internal class PicturesInPicturesTest {
       inner(Modifier.at(1, 0, 2))
     }
     outer(Modifier.at(2, 0))
+  }
+
+  /**
+   * The glass draws something of its own with each change, so its layer waits for a redraw before the sky does. The
+   * last change of a motion is the one that nothing comes after.
+   */
+  private fun lastOfAMotion(name: String, skyCount: Int, places: Map<Pair<Int, Int>, Int>, content: @Composable () -> Unit) {
+    val problems = mutableListOf<String>()
+    var lost = 0
+    scene(skyCount, content) {
+      repeat(15) { round ->
+        repeat(3 + round % 4) { step ->
+          onMain {
+            other++
+            number = (round * 331 + step * 97 + 1) % 4096
+          }
+          Thread.sleep(if (round % 2 == 0) 16 else 40)
+        }
+        Thread.sleep(1200)
+        val (wrong, _) = look(places.mapValues { number to it.value })
+        if (wrong.isNotEmpty()) {
+          lost++
+          // Late, or forgotten?
+          val before = skies.map { it.contentVersion }
+          Thread.sleep(4000)
+          val (later, _) = look(places.mapValues { number to it.value })
+          problems += "round $round: $wrong instead of $number, 4 s later $later, versions $before " +
+            "${skies.map { it.contentVersion }}"
+        }
+      }
+      restFrames().let { if (it > 0) problems += "$it frames at rest" }
+    }
+    Log.i("PROBE", "GATE last of a motion, $name lost=$lost of 15 problems=$problems")
+    assertEquals(name, emptyList<String>(), problems)
+  }
+
+  private fun Scene.look(places: Map<Pair<Int, Int>, Pair<Int, Int>>): Pair<Map<Pair<Int, Int>, Int>, Long> {
+    val picture = copy(activity)
+    return places.mapNotNull { (place, wanted) ->
+      val read = read(picture, place.first, place.second, wanted.second)
+      if (read == wanted.first) null else place to read
+    }.toMap() to 0L
+  }
+
+  /** Reads [other], beside the cells of the number. */
+  @Composable
+  private fun Dot() = Canvas(Modifier.size(4.dp)) { drawRect(if (other % 2 == 0) Color.Red else Color.Green) }
+
+  @Test(timeout = 400_000)
+  fun aGlassInItsOwnSkyThatChangesWithIt() {
+    for (glass in Glass.entries) {
+      if (Build.VERSION.SDK_INT < 29 && glass == Glass.Mark) continue
+      lastOfAMotion("$glass in its own sky", 1, mapOf((1 to 0) to white(glass))) {
+        // In a layer too. Compose records the layers of a frame in the order in which they changed.
+        Box(Modifier.at(0, 0, 2).graphicsLayer().sky(skies[0])) {
+          Number({ number }, 2, layer = true)
+          Box(Modifier.at(1, 0).graphicsLayer().glass(glass, skies[0])) { Dot() }
+        }
+      }
+    }
+  }
+
+  /** The outer glass is in its own sky too, so that Android 10 and 11 run the drawing of the inner one again. */
+  @Test(timeout = 400_000)
+  fun aGlassInTheSkyOfAnother() {
+    for (glass in Glass.entries) {
+      if (Build.VERSION.SDK_INT < 29 && glass == Glass.Mark) continue
+      val places = mapOf((1 to 0) to white(glass), (2 to 0) to white(glass, Glass.Overlay))
+      lastOfAMotion("$glass in the sky of another", 2, places) {
+        Box(Modifier.at(0, 0, 3).graphicsLayer().sky(skies[1])) {
+          Box(Modifier.at(1, 0, 2).graphicsLayer().zIndex(1f).glass(glass, skies[0])) { Dot() }
+          Box(Modifier.graphicsLayer().sky(skies[0])) { Number({ number }, 3, layer = true) }
+          Box(Modifier.at(2, 0).zIndex(2f).graphicsLayer().glass(Glass.Overlay, skies[1])) { Dot() }
+        }
+      }
+    }
+  }
+
+  /** Content that the app draws through a texture of its own, and that changes once in a while. */
+  @Test(timeout = 400_000)
+  fun contentWithATexture() {
+    val textures = mapOf<String, @Composable (@Composable () -> Unit) -> Unit>(
+      "offscreen layer" to { content ->
+        Box(Modifier.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }) { content() }
+      },
+      "translucent layer" to { content -> Box(Modifier.graphicsLayer { alpha = 0.99f }) { content() } },
+      "blurred content" to { content -> Box(Modifier.cloudy(radius = 1.dp)) { content() } },
+    )
+    val problems = mutableListOf<String>()
+    for ((name, texture) in textures) {
+      scene(1, {
+        Box(Modifier.at(0, 0, 2).sky(skies[0])) { texture { Number({ number }, 2, layer = true) } }
+        Box(Modifier.at(1, 0).graphicsLayer().glass(Glass.Overlay, skies[0]))
+      }) {
+        var lost = 0
+        repeat(25) { round ->
+          onMain { number = (round * 331 + 97) % 4096 }
+          Thread.sleep(if (Build.VERSION.SDK_INT < 31) 1500 else 700)
+          val (wrong, _) = look(mapOf((1 to 0) to (number to white(Glass.Overlay))))
+          if (wrong.isNotEmpty()) lost++
+        }
+        Log.i("PROBE", "GATE $name lost=$lost of 25 problems=[]")
+        if (lost > 0) problems += "$name: $lost of 25"
+      }
+    }
+    assertEquals(emptyList<String>(), problems)
   }
 
   /** The outer glass misses the result of the inner one while it is off. */

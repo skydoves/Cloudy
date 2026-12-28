@@ -77,8 +77,14 @@ internal fun Map<Any, Shown>.without(source: Any): Map<Any, Shown> = mapValues {
  * What an overlay, or blurred content, shows on the screen: a [picture], in a [form]. The form tells two
  * results from the same picture apart, such as the blurs of two radii. It is only needed where a result
  * arrives later than the change it is made for: everything else about an overlay is what the app draws.
+ *
+ * [isLive] tells that the layer of the sky was drawn and not a capture of it, so the overlay changes with it.
  */
-internal data class Shown(val picture: Picture?, val form: Any? = null) {
+internal data class Shown(
+  val picture: Picture?,
+  val form: Any? = null,
+  val isLive: Boolean = false,
+) {
   companion object {
     /** No picture at all, only what the app draws there. */
     val Nothing = Shown(null)
@@ -110,6 +116,12 @@ internal class Insiders {
 
   /** The skies whose layers the overlays draw, rather than a capture of them. */
   fun liveSkies(): List<Sky> = nodes.keys.mapNotNull { it.liveSky }
+
+  /** Redraws the overlays that show something else than in [picture]. */
+  fun redrawChangedSince(picture: Picture) {
+    val now = pictures(picture.source)
+    for (node in nodes.keys) if (now[node.pictureKey] != picture.inside[node.pictureKey]) node.invalidate()
+  }
 
   /** What they show now, for a picture of [source]. */
   fun pictures(source: Any): Map<Any, Shown> {
