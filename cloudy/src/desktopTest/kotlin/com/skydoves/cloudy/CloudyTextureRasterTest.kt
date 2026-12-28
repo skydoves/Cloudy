@@ -147,7 +147,8 @@ internal class CloudyTextureRasterTest :
       "that is rotated" to { Modifier.graphicsLayer { rotationZ = 7f }.cloudy(it, Shift) },
     )) {
       test("the fallback does not show around a texture $name") {
-        val frame = renderScene {
+        // Below a layer, the first frames show only the fallback.
+        val frame = renderScene(frames = 5) {
           val sky = rememberSky()
           Box(Modifier.size(SURFACE.dp).sky(sky).background(Color.White), Alignment.Center) {
             Box(Modifier.size(CARD_W.dp, CARD_H.dp).then(panel(sky)))
