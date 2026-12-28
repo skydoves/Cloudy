@@ -66,6 +66,7 @@ internal class LayeredBackdropPictureTest {
 
   private var layered by mutableStateOf(false)
   private var tall by mutableStateOf(true)
+  private var sky: Sky? = null
 
   /** Something to see everywhere, so that a shifted picture differs. */
   @Composable
@@ -80,7 +81,7 @@ internal class LayeredBackdropPictureTest {
 
   @Composable
   private fun Screen(mirage: Boolean, backdrop: @Composable BoxScope.() -> Unit) {
-    val sky = remember { Sky() }
+    val sky = remember { Sky() }.also { this.sky = it }
     val height = if (tall) 400.dp else 320.dp
     Box(Modifier.fillMaxSize().background(Color.White)) {
       Box(Modifier.fillMaxWidth().height(height).background(Color.White).sky(sky)) {
@@ -165,7 +166,12 @@ internal class LayeredBackdropPictureTest {
           }
           val plain = settled(activity)
           onMain { layered = true }
+          Thread.sleep(300)
+          // Without a new version the glass would show the capture that the other one left.
+          val version = sky!!.contentVersion
+          onMain { sky!!.invalidate() }
           val own = settled(activity)
+          assertTrue("$name: no new capture", sky!!.contentVersion > version)
           val what = "$name mirage=$mirage tall=$height"
           val (mean, most) = difference(plain, own)
           println("PICTURE $what mean=$mean most=$most contrast=${contrast(plain)}")

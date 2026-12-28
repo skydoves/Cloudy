@@ -306,7 +306,7 @@ internal class EffectNode(
     // #112: sample nothing while this sky is recording. Must be the first statement.
     val sky = sky
     if (sky != null && sky.isCapturing) {
-      if (sky.snapshots.isRasterizing) return
+      if (sky.snapshots.isRasterizing && !Probe.isHardware(drawContext.canvas)) return
       if (sky.recorder != null && drawContext.canvas !== sky.captureCanvas) {
         // A layer sits between the sky and this node, and the screen shows the recording made here, so
         // drawing nothing would erase the overlay. Draw it as a layer the capture can hide, and

@@ -18,6 +18,7 @@ package com.skydoves.cloudy.internal
 /** Temporary, for a measurement in CI. */
 internal object Probe {
   var hide = true
+  var isHardware: (androidx.compose.ui.graphics.Canvas) -> Boolean = { false }
 
   /** Stands in for the capture of a layer, and runs after the overlays got their alpha back. */
   var capture: ((androidx.compose.ui.graphics.layer.GraphicsLayer) -> androidx.compose.ui.graphics.ImageBitmap)? = null

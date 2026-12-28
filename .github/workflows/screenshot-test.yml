@@ -140,20 +140,13 @@ jobs:
       # gallery for triage even if one leg dies (esp. the SwiftShader-sensitive API 30 GLES path below).
       fail-fast: false
       matrix:
-        api-level: [ 30, 34 ]
-        way: [ rules-ab, main, before256 ]
+        api-level: [ 29, 30 ]
+        way: [ count, main, picture ]
     steps:
       - name: Check out code
         uses: actions/checkout@v6.0.1
         with:
           persist-credentials: false   # this job never pushes
-
-      - name: Use another library
-        run: |
-          cp cloudy/src/androidDeviceTest/kotlin/com/skydoves/cloudy/CircleProbeTest.kt /tmp/
-          git fetch --depth 1 https://github.com/skydoves/Cloudy ${{ matrix.way == 'main' && 'a74609a6ed1e48afea48cca118ed6e92dfdf5115' || matrix.way == 'before256' && '46ab2f16db6fa05e15c4319f3862c6fa7dd70dd9' || 'aed14edc18830791b3fa2b500ad9c4f3832c45c5' }}
-          rm -rf cloudy/src && git checkout FETCH_HEAD -- cloudy/src
-          cp /tmp/CircleProbeTest.kt cloudy/src/androidDeviceTest/kotlin/com/skydoves/cloudy/
 
       - name: Set up JDK 21
         uses: actions/setup-java@v5.1.0
@@ -205,7 +198,7 @@ jobs:
           # :cloudy-shaders has its own run, without the benchmark arguments. The rest still runs when it fails.
           script: >-
             ./gradlew :cloudy:connectedAndroidDeviceTest
-            -Pandroid.testInstrumentationRunnerArguments.tests_regex=#probeCircle
+            -Pandroid.testInstrumentationRunnerArguments.tests_regex=${{ matrix.way == 'count' && '#probeTwoLayers' || 'LayeredBackdropPictureTest#' }}
             -Pandroid.testInstrumentationRunnerArguments.way=${{ matrix.way }}
             -Pandroid.testInstrumentationRunnerArguments.androidx.benchmark.suppressErrors=EMULATOR,UNLOCKED,LOW-BATTERY,ENG-BUILD
 

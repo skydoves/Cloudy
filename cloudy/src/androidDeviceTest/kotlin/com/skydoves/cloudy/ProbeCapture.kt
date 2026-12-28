@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.toSize
@@ -29,6 +30,11 @@ import com.skydoves.cloudy.internal.Probe
 /** Temporary, for a measurement in CI. */
 internal fun setProbeCapture(name: String) {
   Probe.hide = name != "picture"
+  Probe.isHardware = if (name != "picture") {
+    { false }
+  } else {
+    { it.nativeCanvas.isHardwareAccelerated }
+  }
   Probe.capture = if (name != "picture") {
     null
   } else {

@@ -66,7 +66,7 @@ internal class ProbeTest {
 
   /** Only the library of this branch has the switch. */
   private val code = InstrumentationRegistry.getArguments().getString("code") ?: "pr"
-  private val cases = listOf("main", "second sync", "picture")
+  private val cases = listOf("main", "picture")
 
   private fun set(c: Int) {
     setProbeCapture(cases.getOrElse(c) { "main" })
