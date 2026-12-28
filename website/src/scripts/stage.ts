@@ -78,8 +78,10 @@ const failed = (event: Event) => {
   else tellStarted();
 };
 // An error does not name its example, so the others get a moment to draw first.
-const tellStarted = () =>
-  setTimeout(() => tell('This example did not start. Reload the page to try again.', false, [...started]), 3000);
+const tellStarted = () => {
+  const about = [...started];
+  setTimeout(() => tell('This example did not start. Reload the page to try again.', false, about), 3000);
+};
 
 let script: HTMLScriptElement | undefined;
 function load() {
