@@ -18,6 +18,7 @@ package demo.world
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -33,6 +34,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.skydoves.cloudy.LiquidGlassLight
+import com.skydoves.cloudy.Sky
 import com.skydoves.cloudy.rememberGyroLightSource
 import com.skydoves.cloudy.rememberSky
 import com.skydoves.cloudy.sky
@@ -70,13 +73,23 @@ fun WorldScene(world: World, artwork: Artwork, stage: Stage, onBack: () -> Unit)
     Caption(world)
     recipe.value?.let {
       if (world == World.City) {
-        GlassChrome(sky, light, it, world.accent, onBack, rememberCityGlass(sun))
+        CityChrome(sky, light, it, sun, onBack)
       } else {
         GlassChrome(sky, light, it, world.accent, onBack)
       }
     }
   }
 }
+
+/** Its own composable, so that a new hour does not recompose the scene. */
+@Composable
+private fun BoxScope.CityChrome(
+  sky: Sky,
+  light: LiquidGlassLight,
+  recipe: Recipe,
+  sun: Sun,
+  onBack: () -> Unit,
+) = GlassChrome(sky, light, recipe, World.City.accent, onBack, rememberCityGlass(sun))
 
 @Composable
 private fun Caption(world: World) {

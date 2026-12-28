@@ -182,7 +182,7 @@ half4 main(float2 xy) {
     float halo = exp(-dot(around, around) * 5.0);
     float dust = smoothstep(0.34, 0.03, float(g.r)) * haze;
     float3 horizon = skyAt(float3(ray.xy, 0.0), hour, halo);
-    color = mix(color, horizon, dust * (0.75 + 0.45 * hour.y + 0.40 * hour.z));
+    color = mix(color, horizon, min(1.0, dust * (0.75 + 0.45 * hour.y + 0.40 * hour.z)));
     if (sky > 0.0) {
         float3 above = skyAt(ray, hour, halo);
         if (hour.z > 0.0) {

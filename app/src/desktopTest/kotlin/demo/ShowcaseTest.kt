@@ -112,11 +112,16 @@ class ShowcaseTest {
   @Test
   fun pushingTheSunHomeJoinsTheShadows() = play(World.City) {
     advance(5f) // The opening has to end.
-    assertTrue(differenceFromJoinedCity(capture("city_apart")) > 0.05f, "The shadows start joined")
     drag(Offset(330f, 700f), Offset(212f, 700f), steps = 14)
     advance(1.2f)
-    val left = differenceFromJoinedCity(capture("city_home"))
-    assertTrue(left < 0.045f, "The shadows differ from the painting of the shelf by $left")
+    val home = differenceFromJoinedCity(capture("city_home"))
+    assertTrue(home < 0.045f, "The shadows differ from the painting of the shelf by $home")
+
+    // Beyond the city it is still night, so only the shadows can differ.
+    drag(Offset(330f, 700f), Offset(230f, 700f), steps = 14)
+    advance(1.2f)
+    val beyond = differenceFromJoinedCity(capture("city_beyond"))
+    assertTrue(beyond > 0.05f, "The shadows stay joined beyond the city: $beyond")
   }
 
   @Test

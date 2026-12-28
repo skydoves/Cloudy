@@ -162,7 +162,7 @@ internal class Sun(arrives: Boolean) {
     private const val HOME_WIDTH = 0.022f
     private const val HOME_REACH = 0.20f
 
-    /** The night lasts while the title is read, because the title would be lost on the bright sand. */
+    /** The first half holds the night, so that the title comes in over dark sand. */
     private const val ARRIVAL_SECONDS = 4.2f
   }
 }
