@@ -1,7 +1,7 @@
 #!/bin/bash
 # cost.sh build|run: measures three versions of the library on one device, in turns
 set -e
-V="old main new"
+V="old main new off"
 if [ $1 = build ]; then
   for v in $V; do
     c=$(eval echo \$$v)
@@ -10,6 +10,7 @@ if [ $1 = build ]; then
     git checkout FETCH_HEAD -- cloudy/src
     git checkout $GITHUB_SHA -- cloudy/src/androidDeviceTest
     find cloudy/src/androidDeviceTest -type f ! -name FollowCostProbe.kt ! -name AndroidManifest.xml -delete
+    [ $v = off ] && sed -i 's/rememberSky()/rememberSky(followsContent = false)/' cloudy/src/androidDeviceTest/kotlin/com/skydoves/cloudy/FollowCostProbe.kt
     ./gradlew -q :cloudy:assembleAndroidDeviceTest
     cp cloudy/build/outputs/apk/androidTest/cloudy-androidTest.apk $v.apk
   done
@@ -18,7 +19,7 @@ else
   adb logcat -G 4M; adb logcat -c
   : > cost.txt
   for round in 1 2 3; do
-    for v in old main new noskip noskip new main old; do
+    for v in old main new off off new main old; do
       apk=$v; [ $v = noskip ] && apk=new
       adb install -r -t -g $apk.apk > /dev/null
       adb logcat -c
