@@ -445,6 +445,7 @@ internal class BackdropReplayTest {
       while ((scroll.value == 0 || scroll.isScrollInProgress) && SystemClock.uptimeMillis() < end) {
         Thread.sleep(20)
       }
+      assertTrue("it scrolled", scroll.value > 0 && !scroll.isScrollInProgress)
       // The scroll counts as going on for five seconds. A slow device needs a part of them to finish.
       val rest = SystemClock.uptimeMillis() + 4500
       var refreshes: Long

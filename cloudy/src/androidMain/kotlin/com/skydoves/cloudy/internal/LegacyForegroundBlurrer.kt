@@ -141,7 +141,8 @@ internal class LegacyForegroundBlurrer(private val blur: BitmapBlur = NativeBlur
     private set
 
   /** Whether [draw] shows a blur instead of the content. */
-  val hidesContent: Boolean get() = blurred != null && lastSeenRadius > 0
+  val hidesContent: Boolean
+    get() = lastSeenRadius > 0 && blurred?.bitmap?.bitmap?.isRecycled == false
 
   /** Draws the blurred (or interim) content, capturing [recordSource] at scale when it is outdated. */
   fun ContentDrawScope.draw(node: EffectNode, radius: Int, recordSource: DrawScope.() -> Unit) {
