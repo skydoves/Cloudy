@@ -693,7 +693,7 @@ The `specular` parameter tunes the highlight with two values: `intensity` (brigh
 
 *Extends: [Mirage](#mirage)*
 
-Write the shader in Kotlin. The body runs once, when the shader is built, and records a shader that every platform runs. The parameters are the properties of a `ShaderUniforms` class, so a change of a value never recompiles the shader:
+Write the shader in Kotlin. The body runs once, when the shader is built, and records the shader. [Some Android versions](#platform-support-mirage) run only a part of the shaders, or none. The parameters are the properties of a `ShaderUniforms` class, so a change of a value never recompiles the shader:
 
 ```kotlin
 class VignetteUniforms : ShaderUniforms() {
@@ -732,6 +732,26 @@ The matrix works on colors that are not multiplied by alpha. To match it on tran
 
 `content` exists only in an `imageFilter` body, so a color filter or an overlay that reads the content does not compile. Positions are in pixels. A body can also read `mirageResolution` and `mirageTime`.
 
+A body that reads a few points out of a large area, such as a mosaic, hits and misses the strokes of a text, and its colors jump while the content scrolls. Pass `contentBlur` to blur the content first, so that each point stands for the area around it. The block returns a radius in dp on the same scale as `cloudy(radius)`, up to 920 px. It does not know the density of the screen, so keep the size that it depends on in dp too:
+
+```kotlin
+class CellUniforms : ShaderUniforms() {
+  val cell by uniform(24f) // in dp
+}
+
+val Cells = MirageShader.imageFilter(
+  name = "cells",
+  uniformsFactory = ::CellUniforms,
+  contentBlur = { (cell.value / 2).dp },
+) { content, xy ->
+  val size = cell * mirageDensity
+  val middle = (floor(xy / size) + 0.5f) * size
+  content.eval(clamp(middle, float2(0.5f), mirageResolution - 0.5f))
+}
+```
+
+The blur costs GPU time in every frame that draws the filter again.
+
 Colors are premultiplied by alpha. To make a pixel more transparent, scale all of it: `src * 0.5f`. To change only a part, make a new color with `copy`: `src.copy(rgb = src.rgb * tint.rgb)`. It does not multiply `rgb` by a new `a`.
 
 Use `val … by shaderFunction(…)` for a function that the shader calls in more than one place. List the parameter types, and then the result type:
@@ -751,6 +771,8 @@ The body cannot use a Kotlin `if` on a shader value, because the value is known 
 | Repeat statements as often as a shader value says | `loop(count, maxIterations) { i -> … }`. The index also reads an array uniform: `weights[i]` |
 
 For the same reason, compare with `equalTo` instead of `==` (`equalTo(a, b)` and `lessThan(a, b)` work too), and use a uniform itself instead of its `value`. The library throws a `MirageShaderException` for both mistakes, except that `==` goes unnoticed after the body has put shader values in a set or a map.
+
+An `If` or a `loop` has to change a `local` from outside of it, or have a `guard`, and throws otherwise. An assignment to an ordinary Kotlin variable runs once, while the shader is recorded, whatever the condition is. It goes unnoticed in a block that also changes a `local` or has a `guard`, and in a `branch` or a `When`.
 
 ### Shader source text
 
@@ -819,6 +841,8 @@ If you upgrade from 0.7.x, also apply these renames, which first shipped in `1.0
 | `ColorizeOptic`, `CompositeOptic`, `GenerateOptic` | `ColorFilterShader`, `ImageFilterShader`, `GeneratorShader` |
 | `optic` argument of `filter` and `overlay` | `shader` |
 
+A body that you pass in a variable now needs its name. `MirageShader.imageFilter("name", ::Uniforms, body)` does not compile anymore, because `contentBlur` comes before the body: write `body = body`. A body in braces after the call stays as it is.
+
 These changes in a shader body are not caught by the compiler:
 
 - **A value keeps the color it was read with.** After `val old = pixel`, a later `pixel = …` no longer changes `old`. A shader that relied on the change draws another picture.
@@ -852,7 +876,7 @@ A helper that reads the content takes it as an argument:
 fun shifted(content: ContentScope, xy: Float2): Half4 = content.eval(xy + float2(4f, 0f))
 ```
 
-A mistake that the library detects in a shader throws a `MirageShaderException`, which is still an `IllegalArgumentException`. Its `code` tells what is wrong, and its `hint` how to fix it. A mistake in a Kotlin body throws where you create the shader. A source that uses a forbidden token, or `content` where there is none, throws later, when the shader is compiled for drawing. A syntax error in a source is reported by the platform, with its own exception.
+A mistake that the library detects in a shader throws a `MirageShaderException`, which is still an `IllegalArgumentException`. Its `code` tells what is wrong, and its `hint` how to fix it. Such a mistake in a Kotlin body throws where you create the shader. A source that uses a forbidden token, or `content` where there is none, throws later, when the shader is compiled for drawing. A syntax error in a source is reported by the platform, with its own exception. Android 12L and older skip the shader instead.
 
 These mistakes in a shader body now throw it too: `==` between two shader values, the `value` of a uniform, a number that is NaN or infinite, a `loop` with fewer than 1 or more than 99,999 iterations, and a `guard` in a shader function that does not return a `Half4`.
 

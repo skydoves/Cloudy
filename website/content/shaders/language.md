@@ -36,7 +36,7 @@ Use `shaderFunction` for code that the shader calls in more than one place. List
 val ring by shaderFunction(Float2, Float1, Float1) { p, radius -> abs(length(p) - radius) }
 ```
 
-A `shaderFunction` cannot use `xy` or a `local` of the shader. Pass the value as a parameter.
+A `shaderFunction` cannot use `xy` or a `local` of the shader. Pass the value as a parameter. Each shader records the body once, at the first call, so a Kotlin variable that it reads keeps the value of that moment.
 
 An ordinary Kotlin function also works. One that reads the content takes it as an argument:
 
@@ -47,7 +47,7 @@ fun shifted(content: ContentScope, xy: Float2): Half4 = content.eval(xy + float2
 ## Scope and effects
 
 - **A value keeps the color it was read with.** After `val old = pixel`, a later `pixel = …` does not change `old`.
-- **`If` and `loop` need an effect.** A block must write to a `local` from outside it, or have a `guard`. Otherwise it throws. An ordinary Kotlin variable does not count, because it ignores the condition.
+- **`If` and `loop` need an effect.** A block must write to a `local` from outside it, or have a `guard`. Otherwise it throws. An ordinary Kotlin variable does not count. Its assignment runs once, while the shader is recorded, whatever the condition or the number of iterations is. It goes unnoticed in a block that also changes a `local` or has a `guard`, and in a `branch` or a `When`.
 - **A value stays in its block and function.**
 
 ## Built-in values
@@ -120,16 +120,18 @@ A mistake that the library finds throws a `MirageShaderException`, which is an `
 
 | Mistake | When it throws |
 | --- | --- |
-| In a Kotlin body | Where you create the shader |
+| In a Kotlin body | Where you create the shader. Only a `shaderFunction` outside of a body throws where you declare it, for a name that the shader language reserves or cannot read |
 | A forbidden word in source text, or `content` where there is none | When the shader is compiled for drawing |
-| A syntax error in source text | When the platform compiles it, with the platform's own exception |
+| A syntax error in source text | When the platform compiles it, with the platform's own exception. Android 12L and older skip the shader instead |
 
 A Kotlin body also throws for:
 
 - `==` between two different shader values or int uniforms, or the `value` of a uniform
 - a number that is NaN or infinite, or a division by the number 0
 - a uniform of another `ShaderUniforms` object
-- a uniform or a `shaderFunction` whose name is taken, or has other characters than A to Z, digits and `_`. A `shaderFunction` outside of a body throws where you declare it
+- a uniform or a `shaderFunction` whose name is taken, or has other characters than A to Z, digits and `_`
 - an index outside of an array uniform
 - a `loop` whose `maxIterations` is not from 1 to 99,999. A `count` outside that range is fine: it is known only when the shader runs, and `maxIterations` limits it
 - a `guard` in a shader function that does not return a `Half4`
+
+Other mistakes compile and draw a wrong picture, such as a color that is not multiplied by its alpha, a position from 0 to 1 where pixels are expected, or a large number in a `half`, which has only about three digits on many phones, although it can look right on a desktop. A few, such as blocks nested more than about 14 levels deep, fail when the shader is drawn.

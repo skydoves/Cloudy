@@ -15,7 +15,7 @@ This shader darkens the content toward its edges. `Modifier.mirage` then uses it
 2. The body gets `xy`, the position of the pixel to draw, and returns its color.
 3. `content.eval(xy)` reads the content at a position. `mirageResolution` is the size of the content. Both are in pixels.
 
-The body is ordinary Kotlin, but it runs only once, when the shader is created. It records the calculation, and every platform runs that recording.
+The body is ordinary Kotlin, but it runs only once, when the shader is created. It records the calculation, and the GPU runs that recording for each pixel. Android 12L and older run only a part of the shaders, or none: see [Platform support](mirage.md#platform-support).
 
 ## A shader that reads around a pixel
 
@@ -78,5 +78,27 @@ To repeat the color of the edge instead, limit the position to the centers of th
 ```kotlin
 content.eval(clamp(p, float2(0.5f), mirageResolution - 0.5f))
 ```
+
+## Reading a large area
+
+A shader that reads a few points out of a large area, such as a mosaic, hits and misses the strokes of a text. Its colors jump while the content scrolls. Pass `contentBlur` to blur the content before the shader reads it, so that each point stands for the area around it:
+
+```kotlin
+class CellUniforms : ShaderUniforms() {
+  val cell by uniform(24f) // in dp
+}
+
+val Cells = MirageShader.imageFilter(
+  name = "cells",
+  uniformsFactory = ::CellUniforms,
+  contentBlur = { (cell.value / 2).dp },
+) { content, xy ->
+  val size = cell * mirageDensity
+  val middle = (floor(xy / size) + 0.5f) * size
+  content.eval(clamp(middle, float2(0.5f), mirageResolution - 0.5f))
+}
+```
+
+The block gives a radius in `dp` on the same scale as `cloudy(radius)`, and runs for each draw. It does not know the density of the screen, so keep the size that it depends on in `dp`, and let the body turn it into pixels. About half the distance between two points is a good start. A radius that is not above `0` does not blur, and the largest is 920 px. The blur costs GPU time in every frame that draws the filter again.
 
 Next, read [Shader language](language.md) for conditions, loops, functions and errors.

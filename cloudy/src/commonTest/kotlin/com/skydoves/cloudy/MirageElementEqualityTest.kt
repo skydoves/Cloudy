@@ -20,6 +20,7 @@ package com.skydoves.cloudy.internal
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.unit.dp
 import com.skydoves.cloudy.DuotoneUniforms
 import com.skydoves.cloudy.ExperimentalMirage
 import com.skydoves.cloudy.FilterShader
@@ -135,6 +136,23 @@ internal class MirageElementEqualityTest :
       )
       val first = shader(0.5f)
       val second = shader(0.6f)
+
+      (first == second).shouldBe(false)
+      (elementOf(first, null) == elementOf(second, null)).shouldBe(false)
+      sameStructure(
+        MiragePipelineBuilder().apply { filter(first) }.stages,
+        MiragePipelineBuilder().apply { filter(second) }.stages,
+      ).shouldBe(true)
+    }
+
+    test("a new content blur updates the node but keeps the pipeline structure") {
+      fun shader(radius: Int) = MirageShader.imageFilter(
+        "soft",
+        ::DuotoneUniforms,
+        contentBlur = { radius.dp },
+      ) { content, xy -> content.eval(xy) }
+      val first = shader(2)
+      val second = shader(3)
 
       (first == second).shouldBe(false)
       (elementOf(first, null) == elementOf(second, null)).shouldBe(false)
