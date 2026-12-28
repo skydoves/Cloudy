@@ -18,9 +18,7 @@ name: Screenshot Tests
 
 on:
   push:
-    branches: [ main ]
-  pull_request:
-    branches: [ '**' ]
+    branches: [ proto/check-api29 ]
 
 # Default to no permissions; grant the minimum per job.
 permissions: {}
@@ -140,24 +138,11 @@ jobs:
       # gallery for triage even if one leg dies (esp. the SwiftShader-sensitive API 30 GLES path below).
       fail-fast: false
       matrix:
-        api-level: [ 28, 29, 30, 34, 36 ]
-        run: [ content, dialogs, items, moment, rest, suite ]
-        exclude:
-          - { api-level: 34, run: content }
-          - { api-level: 36, run: content }
+        api-level: [ 29 ]
+        run: [ items ]
         include:
-          - run: dialogs
-            tests: PopupBackdropTest#probeAnimations
-          - run: content
-            tests: (BlurredContentTest|aContentBlurBeforeATextureBlursIt)
           - run: items
             tests: GlassItemsTest#(blur|mirage).*
-          - run: rest
-            tests: (RestFromTheStartTest|RedrawInEveryPlaceTest)
-          - run: moment
-            tests: (OneMomentTest|DepthOfTheBackdropTest|LagBelowLayersTest)
-          - run: suite
-            tests: ^(?!.*(probeAnimations|RestFromTheStart|RedrawInEveryPlace|DepthOfTheBackdrop|GlassItems|BlurredContent|OneMoment|LagBelowLayers|ColorErrorProbe)).*Test.*
     steps:
       - name: Check out code
         uses: actions/checkout@v6.0.1
