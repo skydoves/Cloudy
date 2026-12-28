@@ -21,6 +21,7 @@ import android.graphics.Bitmap
 import android.graphics.Rect
 import android.os.Build
 import android.os.SystemClock
+import android.view.Choreographer
 import android.view.Gravity
 import android.view.View
 import android.view.Window
@@ -67,6 +68,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Test
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -91,11 +94,17 @@ internal class PopupBackdropTest {
 
     /** How far the backdrop moved without a scroll. */
     var shift by mutableFloatStateOf(0f)
+
+    /** Drawn beside the sky, so that it changes the screen but not the backdrop. */
+    var beside by mutableFloatStateOf(0f)
     var dialogWindow: Window? = null
     private var card: Pair<View, LayoutCoordinates>? = null
 
     @Volatile
     var draws = 0
+
+    @Volatile
+    var glassDraws = 0
 
     @Composable
     fun Screen() = Box(Modifier.fillMaxSize().background(Color.Gray)) {
@@ -112,6 +121,7 @@ internal class PopupBackdropTest {
           }
         }
       }
+      Canvas(Modifier.size(12.dp)) { drawRect(Color.Blue, Offset(beside, 0f)) }
       if (shown) {
         when (host) {
           Host.SameWindow -> Card(Modifier.padding(start = 40.dp, top = 160.dp))
@@ -140,7 +150,10 @@ internal class PopupBackdropTest {
       Box(
         modifier.size(100.dp)
           .onGloballyPositioned { card = view to it }
-          .drawBehind { draws++ }
+          .drawBehind {
+            draws++
+            glassDraws++
+          }
           .background(Color.Black)
           .then(
             when (glass) {
@@ -328,6 +341,55 @@ internal class PopupBackdropTest {
     }
   }
 
+  /** A glass in the window of its sky sets the measure. */
+  @Test
+  fun aMovingBackdropRefreshesNoMoreThanInTheSameWindow() {
+    var usual = 0L
+    val scene = Scene(Glass.Overlay, Host.SameWindow)
+    scene.run { usual = scene.costOf { scene.shift += 3f }.first }
+    assertTrue("$usual refreshes in the same window", usual >= CHANGES / 2)
+    for (host in listOf(Host.Popup, Host.Dialog)) {
+      forEachGlass(host) {
+        val (refreshes, glassDraws) = costOf { shift += 3f }
+        val counts = "$glass in $host: $refreshes refreshes (usually $usual), $glassDraws draws"
+        assertTrue(counts, refreshes <= usual + 8)
+        // The window of the glass may draw before that of the sky, and then draws again.
+        assertTrue(counts, glassDraws <= 2 * refreshes + 16)
+      }
+    }
+  }
+
+  @Test
+  fun aChangeBesideTheBackdropRefreshesNothing() {
+    for (host in listOf(Host.Popup, Host.Dialog)) {
+      forEachGlass(host) {
+        val (refreshes, glassDraws) = costOf { beside = (beside + 1f) % 9f }
+        val counts = "$glass in $host: $refreshes refreshes, $glassDraws draws for $CHANGES changes"
+        assertTrue(counts, refreshes <= 2)
+        assertTrue(counts, glassDraws <= 4)
+      }
+    }
+  }
+
+  /** How often the captures were refreshed and the glass was drawn for [CHANGES] frames with a [change]. */
+  private fun Scene.costOf(change: () -> Unit): Pair<Long, Int> {
+    settle("$glass in $host")
+    val version = sky.contentVersion
+    val before = glassDraws
+    repeat(CHANGES) {
+      val drawn = CountDownLatch(1)
+      onMain {
+        change()
+        // The second callback runs after the frame that shows the change.
+        val frames = Choreographer.getInstance()
+        frames.postFrameCallback { frames.postFrameCallback { drawn.countDown() } }
+      }
+      assertTrue("no frame came", drawn.await(10, TimeUnit.SECONDS))
+    }
+    settle("$glass in $host")
+    return sky.contentVersion - version to glassDraws - before
+  }
+
   /** [settle] ends it when the glass never comes to rest. */
   @Test
   fun aStillPopupDrawsNothing() = forEachGlass(Host.Popup) { drawsNothing() }
@@ -346,6 +408,8 @@ internal class PopupBackdropTest {
     assertEquals("$glass in $host: refreshes of a still screen", version, sky.contentVersion)
   }
 }
+
+private const val CHANGES = 40
 
 private class NoUniforms : ShaderUniforms()
 
