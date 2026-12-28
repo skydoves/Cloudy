@@ -31,6 +31,12 @@ internal object BlurCost {
   /** Does not wait when a state that the drawing of the content read has changed. */
   var hurriesForReads = false
 
+  /** Leaves time between two captures, in proportion to how long one holds the main thread. */
+  var spreads = false
+
+  /** How many blurred contents watch for changes. */
+  var watching = 0
+
   /** Captures in half the size. */
   var smaller = false
 
@@ -41,6 +47,7 @@ internal object BlurCost {
     copiesAside = all || "copy" in parts
     paces = all || "pace" in parts
     hurriesForReads = all || "reads" in parts
+    spreads = all || "spread" in parts
     smaller = "small" in parts
   }
 

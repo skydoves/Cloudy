@@ -19,8 +19,8 @@ jobs:
         include:
           - { api-level: 28, what: content, variant: onepass }
           - { api-level: 30, what: content, variant: onepass }
-          - { api-level: 28, what: content, variant: pace+reads }
-          - { api-level: 30, what: content, variant: pace+reads }
+          - { api-level: 28, what: content, variant: pace+reads+spread }
+          - { api-level: 30, what: content, variant: pace+reads+spread }
           - { api-level: 28, what: content, variant: all }
           - { api-level: 30, what: content, variant: all }
     env:

@@ -155,6 +155,7 @@ internal class LegacyForegroundBlurrer(private val blur: BitmapBlur = NativeBlur
   /** Changes of the app reach a layer inside the content without a draw of the content itself. */
   private fun watch(node: EffectNode) {
     if (stopWatching != null || !node.isAttached) return
+    BlurCost.watching++
     val changes = StateChanges(Unit, keepsStates = BlurCost.hurriesForReads)
     val stop = node.beforeEachFrame {
       if (changes.take()) {
@@ -163,6 +164,7 @@ internal class LegacyForegroundBlurrer(private val blur: BitmapBlur = NativeBlur
       }
     }
     stopWatching = {
+      BlurCost.watching--
       stop()
       changes.dispose()
     }
@@ -177,14 +179,33 @@ internal class LegacyForegroundBlurrer(private val blur: BitmapBlur = NativeBlur
   private var hurriesAfterwards = false
 
   private var waiting = false
+  private var waitsUntil = 0L
   private var lastComparison = 0L
   private var comparisonCost = 0L
 
-  /** How long to leave the main thread alone after a comparison: longer for a large content. */
-  private fun rest(): Long {
-    if (!BlurCost.paces) return 0
-    val pause = (comparisonCost * PAUSE_PER_COST).coerceAtMost(MAX_PAUSE_NANOS)
-    return ((lastComparison + pause - System.nanoTime()) / 1_000_000).coerceAtLeast(0)
+  /** Whether the last comparison found something new. Then the content most likely moves. */
+  private var moves = false
+  private var lastCapture = 0L
+  private var captureTime = 0L
+
+  /**
+   * How many milliseconds to leave the main thread alone before the next comparison: longer for a large
+   * content, and for many of them. Not when the content moves or its drawing read what changed. Then only the
+   * time that a capture holds the main thread counts.
+   */
+  private fun rest(hurry: Boolean): Long {
+    val now = System.nanoTime()
+    val compared = if (BlurCost.paces && !hurry && !moves) {
+      lastComparison + (comparisonCost * PAUSE_PER_COST * BlurCost.watching).coerceAtMost(MAX_PAUSE_NANOS)
+    } else {
+      now
+    }
+    val captured = if (BlurCost.spreads) {
+      lastCapture + (captureTime * PAUSE_PER_CAPTURE).coerceAtMost(MAX_PAUSE_NANOS)
+    } else {
+      now
+    }
+    return ((maxOf(compared, captured) - now) / 1_000_000).coerceAtLeast(0)
   }
 
   /** Compares the content with the last capture, once this frame is drawn. */
@@ -197,11 +218,13 @@ internal class LegacyForegroundBlurrer(private val blur: BitmapBlur = NativeBlur
       hurriesAfterwards = hurriesAfterwards || hurry
       return
     }
+    val pause = rest(hurry)
+    val until = System.nanoTime() + pause * 1_000_000
     if (look?.isActive == true) {
-      if (!waiting || !hurry) return
+      if (!waiting || until >= waitsUntil) return
       look?.cancel()
     }
-    val pause = if (hurry) 0 else rest()
+    waitsUntil = until
     waiting = pause > 0
     look = node.coroutineScope.launch(Dispatchers.Main) {
       if (pause > 0) delay(pause)
@@ -215,7 +238,9 @@ internal class LegacyForegroundBlurrer(private val blur: BitmapBlur = NativeBlur
     // A capture that is still to come looks for itself.
     if (!hasBaseline) return
     val start = Debug.threadCpuTimeNanos()
-    val outdated = BlurCost.part("compare") { comparison.hasChanged(layer) } || changedInCapture
+    val changed = BlurCost.part("compare") { comparison.hasChanged(layer) }
+    val outdated = changed || changedInCapture
+    moves = changed
     comparisonCost = Debug.threadCpuTimeNanos() - start
     lastComparison = System.nanoTime()
     changedInCapture = false
@@ -225,7 +250,7 @@ internal class LegacyForegroundBlurrer(private val blur: BitmapBlur = NativeBlur
     if (BlurCost.onePass && !isProcessing && lastSeenRadius > 0 && settledRadius == lastSeenRadius &&
       failure == null && drawnSize == recordedSize
     ) {
-      changedInCapture = true
+      changedInCapture = changed
       isProcessing = true
       startBlur(node, layer, lastSeenRadius, isCompared = true)
       return
@@ -508,7 +533,11 @@ internal class LegacyForegroundBlurrer(private val blur: BitmapBlur = NativeBlur
     // content meanwhile is real.
     if (!isCompared) compareBeforeCapture(layer)
     val image = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-      BlurCost.part("capture") { withContentCapture { layer.toImageBitmap() } }
+      val start = System.nanoTime()
+      BlurCost.part("capture") { withContentCapture { layer.toImageBitmap() } }.also {
+        lastCapture = System.nanoTime()
+        captureTime = lastCapture - start
+      }
     } else {
       layer.toImageBitmap()
     }
@@ -529,8 +558,11 @@ internal class LegacyForegroundBlurrer(private val blur: BitmapBlur = NativeBlur
   }
 
   private companion object {
-    /** A comparison takes at most about a twentieth of the main thread, unless something is urgent. */
-    const val PAUSE_PER_COST = 20
+    /** Comparisons that find nothing take at most about a hundredth of the main thread together. */
+    const val PAUSE_PER_COST = 100
+
+    /** Captures hold the main thread for at most about a quarter of the time. */
+    const val PAUSE_PER_CAPTURE = 3
     const val MAX_PAUSE_NANOS = 250_000_000L
   }
 
@@ -565,7 +597,9 @@ internal class LegacyForegroundBlurrer(private val blur: BitmapBlur = NativeBlur
     changedMeanwhile = false
     hurriesAfterwards = false
     waiting = false
+    moves = false
     comparisonCost = 0
+    captureTime = 0
     debounceJob?.cancel()
     debounceJob = null
     blurJob?.cancel()

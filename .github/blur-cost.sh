@@ -25,14 +25,14 @@ cost)
   adb shell settings put global hide_error_dialogs 1
   adb logcat -G 4M
   : > result.txt
-  LIST="old main new new:onepass new:copy new:pace new:pace+reads new:small new:all"
+  LIST="old main new new:onepass new:copy new:pace new:pace+reads new:spread new:small new:all"
   BACK=$(echo $LIST | tr ' ' '\n' | tac)
   last=
   for v in $LIST $BACK $LIST; do
     apk=${v%%:*}; variant=${v#*:}; [ "$variant" = "$v" ] && variant=
     [ "$apk" = "$last" ] || { adb install -r -t -g $apk.apk > /dev/null; last=$apk; }
     adb logcat -c
-    timeout 290 adb shell am instrument -w -e version $apk -e variant "'$variant'" -e class com.skydoves.cloudy.BlurCostProbe $S $R | grep -E "^OK|FAIL|Error|shortMsg" || true
+    timeout 200 adb shell am instrument -w -e version $apk -e variant "'$variant'" -e class com.skydoves.cloudy.BlurCostProbe $S $R | grep -E "^OK|FAIL|Error|shortMsg" || true
     adb logcat -d -s PROBE | grep -o "BLUR .*" | tee -a result.txt || true
   done
   ;;
