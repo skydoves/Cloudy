@@ -204,6 +204,8 @@ internal class SkyModifierNode(private var sky: Sky) :
       val follows = moving || scrollRest() > Duration.ZERO
       // A guess gets its last refreshes anyway, see [owed].
       if (follows || refreshPending) unsure = true
+      // Drawing clears it too, but a sky that its parent does not draw would stay unsure for good.
+      refreshPending = false
       if (follows || guessed) refreshCaptures()
     }
     unchecked = true

@@ -39,6 +39,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
@@ -310,6 +311,52 @@ internal class SkyFollowsContentTest {
     }
     assertNull("sky", held.get())
     assertNull("state", state.get())
+  }
+
+  /** Such as a page that its parent keeps but does not draw, next to an animation. */
+  @Test(timeout = 120_000)
+  fun aSkyThatIsNotDrawnComesToRest() {
+    val drawn = mutableStateOf(true)
+    val besides = mutableIntStateOf(0)
+    lateinit var own: Sky
+    ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
+      scenario.onActivity {
+        it.setContentView(
+          ComposeView(it).apply {
+            setContent {
+              own = rememberSky()
+              Box(Modifier.fillMaxSize()) {
+                Box(Modifier.fillMaxSize().drawWithContent { if (drawn.value) drawContent() }) {
+                  Box(Modifier.fillMaxSize().sky(own)) {
+                    Canvas(Modifier.fillMaxSize().graphicsLayer()) { drawBackdrop() }
+                    Glass(own, Modifier.align(Alignment.Center))
+                  }
+                }
+                Canvas(Modifier.size(8.dp)) {
+                  drawRect(if (besides.intValue % 2 == 0) Color.Red else Color.Green)
+                }
+              }
+            }
+          },
+        )
+      }
+      Thread.sleep(SETTLE_MS)
+      onMain { drawn.value = false }
+      Thread.sleep(SETTLE_MS)
+      onMain { tick.intValue++ }
+      var refreshes = 0L
+      // The last refreshes may take a while on a busy device. A loop never ends.
+      for (attempt in 1..5) {
+        val before = own.contentVersion
+        repeat(30) {
+          onMain { besides.intValue++ }
+          Thread.sleep(17)
+        }
+        refreshes = own.contentVersion - before
+        if (refreshes == 0L) break
+      }
+      assertEquals("refreshes while only something beside the sky moves", 0L, refreshes)
+    }
   }
 
   private fun drag(activity: ComponentActivity) {
