@@ -214,6 +214,8 @@ public class Sky internal constructor() {
    *   that a draw block reads changes too.
    * - On platforms other than Android, any change but a scroll gesture, when the overlay sits inside the sky
    *   with a layer in between, such as an item of a `LazyColumn` in the sky.
+   * - On desktop with `compose.layers.type` set to `WINDOW` or `COMPONENT`, any change but a scroll gesture,
+   *   when the overlay sits in a popup or a dialog.
    *
    * It re-captures the background and refreshes the overlays for a short moment.
    *

@@ -54,7 +54,8 @@ internal expect fun DelegatableNode.beforeEachFrame(block: () -> Unit): () -> Un
 /**
  * Whether a popup or a dialog has a surface that keeps its picture while the content below it changes, and
  * nothing tells of that change. True on iOS. Android has [beforeEachFrame], and the others draw a popup on
- * the canvas of its window.
+ * the canvas of its window. Desktop does not when `compose.layers.type` is `WINDOW` or `COMPONENT`, which
+ * [com.skydoves.cloudy.Sky.invalidate] names as an exception.
  */
 internal expect fun popupsKeepTheirPicture(): Boolean
 
