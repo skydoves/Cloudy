@@ -39,6 +39,9 @@ def without_comments(source):
 def main():
     runs_dir, repo = Path(sys.argv[1]).resolve(), Path(sys.argv[2]).resolve()
     runs = sorted(p for p in runs_dir.iterdir() if (p / "project").is_dir())
+    for run in [r for r in runs if (r / "agent.jsonl").exists() and not (r / "run.json").exists()]:
+        print(f"UNFINISHED {run.name}: not graded, run.py repeats it")
+        runs.remove(run)
     work = runs_dir / ".grade"
     shutil.rmtree(work, ignore_errors=True)
     work.mkdir()
@@ -50,7 +53,8 @@ def main():
         name = f"r{index}"
         modules[name] = run
         task = run.name.split(".")[2]
-        shutil.copytree(run / "project/src", work / name / "src")
+        # Tests that the agent added stay out: only its code is graded, by the tests of this folder.
+        shutil.copytree(run / "project/src/commonMain", work / name / "src/commonMain")
         tests = work / name / "src/desktopTest/kotlin/app"
         tests.mkdir(parents=True)
         shutil.copytree(HERE / "grade/support", tests, dirs_exist_ok=True)

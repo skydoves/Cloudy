@@ -35,7 +35,7 @@ class Check {
   @Test
   fun filtersTheBackdrop() {
     val sky = Regex("(\\w+)(: Sky)?\\s*=\\s*rememberSky\\(\\)").find(source)?.groupValues?.get(1)
-    assertTrue(sky != null && Regex("\\.sky\\((sky\\s*=\\s*)?$sky\\)") in source, "nothing records a backdrop")
+    assertTrue(sky != null && Regex("\\.sky\\(\\s*(sky\\s*=\\s*)?$sky\\s*,?\\s*\\)") in source, "nothing records a backdrop")
     assertTrue(
       Regex("(mirage|cloudy)\\(\\s*($sky\\b(?!\\s*=)|(?:(?!\\.sky\\()[\\s\\S]){0,300}?\\bsky\\s*=\\s*$sky\\b)") in source,
       "no effect takes the sky",

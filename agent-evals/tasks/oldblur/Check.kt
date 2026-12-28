@@ -13,6 +13,14 @@ class Check {
   @Test
   fun blursBehindTheBar() = assertTrue(contrast(120, 40..72) < 0.3f, "contrast ${contrast(120, 40..72)}")
 
+  /** An opaque bar can have the right color over the stripes, but it does not change with the feed. */
+  @Test
+  fun showsTheFeed() {
+    fun bar(feed: Color) = render { FeedScreen(List(60) { feed }) }[120, 56].red
+    val change = bar(Color.White) - bar(Color.Black)
+    assertTrue(change > 0.7f, "change $change")
+  }
+
   @Test
   fun leavesTheFeedSharp() = assertTrue(contrast(120, 120..200) > 0.9f)
 

@@ -58,8 +58,12 @@ def command(agent, mode, prompt):
 
 def one(args, task, number):
     name = f"{args.arm}.{args.agent}-{args.mode}.{task}.{number}"
-    if (args.runs / name).exists():
+    if (args.runs / name / "run.json").exists():
         return f"skipped {name}: it exists"
+    if (args.runs / name).exists():
+        aside = args.runs / ".unfinished" / f"{name}.{time.time_ns()}"
+        aside.parent.mkdir(exist_ok=True)
+        (args.runs / name).rename(aside)
     project = make(args.runs, name)
     run = project.parent
     (project / "gradle.properties").write_text(
