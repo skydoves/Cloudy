@@ -141,7 +141,12 @@ jobs:
       fail-fast: false
       matrix:
         api-level: [ 28, 30, 34, 36 ]
-        run: [ content, content-before, dialogs, suite ]
+        run: [ content, content-before, dialogs, moment, rules, suite ]
+        exclude:
+          - { api-level: 34, run: content-before }
+          - { api-level: 36, run: content-before }
+          - { api-level: 28, run: rules }
+          - { api-level: 36, run: rules }
         include:
           - run: dialogs
             tests: PopupBackdropTest#probeAnimations
@@ -149,8 +154,12 @@ jobs:
             tests: (BlurredContentTest|aContentBlurBeforeATextureBlursIt)
           - run: content-before
             tests: (BlurredContentTest|aContentBlurBeforeATextureBlursIt)
+          - run: moment
+            tests: OneMomentTest
+          - run: rules
+            tests: GlassItemsTest#rulesOneByOne
           - run: suite
-            tests: ^(?!.*(probeAnimations|RestFromTheStart|RedrawInEveryPlace|DepthOfTheBackdrop|GlassItems|BlurredContent|ColorErrorProbe)).*Test.*
+            tests: ^(?!.*(probeAnimations|RestFromTheStart|RedrawInEveryPlace|DepthOfTheBackdrop|GlassItems|BlurredContent|OneMoment|ColorErrorProbe)).*Test.*
     steps:
       - name: Check out code
         uses: actions/checkout@v6.0.1
@@ -162,6 +171,7 @@ jobs:
         run: |
           git fetch --depth 1 https://github.com/skydoves/Cloudy $BEFORE
           git checkout FETCH_HEAD -- cloudy/src/commonMain cloudy/src/androidMain cloudy/src/skikoMain
+          rm cloudy/src/androidDeviceTest/kotlin/com/skydoves/cloudy/{OneMomentTest,GlassItemsTest}.kt
         env:
           BEFORE: 41dd942bc9be200057a8760d3097c7ae06c9ee76
 
