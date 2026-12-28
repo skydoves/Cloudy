@@ -202,6 +202,8 @@ GlideImage(
 | `Error` | Blur operation failed | No |
 | `Idle` | Initial state | No |
 
+You can keep `state.bitmap` and draw it later. Do not change or recycle it.
+
 A later version can add more states, so give a `when` an `else` branch. `Success.Scrim` and `Nothing` are the former names of `Success.ColorOverlay` and `Idle`. They still work, with a deprecation warning.
 
 ### Maintaining Blurring Effect on Responsive Composable

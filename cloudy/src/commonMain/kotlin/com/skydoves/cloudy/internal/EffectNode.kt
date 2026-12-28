@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntSize
 import com.skydoves.cloudy.CloudyState
 import com.skydoves.cloudy.ExperimentalMirage
+import com.skydoves.cloudy.IgnoreState
 import com.skydoves.cloudy.MirageClock
 import com.skydoves.cloudy.ShaderUniforms
 import com.skydoves.cloudy.Sky
@@ -611,7 +612,9 @@ internal class EffectNode(
     val s = effect.currentState(this) ?: return
     if (s != lastNotifiedState) {
       lastNotifiedState = s
-      onStateChanged?.invoke(s)
+      val callback = onStateChanged ?: return
+      if (callback !== IgnoreState) effect.onStateReported(s)
+      callback(s)
     }
   }
 

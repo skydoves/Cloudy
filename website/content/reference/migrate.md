@@ -43,6 +43,8 @@ The old names are the same objects as the new ones, so `is`, `==` and `when` mat
 
 `CloudyState` is no longer sealed, because a later version can add states. A `when` that returns a value now needs an `else` branch, and so does one over `CloudyState.Success`. One that returns nothing compiles as before, but the compiler no longer tells you about a state it misses. Kotlin code can no longer implement either type.
 
+`state.bitmap` of `CloudyState.Success.Captured` now stays valid for as long as you keep it. In 0.7.x a backdrop blur recycled it as soon as the next blur was ready, and when it left the screen. A copy made only to avoid that is no longer needed. Do not change or recycle the bitmap.
+
 ## Liquid glass names
 
 The refraction and specular renames do not change the rendering of a call that also passes its lengths. A call without `lensSize` or `cornerRadius` moves from the pixel defaults of the old names to the `Dp` defaults of the new ones, so its lens changes size. To keep the size, convert 350 and 50 pixels to `Dp` and pass them. The same goes for a call without `edge`: its rim was 4 pixels wide where the shader does not run, and is now `1.5.dp`.

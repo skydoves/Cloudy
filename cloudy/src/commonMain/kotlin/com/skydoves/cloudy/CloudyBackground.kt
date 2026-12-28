@@ -176,7 +176,7 @@ public fun Modifier.cloudy(
   enabled: Boolean = true,
   cpuBlurEnabled: Boolean = false,
   shape: Shape = RectangleShape,
-  onStateChanged: (CloudyState) -> Unit = {},
+  onStateChanged: (CloudyState) -> Unit = IgnoreState,
 ): Modifier = cloudy(
   sky = sky,
   radius = with(LocalDensity.current) { radius.toDp() },

@@ -81,6 +81,10 @@ public abstract class CloudyState internal constructor() {
      * This state is returned when using CPU-based blur implementations:
      * - Android 30 and below: Native C++ RenderScriptToolkit
      *
+     * You can keep the bitmap and draw it at any later time, even after a newer state or after the
+     * blur leaves the screen. Do not change, recycle or [dispose] it: the blur may still draw it. The
+     * garbage collector frees it once nothing uses it anymore.
+     *
      * Note: Uses @Stable instead of @Immutable because PlatformBitmap wraps
      * platform-specific bitmap types (e.g., Android Bitmap) that are mutable.
      *
