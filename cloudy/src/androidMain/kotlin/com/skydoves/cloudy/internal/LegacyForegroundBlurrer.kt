@@ -44,6 +44,7 @@ import com.skydoves.cloudy.toPlatformBitmap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.coroutines.cancellation.CancellationException
@@ -130,6 +131,41 @@ internal class LegacyForegroundBlurrer(private val blur: BitmapBlur = NativeBlur
   // True while a draw of the content belongs to a capture instead of announcing a change.
   private var capturingContent: Boolean = false
 
+  /** The recording of the last capture, and what it showed at that moment. */
+  private var captured: GraphicsLayer? = null
+  private val comparison = DrawingComparison(ofPictures = true)
+
+  /** Whether [comparison] knows what [captured] showed. */
+  private var hasBaseline = false
+  private var look: Job? = null
+  private var stopWatching: (() -> Unit)? = null
+
+  /** Changes of the app reach a layer inside the content without a draw of the content itself. */
+  private fun watch(node: EffectNode) {
+    if (stopWatching != null || !node.isAttached) return
+    val changes = StateChanges(Unit)
+    val stop = node.beforeEachFrame { if (changes.take()) compareSoon() }
+    stopWatching = {
+      stop()
+      changes.dispose()
+    }
+  }
+
+  /** Compares the content with the last capture, once this frame is drawn. */
+  private fun compareSoon() {
+    val node = node ?: return
+    if (!node.isAttached || look?.isActive == true) return
+    look = node.coroutineScope.launch(Dispatchers.Main) {
+      val layer = captured ?: return@launch
+      // A capture that is still to come looks for itself.
+      if (!hasBaseline || !comparison.hasChanged(layer)) return@launch
+      contentMayHaveChanged = true
+      // A real change resets the retry budget: the next transparent capture is a fresh layout race.
+      emptyCaptureRetries = 0
+      if (lastSeenRadius > 0) requestCapture(node)
+    }
+  }
+
   private var debounceJob: Job? = null
   private var idle: Boolean = true
 
@@ -142,6 +178,7 @@ internal class LegacyForegroundBlurrer(private val blur: BitmapBlur = NativeBlur
   /** Draws the blurred (or interim) content, capturing [recordSource] at scale when it is outdated. */
   fun ContentDrawScope.draw(node: EffectNode, radius: Int, recordSource: DrawScope.() -> Unit) {
     this@LegacyForegroundBlurrer.node = node
+    watch(node)
 
     // Radius change → route through the same debounce + gate as a content change.
     if (radius != lastSeenRadius) {
@@ -202,6 +239,9 @@ internal class LegacyForegroundBlurrer(private val blur: BitmapBlur = NativeBlur
         }
       }
     }
+    captured?.let(graphicsContext::releaseGraphicsLayer)
+    captured = graphicsLayer
+    hasBaseline = false
     // From here on a change is newer than the recording, even while its blur is still running.
     contentMayHaveChanged = false
     failure = null
@@ -227,7 +267,12 @@ internal class LegacyForegroundBlurrer(private val blur: BitmapBlur = NativeBlur
       start = kotlinx.coroutines.CoroutineStart.ATOMIC,
     ) {
       try {
+        // [dispose] released the layer.
+        ensureActive()
         val capturedBitmap: Bitmap = try {
+          // At the moment of the capture. This also records the layers inside that wait for a redraw.
+          comparison.hasChanged(graphicsLayer)
+          hasBaseline = true
           captureSmallLayer(graphicsLayer)
         } catch (e: CancellationException) {
           throw e
@@ -276,7 +321,6 @@ internal class LegacyForegroundBlurrer(private val blur: BitmapBlur = NativeBlur
         // crashing (a LinkageError is not an Exception, so it would otherwise escape this coroutine).
         fail(node, capturedRadius, e)
       } finally {
-        graphicsContext.releaseGraphicsLayer(graphicsLayer)
         isProcessing = false
         blurJob = null
         val queuedRerun = hasQueuedRequest &&
@@ -298,18 +342,9 @@ internal class LegacyForegroundBlurrer(private val blur: BitmapBlur = NativeBlur
     node.invalidate()
   }
 
-  /** Reports that the content was drawn again, which outdates the cached blur of it. */
+  /** Reports that the content was drawn again. Whether that changed anything is for [comparison] to say. */
   fun onContentDrawn() {
-    if (capturingContent) return
-    contentMayHaveChanged = true
-    // A real change resets the retry budget: the next transparent capture is a fresh layout race.
-    emptyCaptureRetries = 0
-    val node = node ?: return
-    if (lastSeenRadius <= 0 || !node.isAttached) return
-    // An invalidation made while drawing is lost, so request the capture after this draw pass. It skips
-    // the debounce, which would freeze the blur for as long as the content keeps changing: the content
-    // draws after the node, so a blur that lands before the next change starts no capture of its own.
-    node.coroutineScope.launch(Dispatchers.Main) { requestCapture(node) }
+    if (!capturingContent) compareSoon()
   }
 
   private inline fun <T> withContentCapture(block: () -> T): T {
@@ -404,6 +439,13 @@ internal class LegacyForegroundBlurrer(private val blur: BitmapBlur = NativeBlur
   }
 
   fun dispose() {
+    stopWatching?.invoke()
+    stopWatching = null
+    look?.cancel()
+    look = null
+    captured?.let { node?.graphicsContext()?.releaseGraphicsLayer(it) }
+    captured = null
+    hasBaseline = false
     debounceJob?.cancel()
     debounceJob = null
     blurJob?.cancel()
@@ -445,7 +487,7 @@ private class ContentProbeNode :
 
   override fun ContentDrawScope.draw() {
     val owner = findNearestAncestor(EffectNode.TraverseKey) as? EffectNode
-    owner?.effect?.onContentDrawn()
+    if (!drawContext.canvas.isComparing) owner?.effect?.onContentDrawn()
     drawContent()
   }
 }

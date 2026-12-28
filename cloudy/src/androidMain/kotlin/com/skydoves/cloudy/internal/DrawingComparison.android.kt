@@ -61,7 +61,7 @@ import androidx.compose.ui.graphics.Canvas as ComposeCanvas
  * for a block that draws something else each time, the values of the snapshot states that the drawing
  * reads decide as well.
  */
-internal actual class DrawingComparison {
+internal actual class DrawingComparison actual constructor(private val ofPictures: Boolean) {
   private var canvas: HashingCanvas? = null
   private var size = IntSize.Zero
   private var lastDrawing = 0L
@@ -74,7 +74,7 @@ internal actual class DrawingComparison {
 
   actual fun hasChanged(layer: GraphicsLayer): Boolean {
     if (layer.isReleased || layer.size.width <= 0 || layer.size.height <= 0) return false
-    val canvas = canvas?.takeIf { size == layer.size } ?: HashingCanvas(layer.size).also {
+    val canvas = canvas?.takeIf { size == layer.size } ?: HashingCanvas(layer.size, ofPictures).also {
       canvas = it
       size = layer.size
     }
@@ -112,7 +112,7 @@ internal actual class DrawingComparison {
   actual fun reach(layer: GraphicsLayer) {
     if (layer.isReleased || layer.size.width <= 0 || layer.size.height <= 0) return
     // A canvas of its own: the other one still tells whether the backdrop is blind.
-    replay(layer, HashingCanvas(layer.size))
+    replay(layer, HashingCanvas(layer.size, ofPictures))
   }
 
   private fun replay(layer: GraphicsLayer, canvas: HashingCanvas) {
@@ -133,6 +133,9 @@ internal actual class DrawingComparison {
 
 internal actual val ComposeCanvas.isComparing: Boolean get() = nativeCanvas is HashingCanvas
 
+internal actual val ComposeCanvas.comparesPictures: Boolean
+  get() = (nativeCanvas as? HashingCanvas)?.ofPictures == true
+
 internal actual fun ComposeCanvas.compare(value: Any?) {
   (nativeCanvas as? HashingCanvas)?.add(value)
 }
@@ -152,7 +155,7 @@ internal actual fun ComposeCanvas.withoutComparing(block: () -> Unit) {
  *
  * The bitmap is never drawn on. It gives the drawing code the clip bounds it may ask for.
  */
-private class HashingCanvas(size: IntSize) :
+private class HashingCanvas(size: IntSize, val ofPictures: Boolean) :
   Canvas(Bitmap.createBitmap(size.width, size.height, Bitmap.Config.ALPHA_8)) {
 
   var hash = 0L

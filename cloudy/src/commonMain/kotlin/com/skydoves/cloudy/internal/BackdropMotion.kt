@@ -61,9 +61,9 @@ internal expect fun popupsKeepTheirPicture(): Boolean
 
 /**
  * Tells whether a layer draws something else than before, without rendering it. Compose does not tell a
- * layer when one inside it changed.
+ * layer when one inside it changed. With [ofPictures], a glass counts with the picture that it shows.
  */
-internal expect class DrawingComparison() {
+internal expect class DrawingComparison(ofPictures: Boolean = false) {
   /** Whether [layer] draws something else than in the last call. */
   fun hasChanged(layer: GraphicsLayer): Boolean
 
@@ -76,6 +76,9 @@ internal expect class DrawingComparison() {
 
 /** Whether what is drawn here is only compared by a [DrawingComparison]. */
 internal expect val Canvas.isComparing: Boolean
+
+/** Whether a glass drawn here counts with the picture that it shows. */
+internal expect val Canvas.comparesPictures: Boolean
 
 /** Makes [value] part of what a [DrawingComparison] compares. */
 internal expect fun Canvas.compare(value: Any?)

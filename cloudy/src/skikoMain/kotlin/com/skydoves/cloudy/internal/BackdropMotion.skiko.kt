@@ -23,7 +23,7 @@ import androidx.compose.ui.node.DelegatableNode
 internal actual fun DelegatableNode.beforeEachFrame(block: () -> Unit): () -> Unit = {}
 
 /** Unused, see [beforeEachFrame]. */
-internal actual class DrawingComparison {
+internal actual class DrawingComparison actual constructor(ofPictures: Boolean) {
   actual fun hasChanged(layer: GraphicsLayer): Boolean = false
 
   actual fun reach(layer: GraphicsLayer) = Unit
@@ -32,6 +32,8 @@ internal actual class DrawingComparison {
 }
 
 internal actual val Canvas.isComparing: Boolean get() = false
+
+internal actual val Canvas.comparesPictures: Boolean get() = false
 
 internal actual fun Canvas.compare(value: Any?) = Unit
 

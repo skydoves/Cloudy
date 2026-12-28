@@ -254,6 +254,14 @@ internal class PopupBackdropTest {
         val a = glass.getPixel(x, y)
         val b = behind.getPixel(x, y)
         // The backdrop has no blue. A system dialog above the scene would make both pictures the same.
+        if (b and 0xFF >= 8) {
+          val list = instrumentation.uiAutomation.executeShellCommand("dumpsys window windows")
+          android.os.ParcelFileDescriptor.AutoCloseInputStream(list).bufferedReader().useLines { lines ->
+            lines.filter { "Window #" in it || "mCurrentFocus" in it || "isOnScreen=true" in it }
+              .forEach { android.util.Log.i("PROBE", "COVER $it") }
+          }
+          android.util.Log.i("PROBE", "COVER at $x $y of $bounds: ${Integer.toHexString(b)}")
+        }
         assertTrue("$name: another window covers the scene", b and 0xFF < 8)
         for (shift in listOf(16, 8, 0)) {
           difference += abs((a shr shift and 0xFF) - (b shr shift and 0xFF))

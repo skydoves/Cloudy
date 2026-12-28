@@ -141,31 +141,29 @@ jobs:
       fail-fast: false
       matrix:
         api-level: [ 28, 30, 34, 36 ]
-        run: [ dialogs, items, items-before, rest, suite ]
+        run: [ content, content-before, dialogs, suite ]
         include:
           - run: dialogs
             tests: PopupBackdropTest#probeAnimations
-          - run: items
-            tests: (GlassItemsTest|DepthOfTheBackdropTest)
-          - run: items-before
-            tests: GlassItemsTest
-          - run: rest
-            tests: (RestFromTheStartTest|RedrawInEveryPlaceTest)
+          - run: content
+            tests: (BlurredContentTest|aContentBlurBeforeATextureBlursIt)
+          - run: content-before
+            tests: (BlurredContentTest|aContentBlurBeforeATextureBlursIt)
           - run: suite
-            tests: ^(?!.*(probeAnimations|RestFromTheStart|RedrawInEveryPlace|DepthOfTheBackdrop|GlassItems|ColorErrorProbe)).*Test.*
+            tests: ^(?!.*(probeAnimations|RestFromTheStart|RedrawInEveryPlace|DepthOfTheBackdrop|GlassItems|BlurredContent|ColorErrorProbe)).*Test.*
     steps:
       - name: Check out code
         uses: actions/checkout@v6.0.1
         with:
           persist-credentials: false   # this job never pushes
 
-      - name: Compare after the capture only
-        if: matrix.run == 'items-before'
+      - name: Take the library from before
+        if: matrix.run == 'content-before'
         run: |
           git fetch --depth 1 https://github.com/skydoves/Cloudy $BEFORE
           git checkout FETCH_HEAD -- cloudy/src/commonMain cloudy/src/androidMain cloudy/src/skikoMain
         env:
-          BEFORE: af56bc3a1c68d3405fbd958206312a24b9958e7f
+          BEFORE: 41dd942bc9be200057a8760d3097c7ae06c9ee76
 
       - name: Set up JDK 21
         uses: actions/setup-java@v5.1.0
@@ -216,6 +214,7 @@ jobs:
           # listed here. The *Benchmark classes do not: their timings mean nothing on an emulator.
           # :cloudy-shaders has its own run, without the benchmark arguments. The rest still runs when it fails.
           script: >-
+            adb shell settings put global hide_error_dialogs 1 &&
             ./gradlew :cloudy:connectedAndroidDeviceTest
             -Pandroid.testInstrumentationRunnerArguments.tests_regex='${{ matrix.tests }}'
             -Pandroid.testInstrumentationRunnerArguments.androidx.benchmark.suppressErrors=EMULATOR,UNLOCKED,LOW-BATTERY,ENG-BUILD
