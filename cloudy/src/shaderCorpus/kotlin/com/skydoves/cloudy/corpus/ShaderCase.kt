@@ -19,6 +19,7 @@ package com.skydoves.cloudy.corpus
 
 import com.skydoves.cloudy.ExperimentalMirage
 import com.skydoves.cloudy.FilterShader
+import com.skydoves.cloudy.ShaderUniforms
 import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.math.roundToInt
@@ -39,12 +40,14 @@ internal enum class KnownDefect {
  * One shader and the picture it must draw over [corpusContent], on every platform.
  *
  * @property expected the color of the pixel in column `x` and row `y`. A shader sees that pixel's center.
+ * @property uniformsBlock sets the uniforms before the draw. Without it they have their defaults.
  */
 internal class ShaderCase(
   val name: String,
   val shader: FilterShader<*>,
   val known: Set<KnownDefect>,
   val expected: (x: Int, y: Int) -> Rgb,
+  val uniformsBlock: (ShaderUniforms.() -> Unit)? = null,
 )
 
 /** An opaque color with channels in `0..1`; anything outside is clamped, as a render target does. */

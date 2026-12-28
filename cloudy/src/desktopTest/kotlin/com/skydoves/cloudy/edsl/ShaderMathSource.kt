@@ -22,12 +22,42 @@ package com.skydoves.cloudy.edsl
 internal fun shaderMathSource(license: String): String = buildString {
   append(license)
   append(HEADER)
-  val functions = operators() + comparisons() + constructors() + swizzles() + builtIns()
+  val functions = shaderFunctions()
   val duplicates = functions.groupBy { it.signature }.filterValues { it.size > 1 }.keys
   check(duplicates.isEmpty()) { "declared twice: $duplicates" }
   for (function in functions) append("\n").append(function.print())
-  append(FOOTER)
 }
+
+/** The same functions as members of a scope, so that a body with that receiver needs no import. */
+internal fun shaderFunctionsSource(license: String): String = buildString {
+  append(license)
+  append(SCOPE_HEADER)
+  for (function in shaderFunctions()) {
+    append("\n").append(function.print(MAX_LINE - 2, isMember = true).trimEnd().prependIndent("  "))
+    append("\n")
+  }
+  append("}\n")
+}
+
+private fun shaderFunctions(): List<Function> =
+  operators() + comparisons() + constructors() + swizzles() + builtIns()
+
+private const val SCOPE_HEADER = """@file:OptIn(ExperimentalMirage::class)
+
+package com.skydoves.cloudy.edsl
+
+import com.skydoves.cloudy.ExperimentalMirage
+import kotlin.jvm.JvmName
+
+// Generated from the table in ShaderMathSource.kt (desktopTest), see ShaderMath.kt.
+
+/**
+ * The operators, components and functions of the shader language, as members of the scope of a shader body.
+ * A body needs no import for them.
+ */
+@ExperimentalMirage
+public abstract class ShaderFunctions internal constructor() {
+"""
 
 private const val HEADER = """@file:OptIn(ExperimentalMirage::class)
 
@@ -41,13 +71,6 @@ import kotlin.jvm.JvmName
 //
 // Every value type has the same operators and functions. A scalar operand can be a Kotlin Float, and a
 // half value also takes a Float1 scalar, because uniforms are Float1; the result stays half.
-"""
-
-private const val FOOTER = """
-private fun lit(value: Float): Expression = Literal(value)
-
-private fun call(name: String, type: ShaderType, vararg args: Expression): Expression =
-  Call(name, args.toList(), type)
 """
 
 /** A value type of the DSL, named as in Kotlin and in the shader. */
@@ -86,14 +109,15 @@ private class Function(
   val assignment: String = "=",
   val jvmName: String? = null,
 ) {
-  fun print(): String {
+  /** The declaration as source, in lines of up to [width]. The class of a member has the marker. */
+  fun print(width: Int = MAX_LINE, isMember: Boolean = false): String {
     val declaration = "public $head: $result $assignment"
     val oneLine = "$declaration $result($body)"
     return buildString {
-      if (doc != null) append(kdoc(doc))
-      append("@ExperimentalMirage\n")
+      if (doc != null) append(kdoc(doc, width))
+      if (!isMember) append("@ExperimentalMirage\n")
       if (jvmName != null) append("@JvmName(\"$jvmName\")\n")
-      if (oneLine.length <= MAX_LINE) {
+      if (oneLine.length <= width) {
         append(oneLine)
       } else {
         append(declaration).append("\n  $result($body)")
@@ -105,12 +129,12 @@ private class Function(
 
 private const val MAX_LINE = 100
 
-private fun kdoc(text: String): String {
+private fun kdoc(text: String, width: Int): String {
   val oneLine = "/** $text */\n"
-  if (oneLine.length <= MAX_LINE + 1) return oneLine
+  if (oneLine.length <= width + 1) return oneLine
   val lines = text.split(" ").fold(listOf("")) { lines, word ->
     val line = "${lines.last()} $word"
-    if (line.length + 2 <= MAX_LINE) lines.dropLast(1) + line else lines + " $word"
+    if (line.length + 2 <= width) lines.dropLast(1) + line else lines + " $word"
   }
   return lines.joinToString("", "/**\n", " */\n") { " *$it\n" }
 }

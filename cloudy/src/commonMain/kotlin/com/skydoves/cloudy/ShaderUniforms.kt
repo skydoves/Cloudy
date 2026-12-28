@@ -163,7 +163,7 @@ public abstract class ShaderUniforms {
  */
 @ExperimentalMirage
 public class UniformProvider<H : Any> internal constructor(
-  private val register: (name: String) -> H,
+  internal val register: (name: String) -> H,
 ) : PropertyDelegateProvider<ShaderUniforms, ReadOnlyProperty<ShaderUniforms, H>> {
 
   override fun provideDelegate(

@@ -243,6 +243,9 @@ internal class EffectNode(
     val structuralChange = effectChanged || sky != this.sky || clock != this.clock ||
       enabled != this.enabled || !sameStructure(this.stages, stages)
 
+    val continuesClock = sky == this.sky && clock == this.clock && enabled == this.enabled &&
+      differsOnlyInNumbers(this.stages, stages)
+
     if (structuralChange && isAttached) {
       // Release the old effect's caches before adopting the new one / a new pipeline structure.
       this.effect.detach(this)
@@ -268,7 +271,7 @@ internal class EffectNode(
       chain.release(requireGraphicsContext())
       // The result of another pipeline may show what the new one has to hide.
       if (postProcess.cover.isSpecified) glesBackdrop.release()
-      warmAndSchedule()
+      warmAndSchedule(continuesClock)
       invalidateDraw()
     }
   }
@@ -291,15 +294,16 @@ internal class EffectNode(
 
   /**
    * Resolve every program stage (so usesTime is known and the draw loop enters with programs ready),
-   * then start the frame loop when the clock is Auto and some stage is time-driven.
+   * then start the frame loop when the clock is Auto and some stage is time-driven. The time starts from 0,
+   * unless the pipeline [continuesClock].
    */
-  private fun warmAndSchedule() {
+  private fun warmAndSchedule(continuesClock: Boolean = false) {
     var usesTime = false
     for (stage in stages) {
       if (stage is Stage.Program && stage.program?.compiled?.usesTime == true) usesTime = true
     }
     pipelineUsesTime = usesTime
-    startNanos = -1L
+    if (!continuesClock) startNanos = -1L
     if (enabled) {
       val overSky = sky != null
       skippedStages(stages, overSky).forEach { warnSkippedStage(it, overSky) }

@@ -131,6 +131,8 @@ private fun warnOnce(message: String) {
   if (warnings.add(message)) Log.w("Mirage", message)
 }
 
+internal actual fun warn(message: String) = warnOnce(message)
+
 internal actual fun warnSkippedStage(stage: Stage.Program, overSky: Boolean) {
   val name = stage.shader.name
   when (MirageBackendBand.resolve(Build.VERSION.SDK_INT)) {

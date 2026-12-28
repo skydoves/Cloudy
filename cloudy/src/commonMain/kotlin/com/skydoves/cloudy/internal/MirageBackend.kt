@@ -41,6 +41,9 @@ internal expect class MirageBackendProgram
  */
 internal expect fun createBackendProgram(compiled: CompiledProgram): MirageBackendProgram?
 
+/** Logs [message], once. */
+internal expect fun warn(message: String)
+
 /** Logs once why [stage] is skipped on this device, unless [createBackendProgram] did so. */
 internal expect fun warnSkippedStage(stage: Stage.Program, overSky: Boolean)
 
