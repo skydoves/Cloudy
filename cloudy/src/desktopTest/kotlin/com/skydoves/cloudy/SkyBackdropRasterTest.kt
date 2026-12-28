@@ -210,13 +210,13 @@ internal class SkyBackdropRasterTest :
         },
       ) {
         pump(2)
-        states.shouldContainExactly(CloudyState.Idle)
+        states.shouldContainExactly(CloudyState.Nothing)
         recording = true
         pump(2)
         sky.invalidate()
         pump(10)
       }
-      states.shouldContainExactly(CloudyState.Idle, CloudyState.Success.Applied)
+      states.shouldContainExactly(CloudyState.Nothing, CloudyState.Success.Applied)
     }
   })
 

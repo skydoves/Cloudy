@@ -54,7 +54,7 @@ internal class BackdropClearBlurrer {
   private var cachedBlurEffect: ComposeRenderEffect? = null
   private var cachedBlurRadius: Float = -1f
 
-  var lastState: CloudyState = CloudyState.Idle
+  var lastState: CloudyState = CloudyState.Nothing
     private set
 
   fun ContentDrawScope.draw(

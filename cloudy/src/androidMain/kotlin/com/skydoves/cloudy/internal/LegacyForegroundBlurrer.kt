@@ -136,11 +136,8 @@ internal class LegacyForegroundBlurrer(private val blur: BitmapBlur = NativeBlur
   // Radius seen on the last draw; a change routes through the same debounce + gate as content changes.
   private var lastSeenRadius: Int = -1
 
-  var lastState: CloudyState = CloudyState.Idle
+  var lastState: CloudyState = CloudyState.Nothing
     private set
-
-  /** Whether [draw] shows a blur instead of the content. */
-  val hidesContent: Boolean get() = blurred != null && lastSeenRadius > 0
 
   /** Draws the blurred (or interim) content, capturing [recordSource] at scale when it is outdated. */
   fun ContentDrawScope.draw(node: EffectNode, radius: Int, recordSource: DrawScope.() -> Unit) {
@@ -157,7 +154,7 @@ internal class LegacyForegroundBlurrer(private val blur: BitmapBlur = NativeBlur
 
     if (radius <= 0) {
       drawContent()
-      lastState = CloudyState.Idle
+      lastState = CloudyState.Nothing
       return
     }
 
@@ -180,14 +177,6 @@ internal class LegacyForegroundBlurrer(private val blur: BitmapBlur = NativeBlur
       } else {
         drawContent()
       }
-      return
-    }
-
-    // A glass in the content that is captured during the recording of its sky waits for one more redraw, and
-    // that redraw would ask for the next capture. Capture when the content draws on the screen instead.
-    if (node.isInsideRecording()) {
-      if (validCache != null) drawCachedUpscaled(validCache) else recordSource()
-      requestCaptureAfterDraw(node)
       return
     }
 
@@ -275,7 +264,7 @@ internal class LegacyForegroundBlurrer(private val blur: BitmapBlur = NativeBlur
             settledRadius = capturedRadius
             blurred = Blurred(result, captureSize, reduction)
             lastState = CloudyState.Success.Captured(result)
-            node.showLateResult()
+            node.invalidate()
           }
         }
       } catch (e: CancellationException) {
@@ -317,13 +306,9 @@ internal class LegacyForegroundBlurrer(private val blur: BitmapBlur = NativeBlur
     emptyCaptureRetries = 0
     val node = node ?: return
     if (lastSeenRadius <= 0 || !node.isAttached) return
-    // It skips the debounce, which would freeze the blur for as long as the content keeps changing: the
-    // content draws after the node, so a blur that lands before the next change starts no capture of its own.
-    requestCaptureAfterDraw(node)
-  }
-
-  /** An invalidation made while drawing is lost, so this makes it after the draw pass. */
-  private fun requestCaptureAfterDraw(node: EffectNode) {
+    // An invalidation made while drawing is lost, so request the capture after this draw pass. It skips
+    // the debounce, which would freeze the blur for as long as the content keeps changing: the content
+    // draws after the node, so a blur that lands before the next change starts no capture of its own.
     node.coroutineScope.launch(Dispatchers.Main) { requestCapture(node) }
   }
 

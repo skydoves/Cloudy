@@ -131,29 +131,19 @@ internal class SkySnapshotCache(
     }
   }
 
-  /** An overlay of the sky, as far as captures go. */
-  interface Overlay {
-    /** The scale it asks for in its next draw, or `null` when it cannot tell or needs no capture. */
-    val nextScale: Int?
+  private val overlayScales = mutableListOf<() -> Int?>()
 
-    /** Whether it shows captures, which do not follow the sky on their own. */
-    val samplesCaptures: Boolean
+  /**
+   * Registers an overlay by the scale it is going to ask for, or `null` when it cannot tell or needs no
+   * capture. See [captureRequested].
+   */
+  fun addOverlay(scale: () -> Int?) {
+    if (overlayScales.none { it === scale }) overlayScales += scale
   }
 
-  private val overlays = mutableListOf<Overlay>()
-
-  /** Registers [overlay], see [captureRequested]. */
-  fun addOverlay(overlay: Overlay) {
-    if (overlays.none { it === overlay }) overlays += overlay
+  fun removeOverlay(scale: () -> Int?) {
+    overlayScales.removeAll { it === scale }
   }
-
-  fun removeOverlay(overlay: Overlay) {
-    overlays.removeAll { it === overlay }
-  }
-
-  /** Whether any overlay shows captures. */
-  val samplesCaptures: Boolean
-    get() = hasLayeredOverlays || overlays.any { it.samplesCaptures }
 
   /** The last capture failure, cleared by the next success. */
   var error: Exception? = null
@@ -204,8 +194,8 @@ internal class SkySnapshotCache(
    * here is safe: drawing the content next records them again.
    */
   fun DrawScope.captureRequested(layer: GraphicsLayer, version: Long) {
-    for (overlay in overlays) {
-      val scale = overlay.nextScale ?: continue
+    for (scaleOf in overlayScales) {
+      val scale = scaleOf() ?: continue
       slots.getOrPut(scale) { Slot() }.requested = true
     }
     for ((scale, slot) in slots) {

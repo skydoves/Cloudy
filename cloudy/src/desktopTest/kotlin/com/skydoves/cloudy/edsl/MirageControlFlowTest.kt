@@ -33,30 +33,6 @@ import io.kotest.matchers.string.shouldNotContain
 internal class MirageControlFlowTest :
   FunSpec({
 
-    test("a comparison written as a function keeps the order of its arguments") {
-      val comparisons: List<Pair<String, (Float2) -> Bool>> = listOf(
-        "(xy.x < xy.y)" to { xy -> lessThan(xy.x, xy.y) },
-        "(0.5 < xy.y)" to { xy -> lessThan(0.5f, xy.y) },
-        "(0.5 <= xy.y)" to { xy -> lessThanEqual(0.5f, xy.y) },
-        "(xy.x > 0.5)" to { xy -> greaterThan(xy.x, 0.5f) },
-        "(0.5 >= xy.y)" to { xy -> greaterThanEqual(0.5f, xy.y) },
-        "(xy.x == xy.y)" to { xy -> equalTo(xy.x, xy.y) },
-        "(xy.x != 0.5)" to { xy -> notEqualTo(xy.x, 0.5f) },
-      )
-      for ((source, comparison) in comparisons) {
-        kernel { xy -> gray(select(comparison(xy), 1f, 0f)) } shouldContain source
-      }
-    }
-
-    test("a Kotlin for and an ordinary var add up like unroll and a local") {
-      val plain = kernel { xy ->
-        var sum = float1(0f)
-        for (i in 0 until 3) sum += xy.x * i.toFloat()
-        gray(sum)
-      }
-      plain shouldContain "((0.0 + (_t0 * 0.0)) + (_t0 * 1.0)) + (_t0 * 2.0)"
-    }
-
     test("Else becomes the else block of its If") {
       kernel { xy ->
         var v by local(xy.x)

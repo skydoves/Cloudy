@@ -44,9 +44,6 @@ internal interface Effect {
    */
   fun captureScale(node: EffectNode): Int? = null
 
-  /** Whether [draw] shows captures of the sky, also while it needs no new one. */
-  fun samplesCaptures(node: EffectNode): Boolean = captureScale(node) != null
-
   /** Releases effect-owned caches (blur layer/effect, legacy bitmap machines). Called on detach and structural update. */
   fun detach(node: EffectNode) {}
 
@@ -61,12 +58,6 @@ internal interface Effect {
 
   /** The content below the node drew. Only reported below a [contentProbe]. */
   fun onContentDrawn() {}
-
-  /**
-   * Whether [draw] shows a result made from the content earlier instead of the content itself. It reports a
-   * new one with [EffectNode.showLateResult].
-   */
-  val hidesContent: Boolean get() = false
 
   /** The [CloudyState] this effect is in after the last draw, relayed by the node (deduped). Null = no state to report. */
   fun currentState(node: EffectNode): CloudyState? = null

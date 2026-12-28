@@ -113,7 +113,7 @@ internal class ProgressiveBackdropTest {
   }
 
   private fun renderEdges(size: DpSize, offsetX: Dp = 0.dp): Bitmap {
-    var state by mutableStateOf<CloudyState>(CloudyState.Idle)
+    var state by mutableStateOf<CloudyState>(CloudyState.Nothing)
     rule.setContent {
       val sky = rememberSky()
       Box(Modifier.testTag("sky").size(260.dp).clipToBounds().sky(sky)) {
@@ -156,7 +156,7 @@ internal class ProgressiveBackdropTest {
   /** Fades that meet in the middle are valid input. */
   @Test
   fun edges_meetingInTheMiddle_blur() {
-    var state by mutableStateOf<CloudyState>(CloudyState.Idle)
+    var state by mutableStateOf<CloudyState>(CloudyState.Nothing)
     rule.setContent {
       val sky = rememberSky()
       Box(Modifier.size(200.dp).sky(sky)) {

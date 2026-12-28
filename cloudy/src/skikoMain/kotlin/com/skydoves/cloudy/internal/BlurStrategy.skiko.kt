@@ -42,7 +42,7 @@ internal class BlurStrategy : Effect {
   private val fadeLayer = FadeLayer()
   private var cachedBlurEffect: BlurEffect? = null
   private var cachedBlurRadius: Float = -1f
-  private var lastState: CloudyState = CloudyState.Idle
+  private var lastState: CloudyState = CloudyState.Nothing
 
   override fun ContentDrawScope.draw(node: EffectNode, recordSource: DrawScope.() -> Unit) {
     val stage = node.stages.firstOrNull { it is Stage.PlatformFilter } as? Stage.PlatformFilter

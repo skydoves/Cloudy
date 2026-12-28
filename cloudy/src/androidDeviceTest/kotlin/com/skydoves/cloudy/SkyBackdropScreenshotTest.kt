@@ -94,7 +94,7 @@ internal class SkyBackdropScreenshotTest {
 
   // Written on the main thread, read on the test thread.
   @Volatile
-  private var blurState: CloudyState = CloudyState.Idle
+  private var blurState: CloudyState = CloudyState.Nothing
 
   private companion object {
     const val ROOT_TAG = "sky-root"

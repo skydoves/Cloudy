@@ -48,13 +48,7 @@ import androidx.compose.ui.unit.Dp
  *
  * ## Performance
  *
- * - Overlays follow the content by themselves, see [Sky.invalidate] for the exceptions
- * - Nothing is recorded or drawn while the screen stands still
- * - On Android, `cloudy(sky)` on API 30 and below, `mirage(sky)`, and `cloudy(sky)` with a layer between it
- *   and its sky draw a capture of the content. They capture once or more for each frame in which
- *   the content changes, and not at all while it stands still, even if something on the glass moves.
- *   The first seconds after a scroll and content with a `RuntimeShader` are exceptions.
- *   To tell, the drawing of the content runs once or twice more after a frame in which any state changed
+ * - Content is recorded to a [GraphicsLayer] once per frame (or when [Sky.invalidate] is called)
  * - The original content is still drawn to screen after capture
  * - Layer is released when the modifier leaves composition
  *

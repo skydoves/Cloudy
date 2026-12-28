@@ -77,7 +77,7 @@ internal class EffectScreenshotTest(private val effect: Effect) {
   val rule = createComposeRule()
 
   private var enabled by mutableStateOf(false)
-  private var state by mutableStateOf<CloudyState>(CloudyState.Idle)
+  private var state by mutableStateOf<CloudyState>(CloudyState.Nothing)
 
   @Test
   fun capture() {
