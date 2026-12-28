@@ -246,6 +246,12 @@ internal class BlurStrategy(private val fallback: BlurFallback, private val tint
     return lastState
   }
 
+  override fun onStateReported(state: CloudyState) {
+    val bitmap = (state as? CloudyState.Success.Captured)?.bitmap ?: return
+    legacyForeground.onReported(bitmap)
+    legacyBackdrop.onReported(bitmap)
+  }
+
   override fun detach(node: EffectNode) {
     blurLayer?.let { node.graphicsContext().releaseGraphicsLayer(it) }
     blurLayer = null
@@ -254,6 +260,8 @@ internal class BlurStrategy(private val fallback: BlurFallback, private val tint
     legacyForeground.dispose()
     legacyBackdrop.dispose()
     backdropClear.dispose(node)
+    // It may hold a bitmap that was just released.
+    lastState = CloudyState.Idle
   }
 }
 

@@ -111,7 +111,14 @@ internal class LegacyForegroundBlurrer(private val blur: BitmapBlur = NativeBlur
   private var node: EffectNode? = null
 
   /** A blurred capture of [captureSize], whose pixels each stand for [reduction] captured ones. */
-  private class Blurred(val bitmap: PlatformBitmap, val captureSize: IntSize, val reduction: Int)
+  private class Blurred(val bitmap: PlatformBitmap, val captureSize: IntSize, val reduction: Int) {
+    /** Whether the app has [bitmap], which it may keep. */
+    var isReported = false
+
+    fun release() {
+      if (!isReported) bitmap.dispose()
+    }
+  }
 
   private var blurred: Blurred? = null
 
@@ -258,15 +265,19 @@ internal class LegacyForegroundBlurrer(private val blur: BitmapBlur = NativeBlur
         if (node.isAttached) {
           val isEmpty = isTransparentBitmap(result.bitmap)
           if (isEmpty) {
+            result.dispose()
             contentMayHaveChanged = true
             emptyCaptureRetries++
           } else {
             emptyCaptureRetries = 0
             settledRadius = capturedRadius
+            blurred?.release()
             blurred = Blurred(result, captureSize, reduction)
             lastState = CloudyState.Success.Captured(result)
             node.invalidate()
           }
+        } else {
+          result.dispose()
         }
       } catch (e: CancellationException) {
         throw e
@@ -407,13 +418,19 @@ internal class LegacyForegroundBlurrer(private val blur: BitmapBlur = NativeBlur
     return nonZeroAlpha == 0
   }
 
+  /** The app got [bitmap]. */
+  fun onReported(bitmap: PlatformBitmap) {
+    blurred?.let { if (it.bitmap === bitmap) it.isReported = true }
+  }
+
   fun dispose() {
     debounceJob?.cancel()
     debounceJob = null
     blurJob?.cancel()
     blurJob = null
-    blurred?.bitmap?.dispose()
+    blurred?.release()
     blurred = null
+    lastState = CloudyState.Idle
     settledRadius = -1
     failure = null
     node = null

@@ -105,7 +105,7 @@ public expect fun Modifier.cloudy(
 public fun Modifier.cloudy(
   radius: Int,
   enabled: Boolean = true,
-  onStateChanged: (CloudyState) -> Unit = {},
+  onStateChanged: (CloudyState) -> Unit = IgnoreState,
 ): Modifier = cloudy(
   radius = with(LocalDensity.current) { radius.toDp() },
   enabled = enabled,
