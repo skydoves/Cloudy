@@ -25,10 +25,13 @@ import androidx.activity.ComponentActivity
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
@@ -62,6 +65,13 @@ internal class BackdropReturnTest {
   private var white by mutableStateOf(false)
   private var follows by mutableStateOf(true)
   private var blurState by mutableStateOf<CloudyState?>(null)
+
+  /** Another number is another `Modifier.sky` for the same [Sky]. */
+  private var recorder by mutableIntStateOf(0)
+
+  /** Drawn after the sky, where [whileDrawing] runs once. */
+  private var besides by mutableIntStateOf(0)
+  private var whileDrawing: (() -> Unit)? = null
   private val scroll = NestedScrollDispatcher()
   private val main = Handler(Looper.getMainLooper())
   private lateinit var sky: Sky
@@ -70,58 +80,84 @@ internal class BackdropReturnTest {
     InstrumentationRegistry.getInstrumentation().runOnMainSync(block)
 
   @Composable
-  private fun Screen(change: Change, layered: Boolean) {
+  private fun Screen(change: Change, layered: Boolean, glassesOutside: Boolean) {
     val current = rememberSky(followsContent = follows)
     sky = current
-    Box(Modifier.fillMaxSize().sky(current)) {
-      val connection = object : NestedScrollConnection {}
-      Box(Modifier.fillMaxSize().background(Color.Black).nestedScroll(connection, scroll)) {
-        when (change) {
-          Change.Draw -> Canvas(Modifier.fillMaxSize().graphicsLayer()) {
-            drawRect(if (white) Color.White else Color.Black)
-          }
-
-          Change.Layer -> Box(
-            Modifier.fillMaxSize().graphicsLayer { alpha = if (white) 1f else 0f }
-              .background(Color.White),
-          )
+    Box(Modifier.fillMaxSize()) {
+      key(recorder) {
+        Box(Modifier.fillMaxSize().sky(current)) {
+          Backdrop(change)
+          if (!glassesOutside) Glasses(current, layered)
         }
       }
-      // Their captures have different sizes.
-      val layer = if (layered) Modifier.graphicsLayer() else Modifier
-      Box(
-        Modifier.align(Alignment.TopCenter).then(layer).size(100.dp)
-          .cloudy(sky = current, radius = 6.dp, fallback = BlurFallback.CpuBlur) { blurState = it },
-      )
-      Box(
-        Modifier.align(Alignment.BottomCenter).then(layer).size(100.dp)
-          .cloudy(sky = current, radius = 40.dp, fallback = BlurFallback.CpuBlur),
-      )
-      Box(
-        Modifier.align(Alignment.Center).then(layer).size(100.dp).mirage(sky = current) {
-          filter(MirageShaders.Duotone) {
-            shadow(Color.Black)
-            highlight(Color.White)
-            amount(1f)
-          }
-        },
-      ) {
-        // An app often shows what the blur reports, which makes one more frame.
-        Canvas(Modifier.size(4.dp)) { if (blurState is CloudyState.Loading) drawRect(Color.Red) }
+      if (glassesOutside) Glasses(current, layered)
+      Canvas(Modifier.size(2.dp).graphicsLayer()) {
+        if (besides >= 0) whileDrawing?.also { whileDrawing = null }?.invoke()
       }
     }
   }
 
-  private fun show(change: Change, layered: Boolean = false, test: (ComponentActivity) -> Unit) =
-    ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
-      lateinit var activity: ComponentActivity
-      scenario.onActivity {
-        activity = it
-        it.setContentView(ComposeView(it).apply { setContent { Screen(change, layered) } })
+  @Composable
+  private fun Backdrop(change: Change) {
+    val connection = object : NestedScrollConnection {}
+    Box(Modifier.fillMaxSize().background(Color.Black).nestedScroll(connection, scroll)) {
+      when (change) {
+        Change.Draw -> Canvas(Modifier.fillMaxSize().graphicsLayer()) {
+          drawRect(if (white) Color.White else Color.Black)
+        }
+
+        Change.Layer -> Box(
+          Modifier.fillMaxSize().graphicsLayer { alpha = if (white) 1f else 0f }
+            .background(Color.White),
+        )
       }
-      Thread.sleep(SETTLE_MS)
-      test(activity)
     }
+  }
+
+  @Composable
+  private fun BoxScope.Glasses(sky: Sky, layered: Boolean) {
+    val layer = if (layered) Modifier.graphicsLayer() else Modifier
+    // Their captures have different sizes.
+    Box(
+      Modifier.align(Alignment.TopCenter).then(layer).size(100.dp)
+        .cloudy(sky = sky, radius = 6.dp, fallback = BlurFallback.CpuBlur) { blurState = it },
+    )
+    Box(
+      Modifier.align(Alignment.BottomCenter).then(layer).size(100.dp)
+        .cloudy(sky = sky, radius = 40.dp, fallback = BlurFallback.CpuBlur),
+    )
+    Box(
+      Modifier.align(Alignment.Center).then(layer).size(100.dp).mirage(sky = sky) {
+        filter(MirageShaders.Duotone) {
+          shadow(Color.Black)
+          highlight(Color.White)
+          amount(1f)
+        }
+      },
+    ) {
+      // An app often shows what the blur reports, which makes one more frame.
+      Canvas(Modifier.size(4.dp)) { if (blurState is CloudyState.Loading) drawRect(Color.Red) }
+    }
+  }
+
+  private fun show(
+    change: Change,
+    layered: Boolean = false,
+    glassesOutside: Boolean = false,
+    test: (ComponentActivity) -> Unit,
+  ) = ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
+    lateinit var activity: ComponentActivity
+    scenario.onActivity {
+      activity = it
+      it.setContentView(
+        ComposeView(it).apply {
+          setContent { Screen(change, layered, glassesOutside) }
+        },
+      )
+    }
+    Thread.sleep(SETTLE_MS)
+    test(activity)
+  }
 
   /** How bright the three glasses are, from the top to the bottom. */
   private fun glasses(activity: ComponentActivity): List<Int> {
@@ -173,6 +209,21 @@ internal class BackdropReturnTest {
         // The frame may schedule the next one, which holds back all other messages.
         again.isAsynchronous = true
         main.sendMessageAtFrontOfQueue(again)
+      }
+    }
+  }
+
+  /** Like [changeWithAFrameOfBefore], but the last change comes while that frame is still being drawn. */
+  private fun changeWhileAFrameOfBeforeIsDrawn() {
+    val before = white
+    white = !before
+    val frames = Choreographer.getInstance()
+    frames.postFrameCallback {
+      frames.postFrameCallback {
+        white = before
+        whileDrawing = { white = !before }
+        besides++
+        Snapshot.sendApplyNotifications()
       }
     }
   }
@@ -241,6 +292,39 @@ internal class BackdropReturnTest {
       assertStandsStill("round $round")
     }
   }
+
+  private fun whileAFrameIsDrawn(layered: Boolean) = show(Change.Draw, layered) { activity ->
+    repeat(4) { round ->
+      onMain { changeWhileAFrameOfBeforeIsDrawn() }
+      assertGlassesShow("layered=$layered round $round", activity)
+      assertStandsStill("layered=$layered round $round")
+    }
+  }
+
+  @Test
+  fun whileAFrameIsDrawn() = whileAFrameIsDrawn(layered = false)
+
+  @Test
+  fun whileAFrameIsDrawnBehindLayers() = whileAFrameIsDrawn(layered = true)
+
+  /** Such as another tab below the same bar. */
+  private fun anotherRecorder(layered: Boolean) =
+    show(Change.Draw, layered, glassesOutside = true) { activity ->
+      repeat(4) { round ->
+        onMain {
+          recorder++
+          white = !white
+        }
+        assertGlassesShow("layered=$layered round $round", activity)
+        assertStandsStill("layered=$layered round $round")
+      }
+    }
+
+  @Test
+  fun anotherRecorder() = anotherRecorder(layered = false)
+
+  @Test
+  fun anotherRecorderBelowLayers() = anotherRecorder(layered = true)
 
   private companion object {
     const val SETTLE_MS = 500L

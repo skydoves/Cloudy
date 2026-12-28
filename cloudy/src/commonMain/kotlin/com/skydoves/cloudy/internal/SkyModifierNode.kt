@@ -260,12 +260,14 @@ internal class SkyModifierNode(private var sky: Sky) :
         continue
       }
       unchecked = false
+      val wasMoving = moving
       moving = comparison.hasChanged(sky.backgroundLayer ?: return)
       // Comparing records a layer that waits for a redraw, with the last drawing of the overlay in it. The
       // overlay may have been what it waited for.
       sky.requestPendingRedraws()
-      // Comparing waited for the scroll, so it cannot tell what the captures show.
-      if (moving || scrolled) refreshCaptures()
+      // Comparing waited for a scroll, or the backdrop went back while the last frame of a motion was still
+      // being drawn. Then it cannot tell what the captures of that frame show.
+      if (moving || scrolled || wasMoving) refreshCaptures()
       scrolled = false
     }
   }
@@ -281,6 +283,8 @@ internal class SkyModifierNode(private var sky: Sky) :
     sky.onFollowsContentChanged = followsContentChanged
     sky.frameDriver.attachRecorder(coroutineScope, recapture)
     sky.snapshots.attach(coroutineScope, requireGraphicsContext())
+    // The overlays may still show what another recorder of this sky left.
+    refreshCaptures()
   }
 
   private val followsContentChanged: () -> Unit = {
