@@ -593,6 +593,7 @@ Box(
 | `Reeded` | Reeded glass, also called fluted glass: ribs that split the backdrop into stripes | `ribWidth`, `angle`, `refraction`, `softness`, `shading`, `amount` |
 | `Frosted` | Sand-blasted glass: a blur that keeps a fine grain | `softness`, `amount` |
 | `Mosaic` | Flat cells that tell that something is there without showing it | `cellSize`, `amount` |
+| `Duotone` | Two colors in place of all others, so any photo fits the colors of a brand | `shadow`, `highlight`, `amount` |
 
 Lengths are in dp. `amount` goes from `0`, the plain backdrop, to `1`, and suits an animation that fades the texture in.
 
@@ -600,7 +601,7 @@ Lengths are in dp. `amount` goes from `0`, the plain backdrop, to `1`, and suits
 
 `Mosaic` blurs the backdrop before it draws the cells, which keeps their colors steady while the backdrop scrolls. On an Android 14 emulator that takes about half as much GPU time again; no real device has been measured. It costs nothing while the backdrop stands still. Make the cells larger than a line of the text behind them: smaller cells still change their color a lot while the text scrolls fast.
 
-The textures draw on Android 10 and above, iOS, macOS, desktop and the web. Elsewhere the panel shows its `fallback` color, which is an opaque `tint` unless you set another one, and opaque black without a tint. That color also lies under a texture where the sky is transparent, for example when a parent of the `Modifier.sky` paints the background. Set `fallback` to the color of that background.
+The textures draw on Android 10 and above, iOS, macOS, desktop and the web, and `Duotone` also on Android 6 to 9. Elsewhere the panel shows its `fallback` color, which is an opaque `tint` unless you set another one, and opaque black without a tint. That color also lies under a texture where the sky is transparent, for example when a parent of the `Modifier.sky` paints the background. Set `fallback` to the color of that background.
 
 Each texture is a single filter, so you can also use it in a pipeline of your own with `mirage(sky) { filter(CloudyTextures.Reeded) }`. That does not cover the backdrop by itself, so do not use it for `Mosaic`. A `Mosaic` that has to cover the backdrop also needs its `amount` to stay at `1`: on Android 10 to 12L the backdrop still shows for a moment after `amount` rises to `1`. Stacking a texture with other effects needs Android 13 or above, iOS, macOS, desktop or the web.
 

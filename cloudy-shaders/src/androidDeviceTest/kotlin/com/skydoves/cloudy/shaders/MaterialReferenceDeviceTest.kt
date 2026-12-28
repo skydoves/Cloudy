@@ -26,7 +26,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.test.filters.SdkSuppress
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertNull
 import org.junit.Rule
@@ -36,7 +35,6 @@ import org.junit.runners.Parameterized
 import java.io.File
 
 /** Draws every material through the path of the running Android version and compares it with Skia's picture. */
-@SdkSuppress(minSdkVersion = 29)
 @RunWith(Parameterized::class)
 internal class MaterialReferenceDeviceTest(private val case: MaterialCase) {
 
@@ -86,7 +84,8 @@ internal class MaterialReferenceDeviceTest(private val case: MaterialCase) {
 
     @JvmStatic
     @Parameterized.Parameters(name = "{0}")
-    fun cases(): List<MaterialCase> = materialCases
+    fun cases(): List<MaterialCase> =
+      materialCases.filter { Build.VERSION.SDK_INT >= 29 || it.hasMatrix }
   }
 }
 
