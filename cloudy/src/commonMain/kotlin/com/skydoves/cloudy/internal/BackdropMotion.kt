@@ -89,20 +89,3 @@ internal fun Collection<Any>.stateValues(): List<Any?> = map { state ->
     else -> null
   }
 }
-
-/** Temporary, for a measurement in CI. */
-internal object Probe {
-  var front = true
-  var settle = true
-  var attach = true
-  var on = false
-  private val lines = ArrayDeque<String>()
-
-  fun log(line: () -> String) {
-    if (!on) return
-    if (lines.size > 160) lines.removeFirst()
-    lines.addLast(line())
-  }
-
-  fun take(): List<String> = lines.toList().also { lines.clear() }
-}

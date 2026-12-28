@@ -463,58 +463,6 @@ internal class BackdropMotionTest {
   }
 
   @Test
-  fun probeDrawBlocks() {
-    val probe = com.skydoves.cloudy.internal.Probe
-    val names = listOf("all on", "compare late", "no last refresh", "no refresh on attach", "all off")
-    for ((c, name) in names.withIndex()) {
-      probe.front = c != 1 && c != 4
-      probe.settle = c != 2 && c != 4
-      probe.attach = c != 3 && c != 4
-      for (glass in Glass.entries) {
-        for (layered in listOf(false, true)) {
-          var extra = 0
-          repeat(4) { n ->
-            val scene = Scene(Motion.SideEffects, glass, layered)
-            scene.onScreen { activity ->
-              scene.settledColor(activity)
-              scene.whileWritingState {
-                scene.moveOnGlass(10)
-                val moved = SystemClock.uptimeMillis()
-                Thread.sleep(500)
-                val asked = SystemClock.uptimeMillis()
-                val runs = scene.drawRuns
-                var lag = 0L
-                onMain { lag = SystemClock.uptimeMillis() - asked }
-                val seen = mutableListOf<String>()
-                var last = runs
-                repeat(2) {
-                  val count = AtomicInteger()
-                  val listener = Window.OnFrameMetricsAvailableListener { _, _: FrameMetrics, _ -> count.incrementAndGet() }
-                  onMain { activity.window.addOnFrameMetricsAvailableListener(listener, main) }
-                  val end = SystemClock.uptimeMillis() + 1000
-                  while (SystemClock.uptimeMillis() < end) {
-                    val now = scene.drawRuns
-                    if (now != last) seen += "${SystemClock.uptimeMillis() - moved}ms +${now - last}"
-                    last = now
-                    Thread.sleep(2)
-                  }
-                  onMain { activity.window.removeOnFrameMetricsAvailableListener(listener) }
-                  seen += "frames=${count.get()}"
-                }
-                if (last != runs) {
-                  extra++
-                  android.util.Log.i("PROBE", "EXTRA $name $glass layered=$layered n=$n main thread behind by $lag ms $seen")
-                }
-              }
-            }
-          }
-          android.util.Log.i("PROBE", "SUM blocks $name $glass layered=$layered extra=$extra of 4")
-        }
-      }
-    }
-  }
-
-  @Test
   fun stopsWatchingWithTheSky() {
     val scene = Scene(Motion.DrawInLayer, Glass.Mirage, layered = false)
     scene.onScreen { activity ->

@@ -40,6 +40,8 @@ import android.graphics.text.MeasuredText
 import android.os.Build
 import androidx.annotation.RequiresApi
 import androidx.compose.runtime.snapshots.Snapshot
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
@@ -185,7 +187,10 @@ private class HashingCanvas(size: IntSize) :
   private fun add(value: Int) = add(value.toLong())
   private fun add(value: Float) = add(value.toRawBits())
   private fun add(value: Boolean) = add(if (value) 1 else 0)
-  fun add(value: Any?) = add(value.hashCode())
+
+  /** An [ImageBitmap] is often a new wrapper around the same bitmap. */
+  fun add(value: Any?): Unit =
+    if (value is ImageBitmap) add(value.asAndroidBitmap()) else add(value.hashCode())
 
   private fun add(a: Float, b: Float, c: Float, d: Float) {
     add(a)

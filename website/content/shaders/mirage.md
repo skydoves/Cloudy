@@ -122,6 +122,8 @@ Modifier.mirage(
 }
 ```
 
+For one shader over the background, [`Modifier.cloudy(sky, texture = …)`](../effects/texture.md) is shorter and always covers the background with a color.
+
 With a `sky`, an effect that hides the background, such as a mosaic, would show it sharp whenever the effect cannot be drawn. Pass an opaque color to cover it:
 
 ```kotlin
