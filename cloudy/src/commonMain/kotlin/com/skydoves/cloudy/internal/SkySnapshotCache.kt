@@ -127,7 +127,7 @@ internal class SkySnapshotCache(
   inline fun <T> withoutLayeredOverlays(
     capture: (rasterize: suspend (GraphicsLayer) -> ImageBitmap) -> T,
   ): T {
-    if (hasLayeredOverlays && capturesReplayDrawings()) {
+    if (hasLayeredOverlays && capturesReplayDrawings() && CaptureProbe.replays) {
       return capture { DrawingReplay.rasterize(it, this) }
     }
     for (overlay in layeredOverlays) overlay.alpha = 0f
@@ -245,7 +245,7 @@ internal class SkySnapshotCache(
     val job = withoutLayeredOverlays { rasterize ->
       scope.launch(start = CoroutineStart.UNDISPATCHED) {
         try {
-          slot.snapshot = Snapshot(rasterize(source), skySize, version)
+          slot.snapshot = CaptureProbe.timed { Snapshot(rasterize(source), skySize, version) }
           error = null
         } catch (e: CancellationException) {
           throw e
