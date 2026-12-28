@@ -7,10 +7,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import com.skydoves.cloudy.ExperimentalMirage
-import com.skydoves.cloudy.MirageShaders
 import com.skydoves.cloudy.mirage
 import com.skydoves.cloudy.rememberSky
+import com.skydoves.cloudy.shaders.CloudyTextures
 import com.skydoves.cloudy.sky
 
 @Composable
@@ -26,7 +27,7 @@ fun HeroCard(
       modifier = Modifier
         .fillMaxSize()
         .mirage(sky = sky) {
-          filter(MirageShaders.ThinFilm) { cornerRadius(0f) }
+          filter(CloudyTextures.Reeded) { ribWidth(16.dp) }
         },
     )
     Box(modifier = Modifier.align(Alignment.BottomStart)) { title() }

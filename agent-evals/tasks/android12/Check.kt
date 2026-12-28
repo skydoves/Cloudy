@@ -9,8 +9,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.skydoves.cloudy.ExperimentalMirage
-import com.skydoves.cloudy.MirageShaders
 import com.skydoves.cloudy.mirage
+import com.skydoves.cloudy.shaders.CloudyTextures
 import kotlin.test.Test
 import kotlin.test.assertTrue
 
@@ -22,7 +22,7 @@ class Check {
   @Test
   fun keepsTheLook() {
     val expected = render {
-      Checkers(Modifier.mirage { filter(MirageShaders.ThinFilm) { cornerRadius(0f) } })
+      Checkers(Modifier.mirage { filter(CloudyTextures.Reeded) { ribWidth(16.dp) } })
     }
     val difference = maxDifference(picture, expected, 0 until SIDE, 0 until 205)
     assertTrue(difference <= 2f, "difference $difference")
@@ -37,8 +37,8 @@ class Check {
     val sky = Regex("(\\w+)(: Sky)?\\s*=\\s*rememberSky\\(\\)").find(source)?.groupValues?.get(1)
     assertTrue(sky != null && Regex("\\.sky\\((sky\\s*=\\s*)?$sky\\)") in source, "nothing records a backdrop")
     assertTrue(
-      Regex("mirage\\(\\s*($sky\\b(?!\\s*=)|[^)]*\\bsky\\s*=\\s*$sky\\b)") in source,
-      "mirage does not take the sky",
+      Regex("(mirage|cloudy)\\(\\s*($sky\\b(?!\\s*=)|[^)]*\\bsky\\s*=\\s*$sky\\b)") in source,
+      "no effect takes the sky",
     )
   }
 }

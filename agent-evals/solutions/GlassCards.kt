@@ -14,12 +14,12 @@ import com.skydoves.cloudy.ImageFilterShader
 import com.skydoves.cloudy.ExperimentalMirage
 import com.skydoves.cloudy.LiquidGlassDefaults
 import com.skydoves.cloudy.LiquidGlassSpecular
-import com.skydoves.cloudy.MirageShaders
 import com.skydoves.cloudy.ShaderUniforms
 import com.skydoves.cloudy.MirageShader
 import com.skydoves.cloudy.UniformFloat
 import com.skydoves.cloudy.liquidGlass
 import com.skydoves.cloudy.mirage
+import com.skydoves.cloudy.shaders.CloudyTextures
 
 @Composable
 private fun px(value: Float) = with(LocalDensity.current) { value.toDp() }
@@ -83,7 +83,7 @@ val Fade: ImageFilterShader<FadeParams> = MirageShader.imageFilter(
 fun FadedDuotone(fade: Float, content: @Composable () -> Unit) {
   Box(
     modifier = Modifier.mirage {
-      filter(shader = MirageShaders.Duotone)
+      filter(shader = CloudyTextures.Duotone)
       filter(shader = Fade, uniforms = { fade(fade) })
     },
   ) { content() }

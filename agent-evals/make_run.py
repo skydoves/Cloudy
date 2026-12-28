@@ -18,7 +18,9 @@ def make(runs, name):
     version = HERE / "tasks" / task / "cloudy-version.txt"
     if version.exists():
         build = project / "build.gradle.kts"
-        build.write_text(re.sub(r"(cloudy:)[\w.-]+", rf"\g<1>{version.read_text().strip()}", build.read_text()))
+        text = re.sub(r"(cloudy:)[\w.-]+", rf"\g<1>{version.read_text().strip()}", build.read_text())
+        # The older versions have no cloudy-shaders.
+        build.write_text(re.sub(r".*cloudy-shaders:.*\n", "", text))
     return project
 
 

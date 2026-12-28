@@ -14,10 +14,10 @@ import com.skydoves.cloudy.ExperimentalMirage
 import com.skydoves.cloudy.LiquidGlassDefaults
 import com.skydoves.cloudy.LiquidGlassSpecular
 import com.skydoves.cloudy.MirageShader
-import com.skydoves.cloudy.MirageShaders
 import com.skydoves.cloudy.ShaderUniforms
 import com.skydoves.cloudy.liquidGlass
 import com.skydoves.cloudy.mirage
+import com.skydoves.cloudy.shaders.CloudyTextures
 import kotlin.test.Test
 import kotlin.test.assertTrue
 
@@ -82,7 +82,7 @@ class Check {
     val fade = MirageShader.imageFilter("reference", ::ReferenceFade, REFERENCE, REFERENCE)
     same({ FadedDuotone(0.3f) { Checkers() } }, {
       Modifier.mirage {
-        filter(MirageShaders.Duotone)
+        filter(CloudyTextures.Duotone)
         filter(fade) { fade(0.3f) }
       }
     })

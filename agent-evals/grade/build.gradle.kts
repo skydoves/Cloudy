@@ -18,6 +18,9 @@ subprojects {
       implementation("org.jetbrains.compose.foundation:foundation:1.11.1")
       implementation("org.jetbrains.compose.ui:ui:1.11.1")
       implementation("com.github.skydoves:cloudy:${property("cloudyVersion")}")
+      if (property("cloudyVersion") != "1.0.0-alpha01") {
+        implementation("com.github.skydoves:cloudy-shaders:${property("cloudyVersion")}")
+      }
     }
     sourceSets.getByName("desktopTest").dependencies {
       implementation(kotlin("test-junit"))

@@ -9,7 +9,7 @@ export ANDROID_HOME=~/Library/Android/sdk
 runs=~/Library/Caches/cloudy-agent-eval
 
 # The version in project/build.gradle.kts, built from this checkout and published to a folder.
-./gradlew :cloudy:publishKotlinMultiplatformPublicationToMavenLocal :cloudy:publishDesktopPublicationToMavenLocal \
+./gradlew {:cloudy,:cloudy-shaders}:publish{KotlinMultiplatform,Desktop}PublicationToMavenLocal \
   -PRELEASE_SIGNING_ENABLED=false -Dmaven.repo.local=$runs/m2
 
 for arm in none skill; do
@@ -29,7 +29,7 @@ python3 agent-evals/grade.py $runs/today $runs/m2
 ## Limits
 
 - The pictures are drawn on desktop only. What Android 12L and below show is checked in the source text: `backdrop` looks for
-  `fallback = BlurFallback.CpuBlur` as an argument, and `android12` for a `mirage` call that takes the recorded `Sky`. A
+  `fallback = BlurFallback.CpuBlur` as an argument, `panel` for a dark gray `fallback`, and `android12` for a `mirage` or `cloudy` call that takes the recorded `Sky`. A
   submission that passes the value under another name fails, and one that passes it to an unused modifier is not noticed.
 - A draft cannot compile Kotlin or read the library, but Codex still has a shell for its file edits.
 - A few runs for each task show large differences only.
