@@ -270,6 +270,8 @@ internal class EffectNode(
     }
     drawContext.canvas.compare(drawnStates.stateValues())
     drawContext.canvas.compare(timeSeconds)
+    // The state behind a light is among those that the last draw read.
+    drawContext.canvas.compare(listOf(postProcess.shape, postProcess.tint, postProcess.cover))
     drawContext.canvas.compare(stages.filterIsInstance<Stage.PlatformFilter>().map { it.radius })
     drawContent()
   }
