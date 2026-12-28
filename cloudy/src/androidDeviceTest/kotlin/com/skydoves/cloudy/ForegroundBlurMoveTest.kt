@@ -90,10 +90,12 @@ internal class ForegroundBlurMoveTest {
     assertEquals("blurs that run at once", 1, runs.count { !it.ended })
 
     // Whichever ends last must not bring the old content back.
-    for (i in runs.indices.reversed()) end(i)
-    settle()
-    for (i in runs.indices.reversed()) end(i)
-    settle()
+    // Each of them can be followed by one more, for what changed meanwhile.
+    waitUntil("the blurs stop") {
+      for (i in runs.indices.reversed()) end(i)
+      settle()
+      runs.all { it.ended } && state is CloudyState.Success.Captured
+    }
     val shown = (state as CloudyState.Success.Captured).bitmap.bitmap.getPixel(0, 0)
     assertEquals(Integer.toHexString(Color.Blue.toArgb()), Integer.toHexString(shown))
   }

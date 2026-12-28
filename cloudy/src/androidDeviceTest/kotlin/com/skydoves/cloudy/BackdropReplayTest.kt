@@ -343,6 +343,40 @@ internal class BackdropReplayTest {
   @SdkSuppress(minSdkVersion = 29, maxSdkVersion = 32)
   fun lateResultOfAFilterAfterAScroll() = restsAfterAScroll(layers = 0) {}
 
+  /** Like an item of a lazy list, on the first screen and when it appears later. The blur darkens its bar. */
+  @Test
+  fun newBlurredContentWithAGlassInALayer() {
+    lateinit var sky: Sky
+    show(
+      layers = null,
+      backdrop = {
+        Box(Modifier.fillMaxSize().background(Color.White))
+        if (tick.intValue % 2 == 0) {
+          Box(Modifier.fillMaxSize().graphicsLayer().cloudy(radius = 100.dp)) {
+            Canvas(Modifier.fillMaxSize()) {
+              drawRect(Color.Black)
+              val bar = 40.dp.toPx()
+              drawRect(Color.White, Offset((size.width - bar) / 2, 0f), size.copy(width = bar))
+            }
+            Box(
+              Modifier.size(120.dp)
+                .cloudy(sky = sky, radius = 12.dp, fallback = BlurFallback.CpuBlur),
+            )
+          }
+        }
+      },
+      onSky = { sky = it },
+    ) { activity ->
+      assertShowsLastValue(activity, "first screen")
+      assertStandsStill(activity)
+      repeat(4) { round ->
+        onMain { tick.intValue++ }
+        assertShowsLastValue(activity, "round $round")
+      }
+      assertStandsStill(activity)
+    }
+  }
+
   /** Then Compose draws a layer only as a part of the recordings. A lazy list puts each item into a layer. */
   @Test
   fun blurredContentWhileTheSkyRefreshes() = blurredContentWhileTheSkyRefreshes { it() }
@@ -445,6 +479,7 @@ internal class BackdropReplayTest {
       while ((scroll.value == 0 || scroll.isScrollInProgress) && SystemClock.uptimeMillis() < end) {
         Thread.sleep(20)
       }
+      assertTrue("it scrolled", scroll.value > 0 && !scroll.isScrollInProgress)
       // The scroll counts as going on for five seconds. A slow device needs a part of them to finish.
       val rest = SystemClock.uptimeMillis() + 4500
       var refreshes: Long

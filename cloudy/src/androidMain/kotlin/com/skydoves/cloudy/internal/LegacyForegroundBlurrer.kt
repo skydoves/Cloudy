@@ -44,6 +44,7 @@ import com.skydoves.cloudy.toPlatformBitmap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.coroutines.cancellation.CancellationException
@@ -183,9 +184,10 @@ internal class LegacyForegroundBlurrer(private val blur: BitmapBlur = NativeBlur
       return
     }
 
-    // A glass in the content that is captured during the recording of its sky waits for one more redraw, and
-    // that redraw would ask for the next capture. Capture when the content draws on the screen instead.
-    if (node.isInsideRecording()) {
+    // A glass that this capture draws during the recording of its sky waits for one more redraw, and that
+    // redraw would ask for the next capture. Capture when the content draws on the screen instead. Other
+    // content does not wait: in a layer of its own it may only draw in recordings while the sky scrolls.
+    if (node.holdsGlassOfRecordingSky()) {
       if (validCache != null) drawCachedUpscaled(validCache) else recordSource()
       requestCaptureAfterDraw(node)
       return
@@ -288,14 +290,17 @@ internal class LegacyForegroundBlurrer(private val blur: BitmapBlur = NativeBlur
         fail(node, capturedRadius, e)
       } finally {
         graphicsContext.releaseGraphicsLayer(graphicsLayer)
-        isProcessing = false
-        blurJob = null
-        val queuedRerun = hasQueuedRequest &&
-          (queuedRadius != settledRadius || queuedContentDirty || contentMayHaveChanged)
-        val retryEmpty = emptyCaptureRetries in 1..MAX_EMPTY_CAPTURE_RETRIES
-        hasQueuedRequest = false
-        if ((queuedRerun || retryEmpty) && node.isAttached) {
-          node.invalidate()
+        // A node that moved may run its next blur already, whose flags these are then.
+        if (blurJob === coroutineContext.job) {
+          isProcessing = false
+          blurJob = null
+          val queuedRerun = hasQueuedRequest &&
+            (queuedRadius != settledRadius || queuedContentDirty || contentMayHaveChanged)
+          val retryEmpty = emptyCaptureRetries in 1..MAX_EMPTY_CAPTURE_RETRIES
+          hasQueuedRequest = false
+          if ((queuedRerun || retryEmpty) && node.isAttached) {
+            node.invalidate()
+          }
         }
       }
     }
