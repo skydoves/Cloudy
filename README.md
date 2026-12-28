@@ -98,6 +98,8 @@ sourceSets {
 
 Kotlin 2.4.0+ and Compose Multiplatform 1.11.1+. Android apps also need `minSdk` 23, `compileSdk` 35+, and Android Gradle Plugin 8.6.0+.
 
+> **Not released yet:** the examples on this page are for the next version. In `1.0.0-alpha01`, `radius` is an `Int` in pixels, such as `Modifier.cloudy(radius = 15)`, and some other names are different. For that version, read the [`1.0.0-alpha01` README](https://github.com/skydoves/Cloudy/blob/1.0.0-alpha01/README.md).
+
 # Part I — Effects
 
 ## Self blur
