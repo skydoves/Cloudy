@@ -25,8 +25,10 @@ import com.skydoves.cloudy.ExperimentalMirage
 import com.skydoves.cloudy.ImageFilterScope
 import com.skydoves.cloudy.MirageFilter
 import com.skydoves.cloudy.MirageShader
+import com.skydoves.cloudy.edsl.Float1
 import com.skydoves.cloudy.edsl.Half4
 import com.skydoves.cloudy.edsl.float1
+import com.skydoves.cloudy.edsl.shaderFunction
 
 private val OPAQUE_RED = Rgb(1f, 0f, 0f)
 private val OPAQUE_BLUE = Rgb(0f, 0f, 1f)
@@ -110,6 +112,22 @@ internal val scopedCases: List<ShaderCase> = listOf(
     { x, y -> corpusContent(x, y) * 0.25f },
     afterChanges(listOf(1f, 0.5f)) { half4(content(xy).rgb * sharedHalf * it, 1f) },
   ),
+  // A GPU puts the zero in the place of the variable, and then refuses to divide by it.
+  scoped("scope: divisors that are zero through a local and a function", { x, y ->
+    corpusContent(x, y)
+  }) {
+    val ratio by shaderFunction(Float1, Float1, Float1) { value, whole -> value / whole }
+    val span by shaderFunction(Float1, Float1, Float1, Float1) { v, low, high ->
+      (v - low) /
+        (high - low)
+    }
+    val none by shaderFunction(Float1, Float1) { it * 0f }
+    val size by local(float1(0f))
+    val undefined = xy.x / size + ratio(xy.x, float1(0f)) + span(xy.x, float1(0.5f), float1(0.5f)) +
+      xy.x / none(xy.y)
+    // Only the pixels left of the picture would use it.
+    half4(content(xy).rgb * select(xy.x lessThan 0f, undefined, float1(1f)), 1f)
+  },
   scoped("scope: the shared value in another shader", { x, y -> corpusContent(y, x) * 0.5f }) {
     half4(content(xy.yx).rgb * sharedHalf, 1f)
   },

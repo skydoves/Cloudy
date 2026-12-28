@@ -125,10 +125,16 @@ internal class Shape(private val parts: List<Any>) {
  * A value of another shader or function is an error here, because a body whose source is known already is
  * never [finished][TraceContext.finish], which would find it.
  */
-private class Recording(kind: String, private val context: TraceContext, result: Expression) {
+private class Recording(
+  kind: String,
+  private val context: TraceContext,
+  private val result: Expression,
+) {
   private val parts = ArrayList<Any>(128)
   private val places = HashMap<Identity, Int>()
-  private val inDivisor = HashSet<Identity>()
+  private val lifted = HashSet<Identity>()
+  private val functions = context.helpers.map { it.name }.toSet()
+  private var dividesByVariable = false
   private var needsCheck = false
 
   val literals = mutableListOf<Literal>()
@@ -150,6 +156,7 @@ private class Recording(kind: String, private val context: TraceContext, result:
     add(context.statements)
     add(result)
     if (needsCheck) context.finish(result)
+    if (dividesByVariable) liftVariables()
   }
 
   val shape = Shape(parts)
@@ -286,12 +293,66 @@ private class Recording(kind: String, private val context: TraceContext, result:
   private fun liftDivisor(divisor: Expression) {
     val numbers = divisor.numbers
     if (numbers != null && numbers.none { it == null || it == 0f }) return
-    liftAll(divisor)
+    lift(divisor)
   }
 
-  private fun liftAll(node: Expression) {
-    if (!inDivisor.add(Identity(node))) return
+  /** Marks the numbers in [node] as unwritable. */
+  private fun lift(node: Expression) {
+    if (!lifted.add(Identity(node))) return
     if (node is Literal) unwritable += literals.indexOfFirst { it === node }
-    children(node).forEach(::liftAll)
+    dividesByVariable = dividesByVariable || isVariable(node)
+    children(node).forEach(::lift)
+  }
+
+  /** Whether the value of [node] comes from another statement or function. */
+  private fun isVariable(node: Expression): Boolean = when (node) {
+    is VariableRead, is VarRef -> true
+    is Argument -> node.function !== context.function
+    is Call -> node.functionName in functions
+    else -> false
+  }
+
+  /**
+   * On a GPU, Skia also puts the value of a variable, an argument or a function in the place where it is used.
+   * So when a divisor uses one, none of them keeps a number, whichever of them the divisor can reach.
+   */
+  private fun liftVariables() {
+    val seen = HashSet<Identity>()
+    fun liftArguments(node: Expression) {
+      if (!seen.add(Identity(node))) return
+      if (node is Call && node.functionName in functions) node.args.forEach(::lift)
+      children(node).forEach(::liftArguments)
+    }
+
+    fun visit(statements: List<Statement>, isFunction: Boolean) {
+      for (statement in statements) {
+        when (statement) {
+          is Assign -> lift(statement.value)
+
+          is Reassign -> lift(statement.value)
+
+          is EarlyReturn -> {
+            visit(statement.body, isFunction)
+            if (isFunction) lift(statement.value)
+          }
+
+          is IfBlock -> {
+            visit(statement.body, isFunction)
+            visit(statement.elseBody, isFunction)
+          }
+
+          is LoopStatement -> visit(statement.body, isFunction)
+
+          is DeclareLocal, is ReadMark -> Unit
+        }
+      }
+    }
+    for (helper in context.helpers) {
+      visit(helper.body, isFunction = true)
+      lift(helper.returnExpr)
+      expressionRoots(helper.body, helper.returnExpr).forEach(::liftArguments)
+    }
+    visit(context.statements, isFunction = false)
+    expressionRoots(context.statements, result).forEach(::liftArguments)
   }
 }

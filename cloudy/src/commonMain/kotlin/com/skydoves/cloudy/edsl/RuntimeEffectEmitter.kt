@@ -168,7 +168,7 @@ private fun emitBody(module: ShaderModule, uniformNames: List<String>, indent: S
 }
 
 /** Every top-level expression of a function: its return value, then each statement's, nested ones included. */
-private fun expressionRoots(
+internal fun expressionRoots(
   statements: List<Statement>,
   returnExpr: Expression,
 ): List<Expression> = buildList {
