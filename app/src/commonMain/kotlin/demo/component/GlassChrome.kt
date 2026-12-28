@@ -105,6 +105,7 @@ fun BoxScope.GlassChrome(
   recipe: Recipe,
   accent: Color,
   onBack: () -> Unit,
+  tint: Color = Color.White.copy(alpha = 0.10f),
 ) {
   var open by remember { mutableStateOf(false) }
   val lift by animateFloatAsState(if (open) 1f else 0f, spring(0.78f, Spring.StiffnessMediumLow))
@@ -116,7 +117,7 @@ fun BoxScope.GlassChrome(
     ),
     horizontalArrangement = Arrangement.SpaceBetween,
   ) {
-    GlassButton(sky, light, "Back to the shelf", onBack) {
+    GlassButton(sky, light, tint, "Back to the shelf", onBack) {
       Canvas(Modifier.size(18.dp)) {
         val chevron = Path().apply {
           moveTo(size.width * 0.66f, size.height * 0.10f)
@@ -126,7 +127,8 @@ fun BoxScope.GlassChrome(
         drawPath(chevron, Palette.Parchment, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round))
       }
     }
-    GlassButton(sky, light, if (open) "Close the recipe" else "Show the recipe", { open = !open }) {
+    val toggle = if (open) "Close the recipe" else "Show the recipe"
+    GlassButton(sky, light, tint, toggle, { open = !open }) {
       Canvas(Modifier.size(20.dp)) {
         for (line in 0..2) {
           val y = size.height * (0.22f + line * 0.28f)
@@ -165,6 +167,7 @@ fun BoxScope.GlassChrome(
 private fun GlassButton(
   sky: Sky,
   light: LiquidGlassLight,
+  tint: Color,
   description: String,
   onClick: () -> Unit,
   icon: @Composable () -> Unit,
@@ -182,7 +185,7 @@ private fun GlassButton(
       .cloudy(
         sky = sky,
         radius = 5.dp,
-        tint = Color.White.copy(alpha = 0.10f),
+        tint = tint,
         light = light,
         shape = CircleShape,
       )

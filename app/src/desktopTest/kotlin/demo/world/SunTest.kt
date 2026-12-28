@@ -32,7 +32,7 @@ class SunTest {
     assertEquals(CITY_HOME, sun.turn)
     sun.run(seconds = 0.5f)
     assertEquals(CITY_HOME, sun.turn, 0.01f)
-    sun.run(seconds = 4f)
+    sun.run(seconds = 5f)
     assertEquals(0f, sun.turn, 0.01f)
     assertEquals(0f, sun.home, 0.05f)
   }
@@ -51,6 +51,23 @@ class SunTest {
     sun.run(seconds = 2f, up = upWhenTurned(clockwiseDegrees = 20f))
     assertEquals(CITY_HOME, sun.turn, 0.02f)
     assertTrue(sun.home > 0.95f)
+  }
+
+  @Test
+  fun theHourFollowsTheTiltBothWays() {
+    fun hourWhenTurned(clockwiseDegrees: Float, sun: Sun = Sun(arrives = false)): Float {
+      sun.run(seconds = 2f, up = upWhenTurned(clockwiseDegrees))
+      return sun.night
+    }
+    val hours = listOf(-30f, 0f, 6f, 12f, 18f, 24f, 60f).map { hourWhenTurned(it) }
+    assertEquals(hours.sorted(), hours)
+    assertEquals(listOf(0f, 0f), hours.take(2))
+    assertEquals(listOf(1f, 1f), hours.takeLast(2))
+    assertTrue(hours[3] in 0.3f..0.8f)
+
+    val sun = Sun(arrives = false)
+    hourWhenTurned(24f, sun)
+    assertEquals(hours[2], hourWhenTurned(6f, sun), 0.01f)
   }
 
   @Test
@@ -94,7 +111,7 @@ class SunTest {
   @Test
   fun aTouchDuringTheOpeningKeepsTheSunWhereItIs() {
     val sun = Sun(arrives = true)
-    sun.run(seconds = 1.6f)
+    sun.run(seconds = 3f)
     val touched = sun.turn
     sun.grab()
     sun.run(seconds = 0.5f)

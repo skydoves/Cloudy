@@ -1,4 +1,4 @@
-"""Desert ruins at sunset, painted without the sun: the shader adds it, and the shadows it throws.
+"""Desert ruins in a plain grey light: the shader adds the hour of the day, and the shadows.
 
 The scene is laid out so that for one direction of the sun, HOME, the shadows of all the ruins join into
 one skyline. Run city_outline.py first.
@@ -10,7 +10,7 @@ from mathutils import Matrix, noise
 
 # Known to CityLight in the app's CityShader.kt as well: the sun, the front of the city, the camera and the sand.
 HOME, HEIGHT, FRONT = math.radians(-15), math.radians(27), 3.0
-EYE, TARGET, LENS = (0.9, -26.5, 12.2), (0.9, 6, 2.4), 25
+EYE, TARGET, LENS = (1.1, -26.5, 12.2), (1.1, 6, 2.4), 23.5
 
 
 def sand_height(x, y):
@@ -181,10 +181,7 @@ for ruin in city["ruins"]:
             w.rotation_euler = (random.uniform(-.4, .4), random.uniform(-.4, .4), random.random() * 3)
             w.modifiers.new("bevel", "BEVEL").width = .12
 
-sky([(0.0, (1.0, 0.50, 0.18)), (0.04, (1.0, 0.42, 0.20)), (0.09, (0.78, 0.34, 0.30)), (0.17, (0.40, 0.24, 0.36)), (0.27, (0.16, 0.16, 0.35)),
-     (0.42, (0.06, 0.10, 0.27)), (1.0, (0.02, 0.06, 0.18))], strength=0.8)
-light("SUN", (0, 60, 40), .5, (1.0, .62, .40), target=(0, 0, 0), angle=1.2)
-light("AREA", (-10, -26, 16), 9000, (1.0, 0.80, 0.70), 16, (0, 4, 3), glossy=False)
-fog((320, 230, 34), (0, 138, 13), .0085, (1.0, .64, .46), falloff=(0, 22), aniso=.5)
+sky([(0.0, (0.62, 0.64, 0.66)), (1.0, (0.62, 0.64, 0.66))], strength=0.55)
+light("AREA", (-10, -26, 16), 9000, (1.0, 0.96, 0.92), 16, (0, 4, 3), glossy=False)
 camera(EYE, TARGET, LENS)
 render("city", 11, 260, 300, exposure=-0.1)

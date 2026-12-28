@@ -68,7 +68,13 @@ fun WorldScene(world: World, artwork: Artwork, stage: Stage, onBack: () -> Unit)
     }
     if (world == World.Treasure) LoupeGlass(sky, Modifier.align(BiasAlignment(0.8f, 0.5f)))
     Caption(world)
-    recipe.value?.let { GlassChrome(sky, light, it, world.accent, onBack) }
+    recipe.value?.let {
+      if (world == World.City) {
+        GlassChrome(sky, light, it, world.accent, onBack, rememberCityGlass(sun))
+      } else {
+        GlassChrome(sky, light, it, world.accent, onBack)
+      }
+    }
   }
 }
 

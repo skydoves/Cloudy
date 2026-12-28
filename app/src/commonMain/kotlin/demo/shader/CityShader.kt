@@ -26,6 +26,9 @@ class CityUniforms : PlateUniforms() {
 
   /** How close the sun is to the one place that joins the shadows, 0..1. */
   val home by uniform(0f)
+
+  /** The hour: 0 is day, 0.5 sunset and 1 night. */
+  val night by uniform(0f)
   val haze by uniform(0.5f)
   val lamps by uniform(0.7f)
 }
@@ -37,9 +40,9 @@ const val CITY_HOME = -0.2618f
 
 private const val CITY_KERNEL: String = PLATE_KERNEL + """
 // The camera and the layout of the ruins, from art/blender/city.py.
-const float3 EYE = float3(0.9, -26.5, 12.2);
+const float3 EYE = float3(1.1, -26.5, 12.2);
 const float2 PITCH = float2(-0.28870, 0.95742);
-const float LENS = 0.72;
+const float LENS = 0.765957;
 const float FRONT = 3.25;
 const float RISE = 0.50953;
 const float2 LEAN = float2(-0.26795, 0.52750);
@@ -79,7 +82,47 @@ half4 surfaceAt(float2 p, out float sky) {
         total += w;
     }
     sky = skyMask(mixed);
+    // A texel that holds both the far ridge and the sky has a normal of neither.
+    sky = max(sky, step(float(mixed.r), 0.05) * (1.0 - smoothstep(0.80, 1.05, float(mixed.g + mixed.b))));
     return total > 0.0 ? sum / half(total) : own;
+}
+
+// The color of the sky without its stars.
+float3 skyAt(float3 ray, float3 hour, float halo) {
+    float3 d = normalize(ray);
+    float up = clamp((d.z + 0.02) * 2.75, 0.0, 1.0);
+    float3 day = mix(float3(0.80, 0.85, 0.84), float3(0.17, 0.40, 0.64), smoothstep(-0.25, 1.0, up));
+    float3 dusk = mix(float3(0.98, 0.58, 0.25), mix(float3(0.84, 0.47, 0.44), float3(0.27, 0.27, 0.47), smoothstep(0.35, 1.0, up)), smoothstep(0.0, 0.42, up));
+    float3 dark = mix(float3(0.085, 0.105, 0.135), float3(0.020, 0.034, 0.062), up);
+    dark += float3(0.40, 0.17, 0.08) * exp(-up * 6.5);
+    float3 color = day * hour.x + dusk * hour.y + dark * hour.z;
+    color += float3(1.0, 0.94, 0.82) * halo * (0.30 * hour.x + 0.22 * hour.y) + float3(0.30, 0.46, 0.50) * halo * 0.30 * hour.z;
+    return color;
+}
+
+// The stars and the Milky Way, which is what the night of the desert has.
+float3 starsAt(float3 ray) {
+    float3 d = normalize(ray);
+    float up = clamp((d.z + 0.02) * 2.75, 0.0, 1.0);
+    float3 color = float3(0.0);
+    float2 at = d.xz / d.y;
+    float2 along = float2(at.x * 0.86 + at.y * 0.51, at.y * 0.86 - at.x * 0.51) - float2(0.0, 0.17);
+    float clouds = fbm(along * float2(9.0, 15.0) + 7.0);
+    float across = along.y + (noise2(along * 6.0 + 3.0) - 0.5) * 0.05;
+    float band = exp(-across * across * 130.0) * (0.45 + 0.9 * clouds);
+    float rift = exp(-across * across * 900.0) * smoothstep(0.40, 0.60, fbm(along * float2(12.0, 34.0) + 31.0));
+    color += mix(float3(0.20, 0.21, 0.29), float3(0.52, 0.38, 0.29), band) * band * (1.0 - 0.8 * rift) * 0.75 * smoothstep(0.02, 0.30, up);
+    for (int i = 0; i < 2; i++) {
+        float2 q = at * (i == 0 ? 62.0 : 130.0);
+        float2 cell = floor(q);
+        float h = hash1(cell + float(i) * 300.0);
+        float2 spot = fract(q) - 0.25 - 0.5 * float2(hash1(cell + 91.0), hash1(cell + 173.0));
+        float seen = step(i == 0 ? 0.88 : 0.82 - 0.50 * band, h);
+        float twinkle = 0.75 + 0.25 * sin(mirageTime * (1.0 + 3.0 * h) + h * 60.0);
+        color += float3(0.95, 0.94, 0.86) * seen * smoothstep(i == 0 ? 0.11 : 0.13, 0.0, length(spot)) * twinkle
+            * (i == 0 ? 0.95 : 0.45) * smoothstep(0.01, 0.12, up);
+    }
+    return color;
 }
 
 half4 main(float2 xy) {
@@ -123,23 +166,34 @@ half4 main(float2 xy) {
         shade *= onSand;
     }
 
-    float low = smoothstep(0.0, 0.9, abs(turn));
-    float3 warm = mix(float3(1.0, 0.70, 0.38), float3(1.0, 0.46, 0.22), low);
+    // How much of each hour there is. The moon takes the place of the sun, so the shadows never leave.
+    float3 hour = float3(1.0 - smoothstep(0.0, 0.5, night), 0.0, smoothstep(0.5, 1.0, night));
+    hour.y = 1.0 - hour.x - hour.z;
+    float3 direct = float3(1.42, 1.20, 0.90) * hour.x + float3(1.16, 0.74, 0.44) * hour.y + float3(0.56, 0.62, 0.70) * hour.z;
+    float3 ambient = float3(0.52, 0.60, 0.72) * hour.x + float3(0.40, 0.38, 0.54) * hour.y + float3(0.105, 0.140, 0.215) * hour.z;
+
     float lit = max(0.0, dot(n, normalize(toSun)));
     float3 base = float3(content.eval(p).rgb);
-    float3 color = base * float3(0.50, 0.54, 0.80) * mix(1.0, 0.88, shade);
-    color += base * warm * (lit * 1.30 + 0.05) * (1.0 - shade);
+    base = mix(base, dot(base, float3(0.3, 0.5, 0.2)) * float3(0.98, 0.99, 1.06), 0.70 * hour.z);
+    float3 color = base * ambient * mix(1.0, 0.86, shade) + base * direct * (lit * 1.55 + 0.05) * (1.0 - shade);
 
-    // The sun stays above the frame. The sky around it and the dust of the far dunes show where.
+    // The sun and the moon stay above the frame. The sky around them shows where they are.
     float2 around = float2(uv.x - 0.5 - tan(turn) * 1.05, (uv.y + 0.10) * 1.2);
     float halo = exp(-dot(around, around) * 5.0);
     float dust = smoothstep(0.34, 0.03, float(g.r)) * haze;
-    color = mix(color, float3(1.0, 0.60, 0.30) * (0.66 + 0.30 * halo), dust * 1.2);
-    float horizon = exp(-pow(max(0.0, 0.31 - uv.y) * 9.0, 2.0));
-    color = mix(color, base * (1.0 + 0.20 * halo) + warm * (halo * 0.24 + horizon * 0.20), sky);
+    float3 horizon = skyAt(float3(ray.xy, 0.0), hour, halo);
+    color = mix(color, horizon, dust * (0.75 + 0.45 * hour.y + 0.40 * hour.z));
+    if (sky > 0.0) {
+        float3 above = skyAt(ray, hour, halo);
+        if (hour.z > 0.0) {
+            above += starsAt(ray) * hour.z;
+        }
+        color = mix(color, above, smoothstep(0.0, 0.45, sky));
+    }
 
     float flicker = 0.88 + 0.12 * noise2(float2(mirageTime * 3.0, ground.x * 0.8));
-    color += mix(float3(1.0, 0.42, 0.10), float3(1.0, 0.78, 0.36), lamp * lamp) * lamp * lamps * 1.15 * flicker * onSand;
+    color += mix(float3(1.0, 0.42, 0.10), float3(1.0, 0.78, 0.36), lamp * lamp) * lamp * lamps * 1.35 * flicker * onSand
+        * smoothstep(0.35, 0.9, night);
 
     float peak = max(color.r, max(color.g, color.b));
     color /= 1.0 + max(0.0, peak - 0.78) * 0.75;

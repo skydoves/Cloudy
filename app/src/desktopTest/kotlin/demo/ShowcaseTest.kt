@@ -111,7 +111,7 @@ class ShowcaseTest {
 
   @Test
   fun pushingTheSunHomeJoinsTheShadows() = play(World.City) {
-    advance(3f) // The opening has to end.
+    advance(5f) // The opening has to end.
     assertTrue(differenceFromJoinedCity(capture("city_apart")) > 0.05f, "The shadows start joined")
     drag(Offset(330f, 700f), Offset(212f, 700f), steps = 14)
     advance(1.2f)

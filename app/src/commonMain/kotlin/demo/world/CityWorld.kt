@@ -32,10 +32,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
@@ -68,7 +70,8 @@ import kotlin.math.tan
 
 /**
  * The sun of the lost city. It stays at the world's up while the device turns, and a finger pushes it
- * around the horizon. Without a motion sensor the finger alone moves it.
+ * around the horizon. Without a motion sensor the finger alone moves it. On its way home the day ends,
+ * and the moon takes its place, so there are always shadows.
  */
 internal class Sun(arrives: Boolean) {
   /** The way around the horizon in radians, 0 straight behind the city and right positive. */
@@ -78,6 +81,9 @@ internal class Sun(arrives: Boolean) {
   /** How close the sun is to the one place that joins the shadows, 0..1. */
   var home by mutableFloatStateOf(if (arrives) 1f else 0f)
     private set
+
+  /** The hour: 0 is day, 0.5 sunset and 1 night. Night falls on the way home and stays beyond it. */
+  val night: Float get() = ((DUSK - turn) / (DUSK - NIGHTFALL)).coerceIn(0f, 1f)
 
   /** Whether the shadows make a city. It ends later than it starts, so an edge does not flicker. */
   var joined by mutableStateOf(arrives)
@@ -127,7 +133,7 @@ internal class Sun(arrives: Boolean) {
     placed?.let { pushed = it - sensed }
     if (followsSensor && !held && placed == null) pushed *= exp(-delta * 1.6f)
     arrival = (arrival + delta / ARRIVAL_SECONDS).coerceAtMost(1f)
-    val leaving = ((arrival - 0.3f) / 0.7f).coerceIn(0f, 1f)
+    val leaving = ((arrival - 0.45f) / 0.55f).coerceIn(0f, 1f)
     val eased = leaving * leaving * (3f - 2f * leaving)
     val target = CITY_HOME + ((sensed + pushed).coerceIn(-REACH, REACH) - CITY_HOME) * eased
     turn += (target - turn) * (1f - exp(-delta * 12f))
@@ -150,10 +156,14 @@ internal class Sun(arrives: Boolean) {
 
     /** The city comes home when the device is turned by a little more than 20 degrees. */
     private const val SENSOR_SHARE = 0.75f
+    private const val DUSK = -0.02f
+    private const val NIGHTFALL = -0.23f
     private const val ALMOST_BELOW = 2.6f
     private const val HOME_WIDTH = 0.022f
     private const val HOME_REACH = 0.20f
-    private const val ARRIVAL_SECONDS = 2.6f
+
+    /** The night lasts while the title is read, because the title would be lost on the bright sand. */
+    private const val ARRIVAL_SECONDS = 4.2f
   }
 }
 
@@ -177,6 +187,24 @@ private fun asinDegrees(sine: Float): Float =
 @Composable
 internal fun rememberSun(): Sun = remember { Sun(arrives = !reducesMotion()) }
 
+/** The glass over the city, in steps: a tint is not read while drawing, so every change recomposes. */
+@Composable
+internal fun rememberCityGlass(sun: Sun): Color {
+  val hour by remember(sun) { derivedStateOf { round(sun.night * GLASS_STEPS) / GLASS_STEPS } }
+  return if (hour < 0.5f) {
+    lerp(DayGlass, SunsetGlass, hour * 2f)
+  } else {
+    lerp(SunsetGlass, NightGlass, hour * 2f - 1f)
+  }
+}
+
+private const val GLASS_STEPS = 24f
+
+// Dark by day, or the light icons would be lost in the bright sky.
+private val DayGlass = Color(0x5712324A)
+private val SunsetGlass = Color(0x383A1E2E)
+private val NightGlass = Color(0x14BFD0E8)
+
 @Composable
 internal fun CityWorld(artwork: Artwork, sun: Sun, stage: Stage, publish: (Recipe) -> Unit) {
   val art = artwork.worlds.getValue(World.City)
@@ -188,13 +216,14 @@ internal fun CityWorld(artwork: Artwork, sun: Sun, stage: Stage, publish: (Recip
     publish(
       Recipe(
         summary = "The sun stays at the world's up. Turn the phone, or push the sun with a " +
-          "finger, until the shadows of the ruins join.",
+          "finger: day becomes night, and the shadows of the ruins join.",
         code = """
           val light = rememberGyroLightSource()
           Modifier.mirage {
             filter(CityLight) {
               geometry(depthAndNormals)
               turn(angleOf(light.direction))
+              night(hour)
             }
           }
           Modifier.cloudy(sky, light = light)
@@ -235,7 +264,7 @@ internal fun CityWorld(artwork: Artwork, sun: Sun, stage: Stage, publish: (Recip
   ) {
     if (paintsShaders) {
       Plate(
-        artwork.cityDusk,
+        artwork.city,
         Modifier.mirage {
           filter(CityLight) {
             geometry(art.geometry)
@@ -243,13 +272,14 @@ internal fun CityWorld(artwork: Artwork, sun: Sun, stage: Stage, publish: (Recip
             tilt(stage.tilt)
             turn(sun.turn)
             home(sun.home)
+            night(sun.night)
             haze(haze)
             lamps(lamps)
           }
         },
       )
     } else {
-      PaintedCity(art.plate, artwork.cityDusk, sun)
+      PaintedCity(day = artwork.city, night = art.plate, sun)
     }
   }
 }
@@ -258,10 +288,19 @@ internal fun CityWorld(artwork: Artwork, sun: Sun, stage: Stage, publish: (Recip
 private fun Modifier.describesSun(sun: Sun): Modifier {
   // In steps, so that a screen reader is not told about every frame.
   val position by remember(sun) { derivedStateOf { round(sun.turn * 20f) / 20f } }
+  val hour by remember(sun) {
+    derivedStateOf {
+      when {
+        sun.night < 0.25f -> "Day"
+        sun.night < 0.75f -> "Sunset"
+        else -> "Night"
+      }
+    }
+  }
   return progressSemantics(position, -Sun.REACH..Sun.REACH).semantics {
     contentDescription = "The sun"
     stateDescription =
-      if (sun.joined) "The shadows join into a city" else "The shadows of the ruins lie apart"
+      if (sun.joined) "$hour. The shadows join into a city" else "$hour. The shadows lie apart"
     setProgress {
       sun.moveTo(it)
       true
@@ -269,20 +308,25 @@ private fun Modifier.describesSun(sun: Sun): Modifier {
   }
 }
 
-/** Where the shaders cannot run, the painting of the joined shadows appears as the sun comes home. */
+/** Where the shaders cannot run, the painting of the day turns warm and gives way to the night. */
 @Composable
-private fun PaintedCity(joined: ImageBitmap, dusk: ImageBitmap, sun: Sun) {
-  Plate(dusk)
-  Plate(joined, Modifier.graphicsLayer { alpha = sun.home })
+private fun PaintedCity(day: ImageBitmap, night: ImageBitmap, sun: Sun) {
+  Plate(day)
   Canvas(Modifier.fillMaxSize()) {
+    val dusk = (sun.night / 0.5f).coerceAtMost(1f)
+    drawRect(lerp(Color.White, Color(0xFFFF9C72), dusk), blendMode = BlendMode.Multiply)
     val unit = plateScale(size)
     val at = Offset(size.width / 2 + tan(sun.turn) * unit * 2f, -unit * 0.1f)
     drawRect(
       Brush.radialGradient(
-        listOf(Color(0xFFFFB46A).copy(alpha = 0.45f), Color.Transparent),
+        listOf(Color(0xFFFFE2B0).copy(alpha = 0.45f), Color.Transparent),
         at,
         unit * 1.5f,
       ),
     )
   }
+  Plate(
+    night,
+    Modifier.graphicsLayer { alpha = ((sun.night - 0.45f) / 0.55f).coerceAtLeast(0f) },
+  )
 }
