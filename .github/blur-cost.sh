@@ -25,7 +25,7 @@ cost)
   adb shell settings put global hide_error_dialogs 1
   adb logcat -G 4M
   : > result.txt
-  LIST="old main new new:all new:onepass+copy+pace+reads new:all+gap500"
+  LIST="old main new new:all new:onepass+copy+pace+reads new:all+gap500 new:nowatch"
   BACK=$(echo $LIST | tr ' ' '\n' | tac)
   last=
   for v in $LIST $BACK $LIST $BACK; do
@@ -40,7 +40,7 @@ seen)
   adb shell settings put global hide_error_dialogs 1
   adb logcat -G 4M
   : > result.txt
-  LIST="old main new new:all new:onepass+copy+pace+reads new:all+gap500"
+  LIST="old main new new:all new:onepass+copy+pace+reads new:all+gap500 new:nowatch"
   BACK=$(echo $LIST | tr ' ' '\n' | tac)
   last=
   for v in $LIST $BACK $LIST; do

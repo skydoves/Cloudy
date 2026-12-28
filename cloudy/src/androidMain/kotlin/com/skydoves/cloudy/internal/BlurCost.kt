@@ -44,6 +44,9 @@ internal object BlurCost {
   /** Only to measure: runs the drawing for a comparison without adding up what it draws. */
   var isMute = false
 
+  /** Looks only when the content draws, so a change of a layer inside is missed. */
+  var staysOutside = false
+
   /** How many blurred contents watch for changes. */
   var watching = 0
 
@@ -63,6 +66,7 @@ internal object BlurCost {
     perCapture = if ("spread1" in parts) 1 else 3
     shortestGap = if ("gap500" in parts) 500 else 0
     isMute = "mute" in parts
+    staysOutside = "nowatch" in parts
   }
 
   class Part {

@@ -214,7 +214,22 @@ internal class BlurCostProbe {
         var runs = 0
         var made = 0
         val parts = instance?.let { switches.getMethod("getParts").invoke(it) as MutableMap<*, *> }
+        // How long the main thread is busy, waiting included. The same for every version.
+        var busy = 0L
+        var since = 0L
         instrumentation.runOnMainSync {
+          android.os.Looper.getMainLooper().setMessageLogging { text ->
+            if (text.startsWith(">")) {
+              since = System.nanoTime()
+            } else if (since != 0L) {
+              busy += System.nanoTime() - since
+              since = 0L
+            }
+          }
+        }
+        instrumentation.runOnMainSync {
+          busy = 0L
+          since = 0L
           cpu = Debug.threadCpuTimeNanos()
           runs = draws
           made = blurs
@@ -226,6 +241,7 @@ internal class BlurCostProbe {
         var line = ""
         instrumentation.runOnMainSync {
           cpu = Debug.threadCpuTimeNanos() - cpu
+          android.os.Looper.getMainLooper().setMessageLogging(null)
           runs = draws - runs
           made = blurs - made
           line = parts?.entries?.joinToString(" ") { (name, part) ->
@@ -243,8 +259,9 @@ internal class BlurCostProbe {
         val seen = frames.take(settled).sorted()
         Log.i(
           "PROBE",
-          "BLUR $version ${variant.ifEmpty { "-" }} $scene $change cpu=%.3f frames=%d total=%.1f runs=%.1f blursPerSecond=%.1f after=%d late=%d %s".format(
+          "BLUR $version ${variant.ifEmpty { "-" }} $scene $change cpu=%.3f busy=%.3f frames=%d total=%.1f runs=%.1f blursPerSecond=%.1f after=%d late=%d %s".format(
             cpu / 1e6 / STEPS,
+            busy / 1e6 / STEPS,
             settled,
             seen.getOrElse(seen.size / 2) { 0.0 },
             runs.toDouble() / STEPS,

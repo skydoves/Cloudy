@@ -154,7 +154,7 @@ internal class LegacyForegroundBlurrer(private val blur: BitmapBlur = NativeBlur
 
   /** Changes of the app reach a layer inside the content without a draw of the content itself. */
   private fun watch(node: EffectNode) {
-    if (stopWatching != null || !node.isAttached) return
+    if (BlurCost.staysOutside || stopWatching != null || !node.isAttached) return
     BlurCost.watching++
     val changes = StateChanges(Unit, keepsStates = BlurCost.hurriesForReads)
     val stop = node.beforeEachFrame {
