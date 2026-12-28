@@ -62,6 +62,7 @@ import com.skydoves.cloudy.internal.MiragePipelineBuilder
 import com.skydoves.cloudy.internal.MirageProgramCache
 import com.skydoves.cloudy.internal.Stage
 import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.ints.shouldBeGreaterThan
 import io.kotest.matchers.ints.shouldBeLessThan
@@ -71,6 +72,7 @@ import io.kotest.matchers.shouldNotBe
 import java.lang.ref.WeakReference
 import java.util.concurrent.Callable
 import java.util.concurrent.Executors
+import kotlin.random.Random
 
 /** Shaders written as one lambda. The shader corpus covers what the bodies draw. */
 internal class ShaderScopeTest :
@@ -268,24 +270,29 @@ internal class ShaderScopeTest :
       MirageShader.imageFilter { content(xy / float2(0f, 1f)) }.red()
     }
 
-    context("a divisor of numbers that is zero through a function does not stop the app") {
-      // Each has another shape, so that no earlier number makes the zero a uniform.
-      val divisors = mapOf<String, ImageFilterScope.(Float) -> Float1>(
-        "length" to { length(float2(it, it)) },
-        "max" to { max(float1(it), 0f) },
-        "min" to { min(float1(it), 10f) },
-        "floor" to { floor(float1(it + 0.4f)) },
-        "clamp and mix" to { clamp(mix(float1(it), float1(0f), 0.5f), 0f, 1f) },
-        "select" to { select(xy.x lessThan 3f, it, 0f) },
-        "a part of a vector" to { (xy / float2(abs(float1(it)), 1f)).y },
-        "in a function" to {
-          val divided by shaderFunction(Float1, Float1) { x -> x / sqrt(float1(it)) }
+    test("a divisor that is zero in any way does not stop the app") {
+      val divisors = listOf<ImageFilterScope.(Float) -> Float1>(
+        { length(float2(it, it)) },
+        { length(resolution * it) },
+        { max(resolution.x * it, 0f) },
+        { select(xy.x lessThan 3f, it, 0f) },
+        { float1(it).let { zero -> zero + abs(zero) } },
+        { (xy / float2(abs(xy.y * it), 1f)).y },
+        {
+          val divided by shaderFunction(Float1, Float1) { x -> x / sqrt(x * it) }
           divided(xy.x) + 1f
         },
       )
-      for ((name, divisor) in divisors) {
-        test(name) {
-          MirageShader.imageFilter { half4(content(xy).rgb * (1f - xy.x / divisor(0f)), 1f) }.red()
+      for (divisor in divisors) {
+        MirageShader.imageFilter {
+          content(xy) * (xy.x / divisor(0f))
+        }.red()
+      }
+
+      for (seed in 0 until 500) {
+        val random = Random(seed)
+        withClue("seed $seed") {
+          MirageShader.imageFilter { content(xy) * (xy.x / randomNumber(random, depth = 4)) }.red()
         }
       }
     }
@@ -408,6 +415,28 @@ private fun ImageFilterScope.summed(
   var sum by local(float1(0f))
   loop(count = float1(3f), maxIterations = 3) { i -> sum = sum + element(own, i) }
   return content(xy) * sum
+}
+
+/** A number of a shader in which zeros are frequent. */
+private fun ImageFilterScope.randomNumber(random: Random, depth: Int): Float1 {
+  fun part() = randomNumber(random, depth - 1)
+  return when (if (depth == 0) random.nextInt(5) else random.nextInt(18)) {
+    0, 1 -> float1(0f)
+    2 -> float1(listOf(0.4f, 1f, -1f).random(random))
+    3 -> xy.x
+    4 -> uniform { 2f }
+    5 -> part() + part()
+    6 -> part() - part()
+    7, 8, 9 -> part() * part()
+    10 -> length(float2(part(), part()))
+    11 -> max(part(), part())
+    12 -> clamp(part(), 0f, 1f)
+    13 -> mix(part(), part(), part())
+    14 -> select(xy.y lessThan 3f, part(), part())
+    15 -> floor(abs(part()))
+    16 -> sin(sqrt(abs(part())))
+    else -> part() / part()
+  }
 }
 
 private infix fun Float.shouldBeLessThanOr(limit: Float) = (this <= limit) shouldBe true

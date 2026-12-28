@@ -68,7 +68,8 @@ internal object KernelCache {
       val module = module(context, result, lifted.map { recording.literals[it] })
       val source = write(module, lifted.size)
       written++
-      val others = if (known.size < CAPACITY) known else known - known.keys.first()
+      val isFull = entry == null && known.size >= CAPACITY
+      val others = if (isFull) known - known.keys.first() else known
       val new = Entry(entry?.numbers ?: numbers, lifted, source)
       if (!entries.compareAndSet(known, others + (recording.shape to new))) continue
       if (entry != null && before.isEmpty()) {
@@ -117,8 +118,9 @@ internal class Shape(private val parts: List<Any>) {
 }
 
 /**
- * Lists what a body recorded. Bodies with one [shape] have the same source, apart from their [literals]. Each node is in it once, and a later use is its number, so that a graph with many paths stays
- * short and nodes that are used twice differ from two nodes that look alike.
+ * Lists what a body recorded. Bodies with one [shape] have the same source, apart from their [literals]. Each
+ * node is in the list once, and a later use is its number, so that a graph with many paths stays short and a
+ * node that is used twice differs from two nodes that look alike.
  *
  * A value of another shader or function is an error here, because a body whose source is known already is
  * never [finished][TraceContext.finish], which would find it.
@@ -126,15 +128,12 @@ internal class Shape(private val parts: List<Any>) {
 private class Recording(kind: String, private val context: TraceContext, result: Expression) {
   private val parts = ArrayList<Any>(128)
   private val places = HashMap<Identity, Int>()
-  private val constants = HashMap<Identity, Boolean>()
+  private val inDivisor = HashSet<Identity>()
   private var needsCheck = false
 
   val literals = mutableListOf<Literal>()
 
-  /**
-   * The literals that a shader cannot contain: NaN, an infinite number, and those of a divisor that is or may
-   * be zero. Skia calculates a divisor that has only numbers in it, also through functions.
-   */
+  /** The literals that a source must not have: NaN, infinity, and those that [liftDivisor] finds. */
   val unwritable = mutableSetOf<Int>()
 
   init {
@@ -279,24 +278,20 @@ private class Recording(kind: String, private val context: TraceContext, result:
     needsCheck = needsCheck || (node.owner != null && node.owner !== context.uniforms)
   }
 
+  /**
+   * Skia calculates with the numbers in a source, also through functions, and refuses a divisor that turns out
+   * to be zero. Which ones do depends on what Skia can simplify. So a divisor keeps no numbers at all, unless it
+   * is nothing but numbers other than zero.
+   */
   private fun liftDivisor(divisor: Expression) {
-    val hasZero = divisor.numbers.orEmpty().any { it == 0f }
-    val seen = HashSet<Identity>()
-    fun lift(node: Expression, all: Boolean) {
-      if (!seen.add(Identity(node))) return
-      if (node is Literal && all) unwritable += literals.indexOfFirst { it === node }
-      val folds = node is Call && node.functionName != typeToken(node.type) && isConstant(node)
-      // Skia drops the condition when both values are the same.
-      children(node).forEach { lift(it, all || folds || (node is Select && isConstant(it))) }
-    }
-    lift(divisor, hasZero)
+    val numbers = divisor.numbers
+    if (numbers != null && numbers.none { it == null || it == 0f }) return
+    liftAll(divisor)
   }
 
-  /** Whether [node] has only numbers in it. The body of a function that the shader declares does not count. */
-  private fun isConstant(node: Expression): Boolean = constants.getOrPut(Identity(node)) {
-    node is Literal || (
-      children(node).isNotEmpty() && (node as? Call)?.helperOf == null &&
-        children(node).all { isConstant(it) }
-      )
+  private fun liftAll(node: Expression) {
+    if (!inDivisor.add(Identity(node))) return
+    if (node is Literal) unwritable += literals.indexOfFirst { it === node }
+    children(node).forEach(::liftAll)
   }
 }
