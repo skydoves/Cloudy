@@ -53,7 +53,10 @@ fun VersionNotice(modifier: Modifier = Modifier) {
       withLink(LinkAnnotation.Url(RELEASED_README_URL, linkStyles)) {
         append("1.0.0-alpha01 README")
       }
-      append(".")
+      append(
+        ", but in its Mirage examples write MirageShaders for MirageOptics and MirageShader " +
+          "for Optic.",
+      )
     },
     modifier = modifier,
     type = CalloutType.WARNING,
