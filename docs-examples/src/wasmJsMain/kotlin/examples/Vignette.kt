@@ -22,8 +22,6 @@ import com.skydoves.cloudy.MirageShader
 import com.skydoves.cloudy.ShaderUniforms
 import com.skydoves.cloudy.edsl.a
 import com.skydoves.cloudy.edsl.div
-import com.skydoves.cloudy.edsl.float2
-import com.skydoves.cloudy.edsl.half
 import com.skydoves.cloudy.edsl.half4
 import com.skydoves.cloudy.edsl.length
 import com.skydoves.cloudy.edsl.minus
@@ -44,9 +42,9 @@ class VignetteUniforms : ShaderUniforms() {
 @OptIn(ExperimentalMirage::class)
 val Vignette = MirageShader.imageFilter("vignette", ::VignetteUniforms) { content, xy ->
   val src = content.eval(xy)
-  val fromCenter = length(xy / mirageResolution - float2(0.5f, 0.5f))
+  val fromCenter = length(xy / mirageResolution - 0.5f)
   val shade = 1f - strength * smoothstep(0.3f, 0.75f, fromCenter)
-  half4(src.rgb * half(shade), src.a)
+  half4(src.rgb * shade, src.a)
 }
 // docs:end
 

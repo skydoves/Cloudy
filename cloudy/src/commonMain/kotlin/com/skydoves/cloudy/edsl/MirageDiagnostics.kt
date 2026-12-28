@@ -29,7 +29,10 @@ public enum class MirageDiagnosticCode {
   /** A shader was built inside the body of another shader. */
   NESTED_TRACE,
 
-  /** A name is taken by the language, a uniform or another shader function. */
+  /**
+   * A name is taken by the language, a uniform or another shader function, or it is not a name in the shader
+   * language at all.
+   */
   RESERVED_IDENTIFIER,
 
   /** Shader functions call each other in a cycle. */
@@ -44,7 +47,7 @@ public enum class MirageDiagnosticCode {
   /** A [When] block does not end in `otherwise`. */
   WHEN_WITHOUT_OTHERWISE,
 
-  /** A value is used outside the block or the shader function that it belongs to. */
+  /** A value is used outside the block, the shader function or the shader that it belongs to. */
   VALUE_OUT_OF_SCOPE,
 
   /** The block of an [If] or a [loop] neither writes to a [local] from outside nor has a [guard]. */
@@ -53,10 +56,13 @@ public enum class MirageDiagnosticCode {
   /** An `Else` does not directly follow the [If] that it belongs to. */
   MISPLACED_ELSE,
 
-  /** A number written into the shader is NaN or infinite. */
+  /** A number written into the shader is NaN or infinite, or the shader divides by the number 0. */
   NON_FINITE_LITERAL,
 
-  /** A [loop] or an [unroll] has a number of iterations that a shader, or an array it reads, does not allow. */
+  /**
+   * A [loop] or an [unroll] has a number of iterations that a shader, or an array it reads, does not allow, or
+   * the index of an array uniform is outside of it.
+   */
   INVALID_LOOP_BOUND,
 
   /** A shader body reads or sets the `value` of a uniform, which it would keep as a constant. */
