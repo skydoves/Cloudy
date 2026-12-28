@@ -193,6 +193,8 @@ public class Sky internal constructor() {
    *   that a draw block reads changes too.
    * - On platforms other than Android, any change but a scroll gesture, when the overlay sits inside the sky
    *   with a layer in between, such as an item of a `LazyColumn` in the sky.
+   * - On Android 12L and older, an effect that finishes late, when two overlays are part of the background of
+   *   each other, or when blurred content holds an overlay that samples the background around it.
    *
    * It re-captures the background and refreshes the overlays for a short moment.
    *

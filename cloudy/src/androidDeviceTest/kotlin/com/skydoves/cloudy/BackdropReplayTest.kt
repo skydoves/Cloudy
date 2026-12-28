@@ -86,9 +86,9 @@ internal class BackdropReplayTest {
   private fun onMain(block: () -> Unit) =
     InstrumentationRegistry.getInstrumentation().runOnMainSync(block)
 
-  /** Shows [backdrop] behind a glass that samples captures on every version. */
+  /** Shows [backdrop] behind a glass that samples captures on every version. No glass without [layers]. */
   private fun show(
-    layers: Int = 1,
+    layers: Int? = 1,
     glass: @Composable () -> Unit = {},
     backdrop: @Composable () -> Unit,
     onSky: (Sky) -> Unit = {},
@@ -114,6 +114,7 @@ internal class BackdropReplayTest {
                 }
               }
               when (layers) {
+                null -> Unit
                 0 -> Box(mapped) { glass() }
                 1 -> Box(placed.then(blurred)) { glass() }
                 else -> Box(placed.graphicsLayer()) { Box(blurred) { glass() } }
@@ -291,7 +292,11 @@ internal class BackdropReplayTest {
   /** On Android 10 to 12L a filter runs outside the frame, like the CPU blur. */
   @Test
   @SdkSuppress(minSdkVersion = 29)
-  fun lateFilterOfAGlassInTheBackdrop() = show(
+  fun lateFilterOfAGlassInTheBackdrop() = repeat(6) {
+    lateFilter()
+  } // TODO once: only to look for flakes in CI
+
+  private fun lateFilter() = show(
     backdrop = {
       val inner = rememberSky()
       Box(Modifier.fillMaxSize()) {
@@ -338,21 +343,22 @@ internal class BackdropReplayTest {
 
   /** The glass changes the content that it is in, whose late blur is in the backdrop of the glass. */
   @Test
-  fun glassInBlurredContentStandsStill() = show(
-    layers = 1,
-    backdrop = {
-      val inner = rememberSky()
-      Box(Modifier.fillMaxSize().sky(inner)) {
+  fun glassInBlurredContentStandsStill() {
+    lateinit var sky: Sky
+    show(
+      layers = null,
+      backdrop = {
         Box(Modifier.fillMaxSize().cloudy(radius = 20.dp)) {
           Box(Modifier.fillMaxSize().background(Color.White))
           Box(
             Modifier.size(120.dp)
-              .cloudy(sky = inner, radius = 12.dp, fallback = BlurFallback.CpuBlur),
+              .cloudy(sky = sky, radius = 12.dp, fallback = BlurFallback.CpuBlur),
           )
         }
-      }
-    },
-  ) { activity -> assertStandsStill(activity) }
+      },
+      onSky = { sky = it },
+    ) { activity -> assertStandsStill(activity) }
+  }
 
   /** Each of the two glasses is in the backdrop of the other one. */
   @Test
@@ -373,17 +379,11 @@ internal class BackdropReplayTest {
   /** While a scroll may still go on, any change refreshes the captures. The result of a filter is none. */
   @Test
   @SdkSuppress(minSdkVersion = 29, maxSdkVersion = 32)
-  fun lateResultOfAFilterAfterAScroll() = restsAfterAScroll { sky ->
-    Box(
-      Modifier.size(120.dp).mirage(sky = sky) {
-        filter(MirageShaders.Duotone) { amount(1f) }
-      },
-    )
-  }
+  fun lateResultOfAFilterAfterAScroll() = restsAfterAScroll(layers = 0) {}
 
   /** The same for blurred content: the glass in it samples the sky that scrolled. */
   @Test
-  fun lateBlurOfContentWithAGlassAfterAScroll() = restsAfterAScroll { sky ->
+  fun lateBlurOfContentWithAGlassAfterAScroll() = restsAfterAScroll(layers = 1) { sky ->
     Box(Modifier.size(160.dp).cloudy(radius = 20.dp)) {
       Box(
         Modifier.size(120.dp)
@@ -392,23 +392,25 @@ internal class BackdropReplayTest {
     }
   }
 
-  /** Scrolls the backdrop of [content], and checks that the captures come to rest soon after it. */
-  private fun restsAfterAScroll(content: @Composable (Sky) -> Unit) {
+  /** Scrolls the backdrop with [content] over it, and checks that the captures come to rest soon after it. */
+  private fun restsAfterAScroll(layers: Int, content: @Composable (Sky) -> Unit) {
     val target = BringIntoViewRequester()
     val scroll = ScrollState(0)
     lateinit var scope: CoroutineScope
-    val sky = Sky()
+    lateinit var sky: Sky
     show(
+      layers = layers,
       backdrop = {
         scope = rememberCoroutineScope()
         Box(Modifier.fillMaxSize()) {
-          Column(Modifier.fillMaxSize().sky(sky).verticalScroll(scroll)) {
+          Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
             Box(Modifier.fillMaxWidth().height(2000.dp).background(Color.White))
             Box(Modifier.size(9.dp).bringIntoViewRequester(target))
           }
           content(sky)
         }
       },
+      onSky = { sky = it },
     ) {
       onMain { scope.launch { target.bringIntoView() } }
       val end = SystemClock.uptimeMillis() + 10_000
@@ -469,7 +471,8 @@ internal class BackdropReplayTest {
       Thread.sleep(300)
       red = android.graphics.Color.red(pixel(activity, 0.5f, 0.5f))
     } while (red > 127 != bright && SystemClock.uptimeMillis() < end)
-    assertEquals("$name: $red", bright, red > 127)
+    val beside = android.graphics.Color.red(pixel(activity, 0.5f, 0.1f))
+    assertEquals("$name: $red, and $beside beside the glass", bright, red > 127)
   }
 
   /** Scrolling to something reports no end of the scroll. */
