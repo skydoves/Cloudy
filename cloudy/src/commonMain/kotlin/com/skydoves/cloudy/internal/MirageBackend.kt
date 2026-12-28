@@ -15,6 +15,7 @@
  */
 package com.skydoves.cloudy.internal
 
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.RenderEffect
@@ -120,7 +121,10 @@ internal sealed interface FilterApplication {
  * Call *after* the per-draw [uniformSink] writes, since an [Effect] captures the program's current
  * uniforms (same ordering contract as [asContentRenderEffect]).
  */
-internal expect fun MirageBackendProgram.filterApplication(contentBlur: Float): FilterApplication
+internal expect fun MirageBackendProgram.filterApplication(
+  contentBlur: Float,
+  size: Size,
+): FilterApplication
 
 /**
  * Whether [filterApplication] is a [FilterApplication.Blit]. Asking [filterApplication] itself builds an
@@ -156,8 +160,12 @@ internal expect fun MirageBackendProgram.prepareGlesBlit(
  * `content` shader child. A [contentBlur] above 0 blurs it first, by that standard deviation in px. This is the **filter** application path (`usesContent = true`): the node
  * sets it as `graphicsLayer { renderEffect = … }` so the program's output replaces the content. Call
  * *after* the per-draw [uniformSink] writes, since the effect captures the program's current uniforms.
+ * [size] is that of the layer.
  */
-internal expect fun MirageBackendProgram.asContentRenderEffect(contentBlur: Float): RenderEffect
+internal expect fun MirageBackendProgram.asContentRenderEffect(
+  contentBlur: Float,
+  size: Size,
+): RenderEffect
 
 /** Whether [asContentRenderEffect] paints past an unclipped layer, over everything around the node. */
 internal expect val contentRenderEffectNeedsClip: Boolean
