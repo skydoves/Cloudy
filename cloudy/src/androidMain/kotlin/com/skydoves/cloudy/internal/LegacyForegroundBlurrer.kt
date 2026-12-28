@@ -136,7 +136,7 @@ internal class LegacyForegroundBlurrer(private val blur: BitmapBlur = NativeBlur
   // Radius seen on the last draw; a change routes through the same debounce + gate as content changes.
   private var lastSeenRadius: Int = -1
 
-  var lastState: CloudyState = CloudyState.Nothing
+  var lastState: CloudyState = CloudyState.Idle
     private set
 
   /** Draws the blurred (or interim) content, capturing [recordSource] at scale when it is outdated. */
@@ -154,7 +154,7 @@ internal class LegacyForegroundBlurrer(private val blur: BitmapBlur = NativeBlur
 
     if (radius <= 0) {
       drawContent()
-      lastState = CloudyState.Nothing
+      lastState = CloudyState.Idle
       return
     }
 

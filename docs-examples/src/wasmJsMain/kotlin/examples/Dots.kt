@@ -29,7 +29,6 @@ import com.skydoves.cloudy.edsl.a
 import com.skydoves.cloudy.edsl.div
 import com.skydoves.cloudy.edsl.float1
 import com.skydoves.cloudy.edsl.floor
-import com.skydoves.cloudy.edsl.half
 import com.skydoves.cloudy.edsl.length
 import com.skydoves.cloudy.edsl.minus
 import com.skydoves.cloudy.edsl.mirageDensity
@@ -53,7 +52,7 @@ val Dots = MirageShader.imageFilter("dots", ::DotUniforms) { content, xy ->
   val middle = (floor(xy / side) + 0.5f) * side
   val ink = content.eval(middle)
   val reach = length(xy - middle) / side
-  ink * half(1f - smoothstep(-0.06f, 0.06f, reach - float1(ink.a) * 0.6f))
+  ink * (1f - smoothstep(-0.06f, 0.06f, reach - float1(ink.a) * 0.6f))
 }
 
 @OptIn(ExperimentalMirage::class)

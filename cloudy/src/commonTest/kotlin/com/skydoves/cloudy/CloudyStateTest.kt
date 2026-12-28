@@ -19,21 +19,52 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 internal class CloudyStateTest {
 
   @Test
-  fun appliedAndScrim_areSuccess() {
-    val states: List<CloudyState> = listOf(CloudyState.Success.Applied, CloudyState.Success.Scrim)
+  fun appliedAndColorOverlay_areSuccess() {
+    val states: List<CloudyState> =
+      listOf(CloudyState.Success.Applied, CloudyState.Success.ColorOverlay)
     assertTrue(states.all { it is CloudyState.Success })
   }
 
   @Test
   fun unfinishedAndFailedStates_areNotSuccess() {
     val states: List<CloudyState> =
-      listOf(CloudyState.Nothing, CloudyState.Loading, CloudyState.Error(RuntimeException()))
+      listOf(CloudyState.Idle, CloudyState.Loading, CloudyState.Error(RuntimeException()))
     assertFalse(states.any { it is CloudyState.Success })
+  }
+
+  /** Code written for the old names must keep matching what the library reports now. */
+  @Suppress("DEPRECATION")
+  @Test
+  fun formerNames_matchTheRenamedStates() {
+    val states: List<CloudyState> = listOf(
+      CloudyState.Idle,
+      CloudyState.Success.ColorOverlay,
+      CloudyState.Loading,
+      CloudyState.Success.Applied,
+    )
+    assertSame(CloudyState.Nothing, states[0])
+    assertSame(CloudyState.Success.Scrim, states[1])
+
+    fun byValue(state: CloudyState) = when (state) {
+      CloudyState.Nothing -> "nothing"
+      CloudyState.Success.Scrim -> "scrim"
+      else -> "other"
+    }
+
+    fun byType(state: CloudyState) = when (state) {
+      is CloudyState.Nothing -> "nothing"
+      is CloudyState.Success.Scrim -> "scrim"
+      else -> "other"
+    }
+    val expected = listOf("nothing", "scrim", "other", "other")
+    assertEquals(expected, states.map(::byValue))
+    assertEquals(expected, states.map(::byType))
   }
 
   /** The effect node skips `onStateChanged` for an equal state, so equality decides what is reported. */

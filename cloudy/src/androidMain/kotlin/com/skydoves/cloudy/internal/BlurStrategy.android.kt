@@ -64,7 +64,7 @@ internal class BlurStrategy(private val fallback: BlurFallback, private val tint
   private val legacyBackdrop = LegacyBackdropBlurrer()
   private val backdropClear = BackdropClearBlurrer()
 
-  private var lastState: CloudyState = CloudyState.Nothing
+  private var lastState: CloudyState = CloudyState.Idle
 
   private fun stageOf(node: EffectNode): Stage.PlatformFilter? =
     node.stages.firstOrNull { it is Stage.PlatformFilter } as? Stage.PlatformFilter
@@ -232,7 +232,7 @@ internal class BlurStrategy(private val fallback: BlurFallback, private val tint
       recordSource()
     }
     drawRect(color = scrim, blendMode = BlendMode.SrcOver)
-    lastState = CloudyState.Success.Scrim
+    lastState = CloudyState.Success.ColorOverlay
   }
 
   override fun currentState(node: EffectNode): CloudyState {

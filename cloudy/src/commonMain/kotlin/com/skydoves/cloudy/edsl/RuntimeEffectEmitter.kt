@@ -15,6 +15,7 @@
  */
 package com.skydoves.cloudy.edsl
 
+import com.skydoves.cloudy.internal.CONTENT_EDGE_NAMES
 import com.skydoves.cloudy.internal.PREAMBLE_HELPER_NAMES
 import kotlin.math.abs
 
@@ -46,7 +47,7 @@ internal fun emitMain(
   uniformNames: List<String>,
   declaresContent: Boolean,
 ): String = shareAll(module).let { shared ->
-  val globals = if (declaresContent) PREAMBLE_NAMES + "content" else PREAMBLE_NAMES
+  val globals = if (declaresContent) IMAGE_FILTER_NAMES else PREAMBLE_NAMES
   checkNames(shared, uniformNames, args = setOf("xy"), globals = globals)
   emitHelpers(shared.helpers, uniformNames) +
     "half4 main(float2 xy) {\n" +
@@ -60,6 +61,9 @@ private val COLOR_FILTER_NAMES: Set<String> = setOf("kernel", "content")
 /** What the preamble declares ahead of a ImageFilter/Generate `main`; a ColorFilter kernel gets none of it. */
 private val PREAMBLE_NAMES: Set<String> =
   PREAMBLE_HELPER_NAMES + setOf("SMOOTH_EDGE_PX", "SEAM_BLEND_PX")
+
+/** The names around the `main` of an image filter, with those that Android 13 and 14 need. */
+private val IMAGE_FILTER_NAMES: Set<String> = PREAMBLE_NAMES + "content" + CONTENT_EDGE_NAMES
 
 /**
  * Rejects a uniform whose name the emitted source declares as well. Redeclaring a global fails to
@@ -77,7 +81,15 @@ private fun checkNames(
   } + ScopeNames(module.statements, module.returnExpr, args, uniformNames)
   val taken = globals + module.helpers.map { it.name } + scopes.flatMap { it.globals }
 
-  for (name in uniformNames) {
+  for ((slot, name) in uniformNames.withIndex()) {
+    if (!MirageReservedNames.isIdentifier(name)) throw notAnIdentifier("uniform", name)
+    if (uniformNames.indexOf(name) != slot) {
+      throw MirageShaderException(
+        MirageDiagnosticCode.RESERVED_IDENTIFIER,
+        "two uniforms are called '$name'",
+        "rename one of the properties; a private one in a superclass counts too",
+      )
+    }
     if (MirageReservedNames.isUnusableAsUniform(name) || name in taken ||
       scopes.any { name in it.reads && name in it.declared }
     ) {
@@ -404,9 +416,6 @@ private fun emitCall(node: Call, uniformNames: List<String>): String {
 
 internal fun unresolved(): Nothing = error("a read of a local was not resolved")
 
-/** GPUs treat a smaller number as zero, and Skia refuses to parse it. */
-private const val SMALLEST_LITERAL = 1.17549435E-38f
-
 /** GLSL float literals always carry a decimal point; whole values print e.g. `1.0`, not `1`. */
 private fun formatLiteral(v: Float): String = when {
   abs(v) < SMALLEST_LITERAL -> "0.0"
@@ -414,7 +423,7 @@ private fun formatLiteral(v: Float): String = when {
   else -> v.toString()
 }
 
-private fun typeToken(type: ShaderType): String = when (type) {
+internal fun typeToken(type: ShaderType): String = when (type) {
   ShaderType.Float1 -> "float"
   ShaderType.Float2 -> "float2"
   ShaderType.Float3 -> "float3"
