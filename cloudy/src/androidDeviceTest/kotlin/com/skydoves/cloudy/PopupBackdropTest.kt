@@ -20,7 +20,9 @@ package com.skydoves.cloudy
 import android.graphics.Bitmap
 import android.graphics.Rect
 import android.os.Build
+import android.os.ParcelFileDescriptor
 import android.os.SystemClock
+import android.util.Log
 import android.view.Choreographer
 import android.view.Gravity
 import android.view.View
@@ -68,6 +70,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Test
+import java.io.File
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlin.math.abs
@@ -247,6 +250,11 @@ internal class PopupBackdropTest {
     onMain { shown = false }
     settle(name)
     val behind = stillScreenshot(name)
+    val blue = (bounds.top until bounds.bottom step 3).sumOf { y ->
+      (bounds.left until bounds.right step 3).count { x -> behind.getPixel(x, y) and 0xFF >= 8 }
+    }
+    Log.i("CENTER", "$name: $blue blue points at $bounds")
+    if (blue > 0) keep(name, glass, behind)
     var difference = 0L
     var count = 0
     for (y in bounds.top until bounds.bottom step 3) {
@@ -265,6 +273,29 @@ internal class PopupBackdropTest {
     assertTrue("$name: about $pixels pixels off at $bounds", pixels < 3)
     onMain { shown = true }
     settle(name)
+  }
+
+  private fun shell(command: String): String =
+    ParcelFileDescriptor.AutoCloseInputStream(
+      instrumentation.uiAutomation.executeShellCommand(command),
+    ).use { it.readBytes().decodeToString() }
+
+  private fun keep(name: String, vararg shots: Bitmap) {
+    val folder = InstrumentationRegistry.getArguments().getString("additionalTestOutputDir")
+    val file = name.replace(Regex("[^A-Za-z]+"), "-")
+    if (folder != null) {
+      File(folder).mkdirs()
+      shots.forEachIndexed { i, shot ->
+        File(folder, "center_${file}_$i.png").outputStream().use {
+          shot.compress(Bitmap.CompressFormat.PNG, 100, it)
+        }
+      }
+    }
+    for (line in shell("dumpsys window windows").lines()) {
+      if ("Window #" in line || "mOwnerUid" in line || "mCurrentFocus" in line || "Frames:" in line) {
+        Log.i("CENTER", line.trim())
+      }
+    }
   }
 
   private fun forEachGlass(host: Host, test: Scene.(ComponentActivity) -> Unit) {
