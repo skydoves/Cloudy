@@ -28,7 +28,7 @@ jobs:
           V=${{ matrix.version }}
           if [ $V = before ]; then
             cp -r .loop /tmp/loop && git checkout -q -f 46ab2f16 && rm -rf .loop && cp -r /tmp/loop .loop && chmod +x ./gradlew
-            sed -i 's/CloudyState.Idle/CloudyState.Nothing/' .loop/Test.kt
+            sed -i 's/CloudyState.Idle/CloudyState.Nothing/g' .loop/Test.kt
           fi
           if [ $V = quiet ] || [ $V = same ]; then python3 .loop/patch.py quiet; fi
           if [ $V = same ]; then python3 .loop/patch.py same; fi

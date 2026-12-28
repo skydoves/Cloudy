@@ -4,7 +4,9 @@ adb install -r -t cloudy/build/outputs/apk/androidTest/cloudy-androidTest.apk
 adb shell settings put global hide_error_dialogs 1
 C=com.skydoves.cloudy.ReportedStateLoopTest
 T=$(grep -A1 '@Test' .loop/Test.kt | sed -n 's/.*fun \([A-Za-z_]*\)().*/\1/p')
-for r in 1 2 3 4 5; do for t in $T; do
+for r in 1 2 3; do for t in $T; do
+  adb logcat -c
   out=$(timeout 120 adb shell am instrument -w -e androidx.benchmark.suppressErrors EMULATOR,UNLOCKED,LOW-BATTERY,DEBUGGABLE -e class $C#$t com.skydoves.cloudy.test/androidx.benchmark.junit4.AndroidBenchmarkRunner 2>&1 | grep -E 'Error:|Exception|^OK|crash' | head -1 | cut -c1-200)
-  echo "RESULT $1 $t $r ${out:-timeout}" | tee -a results.txt
+  counts=$(adb logcat -d -s StateLoop:I | grep -o "refreshes/reports.*")
+  echo "RESULT $1 $t $r ${out:-timeout} $counts" | tee -a results.txt
 done; done

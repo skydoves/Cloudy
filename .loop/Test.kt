@@ -36,8 +36,6 @@ import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -47,13 +45,15 @@ internal class ReportedStateLoopTest {
   private val sky = Sky()
   private var reported by mutableStateOf<CloudyState>(CloudyState.Idle)
   private var white by mutableStateOf(false)
-  private var stopped by mutableStateOf(false)
+  private var stopped = true
   private var radius by mutableStateOf(20.dp)
   private var glassSize by mutableStateOf(100.dp)
+  private var newest: CloudyState = CloudyState.Idle
   private val reports = AtomicInteger()
 
   private val onState: (CloudyState) -> Unit = {
     reports.incrementAndGet()
+    newest = it
     if (!stopped) reported = it
   }
 
@@ -84,22 +84,29 @@ internal class ReportedStateLoopTest {
   )
 
   private fun check(change: () -> Unit = { white = true }, content: @Composable () -> Unit) {
+    val instrumentation = InstrumentationRegistry.getInstrumentation()
+    // The app hears nothing at first. A screen that never rests would keep launch() waiting.
     ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
       scenario.onActivity { it.setContentView(ComposeView(it).apply { setContent(content) }) }
       Thread.sleep(2_000)
-      InstrumentationRegistry.getInstrumentation().runOnMainSync(change)
-      Thread.sleep(2_000)
-      val versions = sky.contentVersion
-      val before = reports.get()
-      Thread.sleep(2_000)
-      val result = "${sky.contentVersion - versions} refreshes, ${reports.get() - before} reports"
-      InstrumentationRegistry.getInstrumentation().runOnMainSync { stopped = true }
-      assertEquals("0 refreshes, 0 reports", result)
-      InstrumentationRegistry.getInstrumentation().runOnMainSync {
-        val bitmap = checkNotNull(reported as? CloudyState.Success.Captured) { "$reported" }.bitmap.bitmap
-        val green = AndroidColor.green(bitmap.getPixel(bitmap.width / 2, bitmap.height / 2))
-        assertTrue("the last bitmap still shows the old background: $green", green > 200)
+      instrumentation.runOnMainSync {
+        stopped = false
+        change()
       }
+      val counts = List(5) {
+        val versions = sky.contentVersion
+        val before = reports.get()
+        Thread.sleep(1_000)
+        "${sky.contentVersion - versions}/${reports.get() - before}"
+      }
+      var last = ""
+      instrumentation.runOnMainSync {
+        stopped = true
+        val bitmap = (newest as? CloudyState.Success.Captured)?.bitmap?.bitmap
+        val green = bitmap?.let { AndroidColor.green(it.getPixel(it.width / 2, it.height / 2)) }
+        last = "${newest.javaClass.simpleName}:$green"
+      }
+      android.util.Log.i("StateLoop", "refreshes/reports in each second: $counts, last $last")
     }
   }
 
@@ -196,6 +203,39 @@ internal class ReportedStateLoopTest {
       ) { Background() }
       Status()
       Box(Modifier.align(Alignment.Center).size(100.dp).cloudy(sky = sky, radius = 20.dp, fallback = BlurFallback.CpuBlur))
+    }
+  }
+
+  /** The same as above, but the app draws nothing of it. */
+  @Test
+  fun control_blurredContentBehindAGlass() = check {
+    Box(Modifier.fillMaxSize().sky(sky)) {
+      Box(Modifier.fillMaxSize().cloudy(radius = 20.dp, onStateChanged = onState)) { Background() }
+      Box(Modifier.align(Alignment.Center).size(100.dp).cloudy(sky = sky, radius = 20.dp, fallback = BlurFallback.CpuBlur))
+    }
+  }
+
+  @Test
+  fun control_blurredContentBehindAGlass_nobodyListens() = check {
+    Box(Modifier.fillMaxSize().sky(sky)) {
+      Box(Modifier.fillMaxSize().cloudy(radius = 20.dp)) { Background() }
+      Box(Modifier.align(Alignment.Center).size(100.dp).cloudy(sky = sky, radius = 20.dp, fallback = BlurFallback.CpuBlur))
+    }
+  }
+
+  @Test
+  fun control_glass() = check {
+    Box(Modifier.fillMaxSize().sky(sky)) {
+      Background()
+      Glass()
+    }
+  }
+
+  @Test
+  fun resultInTheBlurredContent() = check {
+    Box(Modifier.fillMaxSize().cloudy(radius = 20.dp, onStateChanged = onState)) {
+      Background()
+      Result()
     }
   }
 }
