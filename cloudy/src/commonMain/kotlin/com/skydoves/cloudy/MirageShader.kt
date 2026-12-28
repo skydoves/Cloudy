@@ -121,7 +121,8 @@ public sealed class MirageShader<P : ShaderUniforms> protected constructor(
      *   as the radius of [cloudy]. It runs on every draw, after the uniforms are set. It does not know the
      *   density of the screen, so keep the size that it depends on in dp. A radius that is not above `0` does
      *   not blur, and one above 920 px counts as 920 px. At its edges the content goes on with its outermost
-     *   pixels. The blur costs GPU time in every frame that draws the filter again.
+     *   pixels, or on Android 10 to 12L with the average of a few of them for a wide blur. The blur costs GPU
+     *   time in every frame that draws the filter again.
      */
     public fun <P : ShaderUniforms> imageFilter(
       name: String,

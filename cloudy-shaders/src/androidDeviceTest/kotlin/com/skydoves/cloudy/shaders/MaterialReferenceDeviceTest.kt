@@ -52,7 +52,7 @@ internal class MaterialReferenceDeviceTest(private val case: MaterialCase) {
       .pixels()
     SceneActivity.scene = {
       CompositionLocalProvider(LocalDensity provides SCENE_DENSITY) {
-        Box(Modifier.testTag("scene")) { MaterialScene(case.panel) }
+        Box(Modifier.testTag("scene")) { MaterialScene(panel = case.panel) }
       }
     }
 
@@ -90,5 +90,5 @@ internal class MaterialReferenceDeviceTest(private val case: MaterialCase) {
   }
 }
 
-private fun Bitmap.pixels(): IntArray =
+internal fun Bitmap.pixels(): IntArray =
   IntArray(width * height).also { getPixels(it, 0, width, 0, 0, width, height) }

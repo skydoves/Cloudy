@@ -557,12 +557,12 @@ Modifier.cloudy(
 `fallback` is the color that shows while the texture cannot be drawn. It is an opaque `tint` by default, or black without one, so the backdrop stays hidden.
 
 - **A texture is not an image.** `CloudyTexture` is the look of a surface. `UniformTexture`, declared with `texture()` in a `ShaderUniforms`, is an image that a shader reads. `cloudy(sky, texture = imageBitmap)` does not compile: `actual type is 'ImageBitmap', but 'CloudyTexture' was expected`.
-- **It does not mix with a blur of the same sky.** In `Modifier.cloudy(sky, 8.dp).cloudy(sky, texture = Ripple)` the texture covers the blur. To blur the result, use `Modifier.clip(shape).cloudy(radius = 6.dp).cloudy(sky, texture = Ripple)` on an empty `Box`. The blur spreads over the edge without the `clip`. On Android 30 and below, that `Box` must not be inside the `Modifier.sky(sky)`.
+- **It does not mix with a blur of the same sky.** In `Modifier.cloudy(sky, 8.dp).cloudy(sky, texture = Ripple)` the texture covers the blur. To blur the result, use `Modifier.clip(shape).cloudy(radius = 6.dp).cloudy(sky, texture = Ripple)` on an empty `Box`. The blur spreads over the edge without the `clip`. On Android 11 and below, that `Box` must not be inside the `Modifier.sky(sky)`.
 - **In `mirage`, write `filter(Ripple) { … }`.** `mirage(sky) { Ripple { … } }` without `filter` compiles, but draws nothing.
 
 ### Cloudy Shaders
 
-`cloudy-shaders` is a separate package of materials for panels that lie over a photo, a video or any other moving backdrop. Always use the same version of both packages:
+`cloudy-shaders` is a separate package of textures for panels that lie over a photo, a video or any other moving backdrop. Always use the same version of both packages:
 
 ```kotlin
 implementation("com.github.skydoves:cloudy:$version")
@@ -571,24 +571,36 @@ implementation("com.github.skydoves:cloudy-shaders:$version")
 
 > **Not released yet:** the package arrives in the next version.
 
-The materials live in `CloudyShaders`, and you apply one like any other filter:
+Pass one of the `CloudyTextures` to [`cloudy(sky, texture)`](#textures), and call it to set its parameters:
 
 ```kotlin
 Box(
-  Modifier
-    .clip(RoundedCornerShape(24.dp))
-    .mirage(sky = sky) {
-      filter(CloudyShaders.Reeded) { ribWidth(24.dp) }
-    }
-    .background(Color.Black.copy(alpha = 0.4f)),
-)
+  Modifier.cloudy(
+    sky = sky,
+    texture = CloudyTextures.Reeded { ribWidth(24.dp) },
+    tint = Color.Black.copy(alpha = 0.4f),
+    shape = RoundedCornerShape(24.dp),
+  ),
+) {
+  Text("Now playing", color = Color.White)
+}
 ```
 
-Each material is a single filter without time or textures, so it also draws over a `sky` on Android 10 to 12L. Its parameters are in dp where they are lengths. `amount` goes from `0`, the plain backdrop, to `1`, and suits an animation that fades the material in.
-
-| Material | Look | Parameters |
+| Texture | Look | Parameters |
 |----------|------|------------|
 | `Reeded` | Reeded glass, also called fluted glass: ribs that split the backdrop into stripes | `ribWidth`, `angle`, `refraction`, `softness`, `shading`, `amount` |
+| `Frosted` | Sand-blasted glass: a blur that keeps a fine grain | `softness`, `amount` |
+| `Mosaic` | Flat cells that tell that something is there without showing it | `cellSize`, `amount` |
+
+Lengths are in dp. `amount` goes from `0`, the plain backdrop, to `1`, and suits an animation that fades the texture in.
+
+> **`Mosaic` is not a security feature.** Text under a mosaic can be recovered. Do not put anything on the screen that its viewer may not see: show a placeholder instead.
+
+`Mosaic` blurs the backdrop before it draws the cells, which keeps their colors steady while the backdrop scrolls. On an Android 14 emulator that takes about half as much GPU time again; no real device has been measured. It costs nothing while the backdrop stands still. Make the cells larger than a line of the text behind them: smaller cells still change their color a lot while the text scrolls fast.
+
+The textures draw on Android 10 and above, iOS, macOS, desktop and the web. Elsewhere the panel shows its `fallback` color, which is an opaque `tint` unless you set another one, and opaque black without a tint. That color also lies under a texture where the sky is transparent, for example when a parent of the `Modifier.sky` paints the background. Set `fallback` to the color of that background.
+
+Each texture is a single filter, so you can also use it in a pipeline of your own with `mirage(sky) { filter(CloudyTextures.Reeded) }`. That does not cover the backdrop by itself, so do not use it for `Mosaic`. A `Mosaic` that has to cover the backdrop also needs its `amount` to stay at `1`: on Android 10 to 12L the backdrop still shows for a moment after `amount` rises to `1`. Stacking a texture with other effects needs Android 13 or above, iOS, macOS, desktop or the web.
 
 ### Clock
 
