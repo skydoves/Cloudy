@@ -46,3 +46,5 @@ internal actual fun DelegatableNode.beforeEachFrame(block: () -> Unit): () -> Un
     view.viewTreeObserver.removeOnPreDrawListener(listener)
   }
 }
+
+internal actual fun popupsKeepTheirPicture(): Boolean = false
