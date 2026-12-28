@@ -298,6 +298,11 @@ internal class SkyModifierNode(private var sky: Sky) :
       drawContent()
       return
     }
+    if (DrawingReplay.isOn(drawContext.canvas)) {
+      // The same for a capture of the sky around this one.
+      drawContent()
+      return
+    }
     val context = requireGraphicsContext()
     val layer = graphicsLayer ?: context.createGraphicsLayer().also {
       graphicsLayer = it

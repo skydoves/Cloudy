@@ -196,6 +196,32 @@ internal class BackdropReplayTest {
     }
   }
 
+  /**
+   * The recording of the sky does not reach this glass, but a capture that runs the drawing again does. The
+   * glass has to draw that capture in the same frame, and must not ask for another one.
+   */
+  @Test
+  fun glassBelowTwoLayersFollowsAndComesToRest() = show(
+    layers = 2,
+    backdrop = {
+      Canvas(Modifier.fillMaxSize().graphicsLayer()) {
+        drawRect(if (tick.intValue % 2 == 0) Color.Black else Color.White)
+      }
+    },
+  ) { activity ->
+    repeat(4) { round ->
+      onMain { tick.intValue++ }
+      Thread.sleep(900)
+      val expected = if (tick.intValue % 2 == 0) {
+        android.graphics.Color.BLACK
+      } else {
+        android.graphics.Color.WHITE
+      }
+      assertEquals("round $round", expected, pixel(activity, 0.5f, 0.5f))
+      assertStandsStill(activity)
+    }
+  }
+
   /** Such objects equal nothing but themselves. */
   @Test
   fun newPathEffectsStayStill() = show(

@@ -117,14 +117,23 @@ internal class SkySnapshotCache(
   }
 
   /**
-   * Runs [capture] with the layered overlays invisible, or each blur would sample its own last frame.
-   * Alpha is a render node property, so it takes effect without re-recording the layers in between.
+   * Runs [capture] with a way to rasterize a layer without the layered overlays, or each blur would sample
+   * its own last frame.
+   *
+   * It makes them invisible. Alpha is a render node property, so it takes effect without re-recording the
+   * layers in between. Where the screen could show that, see [capturesReplayDrawings], it leaves them out of
+   * a [DrawingReplay].
    */
-  inline fun <T> withoutLayeredOverlays(capture: () -> T): T {
+  inline fun <T> withoutLayeredOverlays(
+    capture: (rasterize: suspend (GraphicsLayer) -> ImageBitmap) -> T,
+  ): T {
+    if (hasLayeredOverlays && capturesReplayDrawings()) {
+      return capture { DrawingReplay.rasterize(it, this) }
+    }
     for (overlay in layeredOverlays) overlay.alpha = 0f
     isRasterizing = true
     try {
-      return capture()
+      return capture { it.toImageBitmap() }
     } finally {
       isRasterizing = false
       for (overlay in layeredOverlays) overlay.alpha = 1f
@@ -233,10 +242,10 @@ internal class SkySnapshotCache(
     // returns; on a suspending one the same coroutine finishes the job later.
     // Restoring the overlays right after launch is safe for a suspending capture too: it submits its
     // frame before it suspends and only waits for the result.
-    val job = withoutLayeredOverlays {
+    val job = withoutLayeredOverlays { rasterize ->
       scope.launch(start = CoroutineStart.UNDISPATCHED) {
         try {
-          slot.snapshot = Snapshot(source.toImageBitmap(), skySize, version)
+          slot.snapshot = Snapshot(rasterize(source), skySize, version)
           error = null
         } catch (e: CancellationException) {
           throw e

@@ -325,9 +325,29 @@ internal class EffectNode(
 
   override fun ContentDrawScope.draw() {
     if (drawContext.canvas.isComparing) return compareDrawing()
+    if (DrawingReplay.isOn(drawContext.canvas)) return replayDrawing()
     // The last drawing of a sky that is capturing stays on the screen, with what it read.
     if (sky?.isCapturing != true) drawnStates.clear()
     Snapshot.observe(readObserver = { drawnStates += it }) { drawNode() }
+    if (sky != null && DrawingReplay.isRunning) DrawingReplay.recorded(reblur)
+  }
+
+  /**
+   * Stands in for [draw] while a sky around this node is captured, see [DrawingReplay]. Where it does not
+   * draw, it reads what [draw] did for the same reason as [compareDrawing].
+   */
+  private fun ContentDrawScope.replayDrawing() {
+    val sky = sky
+    if (sky != null && DrawingReplay.leavesOut(sky.snapshots)) {
+      drawnStates.stateValues()
+    } else if (sky != null && sky.isCapturing) {
+      // A sky further out is being recorded. Its overlays keep their last drawing until that is done.
+      overlayLayer?.let { drawLayer(it) }
+      drawnStates.stateValues()
+    } else {
+      drawnStates.clear()
+      Snapshot.observe(readObserver = { drawnStates += it }) { drawEffect() }
+    }
   }
 
   /**
@@ -386,7 +406,12 @@ internal class EffectNode(
           recordOverlay(overlay) { drawCover() }
         }
         drawLayer(overlay)
-        if (reblur !in sky.redrawAfterCapture) sky.redrawAfterCapture += reblur
+        // In a replay the redraw comes in this frame, see [DrawingReplay.recorded].
+        if (!DrawingReplay.isRunning &&
+          reblur !in sky.redrawAfterCapture
+        ) {
+          sky.redrawAfterCapture += reblur
+        }
       }
       return
     }
@@ -617,7 +642,7 @@ internal class EffectNode(
             ),
             recordRaw = placeholder,
             recordInput = recordInput,
-            captureInput = { sky.snapshots.withoutLayeredOverlays { it.toImageBitmap() } },
+            captureInput = { input -> sky.snapshots.withoutLayeredOverlays { it(input) } },
             invalidate = { if (isAttached) invalidateDraw() },
           )
         }
