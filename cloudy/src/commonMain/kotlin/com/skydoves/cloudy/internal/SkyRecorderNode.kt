@@ -110,14 +110,18 @@ internal fun Sky.isForeignTo(node: EffectNode): Boolean {
   return foreign
 }
 
-/** Whether a sky around this node is recording its content, so that a draw may not reach the screen. */
-internal fun EffectNode.isInsideRecording(): Boolean {
-  var recording = false
-  traverseAncestors(SkyRecorderKey) {
-    recording = (it as SkyRecorderNode).recordedSky.isCapturing
-    !recording
+/** Whether the content of this node holds a glass whose sky is recording right now. */
+internal fun EffectNode.holdsGlassOfRecordingSky(): Boolean {
+  var holds = false
+  traverseDescendants(EffectNode.TraverseKey) {
+    if ((it as EffectNode).sky?.isCapturing == true) holds = true
+    if (holds) {
+      TraversableNode.Companion.TraverseDescendantsAction.CancelTraversal
+    } else {
+      TraversableNode.Companion.TraverseDescendantsAction.ContinueTraversal
+    }
   }
-  return recording
+  return holds
 }
 
 /**

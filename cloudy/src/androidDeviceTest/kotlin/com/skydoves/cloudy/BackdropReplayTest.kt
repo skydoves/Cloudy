@@ -343,6 +343,39 @@ internal class BackdropReplayTest {
   @SdkSuppress(minSdkVersion = 29, maxSdkVersion = 32)
   fun lateResultOfAFilterAfterAScroll() = restsAfterAScroll(layers = 0) {}
 
+  /** Then Compose draws a layer only as a part of the recordings. A lazy list puts each item into a layer. */
+  @Test
+  fun blurredContentWhileTheSkyRefreshes() = blurredContentWhileTheSkyRefreshes { it() }
+
+  @Test
+  fun blurredContentInNestedSkiesWhileTheyRefresh() =
+    blurredContentWhileTheSkyRefreshes { content ->
+      Box(Modifier.fillMaxSize().graphicsLayer().sky(rememberSky())) { content() }
+    }
+
+  private fun blurredContentWhileTheSkyRefreshes(
+    around: @Composable (@Composable () -> Unit) -> Unit,
+  ) {
+    lateinit var sky: Sky
+    show(
+      backdrop = {
+        around {
+          Box(Modifier.fillMaxSize().graphicsLayer().cloudy(radius = 20.dp)) {
+            val color = if (tick.intValue % 2 == 0) Color.Black else Color.White
+            Box(Modifier.fillMaxSize().background(color))
+          }
+        }
+      },
+      onSky = { sky = it },
+    ) { activity ->
+      onMain { sky.invalidate(durationMillis = 60_000) }
+      repeat(3) { round ->
+        onMain { tick.intValue++ }
+        assertShowsLastValue(activity, "round $round")
+      }
+    }
+  }
+
   @Test
   fun glassInBlurredContent() = glassInBlurredContent(Modifier)
 
