@@ -139,9 +139,6 @@ internal class LegacyForegroundBlurrer(private val blur: BitmapBlur = NativeBlur
   var lastState: CloudyState = CloudyState.Idle
     private set
 
-  /** Whether [draw] shows a blur instead of the content. */
-  val hidesContent: Boolean get() = blurred != null && lastSeenRadius > 0
-
   /** Draws the blurred (or interim) content, capturing [recordSource] at scale when it is outdated. */
   fun ContentDrawScope.draw(node: EffectNode, radius: Int, recordSource: DrawScope.() -> Unit) {
     this@LegacyForegroundBlurrer.node = node
@@ -267,7 +264,7 @@ internal class LegacyForegroundBlurrer(private val blur: BitmapBlur = NativeBlur
             settledRadius = capturedRadius
             blurred = Blurred(result, captureSize, reduction)
             lastState = CloudyState.Success.Captured(result)
-            node.showLateResult()
+            node.invalidate()
           }
         }
       } catch (e: CancellationException) {
