@@ -142,9 +142,6 @@ internal class SkyModifierNode(private var sky: Sky) :
   /** Whether the last capture was made without a look at what it shows. */
   private var unknownCapture = false
 
-  /** Whether [comparison] draws the content only to reach the overlays in it. */
-  private var reaching = false
-
   /** Whether the last frame refreshed the captures although nobody knew whether the backdrop changed. */
   private var guessed = false
 
@@ -342,9 +339,7 @@ internal class SkyModifierNode(private var sky: Sky) :
     sky.onSourceChanged.forEach { it() }
 
     drawContent()
-    reachOverlays(layer)
     val missed = recordedSky.takePendingRedraws()
-    if (Rules.refreshesMissed && missed.isNotEmpty()) return recordedSky.frameDriver.requestRefresh()
     // An invalidation made while drawing schedules nothing.
     if (missed.isNotEmpty()) {
       coroutineScope.launch {
@@ -355,13 +350,9 @@ internal class SkyModifierNode(private var sky: Sky) :
   }
 
   private fun ContentDrawScope.recordContent(layer: GraphicsLayer, recordedSky: Sky) = layer.record {
-    if (reaching) {
+    recordedSky.capturing {
+      recordedSky.captureCanvas = drawContext.canvas
       this@recordContent.drawContent()
-    } else {
-      recordedSky.capturing {
-        recordedSky.captureCanvas = drawContext.canvas
-        this@recordContent.drawContent()
-      }
     }
   }
 
@@ -378,18 +369,6 @@ internal class SkyModifierNode(private var sky: Sky) :
     // The sky does not draw what the layers inside it read.
     if (Snapshot.withoutReadObservation { comparison.hasChanged(layer) }) changedInCapture = true
     unknownCapture = false
-  }
-
-  /** Draws the overlays below two layers, which the drawing of an unchanged outer one does not reach. */
-  private fun reachOverlays(layer: GraphicsLayer) {
-    if (!Rules.reachesOverlays) return
-    if (sky.redrawAfterCapture.isEmpty() || scrollRest() > Duration.ZERO) return
-    reaching = true
-    try {
-      Snapshot.withoutReadObservation { comparison.reach(layer) }
-    } finally {
-      reaching = false
-    }
   }
 
   override fun onDetach() {

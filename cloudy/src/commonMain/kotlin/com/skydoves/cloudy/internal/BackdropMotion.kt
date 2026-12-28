@@ -67,18 +67,13 @@ internal expect class DrawingComparison(ofPictures: Boolean = false) {
   /** Whether [layer] draws something else than in the last call. */
   fun hasChanged(layer: GraphicsLayer): Boolean
 
-  /** Draws [layer] nowhere, which records every layer inside it that waits for a redraw. */
-  fun reach(layer: GraphicsLayer)
-
   /** Whether the last layer draws something that can change without [hasChanged] seeing any of it. */
   val isBlind: Boolean
 }
 
 /** Temporary: switches for the rules of the prototype. */
 internal object Rules {
-  var reachesOverlays = true
   var skipsUnplaced = true
-  var refreshesMissed = false
 }
 
 /**

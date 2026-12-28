@@ -29,8 +29,6 @@ internal actual fun DelegatableNode.requestFrame() = Unit
 internal actual class DrawingComparison actual constructor(ofPictures: Boolean) {
   actual fun hasChanged(layer: GraphicsLayer): Boolean = false
 
-  actual fun reach(layer: GraphicsLayer) = Unit
-
   actual val isBlind: Boolean get() = false
 }
 

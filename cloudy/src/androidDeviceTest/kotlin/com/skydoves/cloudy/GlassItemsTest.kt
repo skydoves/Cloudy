@@ -48,7 +48,6 @@ import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
-import com.skydoves.cloudy.internal.Rules
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import kotlin.math.abs
@@ -227,63 +226,6 @@ internal class GlassItemsTest {
       }
     }
     assertEquals(glass.name, emptyList<String>(), problems)
-  }
-
-  /** Only measured: what each rule does for a list that was scrolled. The names say what is switched off. */
-  @Test(timeout = 900_000)
-  fun rulesOneByOne() {
-    val ways = listOf(
-      Triple(true, true, false) to "nothing",
-      Triple(false, true, false) to "reach",
-      Triple(true, false, false) to "skip",
-      Triple(false, false, false) to "reach+skip",
-      Triple(false, true, true) to "reach, old refresh",
-      Triple(false, false, true) to "reach+skip, old refresh",
-      Triple(true, false, true) to "skip, old refresh",
-    )
-    try {
-      for ((rules, off) in ways) {
-        Rules.reachesOverlays = rules.first
-        Rules.skipsUnplaced = rules.second
-        Rules.refreshesMissed = rules.third
-        for (start in listOf(Start.Scroll, Start.Finger)) {
-          resizes = false
-          onMain {
-            sky = Sky()
-            height = 400
-            shift = 0
-            keys.clear()
-            keys.addAll(0 until 200)
-          }
-          ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
-            scenario.onActivity {
-              density = it.resources.displayMetrics.density
-              it.setContentView(ComposeView(it).apply { setContent { Box(Modifier.fillMaxSize()) { Screen(Glass.Mirage) } } })
-              it.window.decorView.viewTreeObserver
-                .addOnDrawListener(ViewTreeObserver.OnDrawListener { frames++ })
-            }
-            Thread.sleep(1500)
-            val seen = (0..1).map { round ->
-              change(start, round)
-              // A scroll without an end counts for five seconds.
-              Thread.sleep(6500)
-              val picture = worst(Glass.Mirage)
-              var before = 0
-              onMain { before = frames }
-              Thread.sleep(5000)
-              var after = 0
-              onMain { after = frames - before }
-              "frames=$after picture=${picture ?: "right"}"
-            }
-            Log.i("PROBE", "RULES off=[$off] $start $seen")
-          }
-        }
-      }
-    } finally {
-      Rules.reachesOverlays = true
-      Rules.skipsUnplaced = true
-      Rules.refreshesMissed = false
-    }
   }
 
   /** How a glass is kept off the screen. */
