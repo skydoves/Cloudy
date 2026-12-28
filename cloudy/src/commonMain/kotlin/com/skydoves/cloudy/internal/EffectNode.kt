@@ -298,7 +298,8 @@ internal class EffectNode(
       if (stage is Stage.Program && stage.program?.compiled?.usesTime == true) usesTime = true
     }
     pipelineUsesTime = usesTime
-    startNanos = -1L
+    // Another number or color in a body is another program, and must not start its animation again.
+    if (!usesTime || frameLoopJob == null) startNanos = -1L
     if (enabled) {
       val overSky = sky != null
       skippedStages(stages, overSky).forEach { warnSkippedStage(it, overSky) }

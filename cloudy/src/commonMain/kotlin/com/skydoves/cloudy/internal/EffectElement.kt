@@ -23,6 +23,7 @@ import com.skydoves.cloudy.CloudyState
 import com.skydoves.cloudy.ExperimentalMirage
 import com.skydoves.cloudy.MirageClock
 import com.skydoves.cloudy.Sky
+import com.skydoves.cloudy.SourceBinding
 
 /**
  * Element that reconciles an [EffectNode]. Equatable on the stage-0 [sky] (the backdrop's [Sky], or
@@ -36,7 +37,7 @@ import com.skydoves.cloudy.Sky
  * makes it unequal *and* replaces the node's effect via [EffectNode.update]'s structural path.
  *
  * ## uniforms-block identity
- * Program stages' uniforms blocks are compared by reference (`===`), like Compose's own
+ * Program stages' uniforms blocks are compared by reference (`===`, except for a [SourceBinding]), like Compose's own
  * `clickable`/`graphicsLayer` treat their lambda parameters, so a recomposition that re-creates them
  * (e.g. to feed a freshly measured lens center) is *not* equal and [update] runs to adopt them.
  * [update] takes a cheap path when only the blocks changed. Blur's [Stage.PlatformFilter] has no
@@ -89,7 +90,7 @@ internal class EffectElement(
       val stage = stages[i]
       val otherStage = other.stages[i]
       if (stage is Stage.Program && otherStage is Stage.Program) {
-        if (stage.uniformsBlock !== otherStage.uniformsBlock) return false
+        if (!sameBlock(stage.uniformsBlock, otherStage.uniformsBlock)) return false
         if (!sameDefaults(stage.uniforms, otherStage.uniforms)) return false
       }
       // Blur radius/progressive, a color matrix and a content blur are draw-time keys (excluded from
@@ -119,6 +120,9 @@ internal class EffectElement(
     return result
   }
 }
+
+/** Blocks are compared by reference, but a shader that brings its own values makes a new binding each time. */
+private fun sameBlock(a: Any?, b: Any?): Boolean = a === b || (a is SourceBinding && a == b)
 
 /** What a stage reads only when it draws, besides its uniforms: a change of it needs no new structure. */
 private fun drawKeyOf(stage: Stage): Any? = when (stage) {

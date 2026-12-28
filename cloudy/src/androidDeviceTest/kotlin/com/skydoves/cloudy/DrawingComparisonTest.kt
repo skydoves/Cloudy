@@ -333,6 +333,51 @@ internal class DrawingComparisonTest {
     }
   }
 
+  /** A lambda brings its values in itself, also those that no state holds. */
+  @Test
+  fun aLambdaShaderOverAnotherSky() {
+    assertNoticed("another body") {
+      val filter = if (on.value) {
+        MirageShader.imageFilter { half4(1f) }
+      } else {
+        MirageShader.imageFilter { half4(0f, 0f, 0f, 1f) }
+      }
+      Box(Modifier.size(50.dp).cloudy(rememberSky(), filter))
+    }
+    assertNoticed("a value of the composition") {
+      val level = if (on.value) 1f else 0f
+      val filter = MirageShader.imageFilter { half4(uniform(level), 0f, 0f, 1f) }
+      Box(Modifier.size(50.dp).cloudy(rememberSky(), filter))
+    }
+    assertNoticed("a number without a uniform") {
+      val level = if (on.value) 1f else 0f
+      Box(
+        Modifier.size(50.dp).cloudy(
+          rememberSky(),
+          MirageShader.imageFilter {
+            half4(level, 0f, 0f, 1f)
+          },
+        ),
+      )
+    }
+    assertNoticed("a state that the shader reads") {
+      val level = { if (on.value) 1f else 0f }
+      val filter = MirageShader.imageFilter { half4(uniform(level), 0f, 0f, 1f) }
+      Box(Modifier.size(50.dp).cloudy(rememberSky(), filter))
+    }
+    assertNoticed("color matrix") {
+      val saturation = if (on.value) 1f else 0f
+      val matrix = { ColorMatrix().apply { setToSaturation(saturation) } }
+      Box(Modifier.size(50.dp).cloudy(rememberSky(), MirageShader.colorFilter(matrix) { src }))
+    }
+    val same = compare {
+      val level = on.value.let { 1f }
+      val filter = MirageShader.imageFilter { half4(uniform { level }, 0f, 0f, 1f) }
+      Box(Modifier.size(50.dp).cloudy(rememberSky(), filter))
+    }
+    assertEquals("the same value in a new lambda", false to false, same)
+  }
+
   /** Noticing it would capture a backdrop for nothing. */
   @Test
   fun aDisabledTextureIsNoChange() {

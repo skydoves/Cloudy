@@ -89,6 +89,59 @@ public sealed class MirageShader<P : ShaderUniforms> protected constructor(
   @ExperimentalMirage
   public companion object {
     /**
+     * Creates a filter that draws each pixel from any part of the content. [body] returns the color of the
+     * pixel at `xy` and brings the values of the app in with [uniform][ShaderScope.uniform]:
+     * ```kotlin
+     * fun shift(distance: () -> Dp): MirageFilter = MirageShader.imageFilter {
+     *   content(xy + float2(uniform(distance), 0f))
+     * }
+     * ```
+     * To use a shader in one place only, write [MirageScope.imageFilter] there. For a public shader with many
+     * parameters, declare them in a [ShaderUniforms] class instead: a new one then does not change the
+     * signature of a function, and the caller sets only the ones it needs.
+     */
+    public fun imageFilter(body: ImageFilterScope.() -> Half4): MirageFilter {
+      val recorded = recordBody("image", ::ImageFilterScope, body) { module, uniformNames ->
+        emitMain(module, uniformNames, declaresContent = true)
+      }
+      return filterOf(recorded) { name, source ->
+        ImageFilterShader(name, recorded.uniforms::copy, source, source)
+      }
+    }
+
+    /**
+     * Creates a filter that gives each pixel another color. [body] works as for [imageFilter], but gets the
+     * color `src` of the pixel instead of the content.
+     *
+     * @param colorMatrix Draws the filter where the shader cannot run, see the [colorFilter] with uniforms.
+     *   It runs on every draw that needs it.
+     */
+    public fun colorFilter(
+      colorMatrix: (() -> ColorMatrix)? = null,
+      body: ColorFilterScope.() -> Half4,
+    ): MirageFilter {
+      val recorded =
+        recordBody("color", ::ColorFilterScope, body) { module, uniformNames ->
+          emitColorFilterKernel(module, uniformNames)
+        }
+      return filterOf(recorded) { name, source ->
+        val matrix = colorMatrix?.let(::SourceMatrix)
+        ColorFilterShader(name, recorded.uniforms::copy, source, source, matrix)
+      }
+    }
+
+    private fun filterOf(
+      recorded: RecordedBody,
+      shader: (name: String, source: String) -> FilterShader<ScopeUniforms>,
+    ) = MirageFilter(
+      shader(nameOf(recorded.source), recorded.source),
+      SourceBinding(recorded.uniforms.sources),
+    )
+
+    /** Tells the shaders without a name apart in a message. */
+    internal fun nameOf(source: String): String = "body " + source.hashCode().toUInt().toString(16)
+
+    /**
      * Creates a shader that draws each pixel from any part of the content.
      *
      * [body] runs once, when the shader is built, and records the shader.
@@ -274,7 +327,7 @@ public sealed class MirageShader<P : ShaderUniforms> protected constructor(
       uniformsFactory: () -> P,
       body: P.() -> Half4,
     ): ShaderModule {
-      val (result, ctx) = trace(uniformsFactory(), body)
+      val (result, ctx) = trace(uniformsFactory(), body = body)
       return ctx.finish(result.e)
     }
 

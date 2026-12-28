@@ -19,6 +19,8 @@ import androidx.compose.foundation.background
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorMatrix
+import com.skydoves.cloudy.edsl.Half4
 import com.skydoves.cloudy.internal.MiragePipelineBuilder
 import com.skydoves.cloudy.internal.mirageElement
 import com.skydoves.cloudy.internal.mirageOnly
@@ -65,6 +67,7 @@ public sealed interface MirageClock {
  *
  * Only Cloudy implements it, so that a later version can add functions to it.
  */
+@ShaderDsl
 @ExperimentalMirage
 public sealed interface MirageScope {
   /**
@@ -77,6 +80,37 @@ public sealed interface MirageScope {
    *   and reuses (no per-draw allocation). `null` leaves every uniform at its declared default.
    */
   public fun <P : ShaderUniforms> filter(shader: FilterShader<P>, uniforms: (P.() -> Unit)? = null)
+
+  /** Declares a stage for a filter that brings its own values, such as one that a function returns. */
+  public fun filter(filter: MirageFilter)
+
+  /**
+   * Declares a content-transforming stage with a shader that is written in place. [body] returns the color of
+   * the pixel at `xy`:
+   * ```kotlin
+   * fun Modifier.vignette(strength: () -> Float) = mirage {
+   *   imageFilter {
+   *     val edge = smoothstep(0.3f, 0.75f, length(xy / resolution - 0.5f))
+   *     val src = content(xy)
+   *     src.copy(rgb = src.rgb * (1f - uniform(strength) * edge))
+   *   }
+   * }
+   * ```
+   * [body] runs with the pipeline block. Use [uniform][ShaderScope.uniform] for a value that changes.
+   */
+  public fun imageFilter(body: ImageFilterScope.() -> Half4)
+
+  /**
+   * Declares a content-transforming stage that gives each pixel another color, from its color `src`. See
+   * [imageFilter].
+   *
+   * @param colorMatrix draws the filter where the shader cannot run, see [MirageShader.colorFilter]. It runs
+   *   on every draw that needs it.
+   */
+  public fun colorFilter(
+    colorMatrix: (() -> ColorMatrix)? = null,
+    body: ColorFilterScope.() -> Half4,
+  )
 
   /**
    * Declares an overlay stage (a [GeneratorShader]) drawn over the content without sampling it. Overlay
@@ -91,6 +125,9 @@ public sealed interface MirageScope {
     blendMode: BlendMode = BlendMode.SrcOver,
     uniforms: (P.() -> Unit)? = null,
   )
+
+  /** Declares an overlay stage with a shader that is written in place, from the position `xy`. */
+  public fun overlay(blendMode: BlendMode = BlendMode.SrcOver, body: OverlayScope.() -> Half4)
 }
 
 /** The part of [MirageScope] that other packages of the library can implement. */

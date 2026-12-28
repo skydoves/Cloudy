@@ -98,6 +98,8 @@ internal actual fun createBackendProgram(compiled: CompiledProgram): MirageBacke
   return MirageBackendProgram(RuntimeShaderBuilder(effect), effect)
 }
 
+internal actual fun warn(message: String) = println("Cloudy: $message")
+
 /** Skiko runs every stage. */
 internal actual fun warnSkippedStage(stage: Stage.Program, overSky: Boolean) = Unit
 

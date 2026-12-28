@@ -260,6 +260,53 @@ internal fun withChildren(node: Expression, transform: (Expression) -> Expressio
     is Call -> node.copy(args = node.args.map(transform))
   }
 
+/** This module with [replacement] in place of each node that it is not `null` for. */
+internal fun ShaderModule.replacing(replacement: (Expression) -> Expression?): ShaderModule {
+  val replaced = HashMap<Identity, Expression>()
+  fun replace(node: Expression): Expression = replaced.getOrPut(Identity(node)) {
+    replacement(node) ?: withChildren(node, ::replace)
+  }
+
+  fun replace(statement: Statement): Statement = when (statement) {
+    is Assign -> statement.copy(value = replace(statement.value))
+
+    is Reassign -> statement.copy(value = replace(statement.value))
+
+    is EarlyReturn -> EarlyReturn(
+      replace(statement.condition),
+      statement.body.map(::replace),
+      replace(statement.value),
+    )
+
+    is IfBlock -> IfBlock(
+      replace(statement.condition),
+      statement.body.map(::replace),
+      statement.elseBody.map(::replace),
+    )
+
+    is LoopStatement -> statement.copy(
+      count = replace(statement.count),
+      body = statement.body.map(::replace),
+    )
+
+    is DeclareLocal, is ReadMark -> statement
+  }
+
+  return ShaderModule(
+    statements.map(::replace),
+    replace(returnExpr),
+    helpers.map { helper ->
+      HelperFunction(
+        helper.name,
+        helper.params,
+        helper.returnType,
+        helper.body.map(::replace),
+        replace(helper.returnExpr),
+      )
+    },
+  )
+}
+
 /** [shareValues] over the kernel body and, each as its own scope, every helper body. */
 private fun shareAll(module: ShaderModule): ShaderModule {
   val (statements, result) = shareValues(module.statements, module.returnExpr)

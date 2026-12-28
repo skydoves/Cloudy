@@ -18,16 +18,25 @@
 package com.skydoves.cloudy.internal
 
 import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.unit.Dp
 import com.skydoves.cloudy.CloudyProgressive
+import com.skydoves.cloudy.ColorFilterScope
 import com.skydoves.cloudy.ExperimentalMirage
 import com.skydoves.cloudy.FilterShader
 import com.skydoves.cloudy.GeneratorShader
+import com.skydoves.cloudy.ImageFilterScope
+import com.skydoves.cloudy.MirageFilter
 import com.skydoves.cloudy.MirageScope
 import com.skydoves.cloudy.MirageScopeImplementation
 import com.skydoves.cloudy.MirageShader
+import com.skydoves.cloudy.OverlayScope
 import com.skydoves.cloudy.ShaderUniforms
+import com.skydoves.cloudy.SourceBinding
 import com.skydoves.cloudy.UniformTexture
+import com.skydoves.cloudy.edsl.Half4
+import com.skydoves.cloudy.edsl.emitMain
+import com.skydoves.cloudy.recordBody
 
 /** The shading language the current platform runs (Android = AGSL, every skiko target = SKSL). */
 internal expect fun currentDialect(): Dialect
@@ -156,6 +165,31 @@ internal class MiragePipelineBuilder : MirageScopeImplementation {
         shader.uniformsFactory(),
         uniforms as (ShaderUniforms.() -> Unit)?,
       )
+  }
+
+  override fun filter(filter: MirageFilter) {
+    stages += Stage.ProgramFilter(filter.shader, filter.shader.uniformsFactory(), filter.binding)
+  }
+
+  override fun imageFilter(body: ImageFilterScope.() -> Half4) =
+    filter(MirageShader.imageFilter(body))
+
+  override fun colorFilter(colorMatrix: (() -> ColorMatrix)?, body: ColorFilterScope.() -> Half4) =
+    filter(MirageShader.colorFilter(colorMatrix, body))
+
+  override fun overlay(blendMode: BlendMode, body: OverlayScope.() -> Half4) {
+    val recorded = recordBody("overlay", ::OverlayScope, body) { module, uniformNames ->
+      emitMain(module, uniformNames, declaresContent = false)
+    }
+    val source = recorded.source
+    val shader =
+      GeneratorShader(MirageShader.nameOf(source), recorded.uniforms::copy, source, source)
+    stages += Stage.Overlay(
+      shader,
+      shader.uniformsFactory(),
+      SourceBinding(recorded.uniforms.sources),
+      blendMode,
+    )
   }
 
   @Suppress("UNCHECKED_CAST")
