@@ -47,7 +47,7 @@ import com.skydoves.cloudy.internal.sameDefaults
  * kernel and differ only there, so a `MutableState` or a `remember` key that holds a shader has to
  * see them as different. [uniformsFactory] is a lambda and is not compared itself. The defaults it
  * declares are compared by value, so a shader rebuilt on each recomposition stays equal. The
- * `colorMatrix` of a [color filter][colorFilter] and the `contentBlur` of [withContentBlur] are
+ * `colorMatrix` of a [color filter][colorFilter] and the `contentBlur` of an [image filter][imageFilter] are
  * lambdas too, and shaders with different ones differ.
  *
  * GPU programs are shared by generated source, not by shader equality, so shaders that differ only in
