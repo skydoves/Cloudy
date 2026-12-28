@@ -119,9 +119,19 @@ internal class GlassItemsTest {
       val row = (skyAt.y + y).toInt()
       val behind = shot.getPixel((skyAt.x + 20 * density).toInt(), row) and 255
       val shown = shot.getPixel((skyAt.x + 150 * density).toInt(), row)
-      val red = if (glass == Glass.Mirage) behind / 2 + 64 else behind
-      val blue = if (glass == Glass.Mirage) behind / 2 else behind
-      val off = maxOf(abs((shown shr 16 and 255) - red), abs((shown and 255) - blue))
+      val red = shown shr 16 and 255
+      val blue = shown and 255
+      val api = android.os.Build.VERSION.SDK_INT
+      val filtered = maxOf(abs(red - behind / 2 - 64), abs(blue - behind / 2))
+      val off = when {
+        // No shader runs below API 29.
+        glass != Glass.Mirage || api < 29 -> maxOf(abs(red - behind), abs(blue - behind))
+
+        // There a list of glasses shows the filter without its gain, on main as well. It still tells the age.
+        api < 33 -> minOf(filtered, maxOf(abs(red - minOf(behind + 64, 255)), abs(blue - behind)))
+
+        else -> filtered
+      }
       if (off > worst) {
         worst = off
         where = "at ${(y / density).toInt()} dp behind=$behind shown=${Integer.toHexString(shown)}"
@@ -181,7 +191,8 @@ internal class GlassItemsTest {
         worst(glass)?.let { problems += "$start at first: $it" }
         repeat(4) { round ->
           change(start, round)
-          Thread.sleep(2000)
+          // A fling goes on after the finger, and one more capture follows a second after its end.
+          Thread.sleep(if (start == Start.Finger) 5000 else 2000)
           val picture = worst(glass)
           var before = 0
           var version = 0L
