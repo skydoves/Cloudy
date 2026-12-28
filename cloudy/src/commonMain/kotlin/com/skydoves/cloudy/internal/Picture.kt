@@ -77,8 +77,14 @@ internal fun Map<Any, Shown>.without(source: Any): Map<Any, Shown> = mapValues {
  * What an overlay, or blurred content, shows on the screen: a [picture], in a [form]. The form tells two
  * results from the same picture apart, such as the blurs of two radii. It is only needed where a result
  * arrives later than the change it is made for: everything else about an overlay is what the app draws.
+ *
+ * [isLive] tells that the layer of the sky was drawn and not a capture of it, so the overlay changes with it.
  */
-internal data class Shown(val picture: Picture?, val form: Any? = null) {
+internal data class Shown(
+  val picture: Picture?,
+  val form: Any? = null,
+  val isLive: Boolean = false,
+) {
   companion object {
     /** No picture at all, only what the app draws there. */
     val Nothing = Shown(null)
@@ -110,6 +116,12 @@ internal class Insiders {
 
   /** The skies whose layers the overlays draw, rather than a capture of them. */
   fun liveSkies(): List<Sky> = nodes.keys.mapNotNull { it.liveSky }
+
+  /** Redraws the overlays that show something else than in [picture]. */
+  fun redrawChangedSince(picture: Picture) {
+    val now = pictures(picture.source)
+    for (node in nodes.keys) if (now[node.pictureKey] != picture.inside[node.pictureKey]) node.invalidate()
+  }
 
   /** What they show now, for a picture of [source]. */
   fun pictures(source: Any): Map<Any, Shown> {
@@ -151,37 +163,4 @@ internal fun EffectNode.pictureHolders(): Map<PictureHolder, Set<Sky>> {
     }
   }
   return holders
-}
-
-/**
- * The skies that a layer of this one reaches, itself included, through overlays that draw the layer of another
- * sky.
- */
-private fun Sky.reachedSkies(): Set<Sky> {
-  val reached = linkedSetOf(this)
-  val open = ArrayDeque(listOf(this))
-  while (open.isNotEmpty()) {
-    val inside = (open.removeFirst().recorder as? SkyRecorderNode)?.insiders ?: continue
-    for (sky in inside.liveSkies()) if (reached.add(sky)) open += sky
-  }
-  return reached
-}
-
-/**
- * Whether drawing the layer of [sky] in this node would put a layer into itself, which no renderer comes back
- * from. That is so when the layer reaches a sky that this node is in the backdrop of. Marks the skies of the
- * circle, see [Sky.isInCircle].
- */
-internal fun EffectNode.wouldCloseCircle(sky: Sky): Boolean {
-  val around = LinkedHashSet<Sky>()
-  for ((holder, leftOutOf) in pictureHolders()) {
-    val holding = (holder as? SkyRecorderNode)?.recordedSky ?: continue
-    if (holding !in leftOutOf) around += holding
-  }
-  if (around.isEmpty()) return false
-  val reached = sky.reachedSkies()
-  if (around.none { it in reached }) return false
-  // Some of them may only be reached from the circle. They cost a recording more with a change.
-  for (other in reached) other.isInCircle = true
-  return true
 }

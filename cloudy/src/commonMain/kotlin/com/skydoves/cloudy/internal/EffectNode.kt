@@ -205,8 +205,7 @@ internal class EffectNode(
     private set
 
   /** The sky whose layer the last drawing of this node refers to, or `null` when it holds only pixels. */
-  var liveSky: Sky? = null
-    private set
+  val liveSky: Sky? get() = sky.takeIf { drawn.isLive }
 
   /** Whether it shows a capture only because its sky and one around it show each other. */
   private var closesCircle = false
@@ -224,6 +223,7 @@ internal class EffectNode(
 
   /** Tells those whose pictures contain this node when it shows something else than before. */
   fun reportShown(now: Shown?) {
+    if (closesCircle && now?.picture != shown?.picture) sky?.let { it.circle?.onNewCaptureShown(it) }
     val found = if (now == null) emptyMap() else pictureHolders()
     if (found != holders) {
       for (holder in holders.keys) if (holder !in found) holder.insiders.remove(this)
@@ -244,7 +244,7 @@ internal class EffectNode(
   }
 
   private fun leaveHolders() {
-    liveSky = null
+    drawn = Shown.Nothing
     for (holder in holders.keys) holder.insiders.remove(this)
     holders = emptyMap()
     shown = null
@@ -276,15 +276,30 @@ internal class EffectNode(
       get() = draws && (closesCircle || this@EffectNode.effect.samplesCaptures(this@EffectNode))
 
     private var askedFor = -1L
+    private var askedSky: Sky? = null
 
     override fun isBehind(version: Long): Boolean {
-      if (!draws || !placed || drawnVersion == version || askedFor == version) return false
-      // A layer of the sky changes by itself once it is drawn, but it has to be there first.
-      return samplesCaptures || drawnVersion == -1L
+      if (!draws || !placed) return false
+      if (closesCircle && drawnVersion == version) return isBehindInCircle()
+      // Each sky counts its versions on its own.
+      if (drawnVersion == version || askedFor == version && askedSky === sky) return false
+      // A layer of the sky changes by itself once it is drawn, but it has to be there first. What was drawn
+      // decides, not what the effect usually does: a layer in between makes it use a capture.
+      return !drawn.isLive || drawnVersion == -1L
+    }
+
+    private var askedInCircle: Picture? = null
+
+    /** The version stays the same there, see [SkyCircle]. */
+    private fun isBehindInCircle(): Boolean {
+      val newest = sky?.snapshots?.picture
+      return shown?.picture != newest && askedInCircle != newest
     }
 
     override fun catchUp(version: Long) {
+      askedInCircle = sky?.snapshots?.picture
       askedFor = version
+      askedSky = sky
       invalidateDraw()
     }
   }
@@ -436,8 +451,17 @@ internal class EffectNode(
       overlayLayer?.let { drawLayer(it) }
       drawnStates.stateValues()
     } else {
-      // It may draw less than on the screen, such as a finished blur without the content below it.
+      // The screen still shows what was drawn before this, also when the sky was captured since.
+      val onScreen = drawn
+      val offset = drawnOffset
+      val version = drawnVersion
+      val skySize = drawnSkySize
       drawEffect()
+      drawn = onScreen
+      drawnOffset = offset
+      drawnVersion = version
+      drawnSkySize = skySize
+      // It may draw less than on the screen, such as a finished blur without the content below it.
       drawnStates.stateValues()
     }
   }
@@ -561,7 +585,6 @@ internal class EffectNode(
     val sky = sky
     drawnOffset = Offset.Unspecified
     drawn = Shown.Nothing
-    liveSky = null
     if (!enabled || (stages.isEmpty() && postProcess.cover.isUnspecified)) {
       drawContent()
       return
@@ -614,7 +637,6 @@ internal class EffectNode(
         captured = drawn != null && drawn.covers(backgroundLayer, backdropOffset, size)
         recordSource = { drawn?.let { drawSnapshotRegion(it, backdropOffset) } }
       } else {
-        liveSky = sky
         // Skiko: the capture reaches no overlay that draws here, so sample the live sky layer directly,
         // synchronous in this draw pass (no async snapshot latency).
         recordSource = {
@@ -629,7 +651,7 @@ internal class EffectNode(
         snapshot != null -> Shown(snapshot.picture)
         // Nothing captured yet, and nothing to draw. The effect tells when it takes a capture of its own.
         layered || closesCircle || backdropNeedsAcyclicSnapshot() -> Shown.Nothing
-        else -> Shown(sky.snapshots.picture)
+        else -> Shown(sky.snapshots.picture, isLive = true)
       }
 
       // API 29-32 GLES band: a mirage filter is a Blit (async FBO capture) the synchronous chain cannot

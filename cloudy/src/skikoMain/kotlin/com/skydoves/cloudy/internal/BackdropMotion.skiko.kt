@@ -18,6 +18,8 @@ package com.skydoves.cloudy.internal
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.graphics.Canvas
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asSkiaBitmap
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.node.DelegatableNode
 import kotlinx.coroutines.channels.Channel
@@ -41,6 +43,10 @@ internal actual fun DelegatableNode.beforeEachFrame(block: () -> Unit): () -> Un
 
 /** An invalidation always schedules a frame here. */
 internal actual fun DelegatableNode.requestFrame() = Unit
+
+internal actual fun ImageBitmap.hasPixelsOf(other: ImageBitmap): Boolean =
+  width == other.width && height == other.height &&
+    asSkiaBitmap().readPixels().contentEquals(other.asSkiaBitmap().readPixels())
 
 internal actual suspend fun awaitEndOfDrawing() = withFrameNanos { }
 

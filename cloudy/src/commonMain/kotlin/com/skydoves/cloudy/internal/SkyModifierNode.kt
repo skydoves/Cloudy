@@ -155,7 +155,7 @@ internal class SkyModifierNode(private var sky: Sky) :
   private val insideNews = Channel<Unit>(Channel.CONFLATED)
 
   override fun onPictureInside() {
-    if (!isAttached) return
+    if (!isAttached || sky.circle != null) return
     insideChanged = true
     if (!sky.snapshots.samplesCaptures) return
     insideNews.trySend(Unit)
@@ -174,7 +174,11 @@ internal class SkyModifierNode(private var sky: Sky) :
     if (!insideChanged) return
     insideChanged = false
     val picture = sky.snapshots.picture ?: return
-    if (picture.inside != insiders.pictures(sky)) refreshCaptures(ownChange = false)
+    if (picture.inside == insiders.pictures(sky)) return
+    // Android draws an overlay with a render effect into a texture. A capture can come before the render thread
+    // updated the one from the last frame, but it updates those of layers recorded in the same frame itself.
+    insiders.redrawChangedSince(picture)
+    refreshCaptures(ownChange = false)
   }
 
   /** Waits, though not with [followInside]. */
@@ -239,7 +243,7 @@ internal class SkyModifierNode(private var sky: Sky) :
    */
   private fun followBackdrop(changes: StateChanges) {
     if (!isAttached) return
-    if (sky.isInCircle) return followCircle(changes)
+    sky.circle?.let { return followCircle(it, changes) }
     if (!sky.snapshots.samplesCaptures) {
       missedChanges = true
       return
@@ -262,9 +266,10 @@ internal class SkyModifierNode(private var sky: Sky) :
     lookSoon()
   }
 
-  /** Records with every change of the app, because nothing tells whether it changed the background. */
-  private fun followCircle(changes: StateChanges) {
-    if (changes.take()) refreshCaptures(ownChange = true)
+  private fun followCircle(circle: SkyCircle, changes: StateChanges) {
+    if (!changes.take()) return
+    circle.onChange(sky)
+    invalidateDraw()
   }
 
   /** Whether the last refresh caused this frame. */
@@ -365,7 +370,7 @@ internal class SkyModifierNode(private var sky: Sky) :
     changedInCapture = false
     unknownCapture = false
     missedChanges = false
-    sky.isInCircle = false
+    sky.circle = null
     insideChanged = false
     // Nobody knows the content that comes next.
     ownChange = true
@@ -413,7 +418,13 @@ internal class SkyModifierNode(private var sky: Sky) :
     sky.recorder = this@SkyModifierNode
     contentCanvas = drawContext.canvas
     val recordedSky = sky
+    val sizeBefore = layer.size
     recordContent(layer, recordedSky)
+    // Otherwise a capture of another size would have the same version, and an overlay could not tell.
+    if (layer.size != sizeBefore && recordedSky.contentVersion == recordedSky.recordedVersion) {
+      ownChange = true
+      recordedSky.incrementContentVersion()
+    }
     if (recordedSky.contentVersion != recordedSky.recordedVersion || recordedSky.snapshots.picture == null) {
       compareBeforeCapture(layer)
       takePicture()
@@ -439,6 +450,7 @@ internal class SkyModifierNode(private var sky: Sky) :
     sky.onSourceChanged.forEach { it() }
 
     drawContent()
+    recordedSky.circle?.run { onDrawn(recordedSky) }
     val missed = recordedSky.takePendingRedraws()
     // An invalidation made while drawing schedules nothing, and only the end of the frame tells which of the
     // overlays drew before this.

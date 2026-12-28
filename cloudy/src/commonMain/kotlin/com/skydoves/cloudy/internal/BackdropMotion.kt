@@ -18,6 +18,7 @@ package com.skydoves.cloudy.internal
 import androidx.compose.runtime.State
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.graphics.Canvas
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.node.DelegatableNode
 import kotlin.concurrent.Volatile
@@ -90,6 +91,9 @@ internal expect fun DelegatableNode.requestFrame()
  * of a scene runs it at once, that is the start of the next frame, which this then causes.
  */
 internal expect suspend fun awaitEndOfDrawing()
+
+/** Whether both have the same size and pixels. Only for skies in a [SkyCircle], which reads them back. */
+internal expect fun ImageBitmap.hasPixelsOf(other: ImageBitmap): Boolean
 
 /** Whether what is drawn here is only compared by a [DrawingComparison]. */
 internal expect val Canvas.isComparing: Boolean
