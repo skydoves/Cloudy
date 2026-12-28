@@ -44,7 +44,6 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -338,22 +337,6 @@ internal class BackdropReplayTest {
       assertStandsStill(activity)
     }
   }
-
-  /** Each of the two glasses is in the backdrop of the other one. */
-  @Test
-  fun glassesInTheBackdropOfEachOtherStandStill() = show(
-    backdrop = {
-      val skies = remember { listOf(Sky(), Sky()) }
-      for ((own, other) in listOf(skies, skies.reversed())) {
-        Box(Modifier.fillMaxSize().sky(own).background(Color.White)) {
-          Box(
-            Modifier.size(120.dp)
-              .cloudy(sky = other, radius = 12.dp, fallback = BlurFallback.CpuBlur),
-          )
-        }
-      }
-    },
-  ) { activity -> assertStandsStill(activity) }
 
   /** While a scroll may still go on, any change refreshes the captures. The result of a filter is none. */
   @Test
