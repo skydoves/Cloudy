@@ -106,6 +106,7 @@ button { cursor: pointer; }
 .prose blockquote { padding: 0.9rem 1.2rem; background: var(--cream); }
 .prose blockquote p, .prose li p { margin: 0; }
 .prose :is(p, li) code { overflow-wrap: anywhere; }
+.prose img { display: block; width: 100%; height: auto; }
 .prose code { font-family: Martian, monospace; font-size: 0.86em; font-stretch: 80%; }
 /* The head: what the page is about on the left, and ways through it on the right. */
 .prose .head { grid-column: text-start / full-end; display: grid; grid-template-columns: minmax(0, 46rem) minmax(0, 1fr); gap: 1.5rem clamp(2rem, 5vw, 5rem); margin: 0 var(--edge) 1.4rem 0; }
