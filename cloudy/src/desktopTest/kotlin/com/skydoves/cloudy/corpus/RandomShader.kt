@@ -56,6 +56,7 @@ import com.skydoves.cloudy.edsl.half
 import com.skydoves.cloudy.edsl.half4
 import com.skydoves.cloudy.edsl.local
 import com.skydoves.cloudy.edsl.loop
+import com.skydoves.cloudy.edsl.plus
 import com.skydoves.cloudy.edsl.rgb
 import com.skydoves.cloudy.edsl.sdRoundedBox
 import com.skydoves.cloudy.edsl.shaderFunction
@@ -63,6 +64,7 @@ import com.skydoves.cloudy.edsl.times
 import com.skydoves.cloudy.edsl.toFloat1
 import com.skydoves.cloudy.edsl.unroll
 import com.skydoves.cloudy.edsl.wrapNode
+import com.skydoves.cloudy.edsl.x
 import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.max
@@ -87,7 +89,7 @@ private class RandomUniforms : ShaderUniforms() {
 private class Body(val uniforms: RandomUniforms, val content: ContentScope, val xy: Float2) {
   val values = HashMap<Int, ShaderValue>()
   val locals = HashMap<Int, ShaderLocal<ShaderValue>>()
-  val functions = HashMap<Int, (ShaderValue, ShaderValue) -> ShaderValue>()
+  val functions = HashMap<Int, (List<ShaderValue>) -> ShaderValue>()
 }
 
 /** The same for one call of the Kotlin function that the body stands for. */
@@ -141,7 +143,7 @@ internal class RandomShader(seed: Int) {
     val id: Int,
     val parameters: List<ShaderType>,
     val result: ShaderType,
-    val run: (Components, Components) -> Components,
+    val run: (List<Components>) -> Components,
   )
 
   private val functions = ArrayList<Function>()
@@ -153,7 +155,7 @@ internal class RandomShader(seed: Int) {
     val declarations = List(random.nextInt(4)) { function() }
     val (steps, scope) = block(Scope(), 4 + random.nextInt(5))
     body = declarations + steps
-    result = expression(ShaderType.Half4, 3, scope)
+    result = observed(scope)
   }
 
   val shader: FilterShader<*> =
@@ -262,7 +264,15 @@ internal class RandomShader(seed: Int) {
       kind == 12 && scope.returnsColor -> {
         val condition = condition(2, scope)
         val (steps, inner) = block(scope, random.nextInt(3))
-        val color = expression(ShaderType.Half4, 2, inner)
+        val color = if (scope.isFunction) {
+          expression(
+            ShaderType.Half4,
+            2,
+            inner,
+          )
+        } else {
+          observed(inner)
+        }
         Step(
           {
             guard(condition.trace(this) as Bool) {
@@ -301,8 +311,9 @@ internal class RandomShader(seed: Int) {
 
   private fun function(): Step {
     val id = ids++
-    val parameters = List(2) { ids++ to TYPES.filter { it != ShaderType.Bool }.random(random) }
-    val result = TYPES.filter { it != ShaderType.Bool }.random(random)
+    // Few types, so that a function often fits into its own arguments.
+    val parameters = List(3) { ids++ to FUNCTION_TYPES.random(random) }
+    val result = FUNCTION_TYPES.random(random)
     val scope = Scope(
       values = parameters,
       returnsColor = result == ShaderType.Half4,
@@ -310,31 +321,92 @@ internal class RandomShader(seed: Int) {
     )
     val (steps, inner) = block(scope, 1 + random.nextInt(3))
     val value = bounded(result, 2, inner)
+    // Every argument shows in the result.
+    val last = parameters.fold(value) { sum, (id, type) ->
+      average(sum, asFloat(readValue(id, type)))
+    }
     val name = NAMES[functions.size]
-    functions += Function(id, parameters.map { it.second }, result) { a, b ->
+    functions += Function(id, parameters.map { it.second }, result) { arguments ->
       val run = Run(0f, 0f)
-      run.values[parameters[0].first] = a
-      run.values[parameters[1].first] = b
+      parameters.zip(arguments) { (id, _), argument -> run.values[id] = argument }
       steps.forEach { it.run(run) }
-      val last = value.run(run)
-      run.guarded ?: last
+      val returned = last.run(run)
+      run.guarded ?: returned
     }
     return Step({
-      val declared = shaderFunction(
-        tokenOf(parameters[0].second),
-        tokenOf(parameters[1].second),
-        tokenOf(result),
-      ) { a, b ->
-        values[parameters[0].first] = a
-        values[parameters[1].first] = b
+      val (a, b, c) = parameters.map { tokenOf(it.second) }
+      val declared = shaderFunction(a, b, c, tokenOf(result)) { x, y, z ->
+        parameters.zip(listOf(x, y, z)) { (id, _), argument -> values[id] = argument }
         steps.forEach { it.trace(this) }
-        value.trace(this)
-      }
-      functions[id] = declared.provideDelegate(null, name).getValue(null, name)
+        last.trace(this)
+      }.provideDelegate(null, name).getValue(null, name)
+      functions[id] = { (x, y, z) -> declared(x, y, z) }
     }, {})
   }
 
   // Expressions
+
+  /** A color that shows every local and value in [scope], so that none of them can be wrong unnoticed. */
+  private fun observed(scope: Scope): Expr {
+    val parts = scope.locals.map { (id, type) -> readLocal(id, type) } +
+      scope.values.map { (id, type) -> readValue(id, type) }
+    val at = Expr(ShaderType.Float2, { xy * (1f / 64f) }, { floatArrayOf(x / 64f, y / 64f) })
+    val channels = mutableListOf(
+      asFloat(expression(ShaderType.Half4, 3, scope)),
+      swizzle(at, "x", ShaderType.Float1),
+      swizzle(at, "y", ShaderType.Float1),
+    )
+    parts.forEachIndexed { i, part -> channels[i % 3] = average(channels[i % 3], asFloat(part)) }
+    return Expr(
+      ShaderType.Half4,
+      {
+        // The channels are from -2 to 2, and a color from 0 to 1.
+        val (r, g, b) = channels.map { (it.trace(this) as Float1) * 0.25f + 0.5f }
+        half4(r, g, b, 1f)
+      },
+      { channels.map { it.run(this)[0] * 0.25f + 0.5f }.toFloatArray() + 1f },
+    )
+  }
+
+  private fun average(value: Expr, scalar: Expr) = Expr(
+    value.type,
+    {
+      val sum = Binary("+", value.trace(this).e, scalar.trace(this).e, value.type)
+      wrapNode(value.type, Binary("*", sum, Literal(0.5f), value.type))
+    },
+    {
+      val a = value.run(this)
+      val b = scalar.run(this)[0]
+      a.each { (it + b) * 0.5f }
+    },
+  )
+
+  /** One component of [value], or a condition as `0` or `1`. */
+  private fun asFloat(value: Expr): Expr {
+    val float = ShaderType.Float1
+    if (value.type == ShaderType.Bool) {
+      return Expr(
+        float,
+        { wrapNode(float, Select(value.trace(this).e, Literal(1f), Literal(0f), float)) },
+        { value.run(this) },
+      )
+    }
+    val scalar = if (value.type.isHalf) ShaderType.Half1 else float
+    val part = if (value.type ==
+      scalar
+    ) {
+      value
+    } else {
+      swizzle(value, if (value.type.isHalf) "g" else "y", scalar)
+    }
+    return Expr(float, { call("float", float, part.trace(this)) }, { part.run(this) })
+  }
+
+  private fun readLocal(id: Int, type: ShaderType) =
+    Expr(type, { locals.getValue(id).getValue(null, ::steps) }, { values.getValue(id) })
+
+  private fun readValue(id: Int, type: ShaderType) =
+    Expr(type, { values.getValue(id) }, { values.getValue(id) })
 
   /** Keeps the values of a loop from growing until rounding decides the picture. */
   private fun bounded(type: ShaderType, depth: Int, scope: Scope): Expr {
@@ -353,13 +425,13 @@ internal class RandomShader(seed: Int) {
     fun part(type: ShaderType) = expression(type, depth - 1, scope)
 
     val callable = functions.filter { it.result == type }
-    if (callable.isNotEmpty() && random.nextInt(4) == 0) {
+    if (callable.isNotEmpty() && random.nextInt(3) == 0) {
       val function = callable.random(random)
-      val (a, b) = function.parameters.map(::part)
+      val arguments = function.parameters.map(::part)
       return Expr(
         type,
-        { functions.getValue(function.id)(a.trace(this), b.trace(this)) },
-        { function.run(a.run(this), b.run(this)) },
+        { functions.getValue(function.id)(arguments.map { it.trace(this) }) },
+        { function.run(arguments.map { it.run(this) }) },
       )
     }
     return when (random.nextInt(13)) {
@@ -626,14 +698,10 @@ internal class RandomShader(seed: Int) {
     val values = scope.values.filter { it.second == type }
     val kind = random.nextInt(10)
     if (kind < 5 && locals.isNotEmpty()) {
-      val id = locals.random(random).first
-      return Expr(type, {
-        this.locals.getValue(id).getValue(null, ::steps)
-      }, { this.values.getValue(id) })
+      return readLocal(locals.random(random).first, type)
     }
     if (kind < 8 && values.isNotEmpty()) {
-      val id = values.random(random).first
-      return Expr(type, { this.values.getValue(id) }, { this.values.getValue(id) })
+      return readValue(values.random(random).first, type)
     }
     return when (type) {
       ShaderType.Float1 -> float(scope)
@@ -669,6 +737,9 @@ internal class RandomShader(seed: Int) {
         { floatArrayOf((values.getValue(loop)[0] + 1) * 0.1f) },
       )
     }
+    if (!scope.isFunction && random.nextBoolean()) {
+      return Expr(type, { xy.x * (1f / 16f) }, { floatArrayOf(x / 16f) })
+    }
     return when (random.nextInt(4)) {
       0 -> constant(type, 0.5f) { uniforms.gain }
       1 -> constant(type, (index + 1) * 0.1f) { uniforms.weights[index] }
@@ -684,6 +755,7 @@ internal class RandomShader(seed: Int) {
     const val MAX_STEPS = 14
     const val MAX_CASES = 24
     val TYPES = ShaderType.entries
+    val FUNCTION_TYPES = listOf(ShaderType.Float1, ShaderType.Float2, ShaderType.Half4)
     val OPERATORS = listOf("+", "-", "*")
     val NUMBERS = listOf(0f, 0.25f, 0.5f, 0.75f, 1f, -0.5f, 1.5f, 2f)
     val NAMES: List<KProperty<*>> = listOf(Names::first, Names::second, Names::third)

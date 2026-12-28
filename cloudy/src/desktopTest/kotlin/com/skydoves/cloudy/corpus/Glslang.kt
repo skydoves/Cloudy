@@ -32,10 +32,11 @@ internal object Glslang {
   /** The first error of compiling [sources] as fragment shaders, or `null` when all of them compile. */
   fun errorOf(vararg sources: String): String? {
     val glslang = checkNotNull(executable) { "install glslang-tools" }
-    val files = sources.map { source ->
-      Files.createTempFile("shader", ".frag").toFile().apply { writeText(source) }
-    }
+    val directory = Files.createTempDirectory("shaders").toFile()
     try {
+      val files = sources.mapIndexed { i, source ->
+        File(directory, "$i.frag").apply { writeText(source) }
+      }
       val command = listOf(glslang.path) + files.map { it.path }
       val process = ProcessBuilder(command).redirectErrorStream(true).start()
       val output = process.inputStream.bufferedReader().readText()
@@ -45,7 +46,7 @@ internal object Glslang {
         output.lineSequence().firstOrNull { it.startsWith("ERROR") } ?: output
       }
     } finally {
-      files.forEach { it.delete() }
+      directory.deleteRecursively()
     }
   }
 }

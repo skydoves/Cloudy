@@ -217,6 +217,24 @@ internal val tracedCases: List<ShaderCase> = listOf(
     val inSelect = tone(float1(1f), select(xy.x greaterThan 0f, tone(small, float1(0.8f)), small))
     half4(half3(float3(inSum, inSelect, float1(0f))), half(1f))
   },
+  traced("shaderFunction in its own second argument", expected = { _, _ ->
+    Rgb(0.55f, 0f, 0f)
+  }) { _, xy ->
+    val tone by shaderFunction(Float1, Float1, Float1, Float1) { a, b, c ->
+      val part = branch(a greaterThan 0.6f) { b } Else { b * 0.5f }
+      a * 0.5f + part * 0.25f + c
+    }
+    val small = xy.x * 0f + 0.2f
+    val nested = tone(float1(1f), tone(small, float1(0.8f), small * 0f), float1(0f))
+    half4(half3(float3(nested, float1(0f), float1(0f))), half(1f))
+  },
+  traced("When in the otherwise of a When", expected = { x, _ -> Rgb(x / 32f, 0f, 0f) }) { _, xy ->
+    fun column(from: Int): Float1 = When {
+      for (i in from until from + 4) (xy.x lessThan i + 1f) then { float1(i / 32f) }
+      otherwise { if (from == 28) float1(0f) else column(from + 4) }
+    }
+    half4(half3(float3(column(0), float1(0f), float1(0f))), half(1f))
+  },
   traced("sdRoundedBox in its own argument", expected = { _, _ -> Rgb(0.5f, 0f, 0f) }) { _, xy ->
     val center = xy * 0f
     // 3 px inside of the edge, so the radius is 2.
