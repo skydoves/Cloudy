@@ -157,13 +157,19 @@ internal class CloudyTextureRasterTest :
             Box(Modifier.graphicsLayer()) {
               Box(
                 Modifier.size(CARD_W.dp, CARD_H.dp)
-                  .cloudy(sky, White, tint = Color.Black.copy(alpha = 0.5f), fallback = Color.White),
+                  .cloudy(
+                    sky,
+                    White,
+                    tint = Color.Black.copy(alpha = 0.5f),
+                    fallback = Color.White,
+                  ),
               )
             }
           }
         }
       }) {
-        val gray = card { Modifier.background(Color.White).background(Color.Black.copy(alpha = 0.5f)) }
+        val gray =
+          card { Modifier.background(Color.White).background(Color.Black.copy(alpha = 0.5f)) }
         repeat(3) { pump(1) shouldLookLike gray }
       }
     }

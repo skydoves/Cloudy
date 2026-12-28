@@ -187,6 +187,7 @@ private class HashingCanvas(size: IntSize) :
   private fun add(value: Int) = add(value.toLong())
   private fun add(value: Float) = add(value.toRawBits())
   private fun add(value: Boolean) = add(if (value) 1 else 0)
+
   /** An [ImageBitmap] is often a new wrapper around the same bitmap. */
   fun add(value: Any?): Unit =
     if (value is ImageBitmap) add(value.asAndroidBitmap()) else add(value.hashCode())

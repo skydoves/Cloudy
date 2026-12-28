@@ -661,6 +661,7 @@ internal class EffectNode(
 @OptIn(ExperimentalMirage::class)
 private fun colorMatrixOf(stage: Stage.Program): ColorMatrix? {
   val shader = (stage as? Stage.ProgramFilter)?.shader ?: return null
+
   // The uniforms came from this shader's own factory, see [MiragePipelineBuilder].
   @Suppress("UNCHECKED_CAST")
   val matrix = shader.colorMatrix as (ShaderUniforms.() -> ColorMatrix)?

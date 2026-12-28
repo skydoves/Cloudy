@@ -238,7 +238,8 @@ internal class CloudyTextureTest {
 
     val Hide = filter("hide", "half4 c = content.eval(p); return half4(0.0, 0.0, c.r, c.a);")
 
-    val Plain = filter("plain", "return content.eval(clamp(p, float2(0.5), mirageResolution - 0.5));")
+    val Plain =
+      filter("plain", "return content.eval(clamp(p, float2(0.5), mirageResolution - 0.5));")
 
     val HalfBlue = filter("halfBlue", "return half4(0.0, 0.0, 0.5, 0.5);")
 
