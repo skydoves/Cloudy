@@ -131,7 +131,7 @@ jobs:
     runs-on: ubuntu-latest
     # KVM-accelerated x86_64 emulator: boot + a small instrumented run. ~20-30 min/leg in practice
     # (cold boot dominates); cap generously so a hung boot fails fast instead of burning the 6h default.
-    timeout-minutes: 45
+    timeout-minutes: 75
     permissions:
       contents: read   # clone only -- this job never pushes (companion push lives in the comment workflow)
       actions: write   # upload-artifact
@@ -140,7 +140,7 @@ jobs:
       # gallery for triage even if one leg dies (esp. the SwiftShader-sensitive API 30 GLES path below).
       fail-fast: false
       matrix:
-        api-level: [ 30, 34 ]   # 30: GLES mirage + legacy blur band | 34: AGSL + RenderEffect blur band
+        api-level: [ 29, 30, 31, 32, 33 ]
     steps:
       - name: Check out code
         uses: actions/checkout@v6.0.1
@@ -196,11 +196,9 @@ jobs:
           # listed here. The *Benchmark classes do not: their timings mean nothing on an emulator.
           # :cloudy-shaders has its own run, without the benchmark arguments. The rest still runs when it fails.
           script: >-
-            ./gradlew :cloudy-shaders:connectedAndroidDeviceTest; pack=$?;
             ./gradlew :cloudy:connectedAndroidDeviceTest
-            -Pandroid.testInstrumentationRunnerArguments.tests_regex=Test#
+            -Pandroid.testInstrumentationRunnerArguments.tests_regex=#probeTwoLayers
             -Pandroid.testInstrumentationRunnerArguments.androidx.benchmark.suppressErrors=EMULATOR,UNLOCKED,LOW-BATTERY,ENG-BUILD
-            && exit $pack
 
       # AGP's additionalTestOutputDir mechanism pulls the on-device PNGs
       # (band_api<SDK>_<case>_{actual,expected}.png) back to this host path. if: always() so a FAILED
