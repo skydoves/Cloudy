@@ -202,6 +202,7 @@ internal class LegacyForegroundBlurrer(private val blur: BitmapBlur = NativeBlur
     }
     val captured = if (BlurCost.spreads) {
       lastCapture + (captureTime * BlurCost.perCapture).coerceAtMost(MAX_PAUSE_NANOS)
+        .coerceAtLeast(BlurCost.shortestGap * 1_000_000L)
     } else {
       now
     }

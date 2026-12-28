@@ -25,8 +25,7 @@ cost)
   adb shell settings put global hide_error_dialogs 1
   adb logcat -G 4M
   : > result.txt
-  A=new:onepass+pace+reads+copy
-  LIST="old new new:all new:all+pause500 new:all+spread1 $A"
+  LIST="old new new:all new:all+pause500 new:all+pause500+gap500"
   BACK=$(echo $LIST | tr ' ' '\n' | tac)
   last=
   for v in $LIST $BACK $LIST $BACK; do
@@ -35,15 +34,18 @@ cost)
     adb logcat -c
     timeout 200 adb shell am instrument -w -e version $apk -e variant "'$variant'" -e class com.skydoves.cloudy.BlurCostProbe#cost $S $R | grep -E "^OK|FAIL|Error|shortMsg" || true
     adb logcat -d -s PROBE | grep -o "BLUR .*" | tee -a result.txt || true
+    adb logcat -c
+    timeout 100 adb shell am instrument -w -e version $apk -e variant "'$variant'" -e class com.skydoves.cloudy.BlurCostProbe#shownPictures $S $R | grep -E "FAIL|Error|shortMsg" || true
+    adb logcat -d -s PROBE | grep -o "SHOWN .*" | tee -a result.txt || true
   done
   ;;
 lag)
   adb shell settings put global hide_error_dialogs 1
   adb install -r -t -g new.apk > /dev/null
   : > result.txt
-  for variant in "" all all+pause500 all+spread1 all all+pause500 ""; do
+  for variant in all+pause500+gap500 all "" all+pause500+gap500 all; do
     adb logcat -c
-    timeout 280 adb shell am instrument -w -e version new -e variant "'$variant'" -e class com.skydoves.cloudy.BlurCostProbe#lag $S $R | grep -E "^OK|FAIL|Error|shortMsg" || true
+    timeout 420 adb shell am instrument -w -e version new -e variant "'$variant'" -e class com.skydoves.cloudy.BlurCostProbe#lag $S $R | grep -E "^OK|FAIL|Error|shortMsg" || true
     adb logcat -d -s PROBE | grep -o "LAG .*" | tee -a result.txt || true
   done
   ;;

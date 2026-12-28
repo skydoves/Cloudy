@@ -99,12 +99,17 @@ internal class BlurCostProbe {
   /** The part of a content that changes, in a layer of its own unless [flat]. */
   @Composable
   private fun Badge(flat: Boolean = false) = Canvas(
-    Modifier.offset { IntOffset(place % 5 * 9, 0) }.size(80.dp, 30.dp).then(
-      if (flat) Modifier else Modifier.graphicsLayer { this.alpha = 1f - (this@BlurCostProbe.alpha % 10) / 20f },
-    ),
+    // An offset in a lambda is a layer as well.
+    if (flat) {
+      Modifier.size(80.dp, 30.dp)
+    } else {
+      Modifier.offset { IntOffset(place % 5 * 9, 0) }.size(80.dp, 30.dp)
+        .graphicsLayer { this.alpha = 1f - (this@BlurCostProbe.alpha % 10) / 20f }
+    },
   ) {
     draws++
-    drawRect(Color(0xFF3A7BE8))
+    // Another color for each step, so that a copy of the window tells which one the blur shows.
+    drawRect(if (flat) Color(0xFF000000.toInt() or (drawing * 0x070B0D and 0xFFFFFF)) else Color(0xFF3A7BE8))
     drawCircle(Color.White, 12f, Offset((drawing * 7 % 200).toFloat(), 40f))
   }
 
@@ -255,8 +260,60 @@ internal class BlurCostProbe {
     thread.quitSafely()
   }
 
+  /** How often the picture on the screen changes while the content does. Does not rely on the reported states. */
+  @Test(timeout = 120_000)
+  fun shownPictures() {
+    val arguments = InstrumentationRegistry.getArguments()
+    val version = arguments.getString("version") ?: "?"
+    val variant = arguments.getString("variant") ?: ""
+    val switches = runCatching { Class.forName("com.skydoves.cloudy.internal.BlurCost") }.getOrNull()
+    switches?.getMethod("set", String::class.java)?.invoke(switches.getField("INSTANCE").get(null), variant)
+    val thread = HandlerThread("copier").apply { start() }
+    ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
+      lateinit var activity: ComponentActivity
+      shown = true
+      scenario.onActivity {
+        activity = it
+        it.setContentView(ComposeView(it).apply { setContent { Screen(Scene.Flat) } })
+      }
+      Thread.sleep(1500)
+      val copy = Bitmap.createBitmap(270, 600, Bitmap.Config.ARGB_8888)
+      fun look(): Int {
+        val done = java.util.concurrent.CountDownLatch(1)
+        android.view.PixelCopy.request(activity.window, copy, { done.countDown() }, Handler(thread.looper))
+        done.await(5, java.util.concurrent.TimeUnit.SECONDS)
+        val pixels = IntArray(270 * 600)
+        copy.getPixels(pixels, 0, 270, 0, 0, 270, 600)
+        return pixels.contentHashCode()
+      }
+      val stop = java.util.concurrent.atomic.AtomicBoolean()
+      val driver = kotlin.concurrent.thread {
+        while (!stop.get()) {
+          instrumentation.runOnMainSync { drawing++ }
+          Thread.sleep(24)
+        }
+      }
+      Thread.sleep(500)
+      var pictures = 0
+      var last = look()
+      blurs = 0
+      val from = drawing
+      val began = System.nanoTime()
+      while (System.nanoTime() - began < 4_000_000_000) {
+        val now = look()
+        if (now != last) pictures++
+        last = now
+      }
+      stop.set(true)
+      driver.join()
+      Log.i("PROBE", "SHOWN $version ${variant.ifEmpty { "-" }} pictures=$pictures reported=$blurs changes=${drawing - from} in 4 s")
+      instrumentation.runOnMainSync { shown = false }
+    }
+    thread.quitSafely()
+  }
+
   /** How long one change of the content takes to show, while something beside it changes all the time. */
-  @Test(timeout = 300_000)
+  @Test(timeout = 420_000)
   fun lag() {
     val arguments = InstrumentationRegistry.getArguments()
     val version = arguments.getString("version") ?: "?"

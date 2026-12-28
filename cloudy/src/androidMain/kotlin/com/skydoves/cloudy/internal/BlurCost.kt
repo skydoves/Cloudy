@@ -38,6 +38,9 @@ internal object BlurCost {
   var longestPause = 250
   var perCapture = 3
 
+  /** The shortest time from one capture to the next, in milliseconds. */
+  var shortestGap = 0
+
   /** Only to measure: runs the drawing for a comparison without adding up what it draws. */
   var isMute = false
 
@@ -58,6 +61,7 @@ internal object BlurCost {
     smaller = "small" in parts
     longestPause = if ("pause500" in parts) 500 else 250
     perCapture = if ("spread1" in parts) 1 else 3
+    shortestGap = if ("gap500" in parts) 500 else 0
     isMute = "mute" in parts
   }
 
