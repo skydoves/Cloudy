@@ -33,6 +33,8 @@ import com.skydoves.cloudy.ExperimentalMirage
  * - A sample that does not change in a loop goes before the loop, also when it is used once, and also out of
  *   an [If] or a [guard] in the loop.
  * - An expression that is nested too deeply for the parser of Skia is split.
+ * - A function call inside a later argument of a function call gets a local. The CPU renderer of Skia keeps the
+ *   earlier arguments where the inner call may write its own.
  */
 internal fun shareValues(
   statements: List<Statement>,
@@ -71,6 +73,13 @@ private class Value(
 
   val isLeaf: Boolean get() = children.isEmpty()
   val isSample: Boolean get() = node is SampleContent || node is SampleTexture
+
+  /** Whether the value is a call of a function that the source declares, not of a built-in one. */
+  val isFunctionCall: Boolean
+    get() = node is Call && node.functionName !in MirageReservedNames.BUILTIN_FUNCTIONS
+
+  /** Whether printing the value prints such a call. */
+  var printsFunctionCall = false
 
   fun neededAt(block: Block, index: Int) {
     var mine: Block = this.block ?: block.also { this.index = index }
@@ -239,6 +248,11 @@ private class ValueGraph {
     val maxDepth = maxOf(MIN_DEPTH, MAX_DEPTH - BLOCK_DEPTH * deepestBlock)
     for (value in values) {
       if (value.isLeaf) continue
+      if (value.isFunctionCall) {
+        value.children.drop(1).filter { it.printsFunctionCall }.forEach { it.isDeclared = true }
+      }
+      value.printsFunctionCall = value.isFunctionCall ||
+        value.children.any { it.printsFunctionCall && !it.isDeclared }
       depths[value.id] = 1 + value.children.maxOf { if (it.isDeclared) 0 else depths[it.id] }
       if (value.uses > 1 || depths[value.id] >= maxDepth) value.isDeclared = true
     }

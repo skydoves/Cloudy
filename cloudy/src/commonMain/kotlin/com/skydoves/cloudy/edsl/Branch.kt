@@ -96,6 +96,9 @@ public annotation class MirageWhenDsl
  * else { if (c2) { _vN = <case2>; } else { _vN = <otherwise>; } }
  * ```
  *
+ * Skia refuses blocks that are nested too deeply, so with more than [MAX_NESTED_CASES] cases a `bool` tells
+ * whether a case was taken, and the blocks follow each other.
+ *
  * The `otherwise` is required at **runtime** (trace time), not compile time: forgetting it returns a value
  * not produced by [WhenScope.otherwise], detected by an identity check and reported as
  * [MirageDiagnosticCode.WHEN_WITHOUT_OTHERWISE]. Arm type mismatches raise
@@ -157,7 +160,7 @@ public class WhenScope<T : ShaderValue> internal constructor() {
     return Triple(stmts, value.e, value.e.type)
   }
 
-  /** Lowers the recorded cases + otherwise into the nested-[IfBlock] first-match chain; see [When]. */
+  /** Lowers the recorded cases + otherwise into a first-match chain of [IfBlock]s; see [When]. */
   @Suppress("UNCHECKED_CAST")
   internal fun lower(): T {
     val trace = activeTrace()
@@ -176,17 +179,46 @@ public class WhenScope<T : ShaderValue> internal constructor() {
       }
     }
 
-    // Fold bottom-up: the innermost else is the otherwise arm, each case wraps the chain built so far.
-    var elseBody: List<Statement> = otherStmts + Reassign(temp, otherValue)
-    for ((cond, arm) in cases.asReversed()) {
-      elseBody = listOf(IfBlock(cond, arm.first + Reassign(temp, arm.second), elseBody))
-    }
+    val arms = cases.map { (cond, arm) -> cond to arm.first + Reassign(temp, arm.second) }
+    val otherwise = otherStmts + Reassign(temp, otherValue)
 
     trace.statements += DeclareLocal(temp, type)
-    // The outermost IfBlock, or (with no cases) the bare otherwise write.
-    trace.statements += elseBody
+    trace.statements += if (arms.size <= MAX_NESTED_CASES) {
+      nested(arms, otherwise)
+    } else {
+      inSequence(arms, otherwise, isTaken = trace.freshName())
+    }
     return wrapNode(type, trace.read(variable, type)) as T
   }
+}
+
+/** The most cases of a [When] that become an `else` in each other. */
+private const val MAX_NESTED_CASES = 4
+
+/** `if (c1) { arm1 } else { if (c2) { arm2 } else { otherwise } }` */
+private fun nested(
+  arms: List<Pair<Expression, List<Statement>>>,
+  otherwise: List<Statement>,
+): List<Statement> = arms.foldRight(otherwise) { (condition, arm), rest ->
+  listOf(IfBlock(condition, arm, rest))
+}
+
+/**
+ * `bool t = c1; if (t) { arm1 } if (!t) { t = c2; if (t) { arm2 } } if (!t) { otherwise }`, where [isTaken]
+ * is the name of `t`.
+ */
+private fun inSequence(
+  arms: List<Pair<Expression, List<Statement>>>,
+  otherwise: List<Statement>,
+  isTaken: String,
+): List<Statement> {
+  val taken = VarRef(isTaken, ShaderType.Bool)
+  val notTaken = Unary("!", taken, ShaderType.Bool)
+  val (firstCondition, firstArm) = arms.first()
+  return listOf(Assign(isTaken, firstCondition), IfBlock(taken, firstArm)) +
+    arms.drop(1).map { (condition, arm) ->
+      IfBlock(notTaken, listOf(Reassign(isTaken, condition), IfBlock(taken, arm)))
+    } + IfBlock(notTaken, otherwise)
 }
 
 /** The common [ShaderType] of two arm values, or [MirageDiagnosticCode.BRANCH_TYPE_MISMATCH] if they differ. */
