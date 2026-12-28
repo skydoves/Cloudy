@@ -121,7 +121,7 @@ internal class SkySnapshotCache(
    * Alpha is a render node property, so it takes effect without re-recording the layers in between.
    */
   inline fun <T> withoutLayeredOverlays(capture: () -> T): T {
-    if (Probe.hide) for (overlay in layeredOverlays) overlay.alpha = 0f
+    for (overlay in layeredOverlays) overlay.alpha = 0f
     isRasterizing = true
     try {
       return capture()
@@ -236,7 +236,7 @@ internal class SkySnapshotCache(
     val job = withoutLayeredOverlays {
       scope.launch(start = CoroutineStart.UNDISPATCHED) {
         try {
-          slot.snapshot = Snapshot(Probe.counted(source).toImageBitmap(), skySize, version)
+          slot.snapshot = Snapshot(source.toImageBitmap(), skySize, version)
           error = null
         } catch (e: CancellationException) {
           throw e

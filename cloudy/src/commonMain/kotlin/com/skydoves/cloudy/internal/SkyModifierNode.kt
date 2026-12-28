@@ -207,7 +207,6 @@ internal class SkyModifierNode(private var sky: Sky) :
       if (follows || guessed) refreshCaptures()
     }
     unchecked = true
-    Probe.log { "predraw moving=$moving unsure=$unsure v=${sky.contentVersion}" }
     afterThisFrame(checkFrame)
   }
 
