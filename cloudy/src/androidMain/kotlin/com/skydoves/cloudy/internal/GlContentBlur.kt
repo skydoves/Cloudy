@@ -60,16 +60,19 @@ internal object GlContentBlur {
     val scaled = sigma / (1 shl level)
     val rest = if (level > 0) sqrt(scaled * scaled - 0.25f) else scaled
     GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "sigma"), rest)
-    GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, framebuffer)
-    GLES30.glViewport(0, 0, width, height)
-    pass(content, level, 1, 0, into = textures[0])
-    pass(textures[0], 0, 0, 1, into = textures[1])
-
-    // The next frame may read [content] without a blur, and then its levels are out of date.
-    GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, content)
-    filterWith(GLES30.GL_LINEAR)
-    GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
-    GLES30.glViewport(0, 0, contentWidth, contentHeight)
+    try {
+      GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, framebuffer)
+      GLES30.glViewport(0, 0, width, height)
+      pass(content, level, 1, 0, into = textures[0])
+      pass(textures[0], 0, 0, 1, into = textures[1])
+    } finally {
+      // Every shader draws into the window after this, also when the blur failed. The next frame may read
+      // [content] without a blur, and then its levels are out of date.
+      GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
+      GLES30.glViewport(0, 0, contentWidth, contentHeight)
+      GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, content)
+      filterWith(GLES30.GL_LINEAR)
+    }
     return textures[1]
   }
 
@@ -110,6 +113,10 @@ internal object GlContentBlur {
 
   private fun resize(width: Int, height: Int) {
     if (width == this.width && height == this.height) return
+    // Unknown until every texture has it, so that a failure is tried again.
+    this.width = 0
+    // GL keeps one error per kind. A lost context may report one forever.
+    repeat(8) { GLES30.glGetError() }
     for (texture in textures) {
       GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, texture)
       GLES30.glTexImage2D(
@@ -123,6 +130,10 @@ internal object GlContentBlur {
         GLES30.GL_UNSIGNED_BYTE,
         null,
       )
+    }
+    val error = GLES30.glGetError()
+    check(error == GLES30.GL_NO_ERROR) {
+      "no texture for the blur: 0x${Integer.toHexString(error)}"
     }
     this.width = width
     this.height = height
