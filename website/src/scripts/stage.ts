@@ -77,7 +77,9 @@ const failed = (event: Event) => {
   if (!drawn) tell('The live examples did not start.');
   else tellStarted();
 };
-const tellStarted = () => tell('This example did not start. Reload the page to try again.', false, [...started]);
+// An error does not name its example, so the others get a moment to draw first.
+const tellStarted = () =>
+  setTimeout(() => tell('This example did not start. Reload the page to try again.', false, [...started]), 3000);
 
 let script: HTMLScriptElement | undefined;
 function load() {
@@ -96,7 +98,12 @@ function mount(stage: (typeof stages)[number]) {
   if (host.childElementCount || host.shadowRoot) return;
   started.add(stage);
   for (const [key, value] of values.get(host.id) ?? []) CloudyExamples!.set(host.id, key, value);
-  CloudyExamples!.mount(host.id, name);
+  try {
+    CloudyExamples!.mount(host.id, name);
+  } catch (error) {
+    // Reaches `failed`, and the next example still starts.
+    reportError(error);
+  }
 }
 
 if (stages.length) {
@@ -130,7 +137,7 @@ if (stages.length) {
       notice.hidden = true;
       if (drawn) return;
       drawn = true;
-      // An error before this was about one example, but every example of the page shows it.
+      // The runtime works, so the error before this was about an example, but all of them show it.
       if (stages.every((stage) => stage.notice.hidden)) return;
       for (const stage of stages) stage.notice.hidden = true;
       tellStarted();
