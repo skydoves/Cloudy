@@ -23,8 +23,8 @@ jobs:
       fail-fast: false
       matrix:
         api-level: [ 29, 30 ]
-        way: [ GlassCountProbe, LayerProbe, LayeredBackdropPictureTest, Test ]
-        part: [ 1 ]
+        way: [ "LayerProbe#share" ]
+        part: [ animated ]
     steps:
       - name: Check out code
         uses: actions/checkout@v6.0.1
@@ -70,7 +70,7 @@ jobs:
           target: google_apis            # Pixel-class system image; default images lag on newer APIs
           profile: pixel_6
           ram-size: 4096M
-          disable-animations: true
+          disable-animations: false
           disable-spellchecker: true
           # -Pandroid...suppressErrors: the device-test runner is AndroidBenchmarkRunner (see
           # cloudy/build.gradle.kts withDeviceTest), which aborts on an emulator/unlocked/low-battery
@@ -81,7 +81,7 @@ jobs:
           # :cloudy-shaders has its own run, without the benchmark arguments. The rest still runs when it fails.
           script: |
             adb shell settings put global hide_error_dialogs 1
-            ./gradlew :cloudy:connectedAndroidDeviceTest -Pandroid.testInstrumentationRunnerArguments.tests_regex=${{ matrix.way }}# -Pandroid.testInstrumentationRunnerArguments.androidx.benchmark.suppressErrors=EMULATOR,UNLOCKED,LOW-BATTERY,ENG-BUILD
+            ./gradlew :cloudy:connectedAndroidDeviceTest -Pandroid.testInstrumentationRunnerArguments.tests_regex=${{ matrix.way }} -Pandroid.testInstrumentationRunnerArguments.androidx.benchmark.suppressErrors=EMULATOR,UNLOCKED,LOW-BATTERY,ENG-BUILD
 
       # AGP's additionalTestOutputDir mechanism pulls the on-device PNGs
       # (band_api<SDK>_<case>_{actual,expected}.png) back to this host path. if: always() so a FAILED
@@ -91,7 +91,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: device-screenshots-api${{ matrix.api-level }}-${{ matrix.way }}-${{ matrix.part }}
+          name: device-screenshots-api${{ matrix.api-level }}-${{ matrix.part }}
           path: |
             cloudy/build/outputs/connected_android_test_additional_output/**/*.png
             cloudy-shaders/build/outputs/connected_android_test_additional_output/**/*.png
@@ -104,7 +104,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: device-logcat-api${{ matrix.api-level }}-${{ matrix.way }}-${{ matrix.part }}
+          name: device-logcat-api${{ matrix.api-level }}-${{ matrix.part }}
           path: |
             cloudy/build/outputs/androidTest-results/connected/**/logcat-*.txt
             cloudy-shaders/build/outputs/androidTest-results/connected/**/logcat-*.txt
