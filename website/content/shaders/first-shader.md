@@ -50,7 +50,7 @@ A value is a `Float`, `Int`, `Dp`, `Offset`, `Size` or `Color`. It belongs to th
 
 A number that the body uses without `uniform` works too. When it changes, Cloudy compiles one more shader and then treats the number like `uniform(value)`.
 
-An Android device may draw nothing when a shader has too many values. Up to 221 work on every device: each `uniform` counts as one, and so does each element of a `uniformArray`. Above that, Cloudy logs a warning. Use a smaller array, or calculate the numbers in the body.
+An Android device may draw nothing when a shader has too many values. OpenGL ES guarantees room for 224, and Cloudy can use a few of them itself, so stay at 221 or less. Each `uniform` counts as one, and so does each element of a `uniformArray`. Above that, Cloudy logs a warning for a shader written as a lambda. Use a smaller array, or bring in the few values that the numbers come from with `uniform`, and calculate with those in the body. A shader with a `ShaderUniforms` class has the same limit, but no warning.
 
 The body runs whenever the modifier is made. That does not compile the shader again, because Cloudy recognizes a body that records the same. So a `remember` is not needed, and it would keep the values of the first composition.
 

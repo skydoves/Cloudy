@@ -62,7 +62,7 @@ These names changed for the body of a shader:
 
 If one assignment reads the result of the one before it, such as `color.rgb = …` and then `color.a = color.rgb.r`, use two `copy` calls. A helper that changed its `Half4` argument now has to return the new color.
 
-A body that you pass in a variable now needs its name, because `contentBlur` and `colorMatrix` come before it. Write `body = body` in `MirageShader.imageFilter("name", ::Uniforms, body = body)`, and the same in `colorFilter`. A body in braces after the call stays as it is.
+A body that you pass in a variable now needs its name, because `contentBlur` and `colorMatrix` come before it. Write `body = body` in `MirageShader.imageFilter("name", ::Uniforms, body = body)`, and the same in `colorFilter`. For an `imageFilter`, the type of the variable is now `Uniforms.(ContentScope, Float2) -> Half4`. A body in braces after the call stays as it is.
 
 A helper that reads the content takes it as an argument:
 
@@ -88,10 +88,10 @@ A mistake that the library finds throws a public `MirageShaderException`, which 
 - **`==` between two shader values or int uniforms.** It compared the Kotlin objects. Use `equalTo`, for int uniforms on their `toFloat1()`.
 - **The `value` of a uniform in a body.** Use the uniform itself.
 - **Names that the shader languages cannot read:** a uniform or a `shaderFunction` with letters other than A to Z, a name in backticks with a space, `sk_FragCoord`, or two uniforms with one name. A private property of a superclass counts as well.
-- **The names `_mirageContentSize` and `_mirageReadContent`,** which Cloudy uses on Android 13 and 14.
+- **Names that are taken:** one that the shader language already uses, such as `distance` or `sign`, or two different shader functions with one name.
 - **A `loop` whose `maxIterations` is not from 1 to 99,999,** and a `guard` in a shader function that does not return a `Half4`.
 
-An array uniform without elements now throws an `IllegalArgumentException` too.
+The names `_mirageContentSize` and `_mirageReadContent` are now reserved too, because Cloudy uses them on Android 13 and 14. An array uniform without elements now throws an `IllegalArgumentException` too.
 
 ## Edges on Android 10 to 14
 

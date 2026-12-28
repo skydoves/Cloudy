@@ -49,7 +49,9 @@ The old names are the same objects as the new ones, so `is`, `==` and `when` mat
 
 ## Liquid glass names
 
-The refraction and specular renames do not change the rendering of a call that also passes its lengths. A call without `lensSize` or `cornerRadius` moves from the pixel defaults of the old names to the `Dp` defaults of the new ones, so its lens changes size. To keep the size, convert 350 and 50 pixels to `Dp` and pass them. If you do not pass `edge`, the rim also changes on devices that cannot run the shader: it was 4 pixels wide and is now `1.5.dp`.
+The refraction and specular renames do not change the rendering of a call that also passes its lengths. A call without `lensSize` or `cornerRadius` moves from the pixel defaults of the old names to the `Dp` defaults of the new ones, so its lens changes size. To keep the size, convert 350 and 50 pixels to `Dp` and pass them. The rim changes too if you do not pass `edge`: it was 4 pixels wide where the shader does not run and 12 pixels elsewhere, and is now `1.5.dp`.
+
+On Android 12L and older, the lens now magnifies its content by 1.03x. Pass `zoom = 1f` for the previous look, also in a call with the old names.
 
 | 0.7.x name | 1.0 name | Old name |
 | --- | --- | --- |
@@ -100,7 +102,7 @@ Calls that use the 0.7.x argument names still compile, with a deprecation warnin
 
 ## Compiled libraries
 
-A library compiled against 0.7.x that calls `liquidGlass` keeps working without a rebuild. One that calls `sky` or `cloudy` must be rebuilt, because these functions are no longer `@Composable`. So must one that uses `CloudyState.Nothing` or `CloudyState.Success.Scrim`. A library that uses `Modifier.mirage` needs the new names of the [shader API](#shader-api) and a rebuild.
+A library compiled against 0.7.x that calls `liquidGlass` keeps working without a rebuild. One that calls `sky` or `cloudy` must be rebuilt, because these functions are no longer `@Composable`. So must one that uses `CloudyState.Nothing` or `CloudyState.Success.Scrim`. A library that uses `Modifier.mirage` needs the new names of the shader API, from [0.7.x](#shader-api) or from [1.0.0-alpha01](migrate-alpha01.md#shader-api-names), and a rebuild.
 
 `LiquidGlassShaderSource` is deprecated, because it is the source that the library runs and not an API. Its text can change, but it keeps its uniform names (`refraction`, `curve`, `specStrength`, `specPower`). To change the glass, copy the source into your own project.
 
@@ -118,6 +120,7 @@ This part is only for code that uses `Modifier.mirage`. The shader API is experi
 | `Optic.raw` | `MirageShader.raw` |
 | `optic` and `params` arguments of `filter` and `overlay` | `shader`, `uniforms` |
 | `plan` argument of `Modifier.mirage` | `pipeline` |
+| `mirage(sky, clock, enabled, { … })`, with the block inside the parentheses | Write the block after them. `fallback` now comes before it |
 | `MirageParams`, `MirageLensParams` | `ShaderUniforms`, `MirageLensUniforms` |
 | `paramsFactory` argument | `uniformsFactory` |
 | `UFloat`, `UOffset`, `USize` | `UniformFloat`, `UniformOffset`, `UniformSize` |
@@ -133,7 +136,7 @@ This part is only for code that uses `Modifier.mirage`. The shader API is experi
 In the source text of a shader:
 
 - `boxRoundedSDF` is now `sdRoundedBox`.
-- Rename `iLight` and the `chromatic*` uniforms if your shader reads them.
+- Rename `iLight` if your shader reads it from `MirageLensParams`.
 - One string is enough when AGSL and SkSL are the same, because `sksl` now defaults to `agsl`.
 
 You can now also write a shader in Kotlin instead of source text. See [Your first shader](../shaders/first-shader.md).
@@ -142,7 +145,7 @@ A forbidden word in source text, or `content` where there is none, still throws 
 
 ### Edges on Android 10 to 14
 
-On Android 10 to 14, `content.eval` used to repeat the color of the edge outside the content. It now reads transparent, as on Android 15 and the other platforms. A shader that moves or spreads the content can look different along the edges there. To keep the old picture, limit the coordinates as shown in [Outside the content](../shaders/first-shader.md#outside-the-content).
+On Android 10 to 14, `content.eval` used to repeat the color of the edge outside the content. It now reads transparent, as on Android 15 and the other platforms. A shader that moves or spreads the content can look different along the edges there. To keep the old picture, limit the coordinates as shown for [source text](../shaders/language.md#source-text) or for [a Kotlin body](../shaders/first-shader.md#outside-the-content).
 
 ## Moving from MirageShaders
 
@@ -177,7 +180,7 @@ Box(
 )
 ```
 
-The ThinFilm example has the look of `Chromatic`. For the other looks, set these uniforms in the block of `filter(ThinFilm)`:
+The ThinFilm example has the look of `Chromatic`. For the other looks, set these uniforms in the block of `filter(ThinFilm)`. `thinFilmKRGB` takes a fourth value, which is not used: `thinFilmKRGB(1f, 1.30f, 1.72f, 0f)`.
 
 | Look | `thinFilmGain` | `thinFilmKRGB` | `thinFilmFloor` | `thinFilmWashout` | `thinFilmModulate` | `thinFilmRimBoost` |
 | --- | --- | --- | --- | --- | --- | --- |
