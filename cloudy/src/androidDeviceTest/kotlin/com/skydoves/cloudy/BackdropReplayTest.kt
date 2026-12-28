@@ -29,6 +29,7 @@ import android.view.PixelCopy
 import android.view.Window
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -83,9 +84,9 @@ internal class BackdropReplayTest {
   private fun onMain(block: () -> Unit) =
     InstrumentationRegistry.getInstrumentation().runOnMainSync(block)
 
-  /** Shows [backdrop] behind a glass that samples captures on every version. */
+  /** Shows [backdrop] behind a glass that samples captures on every version. No glass without [layers]. */
   private fun show(
-    layers: Int = 1,
+    layers: Int? = 1,
     glass: @Composable () -> Unit = {},
     backdrop: @Composable () -> Unit,
     onSky: (Sky) -> Unit = {},
@@ -111,6 +112,7 @@ internal class BackdropReplayTest {
                 }
               }
               when (layers) {
+                null -> Unit
                 0 -> Box(mapped) { glass() }
                 1 -> Box(placed.then(blurred)) { glass() }
                 else -> Box(placed.graphicsLayer()) { Box(blurred) { glass() } }
@@ -260,6 +262,89 @@ internal class BackdropReplayTest {
   @SdkSuppress(minSdkVersion = 33)
   fun shaderUniformsBehindAMirage() = shaderUniforms(layers = 0)
 
+  @Test
+  fun glassInBlurredContent() = glassInBlurredContent(Modifier)
+
+  /** Compose does not draw the content on the screen again when the recording just drew its layer. */
+  @Test
+  fun glassInBlurredContentInALayer() = glassInBlurredContent(Modifier.graphicsLayer())
+
+  /** The glass changes the content that it is in, and that content is in the backdrop of the glass. */
+  private fun glassInBlurredContent(modifier: Modifier) {
+    lateinit var sky: Sky
+    show(
+      layers = null,
+      backdrop = {
+        Box(Modifier.fillMaxSize().then(modifier).cloudy(radius = 20.dp)) {
+          val color = if (tick.intValue % 2 == 0) Color.Black else Color.White
+          Box(Modifier.fillMaxSize().background(color))
+          Box(
+            Modifier.size(120.dp)
+              .cloudy(sky = sky, radius = 12.dp, fallback = BlurFallback.CpuBlur),
+          )
+        }
+      },
+      onSky = { sky = it },
+    ) { activity ->
+      assertStandsStill(activity)
+      repeat(3) { round ->
+        onMain { tick.intValue++ }
+        assertShowsLastValue(activity, "round $round")
+      }
+      onMain { sky.invalidate() }
+      assertStandsStill(activity)
+    }
+  }
+
+  @Test
+  fun glassInBlurredContentAfterAScroll() = repeat(4) { afterAScroll() }
+
+  private fun afterAScroll() = restsAfterAScroll(layers = 1) { sky ->
+    Box(Modifier.size(160.dp).cloudy(radius = 20.dp)) {
+      Box(
+        Modifier.size(120.dp)
+          .cloudy(sky = sky, radius = 12.dp, fallback = BlurFallback.CpuBlur),
+      )
+    }
+  }
+
+  /** Scrolls the backdrop with [content] over it, and checks that the captures come to rest soon after it. */
+  private fun restsAfterAScroll(layers: Int, content: @Composable (Sky) -> Unit) {
+    val target = BringIntoViewRequester()
+    val scroll = ScrollState(0)
+    lateinit var scope: CoroutineScope
+    lateinit var sky: Sky
+    show(
+      layers = layers,
+      backdrop = {
+        scope = rememberCoroutineScope()
+        Box(Modifier.fillMaxSize()) {
+          Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
+            Box(Modifier.fillMaxWidth().height(2000.dp).background(Color.White))
+            Box(Modifier.size(9.dp).bringIntoViewRequester(target))
+          }
+          content(sky)
+        }
+      },
+      onSky = { sky = it },
+    ) {
+      onMain { scope.launch { target.bringIntoView() } }
+      val end = SystemClock.uptimeMillis() + 10_000
+      while ((scroll.value == 0 || scroll.isScrollInProgress) && SystemClock.uptimeMillis() < end) {
+        Thread.sleep(20)
+      }
+      // The scroll counts as going on for five seconds. A slow device needs a part of them to finish.
+      val rest = SystemClock.uptimeMillis() + 4500
+      var refreshes: Long
+      do {
+        val version = sky.contentVersion
+        Thread.sleep(1000)
+        refreshes = sky.contentVersion - version
+      } while (refreshes > 0 && SystemClock.uptimeMillis() < rest)
+      assertEquals("refreshes per second after the scroll", 0, refreshes)
+    }
+  }
+
   private fun shaderUniforms(layers: Int) {
     val shader: Shader = RuntimeShader(
       "uniform float r; half4 main(float2 p) { return half4(r, r, r, 1); }",
@@ -296,7 +381,7 @@ internal class BackdropReplayTest {
   /** A slow device shows it late. A lost value never shows. */
   private fun assertShowsLastValue(activity: ComponentActivity, name: String) {
     val bright = tick.intValue % 2 == 1
-    val end = SystemClock.uptimeMillis() + 3000
+    val end = SystemClock.uptimeMillis() + 10_000
     var red: Int
     do {
       Thread.sleep(300)
