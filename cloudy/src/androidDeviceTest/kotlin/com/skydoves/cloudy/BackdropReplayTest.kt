@@ -162,6 +162,59 @@ internal class BackdropReplayTest {
     }
   }
 
+  @Test
+  fun probeGlassBelowTwoLayers() {
+    val probe = com.skydoves.cloudy.internal.Probe
+    probe.on = true
+    val names = listOf("all on", "compare late", "no last refresh", "no refresh on attach", "all off")
+    val wrong = IntArray(names.size)
+    val samples = IntArray(names.size)
+    repeat(20) { launch ->
+      for ((c, name) in names.withIndex()) {
+        probe.front = c != 1 && c != 4
+        probe.settle = c != 2 && c != 4
+        probe.attach = c != 3 && c != 4
+        tick.intValue = 0
+        show(
+          layers = 2,
+          glass = { Canvas(Modifier.fillMaxSize()) { drawRect(Color.Red) } },
+          backdrop = {
+            Canvas(Modifier.fillMaxSize().graphicsLayer()) {
+              com.skydoves.cloudy.internal.Probe.log { "backdrop ${tick.intValue}" }
+              drawRect(if (tick.intValue % 2 == 0) Color.Black else Color.White)
+            }
+          },
+        ) { activity ->
+          repeat(6) { round ->
+            repeat(1 + round) {
+              onMain { tick.intValue++ }
+              Thread.sleep(17)
+            }
+            val seen = mutableListOf<String>()
+            val start = SystemClock.uptimeMillis()
+            var bad = false
+            repeat(5) {
+              val at = SystemClock.uptimeMillis() - start
+              val color = pixel(activity, 0.5f, 0.5f)
+              seen += "$at:${Integer.toHexString(color)}"
+              samples[c]++
+              if (color != android.graphics.Color.RED) {
+                wrong[c]++
+                bad = true
+                onMain { android.util.Log.i("PROBE", "steps ${probe.take()}") }
+              }
+              Thread.sleep(30)
+            }
+            if (bad) android.util.Log.i("PROBE", "WRONG $name launch=$launch round=$round tick=${tick.intValue} $seen")
+          }
+        }
+      }
+    }
+    for ((c, name) in names.withIndex()) {
+      android.util.Log.i("PROBE", "SUM glass $name wrong=${wrong[c]} of ${samples[c]}")
+    }
+  }
+
   /** API 28 captures by drawing again, which must not leave the glass out of the layers around it. */
   @Test
   fun glassBelowTwoLayersStaysVisible() = show(

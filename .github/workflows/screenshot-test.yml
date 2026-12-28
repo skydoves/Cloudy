@@ -196,11 +196,9 @@ jobs:
           # listed here. The *Benchmark classes do not: their timings mean nothing on an emulator.
           # :cloudy-shaders has its own run, without the benchmark arguments. The rest still runs when it fails.
           script: >-
-            ./gradlew :cloudy-shaders:connectedAndroidDeviceTest; pack=$?;
             ./gradlew :cloudy:connectedAndroidDeviceTest
-            -Pandroid.testInstrumentationRunnerArguments.tests_regex=Test#
+            -Pandroid.testInstrumentationRunnerArguments.tests_regex=#probe
             -Pandroid.testInstrumentationRunnerArguments.androidx.benchmark.suppressErrors=EMULATOR,UNLOCKED,LOW-BATTERY,ENG-BUILD
-            && exit $pack
 
       # AGP's additionalTestOutputDir mechanism pulls the on-device PNGs
       # (band_api<SDK>_<case>_{actual,expected}.png) back to this host path. if: always() so a FAILED

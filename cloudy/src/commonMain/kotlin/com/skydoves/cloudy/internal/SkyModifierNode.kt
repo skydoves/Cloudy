@@ -194,7 +194,12 @@ internal class SkyModifierNode(private var sky: Sky) :
     if (scrolling) scrolled = true
     if (moving || guessed || scrolling) refreshCaptures()
     unchecked = true
-    afterThisFrame(checkFrame)
+    Probe.log { "predraw moving=$moving v=${sky.contentVersion}" }
+    if (Probe.front) {
+      afterThisFrame(checkFrame)
+    } else if (check?.isActive != true) {
+      check = coroutineScope.launch { checkFrames() }
+    }
   }
 
   /**
@@ -261,13 +266,15 @@ internal class SkyModifierNode(private var sky: Sky) :
       }
       unchecked = false
       val wasMoving = moving
+      Probe.log { "compare" }
       moving = comparison.hasChanged(sky.backgroundLayer ?: return)
       // Comparing records a layer that waits for a redraw, with the last drawing of the overlay in it. The
       // overlay may have been what it waited for.
       sky.requestPendingRedraws()
       // Comparing waited for a scroll, or the backdrop went back while the last frame of a motion was still
       // being drawn. Then it cannot tell what the captures of that frame show.
-      if (moving || scrolled || wasMoving) refreshCaptures()
+      Probe.log { "compared moving=$moving was=$wasMoving pending=${sky.redrawAfterCapture.size}" }
+      if (moving || scrolled || (wasMoving && Probe.settle)) refreshCaptures()
       scrolled = false
     }
   }
@@ -284,7 +291,7 @@ internal class SkyModifierNode(private var sky: Sky) :
     sky.frameDriver.attachRecorder(coroutineScope, recapture)
     sky.snapshots.attach(coroutineScope, requireGraphicsContext())
     // The overlays may still show what another recorder of this sky left.
-    refreshCaptures()
+    if (Probe.attach) refreshCaptures()
   }
 
   private val followsContentChanged: () -> Unit = {
@@ -356,6 +363,7 @@ internal class SkyModifierNode(private var sky: Sky) :
     sky.recorder = this@SkyModifierNode
     contentCanvas = drawContext.canvas
     val recordedSky = sky
+    Probe.log { "sky draw v=${sky.contentVersion}" }
     val lastSize = layer.size
     layer.record {
       recordedSky.capturing {

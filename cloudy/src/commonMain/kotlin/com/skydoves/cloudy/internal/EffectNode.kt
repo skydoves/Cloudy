@@ -291,6 +291,7 @@ internal class EffectNode(
         // refresh that layer when the capture is over. Below two layers the refresh misses this frame, see
         // [Sky.finishRedraws], so a new layer starts with the cover.
         val isNew = overlayLayer == null
+        Probe.log { "glass in capture new=$isNew" }
         val overlay = overlayLayer(sky)
         if (isNew && enabled && postProcess.cover.isSpecified) overlay.record { drawCover() }
         drawLayer(overlay)
@@ -300,6 +301,7 @@ internal class EffectNode(
     }
     sky?.redrawAfterCapture?.remove(reblur)
     val placement = sky?.placementOf(this@EffectNode, drawContext.canvas)
+    Probe.log { "glass draw $placement had=${overlayLayer != null}" }
     if (sky != null && placement == OverlayPlacement.Layered) {
       val overlay = overlayLayer(sky)
       // While recording, this scope's density is the scope itself, so reading it would never return.
