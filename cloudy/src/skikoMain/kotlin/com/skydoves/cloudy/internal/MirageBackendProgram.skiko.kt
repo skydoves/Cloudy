@@ -30,6 +30,8 @@ import org.jetbrains.skia.Image
 import org.jetbrains.skia.ImageFilter
 import org.jetbrains.skia.RuntimeEffect
 import org.jetbrains.skia.RuntimeShaderBuilder
+import kotlin.concurrent.atomics.AtomicReference
+import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import org.jetbrains.skia.Shader as SkShader
 
 /**
@@ -96,6 +98,19 @@ private data class TextureKey(val image: ImageBitmap, val generationId: Int, val
 internal actual fun createBackendProgram(compiled: CompiledProgram): MirageBackendProgram? {
   val effect = RuntimeEffect.makeForShader(compiled.source)
   return MirageBackendProgram(RuntimeShaderBuilder(effect), effect)
+}
+
+@OptIn(ExperimentalAtomicApi::class)
+private val warnings = AtomicReference<Set<String>>(emptySet())
+
+@OptIn(ExperimentalAtomicApi::class)
+internal actual fun warn(message: String) {
+  while (true) {
+    val known = warnings.load()
+    if (message in known) return
+    if (warnings.compareAndSet(known, known + message)) break
+  }
+  println("Cloudy: $message")
 }
 
 /** Skiko runs every stage. */

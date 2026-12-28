@@ -39,6 +39,7 @@ import com.skydoves.cloudy.internal.mirageElement
  * val Calm: CloudyTexture = Ripple
  * val Rough: CloudyTexture = Ripple { strength(12f) }
  * ```
+ * So is a [MirageFilter], which brings its own values and takes no block.
  */
 @ExperimentalMirage
 public sealed interface CloudyTexture
@@ -106,6 +107,7 @@ public fun Modifier.cloudy(
 
 @OptIn(ExperimentalMirage::class)
 private fun MirageScope.draw(texture: CloudyTexture) = when (texture) {
+  is MirageFilter -> filter(texture)
   is FilterShader<*> -> filter(texture)
   is TextureWithUniforms<*> -> filterWithUniforms(texture)
 }

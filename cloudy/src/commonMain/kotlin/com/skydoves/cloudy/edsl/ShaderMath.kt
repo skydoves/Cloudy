@@ -4112,8 +4112,3 @@ public fun refract(incident: Half4, normal: Half4, eta: Float1): Half4 =
 @ExperimentalMirage
 public fun refract(incident: Half4, normal: Half4, eta: Float): Half4 =
   Half4(call("refract", ShaderType.Half4, incident.e, normal.e, lit(eta)))
-
-private fun lit(value: Float): Expression = Literal(value)
-
-private fun call(name: String, type: ShaderType, vararg args: Expression): Expression =
-  Call(name, args.toList(), type)

@@ -34,7 +34,7 @@ import io.kotest.matchers.shouldBe
 internal class ShaderCorpusTest :
   FunSpec({
 
-    val corpus = agslCases + edgeCases + tracedCases
+    val corpus = agslCases + edgeCases + tracedCases + scopedCases
 
     test("every case has its own name") {
       corpus.groupBy { it.name }.filterValues { it.size > 1 }.keys.shouldBeEmpty()

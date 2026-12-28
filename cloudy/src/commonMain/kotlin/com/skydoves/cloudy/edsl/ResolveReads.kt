@@ -18,6 +18,7 @@
 package com.skydoves.cloudy.edsl
 
 import com.skydoves.cloudy.ExperimentalMirage
+import com.skydoves.cloudy.ScopeUniforms
 
 /**
  * Finishes the trace of [function]: gives each [VariableRead] the value that its variable had when the
@@ -221,7 +222,7 @@ private class ReadResolver(
 
       else -> {
         if (node is UniformNode) checkOwner(node)
-        if (node is Binary && node.operator == "/" &&
+        if (node is Binary && node.operator == "/" && !trace.takesAnyNumber &&
           node.right.numbers.orEmpty().any { it == 0f }
         ) {
           throw MirageShaderException(
@@ -238,6 +239,13 @@ private class ReadResolver(
   private fun checkOwner(node: UniformNode) {
     val owner = node.owner
     if (owner == null || owner === trace.uniforms) return
+    if (owner is ScopeUniforms) {
+      throw MirageShaderException(
+        MirageDiagnosticCode.VALUE_OUT_OF_SCOPE,
+        "the shader reads a uniform that the body of another shader declared",
+        "call uniform in the body that uses it",
+      )
+    }
     val name = owner.schemaEntries[node.slot].name
     throw MirageShaderException(
       MirageDiagnosticCode.VALUE_OUT_OF_SCOPE,

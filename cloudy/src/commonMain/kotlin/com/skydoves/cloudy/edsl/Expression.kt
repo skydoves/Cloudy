@@ -94,7 +94,7 @@ internal class LocalReaders {
 internal data class Literal(val value: Float, override val type: ShaderType = ShaderType.Float1) :
   ExpressionNode() {
   init {
-    if (!value.isFinite()) {
+    if (!value.isFinite() && currentTrace?.takesAnyNumber != true) {
       throw MirageShaderException(
         MirageDiagnosticCode.NON_FINITE_LITERAL,
         "a shader cannot contain the number $value",
@@ -401,3 +401,10 @@ internal class ShaderModule(
   val returnExpr: Expression,
   val helpers: List<HelperFunction> = emptyList(),
 )
+
+/** A Kotlin number in ShaderMath.kt and ShaderFunctions.kt. */
+internal fun lit(value: Float): Expression = Literal(value)
+
+/** A function call in ShaderMath.kt and ShaderFunctions.kt. */
+internal fun call(name: String, type: ShaderType, vararg args: Expression): Expression =
+  Call(name, args.toList(), type)

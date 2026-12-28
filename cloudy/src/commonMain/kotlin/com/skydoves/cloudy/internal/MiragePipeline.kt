@@ -18,16 +18,26 @@
 package com.skydoves.cloudy.internal
 
 import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.unit.Dp
 import com.skydoves.cloudy.CloudyProgressive
+import com.skydoves.cloudy.ColorFilterScope
 import com.skydoves.cloudy.ExperimentalMirage
 import com.skydoves.cloudy.FilterShader
 import com.skydoves.cloudy.GeneratorShader
+import com.skydoves.cloudy.ImageFilterScope
+import com.skydoves.cloudy.MirageFilter
 import com.skydoves.cloudy.MirageScope
 import com.skydoves.cloudy.MirageScopeImplementation
 import com.skydoves.cloudy.MirageShader
+import com.skydoves.cloudy.OverlayScope
 import com.skydoves.cloudy.ShaderUniforms
+import com.skydoves.cloudy.SourceBinding
 import com.skydoves.cloudy.UniformTexture
+import com.skydoves.cloudy.edsl.Half4
+import com.skydoves.cloudy.edsl.Shape
+import com.skydoves.cloudy.edsl.emitMain
+import com.skydoves.cloudy.recordBody
 
 /** The shading language the current platform runs (Android = AGSL, every skiko target = SKSL). */
 internal expect fun currentDialect(): Dialect
@@ -62,6 +72,9 @@ internal sealed class Stage {
     /** The caller's per-draw uniform block, re-run each draw against [uniforms]. */
     val uniformsBlock: (ShaderUniforms.() -> Unit)?
 
+    /** What the body of a shader without a class recorded, apart from its numbers. `null` for the others. */
+    val shape: Shape?
+
     /**
      * The program this stage draws with, or null when the platform cannot build it. Resolved on first
      * use and kept, because resolving lowers the shader source again. The answer cannot change later:
@@ -84,6 +97,7 @@ internal sealed class Stage {
     override val shader: FilterShader<*>,
     override val uniforms: ShaderUniforms,
     override val uniformsBlock: (ShaderUniforms.() -> Unit)?,
+    override val shape: Shape? = null,
   ) : Stage(),
     Program {
     override val program by lazy(LazyThreadSafetyMode.NONE) { resolveProgram() }
@@ -112,6 +126,7 @@ internal sealed class Stage {
     override val uniforms: ShaderUniforms,
     override val uniformsBlock: (ShaderUniforms.() -> Unit)?,
     val blendMode: BlendMode,
+    override val shape: Shape? = null,
   ) : Stage(),
     Program {
     override val program by lazy(LazyThreadSafetyMode.NONE) { resolveProgram() }
@@ -156,6 +171,43 @@ internal class MiragePipelineBuilder : MirageScopeImplementation {
         shader.uniformsFactory(),
         uniforms as (ShaderUniforms.() -> Unit)?,
       )
+  }
+
+  override fun filter(filter: MirageFilter) {
+    stages +=
+      Stage.ProgramFilter(
+        filter.shader,
+        filter.shader.uniformsFactory(),
+        filter.binding,
+        filter.shape,
+      )
+  }
+
+  override fun imageFilter(body: ImageFilterScope.() -> Half4) =
+    filter(MirageShader.imageFilter(body))
+
+  override fun colorFilter(colorMatrix: (() -> ColorMatrix)?, body: ColorFilterScope.() -> Half4) =
+    filter(MirageShader.colorFilter(colorMatrix, body))
+
+  override fun overlay(blendMode: BlendMode, body: OverlayScope.() -> Half4) {
+    val recorded = recordBody("overlay", ::OverlayScope, body) { module, uniformNames ->
+      emitMain(module, uniformNames, declaresContent = false)
+    }
+    val source = recorded.source
+    val shader =
+      GeneratorShader(
+        MirageShader.nameOf("overlay", source),
+        recorded.uniforms::copy,
+        source,
+        source,
+      )
+    stages += Stage.Overlay(
+      shader,
+      shader.uniformsFactory(),
+      SourceBinding(recorded.uniforms.sources),
+      blendMode,
+      recorded.shape,
+    )
   }
 
   @Suppress("UNCHECKED_CAST")
@@ -242,6 +294,20 @@ internal fun sameStructure(a: List<Stage>, b: List<Stage>): Boolean {
   }
   return true
 }
+
+/**
+ * True when [b] is [a] with other numbers: a body that calculates with a Kotlin number can need another
+ * program for another one. Its animation goes on then.
+ */
+@OptIn(ExperimentalMirage::class)
+internal fun differsOnlyInNumbers(a: List<Stage>, b: List<Stage>): Boolean =
+  a.size == b.size && a.zip(b).all { (x, y) ->
+    x::class == y::class && (x as? Stage.Overlay)?.blendMode == (y as? Stage.Overlay)?.blendMode &&
+      (
+        x !is Stage.Program || y !is Stage.Program ||
+          (x.shape == y.shape && (x.shape != null || x.shader.runsSameProgram(y.shader)))
+        )
+  }
 
 /** True when [a] and [b] declare the same uniforms with the same defaults. */
 @OptIn(ExperimentalMirage::class)

@@ -64,6 +64,9 @@ internal object MirageProgramCache {
 
   private val backends = AtomicReference<Map<String, MirageBackendProgram>>(emptyMap())
 
+  /** How many programs there are, for tests. */
+  val size: Int get() = backends.load().size
+
   /**
    * Returns the program for [shader] under [dialect], compiling and caching the backend on first use.
    * Returns `null` when the platform cannot build the program right now (Android API < 33), which the

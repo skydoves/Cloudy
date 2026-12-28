@@ -1,21 +1,21 @@
 ---
 title: Your first shader
 symbol: MirageShader
-summary: Write a shader in Kotlin, give it values, and use it like a ready-made one.
+summary: Write a shader in Kotlin, next to the code that uses it, and bring your values in.
 section: Shaders
-order: 3
+order: 2
 status: experimental
 ---
 
-This shader darkens the content toward its edges. `Modifier.mirage` then uses it like a bundled one:
+This shader darkens the content toward its edges:
 
 ::example[Vignette]
 
-1. `VignetteUniforms` lists the values that can change. Each property needs a default. A new value never compiles the shader again.
-2. The body gets `xy`, the position of the pixel to draw, and returns its color.
-3. `content.eval(xy)` reads the content at a position. `mirageResolution` is the size of the content. Both are in pixels.
+1. `xy` is the position of the pixel to draw, and the last line of the body is its color.
+2. `content(xy)` reads the content at a position. `resolution` is the size of the content. Both are in pixels.
+3. `uniform` brings a value of the app into the shader. The lambda is read for each draw, so a state in it redraws the shader without a recomposition.
 
-The body is ordinary Kotlin, but it runs only once, when the shader is created. It records the calculation, and the GPU runs that recording for each pixel. Android 12L and older run only a part of the shaders, or none: see [Platform support](mirage.md#platform-support).
+The body is ordinary Kotlin that records a calculation, and the GPU runs that recording for each pixel. The functions in it, such as `smoothstep`, need no import. Android 12L and older run only a part of the shaders, or none: see [Platform support](mirage.md#platform-support).
 
 ## A shader that reads around a pixel
 
@@ -23,17 +23,34 @@ The line at the top of this page is drawn with this shader. It splits the conten
 
 ::example[Dots]
 
-`mirageDensity` turns the size of a cell from `dp` into pixels.
+A `Dp` in a `uniform` arrives in the shader in pixels.
 
 ## Pick a kind
 
-| Factory | Body | Use |
+Each kind is a function of the `mirage` block:
+
+| Function | The body gets | Use |
 | --- | --- | --- |
-| `MirageShader.imageFilter` | `{ content, xy -> … }` | Reads any part of the content with `content.eval(position)` |
-| `MirageShader.colorFilter` | `{ src -> … }` | Changes the color of each pixel by itself |
-| `MirageShader.generate` | `{ xy -> … }` | An overlay, which does not read the content |
+| `imageFilter { … }` | `content` and `xy` | Reads any part of the content with `content(position)` |
+| `colorFilter { … }` | `src`, the color of the pixel | Changes the color of each pixel by itself |
+| `overlay { … }` | `xy` | Draws over the content without reading it |
 
 `content` exists only in an `imageFilter`. A color filter or an overlay that reads the content does not compile.
+
+## Bring in values
+
+| Write | For |
+| --- | --- |
+| `uniform { … }` or `uniform(lambda)` | A value that changes often, such as an animation. Read for each draw |
+| `uniform(value)` | A value of the composition. A new one needs a recomposition, but does not compile the shader again |
+| `uniformArray(size) { … }` | `size` numbers as a `FloatArray` |
+| `texture { … }` | An `ImageBitmap`, such as noise or a mask. `mask(position)` reads it |
+
+A value is a `Float`, `Int`, `Dp`, `Offset`, `Size` or `Color`. It belongs to the body that calls `uniform`: another body that uses it throws.
+
+A number that the body uses without `uniform` works too. When it changes, Cloudy compiles one more shader and then treats the number like `uniform(value)`.
+
+The body runs whenever the modifier is made. That does not compile the shader again, because Cloudy recognizes a body that records the same. So a `remember` is not needed, and it would keep the values of the first composition.
 
 ## Colors
 
@@ -51,19 +68,15 @@ src.copy(rgb = src.rgb * tint.rgb)
 
 ## Color filters on older Android
 
-A color filter can also run where its shader cannot: on Android 6 to 9, and on the content of the composable itself on Android 10 to 12L. Pass a `colorMatrix` that gives the same colors. It reads the current values with `value`:
+A color filter can also run where its shader cannot: on Android 6 to 9, and on the content of the composable itself on Android 10 to 12L. Pass a `colorMatrix` that gives the same colors:
 
 ```kotlin
-class GrayUniforms : ShaderUniforms() {
-  val amount by uniform(1f)
-}
-
-val Gray = MirageShader.colorFilter(
-  name = "gray",
-  uniformsFactory = ::GrayUniforms,
-  colorMatrix = { ColorMatrix().apply { setToSaturation(1f - amount.value) } },
-) { src ->
-  half4(mix(src.rgb, half3(luma(src.rgb)), amount), src.a)
+fun Modifier.gray(amount: () -> Float) = mirage {
+  colorFilter(
+    colorMatrix = { ColorMatrix().apply { setToSaturation(1f - amount()) } },
+  ) {
+    src.copy(rgb = mix(src.rgb, half3(luma(src.rgb)), uniform(amount)))
+  }
 }
 ```
 
@@ -71,17 +84,54 @@ The matrix works on colors that are not multiplied by alpha. To match it on tran
 
 ## Outside the content
 
-`content.eval` reads transparent outside the content, on every platform. The edge fades over half a pixel to each side, so a position just outside can still have some color. Parts that a parent clips away can read transparent too, so do not rely on their color.
+`content` reads transparent outside the content, on every platform. The edge fades over half a pixel to each side, so a position just outside can still have some color. Parts that a parent clips away can read transparent too, so do not rely on their color.
 
 To repeat the color of the edge instead, limit the position to the centers of the outermost pixels:
 
 ```kotlin
-content.eval(clamp(p, float2(0.5f), mirageResolution - 0.5f))
+content(clamp(p, float2(0.5f), resolution - 0.5f))
 ```
+
+## A shader as a value
+
+`MirageShader.imageFilter` and `colorFilter` take the same body and return a `MirageFilter`. Pass it to `filter`, or use it as the [texture](../effects/texture.md) of a surface:
+
+```kotlin
+fun dim(amount: () -> Float): MirageFilter =
+  MirageShader.imageFilter { content(xy) * uniform(amount) }
+
+fun Modifier.dimmed(sky: Sky): Modifier = cloudy(sky, texture = dim { 0.5f })
+```
+
+> **Do not leave out `filter`:** `mirage { dim { 0.5f } }` compiles, but it only makes a filter and draws nothing. Write `mirage { filter(dim { 0.5f }) }`.
+
+## A shader for others
+
+For a shader that you publish, or one with many values, list the values in a `ShaderUniforms` class. Whoever uses the shader sets only some of them by name, and a new value does not break apps that are already compiled:
+
+```kotlin
+class TintUniforms : ShaderUniforms() {
+  val tint by uniformColor(Color(0xFF5C6BC0))
+  val amount by uniform(0.4f)
+}
+
+val Tint = MirageShader.imageFilter("tint", ::TintUniforms) { content, xy ->
+  val src = content.eval(xy)
+  src.copy(rgb = mix(src.rgb, tint.rgb * src.a, amount))
+}
+
+fun Modifier.tinted(amount: () -> Float) = mirage {
+  filter(Tint) { amount(amount()) }
+}
+```
+
+- Each value needs a default. `amount(0.8f)` sets it, in a block that runs again for each draw.
+- The body runs once, when the shader is created, so the shader is a `val`. The name is for error messages.
+- The factories are `imageFilter` with `{ content, xy -> … }`, `colorFilter` with `{ src -> … }`, and `generate` with `{ xy -> … }` for an overlay. The functions need an import from `com.skydoves.cloudy.edsl`. There, `resolution` is called `mirageResolution`, and `content(xy)` can also be written `content.eval(xy)`.
 
 ## Reading a large area
 
-A shader that reads a few points out of a large area, such as a mosaic, hits and misses the strokes of a text. Its colors jump while the content scrolls. Pass `contentBlur` to blur the content before the shader reads it, so that each point stands for the area around it:
+A shader that reads a few points out of a large area, such as a mosaic, hits and misses the strokes of a text. Its colors jump while the content scrolls. Write such a shader with a class, as above, and pass `contentBlur` to blur the content before the shader reads it. Each point then stands for the area around it:
 
 ```kotlin
 class CellUniforms : ShaderUniforms() {
@@ -98,6 +148,8 @@ val Cells = MirageShader.imageFilter(
   content.eval(clamp(middle, float2(0.5f), mirageResolution - 0.5f))
 }
 ```
+
+A shader that is only a lambda has no `contentBlur`.
 
 The block gives a radius in `dp` on the same scale as `cloudy(radius)`, and runs for each draw. It does not know the density of the screen, so keep the size that it depends on in `dp`, and let the body turn it into pixels. About half the distance between two points is a good start. A radius that is not above `0` does not blur, and the largest is 920 px. The blur costs GPU time in every frame that draws the filter again.
 

@@ -1,0 +1,358 @@
+/*
+ * Designed and developed by 2022 skydoves (Jaewoong Eum)
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.skydoves.cloudy.edsl
+
+import com.skydoves.cloudy.internal.warn
+import kotlin.concurrent.atomics.AtomicReference
+import kotlin.concurrent.atomics.ExperimentalAtomicApi
+
+/** The source of a recorded body of [shape]. It reads the [lifted] numbers from an array uniform. */
+internal class Kernel(val source: String, val lifted: List<Float>, val shape: Shape)
+
+/**
+ * The kernels of the bodies that run whenever a modifier is made. Recording a body is cheap, and writing its
+ * source is not, so a body that records what an earlier one did takes the source from here.
+ *
+ * Bodies that differ only in their numbers share an entry. A number that differs becomes a uniform, which
+ * costs one more source and not one for each value.
+ */
+@OptIn(ExperimentalAtomicApi::class)
+internal object KernelCache {
+  private const val CAPACITY = 256
+
+  /** The first [numbers] of a recording, the places of the [lifted] ones, and the source that reads those. */
+  private class Entry(val numbers: List<Float>, val lifted: List<Int>, val source: String)
+
+  private val entries = AtomicReference<Map<Shape, Entry>>(emptyMap())
+
+  /** How many sources were written, for tests. */
+  var written: Int = 0
+    private set
+
+  /**
+   * The kernel of what [context] recorded with [result]. [write] prints a module, given how many numbers it
+   * reads from an array uniform, which comes after those of [context].
+   */
+  fun kernelOf(
+    kind: String,
+    context: TraceContext,
+    result: Expression,
+    write: (ShaderModule, lifted: Int) -> String,
+  ): Kernel {
+    val recording = Recording(kind, context, result)
+    val numbers = recording.literals.map { it.value }
+    while (true) {
+      val known = entries.load()
+      val entry = known[recording.shape]
+      val before = entry?.lifted.orEmpty()
+      val changed = numbers.indices.filter { i ->
+        val differs = entry != null && entry.numbers[i] != numbers[i]
+        i !in before && (differs || i in recording.unwritable)
+      }
+      if (entry != null && changed.isEmpty()) return entry.kernelFor(recording, numbers)
+
+      val lifted = before + changed
+      val module = module(context, result, lifted.map { recording.literals[it] })
+      val source = write(module, lifted.size)
+      written++
+      val isFull = entry == null && known.size >= CAPACITY
+      val others = if (isFull) known - known.keys.first() else known
+      val new = Entry(entry?.numbers ?: numbers, lifted, source)
+      if (!entries.compareAndSet(known, others + (recording.shape to new))) continue
+      if (entry != null && before.isEmpty()) {
+        warnChangedNumber(entry.numbers[changed.first()], numbers[changed.first()])
+      }
+      return new.kernelFor(recording, numbers)
+    }
+  }
+
+  private fun Entry.kernelFor(recording: Recording, numbers: List<Float>) =
+    Kernel(source, lifted.map { numbers[it] }, recording.shape)
+
+  /**
+   * The finished shader, which reads the [lifted] numbers from the uniform. The nodes of the body stay as they
+   * are, because a value outside of the body can be in several shaders.
+   */
+  private fun module(
+    context: TraceContext,
+    result: Expression,
+    lifted: List<Literal>,
+  ): ShaderModule {
+    val module = context.finish(result)
+    if (lifted.isEmpty()) return module
+    val slot = context.uniforms.schemaEntries.size
+    val places = lifted.withIndex().associate { (index, literal) -> Identity(literal) to index }
+    return module.replacing { node -> places[Identity(node)]?.let { UniformIndexRef(slot, it) } }
+  }
+
+  private fun warnChangedNumber(from: Float, to: Float) = warn(
+    "Two shaders differ only in a number, $from and $to. If it changes while the app runs, pass " +
+      "it as uniform { … }: that needs no recomposition and no second shader.",
+  )
+}
+
+/**
+ * What a body recorded, as a flat list without its numbers. It outlives the body in the cache, so it must not
+ * lead to a value of the app.
+ */
+internal class Shape(val parts: List<Any>) {
+  private val hash = parts.hashCode()
+
+  override fun hashCode(): Int = hash
+
+  override fun equals(other: Any?): Boolean =
+    this === other || (other is Shape && hash == other.hash && parts == other.parts)
+}
+
+/**
+ * Lists what a body recorded. Bodies with one [shape] have the same source, apart from their [literals]. Each
+ * node is in the list once, and a later use is its number, so that a graph with many paths stays short and a
+ * node that is used twice differs from two nodes that look alike.
+ *
+ * A value of another shader or function is an error here, because a body whose source is known already is
+ * never [finished][TraceContext.finish], which would find it.
+ */
+private class Recording(
+  kind: String,
+  private val context: TraceContext,
+  private val result: Expression,
+) {
+  private val parts = ArrayList<Any>(128)
+  private val places = HashMap<Identity, Int>()
+  private val lifted = HashSet<Identity>()
+  private val functions = context.helpers.map { it.name }.toSet()
+  private var dividesByVariable = false
+  private var needsCheck = false
+
+  val literals = mutableListOf<Literal>()
+
+  /** The literals that a source must not have: NaN, infinity, and those that [liftDivisor] finds. */
+  val unwritable = mutableSetOf<Int>()
+
+  init {
+    parts += kind
+    context.uniforms.schemaEntries.forEach { parts += it.glslType }
+    for (helper in context.helpers) {
+      parts += helper.name
+      parts += helper.returnType
+      helper.params.forEach { parts += it.second }
+      add(helper.body)
+      add(helper.returnExpr)
+    }
+    needsCheck = false // The arguments of a helper have been checked and lost their function.
+    add(context.statements)
+    add(result)
+    if (needsCheck) context.finish(result)
+    if (dividesByVariable) liftVariables()
+  }
+
+  val shape = Shape(parts)
+
+  private fun add(statements: List<Statement>) {
+    parts += statements.size
+    for (statement in statements) {
+      when (statement) {
+        is Assign -> add("val", statement.name).also { add(statement.value) }
+
+        is DeclareLocal -> add("var", statement.name).also { parts += statement.declaredType }
+
+        is Reassign -> add("=", statement.name).also { add(statement.value) }
+
+        is ReadMark -> add(statement.read)
+
+        is EarlyReturn -> {
+          parts += "return"
+          add(statement.condition)
+          add(statement.body)
+          add(statement.value)
+        }
+
+        is IfBlock -> {
+          parts += "if"
+          add(statement.condition)
+          add(statement.body)
+          add(statement.elseBody)
+        }
+
+        is LoopStatement -> {
+          add("for", statement.indexName)
+          parts += statement.maxIterations
+          add(statement.count)
+          add(statement.body)
+        }
+      }
+    }
+  }
+
+  private fun add(kind: String, name: String) {
+    parts += kind
+    parts += name
+  }
+
+  private fun add(node: Expression) {
+    val key = Identity(node)
+    val known = places[key]
+    if (known != null) {
+      parts += known
+      return
+    }
+    parts += node.type
+    when (node) {
+      is Literal -> {
+        parts += "number"
+        if (!node.value.isFinite()) unwritable += literals.size
+        literals += node
+      }
+
+      is UniformRef -> add("uniform", node)
+
+      is UniformIndexRef -> add("element", node).also { parts += node.index }
+
+      is UniformLoopIndexRef -> add("element at", node).also { add(node.index) }
+
+      is StandardUniform -> parts += node.name
+
+      is Argument -> {
+        add("argument", node.name)
+        needsCheck = needsCheck || node.function !== context.function
+      }
+
+      is Binary -> {
+        parts += node.operator
+        add(node.left)
+        add(node.right)
+        if (node.operator == "/") liftDivisor(node.right)
+      }
+
+      is Unary -> add("unary", node.operator).also { add(node.operand) }
+
+      is Comparison -> {
+        add("compare", node.operator)
+        add(node.left)
+        add(node.right)
+      }
+
+      is Call -> {
+        add("call", node.functionName)
+        parts += node.args.size
+        node.args.forEach(::add)
+        needsCheck = needsCheck || (node.helperOf != null && node.helperOf !== context)
+      }
+
+      is Swizzle -> add("swizzle", node.components).also { add(node.base) }
+
+      is Select -> {
+        parts += "select"
+        add(node.condition)
+        add(node.ifTrue)
+        add(node.ifFalse)
+      }
+
+      is SampleContent -> parts.add("content").also { add(node.coord) }
+
+      is SampleTexture -> {
+        parts += "texture"
+        add(node.texture)
+        add(node.coord)
+      }
+
+      is VarRef -> add("read", node.name)
+
+      is VariableRead -> {
+        add("read", node.variable.name)
+        needsCheck = needsCheck || !context.owns(node.variable)
+      }
+    }
+    places[key] = places.size
+  }
+
+  private fun add(kind: String, node: UniformNode) {
+    parts += kind
+    parts += node.slot
+    needsCheck = needsCheck || (node.owner != null && node.owner !== context.uniforms)
+  }
+
+  /**
+   * Skia calculates with the numbers in a source, also through functions, and refuses a divisor that turns out
+   * to be zero. Which ones do depends on what Skia can simplify. So a divisor keeps no numbers at all, unless it
+   * is nothing but numbers other than zero.
+   */
+  private fun liftDivisor(divisor: Expression) {
+    val numbers = divisor.numbers
+    if (numbers != null && numbers.none { it == null || it == 0f }) return
+    lift(divisor)
+  }
+
+  /** Marks the numbers in [node] as unwritable. */
+  private fun lift(node: Expression) {
+    if (!lifted.add(Identity(node))) return
+    if (node is Literal) unwritable += literals.indexOfFirst { it === node }
+    dividesByVariable = dividesByVariable || isVariable(node)
+    children(node).forEach(::lift)
+  }
+
+  /** Whether the value of [node] comes from another statement or function. */
+  private fun isVariable(node: Expression): Boolean = when (node) {
+    is VariableRead, is VarRef -> true
+    is Argument -> node.function !== context.function
+    is Call -> node.functionName in functions
+    else -> false
+  }
+
+  /**
+   * On a GPU, Skia also puts the value of a variable, an argument or a function in the place where it is used.
+   * So when a divisor uses one, none of them keeps a number, whichever of them the divisor can reach.
+   */
+  private fun liftVariables() {
+    val seen = HashSet<Identity>()
+    fun liftArguments(node: Expression) {
+      if (!seen.add(Identity(node))) return
+      if (node is Call && node.functionName in functions) node.args.forEach(::lift)
+      children(node).forEach(::liftArguments)
+    }
+
+    fun visit(statements: List<Statement>, isFunction: Boolean) {
+      for (statement in statements) {
+        when (statement) {
+          is Assign -> lift(statement.value)
+
+          is Reassign -> lift(statement.value)
+
+          is EarlyReturn -> {
+            visit(statement.body, isFunction)
+            if (isFunction) lift(statement.value)
+          }
+
+          is IfBlock -> {
+            visit(statement.body, isFunction)
+            visit(statement.elseBody, isFunction)
+          }
+
+          is LoopStatement -> visit(statement.body, isFunction)
+
+          is DeclareLocal, is ReadMark -> Unit
+        }
+      }
+    }
+    for (helper in context.helpers) {
+      visit(helper.body, isFunction = true)
+      lift(helper.returnExpr)
+      expressionRoots(helper.body, helper.returnExpr).forEach(::liftArguments)
+    }
+    visit(context.statements, isFunction = false)
+    expressionRoots(context.statements, result).forEach(::liftArguments)
+  }
+}

@@ -32,8 +32,11 @@ import kotlin.reflect.KProperty
  * which block is currently open.
  *
  * @property uniforms The uniforms of the shader. The body can read no others.
+ * @property takesAnyNumber Whether NaN, an infinite number and a division by the number 0 are recorded, for
+ *   [KernelCache] to pass as uniforms. A body that runs for each modifier calculates with the numbers of the
+ *   moment, such as a width that is 0 before the first layout.
  */
-internal class TraceContext(val uniforms: ShaderUniforms) {
+internal class TraceContext(val uniforms: ShaderUniforms, val takesAnyNumber: Boolean = false) {
   val statements: MutableList<Statement> = mutableListOf()
 
   /**
@@ -152,7 +155,8 @@ internal class TraceContext(val uniforms: ShaderUniforms) {
   private fun duplicateHelper(name: String) = MirageShaderException(
     MirageDiagnosticCode.RESERVED_IDENTIFIER,
     "shader function name '$name' is already used by a different shader function",
-    "give each shader function in one shader its own name",
+    "give each shader function in one shader its own name, and pass what differs between two " +
+      "calls as a parameter",
   )
 
   /**
@@ -260,7 +264,11 @@ internal expect var currentTrace: TraceContext?
  * is already tracing (a shader built inside another's body), which would otherwise interleave two bodies'
  * statements into one list.
  */
-internal fun <P : ShaderUniforms, R> trace(uniforms: P, body: P.() -> R): Pair<R, TraceContext> {
+internal fun <P : ShaderUniforms, R> trace(
+  uniforms: P,
+  takesAnyNumber: Boolean = false,
+  body: P.() -> R,
+): Pair<R, TraceContext> {
   if (currentTrace != null) {
     throw MirageShaderException(
       MirageDiagnosticCode.NESTED_TRACE,
@@ -268,7 +276,7 @@ internal fun <P : ShaderUniforms, R> trace(uniforms: P, body: P.() -> R): Pair<R
       "do not construct a MirageShader from inside another's body lambda",
     )
   }
-  val ctx = TraceContext(uniforms)
+  val ctx = TraceContext(uniforms, takesAnyNumber)
   currentTrace = ctx
   try {
     return uniforms.body() to ctx
@@ -467,6 +475,9 @@ public sealed interface ContentScope {
    * `content.eval(clamp(p, float2(0.5f), mirageResolution - 0.5f))`.
    */
   public fun eval(coord: Float2): Half4
+
+  /** The same as [eval]: `content(xy)`. */
+  public operator fun invoke(coord: Float2): Half4 = eval(coord)
 }
 
 internal object Content : ContentScope {

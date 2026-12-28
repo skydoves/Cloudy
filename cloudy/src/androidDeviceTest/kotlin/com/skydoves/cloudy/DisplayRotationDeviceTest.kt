@@ -127,7 +127,7 @@ internal class DisplayRotationDeviceTest {
     var direction = Offset.Unspecified
     while (SystemClock.uptimeMillis() < deadline) {
       InstrumentationRegistry.getInstrumentation().runOnMainSync {
-        direction = light().direction.value
+        direction = light().direction
       }
       if ((direction - expected).getDistance() < 0.05f) return
       SystemClock.sleep(50)

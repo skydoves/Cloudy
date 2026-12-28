@@ -11,7 +11,7 @@ status: experimental
 
 ::example[Halftone]
 
-`TwoInks` turns the picture into two colors, and then `dots` draws the result as dots. Both are shaders of this site. [Your first shader](first-shader.md) shows how `dots` is written.
+`TwoInks` turns the picture into two colors, and then `dots` draws the result as dots. Both are shaders of this site. `TwoInks` is a value with uniforms, and `dots` is written in place. [Your first shader](first-shader.md) shows how `dots` is written.
 
 ## Opt in
 
@@ -44,7 +44,7 @@ Modifier.mirage {
 }
 ```
 
-The outer block runs once, and its list of shaders is then fixed. The block of a shader runs again for each draw. State that you read there redraws the effect without a recomposition, and never compiles the shader again.
+The outer block runs when the modifier is made, and its list of shaders is then fixed. The block of a shader runs again for each draw. State that you read there redraws the effect without a recomposition, and never compiles the shader again.
 
 The uniforms of a shader in the shape of a lens extend `MirageLensUniforms`, which has a `lensCenter` and a `lensSize` in pixels of the content. By default the lens is in the center and covers the whole composable.
 
@@ -149,6 +149,17 @@ fun Modifier.mirage(
 ): Modifier
 
 sealed interface MirageScope {
+  fun imageFilter(body: ImageFilterScope.() -> Half4)
+
+  fun colorFilter(
+    colorMatrix: (() -> ColorMatrix)? = null,
+    body: ColorFilterScope.() -> Half4,
+  )
+
+  fun overlay(blendMode: BlendMode = BlendMode.SrcOver, body: OverlayScope.() -> Half4)
+
+  fun filter(filter: MirageFilter)
+
   fun <P : ShaderUniforms> filter(shader: FilterShader<P>, uniforms: (P.() -> Unit)? = null)
 
   fun <P : ShaderUniforms> overlay(

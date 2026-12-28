@@ -54,6 +54,9 @@ internal class ShaderCorpusDeviceTest {
   @Test
   fun drawsTheTracedCases() = assertDrawn(tracedCases)
 
+  @Test
+  fun drawsTheScopedCases() = assertDrawn(scopedCases)
+
   private fun assertDrawn(cases: List<ShaderCase>) {
     val surprises = checkCorpus(cases, setOf(DrawsWrong)) { case ->
       val drawn = if (usesGles) renderWithGles(case) else renderWithAgsl(case)
@@ -78,7 +81,7 @@ private fun renderWithGles(case: ShaderCase): Bitmap? {
   val blit = program.prepareGlesBlit(
     CachedProgram(compiled, program),
     case.shader.uniformsFactory(),
-    uniformsBlock = null,
+    uniformsBlock = case.uniformsBlock,
     width = size,
     height = size,
     density = 1f,
@@ -97,7 +100,7 @@ private fun renderWithAgsl(case: ShaderCase): Bitmap? {
   bindUniforms(
     CachedProgram(compiled, program),
     case.shader.uniformsFactory(),
-    uniformsBlock = null,
+    uniformsBlock = case.uniformsBlock,
     width = size,
     height = size,
     density = 1f,
