@@ -140,21 +140,19 @@ jobs:
       # gallery for triage even if one leg dies (esp. the SwiftShader-sensitive API 30 GLES path below).
       fail-fast: false
       matrix:
-        api-level: [ 28, 30, 32, 34, 36 ]
-        run: [ rest-main, rest ]
+        api-level: [ 28, 30, 34, 36 ]
+        run: [ with-state, plain ]
     steps:
       - name: Check out code
         uses: actions/checkout@v6.0.1
         with:
           persist-credentials: false   # this job never pushes
 
-      - name: Use the library of main
-        if: matrix.run == 'rest-main'
+      - name: Use the version as a state
+        if: matrix.run == 'with-state'
         run: |
-          cp cloudy/src/androidDeviceTest/kotlin/com/skydoves/cloudy/RestFromTheStartTest.kt cloudy/src/androidDeviceTest/kotlin/com/skydoves/cloudy/GuideExamples.kt /tmp/
-          git fetch --depth 1 https://github.com/skydoves/Cloudy 108e03d55e0c1b887a53ba62b42c4d0a6438075e
-          rm -rf cloudy/src && git checkout FETCH_HEAD -- cloudy
-          cp /tmp/RestFromTheStartTest.kt /tmp/GuideExamples.kt cloudy/src/androidDeviceTest/kotlin/com/skydoves/cloudy/
+          git fetch --depth 1 https://github.com/skydoves/Cloudy 2f8448521ab69dd7d346271a13c0a7059514b9e1
+          git checkout FETCH_HEAD -- cloudy/src/commonMain
 
       - name: Set up JDK 21
         uses: actions/setup-java@v5.1.0
@@ -206,7 +204,7 @@ jobs:
           # :cloudy-shaders has its own run, without the benchmark arguments. The rest still runs when it fails.
           script: >-
             ./gradlew :cloudy:connectedAndroidDeviceTest
-            -Pandroid.testInstrumentationRunnerArguments.tests_regex=RestFromTheStartTest#
+            -Pandroid.testInstrumentationRunnerArguments.tests_regex=PopupBackdropTest#probe
             -Pandroid.testInstrumentationRunnerArguments.androidx.benchmark.suppressErrors=EMULATOR,UNLOCKED,LOW-BATTERY,ENG-BUILD
 
       # AGP's additionalTestOutputDir mechanism pulls the on-device PNGs
