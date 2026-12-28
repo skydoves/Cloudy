@@ -24,7 +24,6 @@ import android.os.Looper
 import android.os.SystemClock
 import android.view.FrameMetrics
 import android.view.MotionEvent
-import android.view.PixelCopy
 import android.view.Window
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.Canvas

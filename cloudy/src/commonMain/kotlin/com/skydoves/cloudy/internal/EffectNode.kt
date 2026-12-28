@@ -21,7 +21,9 @@ import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.GraphicsContext
+import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.isSpecified
@@ -271,7 +273,9 @@ internal class EffectNode(
     drawContext.canvas.compare(drawnStates.stateValues())
     drawContext.canvas.compare(timeSeconds)
     // The state behind a light is among those that the last draw read.
-    drawContext.canvas.compare(listOf(postProcess.shape, postProcess.tint, postProcess.cover))
+    drawContext.canvas.compare(listOf(postProcess.tint, postProcess.cover))
+    // The outline, since a composition may make an equal shape anew each time.
+    drawOutline(postProcess.shape.createOutline(size, layoutDirection, this), Color.Black)
     drawContext.canvas.compare(stages.filterIsInstance<Stage.PlatformFilter>().map { it.radius })
     drawContent()
   }

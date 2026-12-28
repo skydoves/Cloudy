@@ -18,7 +18,6 @@ package com.skydoves.cloudy
 import android.graphics.Rect
 import android.os.SystemClock
 import android.view.MotionEvent
-import android.view.PixelCopy
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background

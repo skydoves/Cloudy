@@ -37,14 +37,18 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.toRect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.PointMode
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
@@ -54,6 +58,8 @@ import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ActivityScenario
 import androidx.test.filters.SdkSuppress
@@ -189,6 +195,22 @@ internal class DrawingComparisonTest {
       val shape = if (on.value) CircleShape else RectangleShape
       Box(Modifier.size(50.dp).cloudy(sky = rememberSky(), radius = 9.dp, shape = shape))
     }
+  }
+
+  /** Equals nothing but itself. */
+  private class Oval : Shape {
+    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density) =
+      Outline.Generic(Path().apply { addOval(size.toRect()) })
+  }
+
+  /** Noticing it would refresh a sky on each recomposition, which a refresh can cause in turn. */
+  @Test
+  fun sameShapeMadeAnew() {
+    val result = compare {
+      val shape = on.value.let { Oval() }
+      Box(Modifier.size(50.dp).cloudy(sky = rememberSky(), radius = 9.dp, shape = shape))
+    }
+    assertEquals("still, then the same shape again", false to false, result)
   }
 
   @Test
