@@ -141,6 +141,9 @@ internal class RandomShader(seed: Int) {
   private var ids = 0
   private var steps = 0
 
+  /** Skia keeps the old value of a local once a body branches, which hides some mistakes. */
+  private val isStraight = random.nextInt(4) == 0
+
   private class Function(
     val id: Int,
     val parameters: List<ShaderType>,
@@ -189,7 +192,7 @@ internal class RandomShader(seed: Int) {
   }
 
   private fun statement(scope: Scope, declare: (Scope) -> Unit): Step {
-    val kind = if (steps++ > MAX_STEPS) 1 else random.nextInt(14)
+    val kind = if (steps++ > MAX_STEPS) 1 else random.nextInt(if (isStraight) 7 else 14)
     return when {
       kind == 0 || (scope.locals.isEmpty() && kind > 2) -> {
         val value = bounded(TYPES.random(random), 3, scope)
@@ -304,10 +307,42 @@ internal class RandomShader(seed: Int) {
 
   private fun write(scope: Scope): Step {
     val (id, type) = scope.locals.random(random)
-    val value = bounded(type, 3, scope)
+    val value = if (type.components > 1 && random.nextInt(3) == 0) {
+      rearranged(readLocal(id, type))
+    } else {
+      bounded(type, 3, scope)
+    }
     return Step(
       { locals.getValue(id).setValue(null, ::steps, value.trace(this)) },
       { values[id] = value.run(this) },
+    )
+  }
+
+  /** The components of [value] in another order, or numbers in their place. */
+  private fun rearranged(value: Expr): Expr {
+    val type = value.type
+    val names = (if (type.isHalf) "rgba" else "xyzw").take(type.components)
+    var rest = type.components
+    val parts = ArrayList<Expr>()
+    while (rest > 0) {
+      val part = TYPES.filter {
+        it != ShaderType.Bool && it.isHalf == type.isHalf && it.components <= rest
+      }.random(random)
+      rest -= part.components
+      parts += if (random.nextInt(4) == 0) {
+        val number = NUMBERS.random(random)
+        constant(part, *FloatArray(part.components) { number }) {
+          call(part.name.lowercase().removeSuffix("1"), part, number(number))
+        }
+      } else {
+        swizzle(value, List(part.components) { names.random(random) }.joinToString(""), part)
+      }
+    }
+    if (parts.size == 1) return parts.single()
+    return Expr(
+      type,
+      { call(type.name.lowercase(), type, *parts.map { it.trace(this) }.toTypedArray()) },
+      { parts.map { it.run(this) }.reduce(Components::plus) },
     )
   }
 
@@ -510,7 +545,7 @@ internal class RandomShader(seed: Int) {
 
       7, 8 -> built(type, ::part)
 
-      9 -> choice(type, depth, scope)
+      9 -> if (isStraight) leaf(type, scope) else choice(type, depth, scope)
 
       else -> leaf(type, scope)
     }

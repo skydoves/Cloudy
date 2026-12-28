@@ -75,6 +75,7 @@ import com.skydoves.cloudy.edsl.toFloat1
 import com.skydoves.cloudy.edsl.unroll
 import com.skydoves.cloudy.edsl.w
 import com.skydoves.cloudy.edsl.x
+import com.skydoves.cloudy.edsl.xy
 import com.skydoves.cloudy.edsl.xyz
 import com.skydoves.cloudy.edsl.y
 import com.skydoves.cloudy.edsl.yx
@@ -234,6 +235,18 @@ internal val tracedCases: List<ShaderCase> = listOf(
       otherwise { if (from == 28) float1(0f) else column(from + 4) }
     }
     half4(half3(float3(column(0), float1(0f), float1(0f))), half(1f))
+  },
+  traced("local written with its own components in another place", expected = { x, y ->
+    Rgb(1f, (x + 0.5f) / 32f, if (x >= 16) (x + 0.5f) / 32f else 0.5f)
+  }) { _, xy ->
+    var p by local(xy / 32f)
+    p = float2(1f, p.x)
+    var turned by local(float3(xy.x / 32f, 0.5f, 0.25f))
+    loop(count = float1(2f), maxIterations = 2) { turned = float3(turned.z, turned.xy) }
+    // Now (0.5, 0.25, xy.x / 32).
+    var color by local(half4(half(turned.y), half(turned.z), half(0f), half(1f)))
+    color = half4(color.g, color.r, color.b, color.a)
+    half4(p.x, p.y, select(xy.x greaterThan 16f, float1(color.r), turned.x), 1f)
   },
   traced("sdRoundedBox in its own argument", expected = { _, _ -> Rgb(0.5f, 0f, 0f) }) { _, xy ->
     val center = xy * 0f

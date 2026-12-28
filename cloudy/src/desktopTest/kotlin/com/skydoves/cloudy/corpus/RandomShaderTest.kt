@@ -26,8 +26,8 @@ import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.shouldBe
 import kotlin.math.abs
 
-/** The same bodies on every run. Seed 74 nests its blocks more deeply than Skia allows. */
-private val SEEDS = (0..300) - 74
+/** The same bodies on every run. */
+private val SEEDS = 0..300
 
 /** Rounding moves a color a little, and may decide a comparison for a few pixels. */
 private const val TOLERANCE = 2f
