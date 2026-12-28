@@ -144,20 +144,20 @@ internal class SkyModifierNode(private var sky: Sky) :
   /** Whether a frame was drawn that [check] has not looked at. */
   private var unchecked = false
 
-  /** Whether the last picture still tells what a capture shows. It does not once nobody needs captures. */
-  private var knowsContent = false
-
-  override fun onOverlayJoined() {
-    if (!knowsContent) refreshCaptures(ownChange = true)
-  }
+  /**
+   * Whether anything may have changed unseen, because no overlay needed a capture. Overlays come and go in many
+   * ways: they are added, enabled, or get another effect.
+   */
+  private var missedChanges = false
 
   /** Whether an overlay inside shows another picture since [check] last looked. */
   private var insideChanged = false
   private val insideNews = Channel<Unit>(Channel.CONFLATED)
 
   override fun onPictureInside() {
-    if (!isAttached || !sky.snapshots.samplesCaptures) return
+    if (!isAttached) return
     insideChanged = true
+    if (!sky.snapshots.samplesCaptures) return
     insideNews.trySend(Unit)
     lookSoon()
   }
@@ -240,9 +240,14 @@ internal class SkyModifierNode(private var sky: Sky) :
   private fun followBackdrop(changes: StateChanges) {
     if (!isAttached) return
     if (!sky.snapshots.samplesCaptures) {
-      knowsContent = false
+      missedChanges = true
       return
     }
+    if (missedChanges) {
+      missedChanges = false
+      refreshCaptures(ownChange = true)
+    }
+    if (insideChanged) lookSoon()
     val echo = takeEcho()
     if (!changes.take()) {
       guessed = false
@@ -335,6 +340,9 @@ internal class SkyModifierNode(private var sky: Sky) :
       changes.dispose()
     }
     sky.frameDriver.attachRecorder(coroutineScope, recapture)
+    // Results from the recorder before would pass for those of this one.
+    sky.incrementContentVersion()
+    sky.frameDriver.invalidateOverlays()
     sky.snapshots.attach(coroutineScope, requireGraphicsContext()) {
       isAttached &&
         capturesReplayDrawings()
@@ -350,7 +358,7 @@ internal class SkyModifierNode(private var sky: Sky) :
     moving = false
     changedInCapture = false
     unknownCapture = false
-    knowsContent = false
+    missedChanges = false
     insideChanged = false
     // Nobody knows the content that comes next.
     ownChange = true
@@ -443,7 +451,6 @@ internal class SkyModifierNode(private var sky: Sky) :
 
   /** Notes what the capture that follows shows. */
   private fun takePicture() {
-    knowsContent = sky.snapshots.samplesCaptures
     if (ownChange) sky.changes++
     ownChange = false
     val picture = Picture(sky, sky.changes, insiders.pictures(sky))

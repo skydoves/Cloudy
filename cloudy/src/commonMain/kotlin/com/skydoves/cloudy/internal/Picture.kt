@@ -65,9 +65,6 @@ internal data class Shown(val picture: Picture?, val form: Any? = null) {
     /** No picture at all, only what the app draws there. */
     val Nothing = Shown(null)
 
-    /** Something else until the first result arrives. */
-    val Placeholder = Shown(null, "placeholder")
-
     /** Stands for a picture in itself, see [Picture.without]. */
     val OwnPicture = Shown(null, "own picture")
   }

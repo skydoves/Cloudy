@@ -35,8 +35,11 @@ internal interface Effect {
    * Draws the effect. [recordSource] records the stage-0 input (the node's own content for a content
    * source, or the offset backdrop region when the node has a sky); the [Effect] runs the
    * pipeline against it.
+   *
+   * Returns what it put on the screen, or `null` when that was [recordSource] itself. The skies around the node
+   * follow this and nothing else, so it has to be what was drawn, not what is wanted.
    */
-  fun ContentDrawScope.draw(node: EffectNode, recordSource: DrawScope.() -> Unit)
+  fun ContentDrawScope.draw(node: EffectNode, recordSource: DrawScope.() -> Unit): Shown?
 
   /**
    * The scale of the sky capture that the next [draw] asks for, or `null` when it asks for none. Lets the
@@ -47,11 +50,8 @@ internal interface Effect {
   /** Whether [draw] shows captures of the sky, also while it needs no new one. */
   fun samplesCaptures(node: EffectNode): Boolean = captureScale(node) != null
 
-  /**
-   * What the last [draw] or [drawScrim] showed, or `null` when that was the source it was given. An effect whose
-   * result arrives later than its input has to say which one is on the screen, so there is no default.
-   */
-  fun shown(node: EffectNode): Shown?
+  /** What the content of the node shows at the moment. Only asked for when [holdsContent]. */
+  fun contentShown(node: EffectNode): Shown? = null
 
   /** Whether the content of the node only shows as a blur of its own picture, see [PictureHolder]. */
   fun holdsContent(node: EffectNode): Boolean = false
@@ -71,8 +71,11 @@ internal interface Effect {
    */
   fun shouldDrawContentBehind(node: EffectNode): Boolean = false
 
-  /** Draws the scrim over the [recordSource] region. Only called when [shouldDrawContentBehind] is true. */
-  fun ContentDrawScope.drawScrim(node: EffectNode, recordSource: DrawScope.() -> Unit) {}
+  /**
+   * Draws the scrim over the [recordSource] region. Only called when [shouldDrawContentBehind] is true. Returns
+   * the same as [draw].
+   */
+  fun ContentDrawScope.drawScrim(node: EffectNode, recordSource: DrawScope.() -> Unit): Shown? = null
 
   /** The content below the node drew. Only reported below a [contentProbe]. */
   fun onContentDrawn() {}
