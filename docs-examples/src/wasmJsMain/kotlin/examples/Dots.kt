@@ -28,7 +28,8 @@ import stage.Lines
 import stage.Props
 
 // docs:start
-// One dot for each cell. It is large where the content is opaque
+// One dot for each cell.
+// It is large where the content is opaque
 @OptIn(ExperimentalMirage::class)
 fun MirageScope.dots(cell: Dp) = imageFilter {
   val side = uniform(cell)
