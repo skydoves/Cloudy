@@ -734,15 +734,6 @@ private class HashingCanvas(size: IntSize) :
   override fun drawText(text: CharArray, index: Int, count: Int, x: Float, y: Float, paint: Paint) =
     drawText(paint, x, y) { add(text, index, count) }
 
-  /** The letters around a run, and its direction, change the shapes of those in it. */
-  private fun addRun(start: Int, end: Int, contextStart: Int, contextEnd: Int, isRtl: Boolean) {
-    add(start)
-    add(end)
-    add(contextStart)
-    add(contextEnd)
-    add(isRtl)
-  }
-
   override fun drawTextRun(
     text: CharArray,
     index: Int,
@@ -753,10 +744,7 @@ private class HashingCanvas(size: IntSize) :
     y: Float,
     isRtl: Boolean,
     paint: Paint,
-  ) = drawText(paint, x, y) {
-    add(text, contextIndex, contextCount)
-    addRun(index, index + count, contextIndex, contextIndex + contextCount, isRtl)
-  }
+  ) = drawText(paint, x, y) { add(text, index, count) }
 
   override fun drawTextRun(
     text: CharSequence,
@@ -768,10 +756,7 @@ private class HashingCanvas(size: IntSize) :
     y: Float,
     isRtl: Boolean,
     paint: Paint,
-  ) = drawText(paint, x, y) {
-    add(text, contextStart, contextEnd)
-    addRun(start, end, contextStart, contextEnd, isRtl)
-  }
+  ) = drawText(paint, x, y) { add(text, start, end) }
 
   override fun drawTextRun(
     text: MeasuredText,
@@ -785,7 +770,8 @@ private class HashingCanvas(size: IntSize) :
     paint: Paint,
   ) = drawText(paint, x, y) {
     add(text)
-    addRun(start, end, contextStart, contextEnd, isRtl)
+    add(start)
+    add(end)
   }
 
   override fun drawTextOnPath(text: String, path: Path, h: Float, v: Float, paint: Paint) =

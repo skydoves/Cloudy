@@ -92,8 +92,8 @@ internal class EffectElement(
         if (stage.uniformsBlock !== otherStage.uniformsBlock) return false
         if (!sameDefaults(stage.uniforms, otherStage.uniforms)) return false
       }
-      // Blur radius/progressive and a color matrix are draw-time keys (excluded from sameStructure so an update stays on
-      // the cheap path), but a change must still make the element unequal so update() runs at all and
+      // Blur radius/progressive, a color matrix and a content blur are draw-time keys (excluded from
+      // sameStructure so an update stays on the cheap path), but a change must still make the element unequal so update() runs at all and
       // the node adopts the new stages — mirroring the old cloudy element's data-class radius equality.
       if (drawKeyOf(stage) != drawKeyOf(otherStage)) return false
     }
@@ -123,6 +123,6 @@ internal class EffectElement(
 /** What a stage reads only when it draws, besides its uniforms: a change of it needs no new structure. */
 private fun drawKeyOf(stage: Stage): Any? = when (stage) {
   is Stage.PlatformFilter -> stage.radius to stage.progressive
-  is Stage.ProgramFilter -> stage.shader.colorMatrix
+  is Stage.ProgramFilter -> stage.shader.colorMatrix to stage.shader.contentBlur
   else -> null
 }

@@ -289,6 +289,6 @@ public final class com/skydoves/cloudy/Sky {
 }
 
 public final class com/skydoves/cloudy/SkyKt {
-	public static final fun rememberSky (ZLandroidx/compose/runtime/Composer;II)Lcom/skydoves/cloudy/Sky;
+	public static final fun rememberSky (Landroidx/compose/runtime/Composer;I)Lcom/skydoves/cloudy/Sky;
 }
 

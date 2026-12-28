@@ -15,9 +15,6 @@
  */
 package com.skydoves.cloudy.internal
 
-import android.os.Handler
-import android.os.Looper
-import android.os.Message
 import android.view.View
 import android.view.ViewTreeObserver
 import androidx.compose.ui.node.DelegatableNode
@@ -48,13 +45,4 @@ internal actual fun DelegatableNode.beforeEachFrame(block: () -> Unit): () -> Un
     view.removeOnAttachStateChangeListener(windows)
     view.viewTreeObserver.removeOnPreDrawListener(listener)
   }
-}
-
-private val mainHandler = Handler(Looper.getMainLooper())
-
-internal actual fun afterThisFrame(block: () -> Unit) {
-  val message = Message.obtain(mainHandler, block)
-  // Drawing may schedule the next frame, which holds back all other messages until then.
-  message.isAsynchronous = true
-  mainHandler.sendMessageAtFrontOfQueue(message)
 }

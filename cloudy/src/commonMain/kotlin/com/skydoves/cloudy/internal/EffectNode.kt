@@ -27,7 +27,6 @@ import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.GraphicsContext
 import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.RectangleShape
-import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.isSpecified
@@ -43,6 +42,7 @@ import androidx.compose.ui.node.TraversableNode
 import androidx.compose.ui.node.currentValueOf
 import androidx.compose.ui.node.invalidateDraw
 import androidx.compose.ui.node.requireGraphicsContext
+import androidx.compose.ui.node.traverseAncestors
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.unit.Density
@@ -275,19 +275,21 @@ internal class EffectNode(
     if (sky?.isCapturing == true) {
       return drawContext.canvas.withoutComparing { drawnStates.stateValues() }
     }
+    traverseAncestors(SkyRecorderKey) {
+      val around = (it as SkyRecorderNode).recordedSky
+      if (around.contentVersionState in drawnStates) {
+        println("LOOPDIAG own sky ${sky != null} read the version of the sky around, capturing ${around.isCapturing}, value ${around.contentVersion}")
+      }
+      true
+    }
     drawContext.canvas.compare(drawnStates.stateValues())
     drawContext.canvas.compare(timeSeconds)
-    // The state behind a light is among those that the last draw read.
-    drawContext.canvas.compare(listOf(postProcess.tint, postProcess.cover))
-    // The outline, since a composition may make an equal shape anew each time.
-    drawOutline(postProcess.shape.createOutline(size, layoutDirection, this), Color.Black)
     drawContext.canvas.compare(stages.filterIsInstance<Stage.PlatformFilter>().map { it.radius })
     if (enabled) {
       val skipped = skippedStages(stages, overSky = sky != null)
       for (stage in stages) if (stage is Stage.Program && stage !in skipped) compareStage(stage)
     }
-    // Hidden content has no recording. Making one here would look like a change of it.
-    if (!effect.hidesContent) drawContent()
+    drawContent()
   }
 
   /** A recomposition can put other values into the blocks of a stage without a state that they read. */
@@ -304,8 +306,9 @@ internal class EffectNode(
         canvas.compare(value)
       }
     }
-    // It is no part of the hash of the shader.
+    // These are no part of the hash of the shader.
     canvas.compare(colorMatrixOf(stage)?.values?.toList())
+    if (stage is Stage.ProgramFilter) canvas.compare(stage.contentBlur(density))
   }
 
   private fun ContentDrawScope.drawNode() {
@@ -520,6 +523,7 @@ internal class EffectNode(
       height,
       density,
       time,
+      contentBlur = { blitStage.contentBlur(density) },
     ) ?: return false
 
     val recordInput: DrawScope.() -> Unit = {
@@ -542,7 +546,6 @@ internal class EffectNode(
             blit = glesBlit,
             key = GlesBackdropKey(
               contentVersion = sky.contentVersion,
-              skySize = backgroundLayer.size,
               size = IntSize(
                 width.roundToInt().coerceAtLeast(1),
                 height.roundToInt().coerceAtLeast(1),
@@ -551,11 +554,12 @@ internal class EffectNode(
               density = density,
               program = blitProgram.backend,
               uniforms = uniformValues(blitStage.uniforms),
+              contentBlur = blitStage.contentBlur(density),
             ),
             recordRaw = placeholder,
             recordInput = recordInput,
             captureInput = { sky.snapshots.withoutLayeredOverlays { it.toImageBitmap() } },
-            invalidate = ::showLateResult,
+            invalidate = { if (isAttached) invalidateDraw() },
           )
         }
       }
@@ -598,14 +602,12 @@ internal class EffectNode(
   }
 
   private fun joinSky(sky: Sky) {
-    sky.overlayNodes += this
     sky.frameDriver.addOverlay(reblur)
     sky.snapshots.addOverlay(captureOverlay)
   }
 
   /** Unregisters from [sky], freeing its captures when this was the last overlay sampling it. */
   private fun leaveSky(sky: Sky) {
-    sky.overlayNodes -= this
     sky.redrawAfterCapture.remove(reblur)
     releaseOverlayLayer()
     sky.frameDriver.removeOverlay(reblur)
@@ -631,13 +633,6 @@ internal class EffectNode(
   // Node-scoped accessors for the [Effect]: these are extension functions on the node's receiver,
   // unreachable from an Effect instance, so the node exposes them.
   fun graphicsContext(): GraphicsContext = requireGraphicsContext()
-
-  /** Redraws with a result that took longer than its frame, also where a sky around this node shows it. */
-  fun showLateResult() {
-    if (!isAttached) return
-    tellSkiesAboutLateResult()
-    invalidateDraw()
-  }
 
   /** Node-scoped `invalidateDraw()` for the [Effect] (an extension unreachable from a plain instance). */
   fun invalidate() {

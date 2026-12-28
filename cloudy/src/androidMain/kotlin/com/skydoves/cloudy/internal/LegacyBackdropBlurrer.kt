@@ -72,7 +72,7 @@ internal class LegacyBackdropBlurrer {
   )
 
   /** Everything a result depends on: a change in any of it makes the result stale. */
-  private data class Key(val version: Long, val skySize: IntSize, val params: Params)
+  private data class Key(val version: Long, val params: Params)
 
   private class Blurred(val key: Key, val bitmap: PlatformBitmap, val region: SkyRegion)
 
@@ -110,7 +110,7 @@ internal class LegacyBackdropBlurrer {
     }
 
     val params = Params(radius, progressive, node.sampleOffset(), size)
-    val key = Key(snapshot.version, snapshot.skySize, params)
+    val key = Key(snapshot.version, params)
     val current = blurred
     if (key == current?.key) {
       // Back to the input on screen after another one failed.
@@ -130,7 +130,7 @@ internal class LegacyBackdropBlurrer {
           }
           adopt(key, region, result)
           blurJob = null
-          if (result.isSuccess) node.showLateResult() else node.invalidate()
+          node.invalidate()
         }
       }
     }

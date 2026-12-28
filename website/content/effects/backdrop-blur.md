@@ -121,7 +121,6 @@ Call `invalidate()` for the changes it cannot see:
 - On Android, a dash effect or a color matrix that a draw block makes from a value it does not read from a state itself, such as a parameter of the composable.
 - On Android, a background with a draw block that draws something else each time it runs, such as random particles, unless a state that a draw block reads changes too.
 - On iOS, macOS, desktop and web, a glass inside the sky with a layer in between, such as a `cloudy(sky)` item of a `LazyColumn` in the sky. Only scroll gestures refresh it.
-- On Android 12L and older, a late result where two glasses are part of the background of each other, or where blurred content holds a glass that samples the background around it.
 
 `invalidate()` refreshes only for a short time. For a longer change, pass its duration. Otherwise the blur stops partway:
 
@@ -129,15 +128,7 @@ Call `invalidate()` for the changes it cannot see:
 sky.invalidate(durationMillis = 240)
 ```
 
-> **Cost on Android:** some glasses draw a capture of the background. These are `cloudy(sky)` on Android 11 (API 30) and older, `mirage(sky)` on every version, and `cloudy(sky)` on Android 12 (API 31) and newer with a layer between it and its sky. They capture once or more for each frame in which the background changes, which can drop frames on a slow device. When the background comes to rest, they capture once more. While the background stands still nothing is captured, even if something on the glass moves. Exceptions are the first seconds after a scroll of the background, the frame after an animation, and a background with an AGSL `RuntimeShader`: there, every frame in which any state of the app changed counts. To tell, Cloudy runs the drawing of the background once or twice more after a frame in which any state of the app changed. Keep side effects and large allocations out of its draw blocks.
-
-If the background moves all the time but does not need to move behind the glass, turn this off. Those glasses then refresh only for scroll gestures and `invalidate()`, and Cloudy no longer runs the drawing of the background again. Call `invalidate()` after a change that the glass has to show, such as an image that finished loading:
-
-```kotlin
-val sky = rememberSky(followsContent = false)
-```
-
-It makes no difference for `cloudy(sky)` on Android 12 (API 31) and newer without such a layer, which draws the background live, nor on iOS, macOS, desktop and web.
+> **Cost on Android:** some glasses draw a capture of the background. These are `cloudy(sky)` on Android 11 (API 30) and older, `mirage(sky)` on every version, and `cloudy(sky)` on Android 12 (API 31) and newer with a layer between it and its sky. They capture once or more for each frame in which the background changes, which can drop frames on a slow device. While the background stands still nothing is captured, even if something on the glass moves. Exceptions are the first seconds after a scroll of the background, the frame after an animation, and a background with an AGSL `RuntimeShader`: there, every frame in which any state of the app changed counts. To tell, Cloudy runs the drawing of the background once or twice more after a frame in which any state of the app changed. Keep side effects and large allocations out of its draw blocks.
 
 ## Older Android devices
 
@@ -180,7 +171,7 @@ fun GlassBar(sky: Sky) {
 
 ```kotlin signature
 @Composable
-fun rememberSky(followsContent: Boolean = true): Sky
+fun rememberSky(): Sky
 
 fun Modifier.sky(sky: Sky): Modifier
 

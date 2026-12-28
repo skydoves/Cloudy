@@ -32,7 +32,6 @@ import kotlinx.coroutines.launch
  * What a result was rendered from.
  *
  * @property contentVersion the backdrop's discrete-change counter.
- * @property skySize the size of the backdrop. A resize alone does not raise [contentVersion].
  * @property size the node size the result covers.
  * @property offset the node's place in the backdrop.
  * @property density what a density-dependent shader was given.
@@ -41,12 +40,12 @@ import kotlinx.coroutines.launch
  */
 internal data class GlesBackdropKey(
   val contentVersion: Long,
-  val skySize: IntSize,
   val size: IntSize,
   val offset: Offset,
   val density: Float,
   val program: MirageBackendProgram,
   val uniforms: List<Any?>,
+  val contentBlur: Float,
 )
 
 /**

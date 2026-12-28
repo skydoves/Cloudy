@@ -23,9 +23,6 @@ import androidx.compose.ui.node.DelegatableNode
 internal actual fun DelegatableNode.beforeEachFrame(block: () -> Unit): () -> Unit = {}
 
 /** Unused, see [beforeEachFrame]. */
-internal actual fun afterThisFrame(block: () -> Unit) = Unit
-
-/** Unused, see [beforeEachFrame]. */
 internal actual class DrawingComparison {
   actual fun hasChanged(layer: GraphicsLayer): Boolean = false
 

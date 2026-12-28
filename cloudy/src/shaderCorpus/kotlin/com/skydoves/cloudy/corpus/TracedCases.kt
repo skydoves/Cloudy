@@ -106,8 +106,12 @@ private fun traced(
   vararg known: KnownDefect,
   expected: (x: Int, y: Int) -> Rgb,
   body: TracedUniforms.(content: ContentScope, xy: Float2) -> Half4,
-) =
-  ShaderCase(name, MirageShader.imageFilter(name, ::TracedUniforms, body), known.toSet(), expected)
+) = ShaderCase(
+  name,
+  MirageShader.imageFilter(name, ::TracedUniforms, body = body),
+  known.toSet(),
+  expected,
+)
 
 /** Shaders built from a Kotlin body, one per feature of the DSL. */
 internal val tracedCases: List<ShaderCase> = listOf(

@@ -17,7 +17,6 @@ package com.skydoves.cloudy
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -27,10 +26,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.node.TraversableNode
-import com.skydoves.cloudy.internal.ContentVersionPolicy
-import com.skydoves.cloudy.internal.EffectNode
 import com.skydoves.cloudy.internal.SkySnapshotCache
-import com.skydoves.cloudy.internal.backdropNeedsAcyclicSnapshot
 
 /**
  * State holder for background blur (backdrop blur) functionality.
@@ -71,18 +67,7 @@ import com.skydoves.cloudy.internal.backdropNeedsAcyclicSnapshot
  * @see Modifier.cloudy
  */
 @Stable
-public class Sky internal constructor(followsContent: Boolean = true) {
-
-  /** See [rememberSky]. Plain: only the recorder needs to know, through [onFollowsContentChanged]. */
-  internal var followsContent: Boolean = followsContent
-    set(value) {
-      if (field == value) return
-      field = value
-      onFollowsContentChanged?.invoke()
-    }
-
-  /** Set by the recorder while it is attached. */
-  internal var onFollowsContentChanged: (() -> Unit)? = null
+public class Sky internal constructor() {
 
   /**
    * GraphicsLayer containing the captured background content.
@@ -123,9 +108,6 @@ public class Sky internal constructor(followsContent: Boolean = true) {
   /** The node recording this sky. It tells an overlay where it sits relative to the capture. */
   internal var recorder: TraversableNode? = null
 
-  /** The overlays that sample this sky. */
-  internal val overlayNodes: MutableList<EffectNode> = mutableListOf()
-
   /** Canvas of the capture in progress, or of the last one. */
   internal var captureCanvas: Canvas? = null
 
@@ -144,12 +126,7 @@ public class Sky internal constructor(followsContent: Boolean = true) {
   internal fun finishRedraws() {
     if (redrawAfterCapture.isEmpty()) return
     redrawAfterCapture.clear()
-    if (followsContent || !backdropNeedsAcyclicSnapshot()) {
-      frameDriver.requestRefresh()
-    } else {
-      // A refresh captures again. Where the layer around the overlay moves, that would never end.
-      frameDriver.redrawOverlays()
-    }
+    frameDriver.requestRefresh()
   }
 
   /** Runs [block] with this sky marked as capturing. */
@@ -180,7 +157,7 @@ public class Sky internal constructor(followsContent: Boolean = true) {
   )
 
   /** The state behind [contentVersion], so that a write to it can be told from a change by the app. */
-  internal val contentVersionState: MutableState<Long> = mutableStateOf(0L, ContentVersionPolicy)
+  internal val contentVersionState: MutableState<Long> = mutableStateOf(0L)
 
   /**
    * Content version counter that increments every time [invalidate] (or the legacy capture path)
@@ -212,8 +189,6 @@ public class Sky internal constructor(followsContent: Boolean = true) {
    *   that a draw block reads changes too.
    * - On platforms other than Android, any change but a scroll gesture, when the overlay sits inside the sky
    *   with a layer in between, such as an item of a `LazyColumn` in the sky.
-   * - On Android 12L and older, an effect that finishes late, when two overlays are part of the background of
-   *   each other, or when blurred content holds an overlay that samples the background around it.
    *
    * It re-captures the background and refreshes the overlays for a short moment.
    *
@@ -270,39 +245,10 @@ public class Sky internal constructor(followsContent: Boolean = true) {
  * }
  * ```
  *
- * ## Following the background
- *
- * By default, overlays follow the background when it changes without a scroll gesture. That has a cost on
- * Android, where some overlays draw a capture of the background, see [Modifier.sky]. Pass `false` for a
- * background that moves all the time but does not need to move behind the glass:
- *
- * ```kotlin
- * val sky = rememberSky(followsContent = false)
- * ```
- *
- * Those overlays then refresh only for scroll gestures, for [Sky.invalidate], and when the size of the
- * background changes. Cloudy also no longer runs the drawing of the background again to look for changes.
- * Call [Sky.invalidate] after a change that the glass has to show, such as an image that finished loading
- * or another theme.
- *
- * It makes no difference in these places, where nothing looks for changes of the background:
- *
- * - On Android 12 (API 31) and newer, for `cloudy(sky)` without a layer between it and its sky, unless it
- *   lies in the background of another sky. It draws the background live and so follows it.
- * - On iOS, macOS, desktop and web.
- *
- * The value may change at any time. The overlays catch up with the background when it becomes `true`.
- *
- * @param followsContent Whether overlays that draw a capture refresh when the background changes by itself.
  * @return A remembered [Sky] instance that persists across recompositions.
  * @see Sky
- * @see Sky.invalidate
  * @see Modifier.sky
  * @see Modifier.cloudy
  */
 @Composable
-public fun rememberSky(followsContent: Boolean = true): Sky {
-  val sky = remember { Sky(followsContent) }
-  SideEffect { sky.followsContent = followsContent }
-  return sky
-}
+public fun rememberSky(): Sky = remember { Sky() }
