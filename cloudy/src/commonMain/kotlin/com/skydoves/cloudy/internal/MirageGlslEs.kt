@@ -42,7 +42,7 @@ internal object MirageGlslEs {
    */
   fun whyUnsupported(compiled: CompiledProgram): String? = when {
     compiled.isRaw -> "it is a raw shader. Build it with imageFilter or colorFilter instead"
-    compiled.usesTime -> "it reads mirageTime, and shaders do not move there"
+    FrameUniform.Time in compiled.frameUniforms -> "it reads mirageTime, and shaders do not move there"
     compiled.category == ShaderCategory.Generate -> "it is an overlay"
     compiled.schema.entries.any { it.isTexture } -> "it has a texture uniform"
     else -> null

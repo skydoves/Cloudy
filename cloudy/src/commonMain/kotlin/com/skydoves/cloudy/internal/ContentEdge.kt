@@ -15,6 +15,9 @@
  */
 package com.skydoves.cloudy.internal
 
+/** The sampler of the content, in every source and dialect. */
+internal const val CONTENT_NAME = "content"
+
 /** Holds the size of the content in a source made by [withTransparentOutside]. */
 internal const val CONTENT_SIZE = "_mirageContentSize"
 
@@ -36,7 +39,7 @@ internal fun withTransparentOutside(source: String): String? {
   } catch (_: UnsupportedAgslException) {
     return null // The platform explains the mistake.
   }
-  fun isContentAt(i: Int) = tokens[i].text == "content"
+  fun isContentAt(i: Int) = tokens[i].text == CONTENT_NAME
 
   // A parameter, a variable or a struct member before the declaration may have the same name.
   fun isDeclaredAt(i: Int) = isContentAt(i) &&

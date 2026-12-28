@@ -35,7 +35,9 @@ import com.skydoves.cloudy.edsl.Half1
 import com.skydoves.cloudy.edsl.Half3
 import com.skydoves.cloudy.edsl.Half4
 import com.skydoves.cloudy.edsl.IfStatement
+import com.skydoves.cloudy.edsl.KERNEL_COLOR
 import com.skydoves.cloudy.edsl.LoopIndex
+import com.skydoves.cloudy.edsl.MAIN_POSITION
 import com.skydoves.cloudy.edsl.MirageWhenDsl
 import com.skydoves.cloudy.edsl.ShaderFunctions
 import com.skydoves.cloudy.edsl.ShaderLocal
@@ -327,7 +329,7 @@ public abstract class ShaderScope internal constructor() : ShaderFunctions() {
 @ExperimentalMirage
 public class ImageFilterScope internal constructor() : ShaderScope() {
   /** The position of the pixel in px. */
-  public val xy: Float2 = Float2(functionArgument("xy", ShaderType.Float2))
+  public val xy: Float2 = Float2(functionArgument(MAIN_POSITION, ShaderType.Float2))
 
   /** The content below the filter. `content(xy)` is its color at a position. */
   public val content: ContentScope get() = Content
@@ -337,14 +339,14 @@ public class ImageFilterScope internal constructor() : ShaderScope() {
 @ExperimentalMirage
 public class ColorFilterScope internal constructor() : ShaderScope() {
   /** The color of the pixel, multiplied by its alpha. */
-  public val src: Half4 = Half4(functionArgument("src", ShaderType.Half4))
+  public val src: Half4 = Half4(functionArgument(KERNEL_COLOR, ShaderType.Half4))
 }
 
 /** The scope of an overlay, which draws over the pixel at [xy] without reading the content. */
 @ExperimentalMirage
 public class OverlayScope internal constructor() : ShaderScope() {
   /** The position of the pixel in px. */
-  public val xy: Float2 = Float2(functionArgument("xy", ShaderType.Float2))
+  public val xy: Float2 = Float2(functionArgument(MAIN_POSITION, ShaderType.Float2))
 }
 
 /** Numbers of the app in a shader: `weights[3]`, or `weights[i]` in a [loop][ShaderScope.loop]. */

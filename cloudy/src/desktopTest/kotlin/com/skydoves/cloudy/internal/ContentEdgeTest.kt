@@ -56,9 +56,7 @@ internal class ContentEdgeTest :
           source,
           compiled.schema,
           compiled.usesContent,
-          compiled.usesResolution,
-          compiled.usesTime,
-          compiled.usesDensity,
+          compiled.frameUniforms,
           compiled.category,
         )
         val program = checkNotNull(createBackendProgram(changed))

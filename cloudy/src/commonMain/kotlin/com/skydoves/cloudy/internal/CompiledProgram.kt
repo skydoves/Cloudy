@@ -68,9 +68,7 @@ internal class UniformSchema(val entries: List<UniformEntry>)
  * @property source The complete shader source (preamble + generated uniform declarations + kernel).
  * @property schema The uniform layout the binder writes each draw.
  * @property usesContent Whether the kernel samples the attached content (false for pure generators).
- * @property usesResolution Whether the kernel references the resolution standard uniform.
- * @property usesTime Whether the kernel references the mirage clock (drives redraw scheduling).
- * @property usesDensity Whether the kernel references the density standard uniform.
+ * @property frameUniforms The standard uniforms that the kernel names.
  * @property category The codegen category this program was emitted from.
  * @property isRaw Whether the shader is a raw escape-hatch ([com.skydoves.cloudy.MirageShader.raw]) whose
  *   source is authored verbatim. The GLSL ES backend cannot mechanically translate a raw AGSL body
@@ -82,9 +80,7 @@ internal class CompiledProgram(
   val source: String,
   val schema: UniformSchema,
   val usesContent: Boolean,
-  val usesResolution: Boolean,
-  val usesTime: Boolean,
-  val usesDensity: Boolean,
+  val frameUniforms: Set<FrameUniform>,
   val category: ShaderCategory,
   val isRaw: Boolean = false,
   val linesBeforeKernel: Int = 0,

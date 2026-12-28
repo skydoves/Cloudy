@@ -23,6 +23,7 @@ import com.skydoves.cloudy.internal.DUOTONE_KERNEL_AGSL
 import com.skydoves.cloudy.internal.DUOTONE_KERNEL_SKSL
 import com.skydoves.cloudy.internal.Dialect
 import com.skydoves.cloudy.internal.FOIL_KERNEL_AGSL
+import com.skydoves.cloudy.internal.FrameUniform
 import com.skydoves.cloudy.internal.MirageCompiler
 import com.skydoves.cloudy.internal.ShaderCategory
 import com.skydoves.cloudy.internal.THIN_FILM_KERNEL_AGSL
@@ -155,7 +156,7 @@ internal class MirageCompilerTest :
     }
 
     context("standard uniforms are referenced-only") {
-      test("mirageTime is declared only when the kernel names it, and drives usesTime") {
+      test("mirageTime is declared only when the kernel names it, and is in frameUniforms") {
         val withTime = """
           half4 main(float2 xy) { return half4(half(sin(mirageTime)), 0.0, 0.0, 1.0); }
         """.trimIndent()
@@ -172,10 +173,10 @@ internal class MirageCompilerTest :
           Dialect.Agsl,
         )
 
-        timed.usesTime.shouldBe(true)
+        (FrameUniform.Time in timed.frameUniforms).shouldBe(true)
         timed.source.shouldContain("uniform float mirageTime;")
 
-        untimed.usesTime.shouldBe(false)
+        (FrameUniform.Time in untimed.frameUniforms).shouldBe(false)
         untimed.source.shouldNotContain("uniform float mirageTime;")
       }
 
@@ -193,12 +194,12 @@ internal class MirageCompilerTest :
 
         program.source.shouldContain("uniform float2 mirageResolution;")
         program.source.shouldNotContain("uniform float mirageDensity;")
-        program.usesResolution.shouldBe(true)
-        program.usesDensity.shouldBe(false)
+        (FrameUniform.Resolution in program.frameUniforms).shouldBe(true)
+        (FrameUniform.Density in program.frameUniforms).shouldBe(false)
       }
 
       // Regression: `code.contains("mirageTime")` used to match inside an unrelated identifier like
-      // `mirageTimeScale`, wrongly declaring the uniform and — since usesTime also drives redraw
+      // `mirageTimeScale`, wrongly declaring the uniform and — since the time also drives redraw
       // scheduling — leaving an unwanted per-frame invalidation loop running for a kernel that never
       // reads the clock.
       test("a uniform name that merely contains a standard uniform's name does not trigger it") {
@@ -211,7 +212,7 @@ internal class MirageCompilerTest :
           Dialect.Agsl,
         )
 
-        program.usesTime.shouldBe(false)
+        (FrameUniform.Time in program.frameUniforms).shouldBe(false)
         program.source.shouldNotContain("uniform float mirageTime;")
       }
 
@@ -228,9 +229,9 @@ internal class MirageCompilerTest :
 
         val program = MirageCompiler.compile(shader, Dialect.Agsl)
 
-        program.usesResolution.shouldBe(false)
-        program.usesTime.shouldBe(false)
-        program.usesDensity.shouldBe(false)
+        (FrameUniform.Resolution in program.frameUniforms).shouldBe(false)
+        (FrameUniform.Time in program.frameUniforms).shouldBe(false)
+        (FrameUniform.Density in program.frameUniforms).shouldBe(false)
         program.source.shouldNotContain("uniform float2 mirageResolution;")
         program.source.shouldNotContain("uniform float mirageTime;")
         program.source.shouldNotContain("uniform float mirageDensity;")
@@ -255,10 +256,10 @@ internal class MirageCompilerTest :
         // The source is exactly what the author wrote — codegen added nothing.
         program.source.shouldBe(fullSource)
         program.source.shouldNotContain("float sdRoundedBox(")
-        // raw is always image filter and samples content; usesTime is still text-scanned.
+        // raw is always image filter and samples content; the time is still found in the text.
         program.category.shouldBe(ShaderCategory.ImageFilter)
         program.usesContent.shouldBe(true)
-        program.usesTime.shouldBe(true)
+        (FrameUniform.Time in program.frameUniforms).shouldBe(true)
       }
 
       test("a forbidden token in a raw source is NOT linted (the author owns the whole shader)") {

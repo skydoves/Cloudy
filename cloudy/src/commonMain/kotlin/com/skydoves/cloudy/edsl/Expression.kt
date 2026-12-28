@@ -17,6 +17,7 @@ package com.skydoves.cloudy.edsl
 
 import com.skydoves.cloudy.ExperimentalMirage
 import com.skydoves.cloudy.ShaderUniforms
+import com.skydoves.cloudy.internal.FrameUniform
 import kotlin.math.abs
 import kotlin.math.max
 
@@ -149,15 +150,10 @@ internal data class UniformLoopIndexRef(
   override val type: ShaderType get() = ShaderType.Float1
 }
 
-/**
- * A reference to a standard, name-gated uniform the compiler declares on demand (`mirageTime` /
- * `mirageResolution` / `mirageDensity`) — see MirageCompiler.kt's STD_* constants. Not a [UniformRef]
- * because it has no [com.skydoves.cloudy.ShaderUniforms] slot; referencing this node is itself what
- * makes the compiler emit the declaration, exactly as it already does for the string kernels' textual
- * reference scan.
- */
-internal data class StandardUniform(val name: String, override val type: ShaderType) :
-  ExpressionNode()
+/** A read of [uniform]. The compiler finds its name in the source, and declares it then. */
+internal data class StandardUniform(val uniform: FrameUniform) : ExpressionNode() {
+  override val type: ShaderType get() = uniform.type
+}
 
 /**
  * A parameter of the function [function]: `xy` or `src` of a shader, or `p0` and so on of a helper.

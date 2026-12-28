@@ -43,6 +43,9 @@ package com.skydoves.cloudy.internal
 internal val PREAMBLE_HELPER_NAMES: Set<String> =
   setOf("sdRoundedBox", "lensNormalDirection", "toBrightness", "processColor")
 
+/** The names of the constants that the preamble defines. */
+internal val PREAMBLE_CONSTANT_NAMES: Set<String> = setOf("SMOOTH_EDGE_PX", "SEAM_BLEND_PX")
+
 /** AGSL lens helpers + shared consts a ImageFilter / Generate kernel may call. */
 internal const val MIRAGE_PREAMBLE_HELPERS_AGSL: String = """
 const float SMOOTH_EDGE_PX = 1.5;

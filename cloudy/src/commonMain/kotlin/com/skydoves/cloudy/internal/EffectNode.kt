@@ -293,14 +293,15 @@ internal class EffectNode(
   }
 
   /**
-   * Resolve every program stage (so usesTime is known and the draw loop enters with programs ready),
+   * Resolve every program stage (so it is known whether one reads the time, and the draw loop enters with programs ready),
    * then start the frame loop when the clock is Auto and some stage is time-driven. The time starts from 0,
    * unless the pipeline [continuesClock].
    */
   private fun warmAndSchedule(continuesClock: Boolean = false) {
     var usesTime = false
     for (stage in stages) {
-      if (stage is Stage.Program && stage.program?.compiled?.usesTime == true) usesTime = true
+      if (stage !is Stage.Program) continue
+      if (FrameUniform.Time in stage.program?.compiled?.frameUniforms.orEmpty()) usesTime = true
     }
     pipelineUsesTime = usesTime
     if (!continuesClock) startNanos = -1L

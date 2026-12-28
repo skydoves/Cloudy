@@ -16,6 +16,9 @@
 package com.skydoves.cloudy.edsl
 
 import com.skydoves.cloudy.internal.CONTENT_EDGE_NAMES
+import com.skydoves.cloudy.internal.CONTENT_NAME
+import com.skydoves.cloudy.internal.FRAME_UNIFORM_NAMES
+import com.skydoves.cloudy.internal.PREAMBLE_CONSTANT_NAMES
 import com.skydoves.cloudy.internal.PREAMBLE_HELPER_NAMES
 import kotlin.math.abs
 
@@ -29,9 +32,9 @@ import kotlin.math.abs
  */
 internal fun emitColorFilterKernel(module: ShaderModule, uniformNames: List<String>): String =
   shareAll(module).let { shared ->
-    checkNames(shared, uniformNames, args = setOf("p", "src"), globals = COLOR_FILTER_NAMES)
+    checkNames(shared, uniformNames, args = setOf(KERNEL_POSITION, KERNEL_COLOR), globals = COLOR_FILTER_NAMES)
     emitHelpers(shared.helpers, uniformNames) +
-      "half4 kernel(float2 p, half4 src) {\n" +
+      "half4 kernel(float2 $KERNEL_POSITION, half4 $KERNEL_COLOR) {\n" +
       emitBody(shared, uniformNames, indent = "    ") +
       "}"
   }
@@ -48,22 +51,31 @@ internal fun emitMain(
   declaresContent: Boolean,
 ): String = shareAll(module).let { shared ->
   val globals = if (declaresContent) IMAGE_FILTER_NAMES else PREAMBLE_NAMES
-  checkNames(shared, uniformNames, args = setOf("xy"), globals = globals)
+  checkNames(shared, uniformNames, args = setOf(MAIN_POSITION), globals = globals)
   emitHelpers(shared.helpers, uniformNames) +
-    "half4 main(float2 xy) {\n" +
+    "half4 main(float2 $MAIN_POSITION) {\n" +
     emitBody(shared, uniformNames, indent = "    ") +
     "}"
 }
 
+/** The argument of `main`. */
+internal const val MAIN_POSITION = "xy"
+
+/** The position that the `kernel` of a color filter gets. */
+internal const val KERNEL_POSITION = "p"
+
+/** The color that the `kernel` of a color filter gets. */
+internal const val KERNEL_COLOR = "src"
+
 /** What the compiler declares around a ColorFilter kernel, whose content-sampling `main` it appends. */
-private val COLOR_FILTER_NAMES: Set<String> = setOf("kernel", "content")
+private val COLOR_FILTER_NAMES: Set<String> = setOf("kernel", CONTENT_NAME)
 
 /** What the preamble declares ahead of a ImageFilter/Generate `main`; a ColorFilter kernel gets none of it. */
 private val PREAMBLE_NAMES: Set<String> =
-  PREAMBLE_HELPER_NAMES + setOf("SMOOTH_EDGE_PX", "SEAM_BLEND_PX")
+  PREAMBLE_HELPER_NAMES + PREAMBLE_CONSTANT_NAMES
 
 /** The names around the `main` of an image filter, with those that Android 13 and 14 need. */
-private val IMAGE_FILTER_NAMES: Set<String> = PREAMBLE_NAMES + "content" + CONTENT_EDGE_NAMES
+private val IMAGE_FILTER_NAMES: Set<String> = PREAMBLE_NAMES + CONTENT_NAME + CONTENT_EDGE_NAMES
 
 /**
  * Rejects a uniform whose name the emitted source declares as well. Redeclaring a global fails to
@@ -119,8 +131,8 @@ private class ScopeNames(
         is UniformRef -> read(uniformNames[node.slot])
         is UniformIndexRef -> read(uniformNames[node.slot])
         is UniformLoopIndexRef -> read(uniformNames[node.slot])
-        is StandardUniform -> globals += node.name
-        is SampleContent -> globals += "content"
+        is StandardUniform -> globals += node.uniform.uniformName
+        is SampleContent -> globals += CONTENT_NAME
         else -> Unit
       }
       children(node).forEach(::visit)
@@ -156,11 +168,9 @@ private class ScopeNames(
   /** Naming a standard uniform is what makes the compiler declare it, so reading one's namesake does too. */
   private fun read(name: String) {
     reads += name
-    if (name in STANDARD_UNIFORM_NAMES) globals += name
+    if (name in FRAME_UNIFORM_NAMES) globals += name
   }
 }
-
-private val STANDARD_UNIFORM_NAMES = setOf("mirageTime", "mirageResolution", "mirageDensity")
 
 private fun emitBody(module: ShaderModule, uniformNames: List<String>, indent: String): String {
   val statements = module.statements.joinToString("") { emitStatement(it, uniformNames, indent) }
@@ -415,7 +425,7 @@ private fun emit(node: Expression, uniformNames: List<String>): String = when (n
   is UniformLoopIndexRef ->
     "${uniformNames[node.slot]}[${loopCounter((node.index as VarRef).name)}]"
 
-  is StandardUniform -> node.name
+  is StandardUniform -> node.uniform.uniformName
 
   is VarRef -> node.name
 

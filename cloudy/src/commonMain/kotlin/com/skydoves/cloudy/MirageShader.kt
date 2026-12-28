@@ -23,6 +23,8 @@ import com.skydoves.cloudy.edsl.Content
 import com.skydoves.cloudy.edsl.ContentScope
 import com.skydoves.cloudy.edsl.Float2
 import com.skydoves.cloudy.edsl.Half4
+import com.skydoves.cloudy.edsl.KERNEL_COLOR
+import com.skydoves.cloudy.edsl.MAIN_POSITION
 import com.skydoves.cloudy.edsl.ShaderModule
 import com.skydoves.cloudy.edsl.ShaderType
 import com.skydoves.cloudy.edsl.emitColorFilterKernel
@@ -339,10 +341,10 @@ public sealed class MirageShader<P : ShaderUniforms> protected constructor(
     }
 
     /** The `src` pixel argument a color filter body receives. */
-    private val SRC_ARGUMENT: Half4 get() = Half4(functionArgument("src", ShaderType.Half4))
+    private val SRC_ARGUMENT: Half4 get() = Half4(functionArgument(KERNEL_COLOR, ShaderType.Half4))
 
     /** The `xy` fragment-position argument an image filter or overlay body receives. */
-    private val XY_ARGUMENT: Float2 get() = Float2(functionArgument("xy", ShaderType.Float2))
+    private val XY_ARGUMENT: Float2 get() = Float2(functionArgument(MAIN_POSITION, ShaderType.Float2))
 
     /**
      * Creates a raw [FilterShader] — an escape hatch with **no codegen**.

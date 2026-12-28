@@ -36,18 +36,6 @@ import com.skydoves.cloudy.UniformVec3
 import com.skydoves.cloudy.UniformVec4
 
 /**
- * Standard uniform names the compiler emits on demand. A node binds each one only when the compiled
- * program declared it: Android's RuntimeShader throws IllegalArgumentException on a write to an
- * undeclared uniform (skiko tolerates it), so the CompiledProgram.uses* flags gate every bind.
- *
- * Shared by every [Effect] draw regardless of stage-0 source (self content vs. backdrop bind
- * identically), so they live here rather than in the effect.
- */
-internal const val STD_RESOLUTION = "mirageResolution"
-internal const val STD_TIME = "mirageTime"
-internal const val STD_DENSITY = "mirageDensity"
-
-/**
  * Resets each handle to its declared default, runs the caller's per-draw [uniformsBlock], then pushes
  * the standard uniforms + every schema slot through the sink in declaration order. A pure function of
  * (cached, uniforms, block, w, h, density, time) — no clock, no lifecycle — so both mirage nodes share
@@ -97,13 +85,15 @@ internal fun bindUniformsInto(
   resetToDefaults(uniforms, cached.compiled.schema)
   uniformsBlock?.invoke(uniforms)
 
-  // Standard uniforms first, each gated on whether the compiled kernel declared it: Android's
-  // RuntimeShader throws on a write to an undeclared uniform name.
   val compiled = cached.compiled
   if (compiled.usesContent) sink.contentSize(width, height)
-  if (compiled.usesResolution) sink.float2(STD_RESOLUTION, width, height)
-  if (compiled.usesTime) sink.float(STD_TIME, time)
-  if (compiled.usesDensity) sink.float(STD_DENSITY, density)
+  for (uniform in compiled.frameUniforms) {
+    when (uniform) {
+      FrameUniform.Resolution -> sink.float2(uniform.uniformName, width, height)
+      FrameUniform.Time -> sink.float(uniform.uniformName, time)
+      FrameUniform.Density -> sink.float(uniform.uniformName, density)
+    }
+  }
 
   // Non-null only for lens-shaped shaders; identity-compared below against this specific instance's
   // lensCenter/lensSize handles.

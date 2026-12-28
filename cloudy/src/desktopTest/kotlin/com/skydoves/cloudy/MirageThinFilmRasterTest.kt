@@ -21,6 +21,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import com.skydoves.cloudy.internal.CachedProgram
 import com.skydoves.cloudy.internal.Dialect
+import com.skydoves.cloudy.internal.FrameUniform
 import com.skydoves.cloudy.internal.MirageCompiler
 import com.skydoves.cloudy.internal.MirageProgramCache
 import com.skydoves.cloudy.internal.THIN_FILM_KERNEL_AGSL
@@ -423,15 +424,15 @@ private fun bindUniformsAt(
   size: Int,
 ) {
   val compiled = cached.compiled
-  if (compiled.usesResolution) {
+  if (FrameUniform.Resolution in compiled.frameUniforms) {
     builder.uniform(
       "mirageResolution",
       size.toFloat(),
       size.toFloat(),
     )
   }
-  if (compiled.usesTime) builder.uniform("mirageTime", 0f)
-  if (compiled.usesDensity) builder.uniform("mirageDensity", 1f)
+  if (FrameUniform.Time in compiled.frameUniforms) builder.uniform("mirageTime", 0f)
+  if (FrameUniform.Density in compiled.frameUniforms) builder.uniform("mirageDensity", 1f)
 
   val entries = compiled.schema.entries
   for (handle in uniforms.handles) {
