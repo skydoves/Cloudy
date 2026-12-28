@@ -38,13 +38,31 @@ internal class Picture(val source: Any, val number: Long, val inside: Map<Any, S
    * This picture as [source] sees it, which leaves out its own pictures. Two skies that show each other
    * would never come to rest otherwise: each capture of the one shows an older capture of itself.
    */
-  fun without(source: Any): Picture =
-    if (source !in sources) this else Picture(this.source, number, inside.without(source))
+  fun without(source: Any): Picture {
+    if (source !in sources) return this
+    val known = without
+    if (known != null && known.first === source) return known.second
+    return Picture(this.source, number, inside.without(source)).also { without = source to it }
+  }
 
-  override fun equals(other: Any?): Boolean = this === other ||
-    other is Picture && source === other.source && number == other.number && inside == other.inside
+  // A list of glasses holds the same picture many times, and so does each picture in it. Remembering the last
+  // answer keeps the work at one look per picture instead of one per way to it.
+  private var without: Pair<Any, Picture>? = null
+  private var sameAs: Picture? = null
+  private val hash by lazy(LazyThreadSafetyMode.NONE) {
+    31 * (31 * source.hashCode() + number.hashCode()) + inside.hashCode()
+  }
 
-  override fun hashCode(): Int = 31 * source.hashCode() + number.hashCode()
+  override fun equals(other: Any?): Boolean {
+    if (this === other) return true
+    if (other !is Picture || source !== other.source || number != other.number) return false
+    if (sameAs === other) return true
+    if (hash != other.hash || inside != other.inside) return false
+    sameAs = other
+    return true
+  }
+
+  override fun hashCode(): Int = hash
 }
 
 internal fun Map<Any, Shown>.without(source: Any): Map<Any, Shown> = mapValues { (_, shown) ->

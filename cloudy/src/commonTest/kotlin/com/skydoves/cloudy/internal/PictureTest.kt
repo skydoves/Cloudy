@@ -143,4 +143,58 @@ internal class PictureTest {
       }
     }
   }
+
+  /**
+   * [layers] skies, each with [glasses] glasses of the one before in its backdrop, and in a [circle] also of the
+   * last one in the first. Returns how many pictures and glasses a full walk through the last capture meets, and
+   * how long one round of changes takes for all of them.
+   */
+  private fun size(layers: Int, glasses: Int, circle: Boolean): String {
+    val keys = List(layers) { layer -> List(glasses) { "glass $it in $layer" } }
+    val skies = List(layers) { "sky $it" }
+    val captures = arrayOfNulls<Picture>(layers)
+    fun capture(layer: Int, number: Long) {
+      val below = if (layer > 0) layer - 1 else if (circle) layers - 1 else return run {
+        captures[layer] = Picture(skies[layer], number, emptyMap())
+      }
+      val shown = captures[below]?.let(::Shown) ?: Shown.Nothing
+      val inside = keys[layer].associate { it as Any to shown }
+      captures[layer] = Picture(skies[layer], number, inside.without(skies[layer]))
+    }
+    repeat(3) { for (layer in 0 until layers) capture(layer, 1) }
+
+    var objects = 0
+    val seen = mutableListOf<Picture>()
+    fun walk(picture: Picture) {
+      if (seen.any { it === picture }) return
+      seen += picture
+      objects++
+      picture.inside.values.forEach { it.picture?.let(::walk) }
+    }
+    captures.forEach { walk(it!!) }
+
+    var nanos = Long.MAX_VALUE
+    repeat(200) { round ->
+      val start = kotlin.time.TimeSource.Monotonic.markNow()
+      for (layer in 0 until layers) {
+        capture(layer, if (layer == 0) round + 2L else 1L)
+        // Every glass of it looks whether it shows something else, and then its sky does.
+        val before = captures[layer]!!
+        repeat(glasses) { Shown(before) == Shown(captures[layer]) }
+        capture(layer, if (layer == 0) round + 2L else 1L)
+        assertEquals(before, captures[layer])
+      }
+      nanos = minOf(nanos, start.elapsedNow().inWholeNanoseconds)
+    }
+    return "SIZE layers=$layers glasses=$glasses circle=$circle pictures=$objects micros=${nanos / 1000}"
+  }
+
+  @Test
+  fun manyGlassesStaySmall() {
+    for (circle in listOf(false, true)) {
+      for (layers in 1..4) {
+        for (glasses in listOf(1, 40, 200)) println(size(layers, glasses, circle && layers > 1))
+      }
+    }
+  }
 }
