@@ -32,9 +32,11 @@ import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.node.invalidateDraw
 import androidx.compose.ui.node.requireGraphicsContext
 import androidx.compose.ui.platform.InspectorInfo
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.toSize
 import com.skydoves.cloudy.Sky
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -74,10 +76,14 @@ internal class SkyModifierNode(private var sky: Sky) :
 
   private var graphicsLayer: GraphicsLayer? = null
 
+  /** Whether the next frame captures the backdrop anew, other than for [refreshOnceMore]. */
+  private var refreshPending = false
+
   // Stable invalidator the frame driver pumps each scroll frame to re-capture the moved backdrop.
   // Advances contentVersion so the API < 31 bitmap-blur cache (keyed on it) recomputes while scrolling.
   private val recapture: () -> Unit = {
     if (isAttached) {
+      refreshPending = true
       sky.incrementContentVersion()
       invalidateDraw()
     }
@@ -125,7 +131,7 @@ internal class SkyModifierNode(private var sky: Sky) :
 
   private var stopWatching: (() -> Unit)? = null
 
-  private val comparison = DrawingComparison()
+  private var comparison = DrawingComparison()
 
   private var check: Job? = null
 
@@ -158,6 +164,12 @@ internal class SkyModifierNode(private var sky: Sky) :
   /** When the backdrop last scrolled, and whether that scroll ended. */
   private var lastScroll: TimeMark? = null
   private var scrollEnded = false
+
+  /**
+   * Whether the captures were made in a frame in which the app changed something. The backdrop may have gone
+   * on, or back, before [check] compared it, so only one more refresh makes sure what they show.
+   */
+  private var unsure = false
 
   /**
    * How long a scroll still goes on. Overscroll ends at once when [comparison] draws it, so there is no
@@ -195,10 +207,27 @@ internal class SkyModifierNode(private var sky: Sky) :
       guessed = false
       return
     }
-    guess(echo)
-    if (moving || guessed || scrollRest() > Duration.ZERO) refreshCaptures()
+    // Another sky refreshed, and nothing else happened. Comparing tells whether that shows in this one. Going
+    // along with it instead would make two skies refresh each other without an end.
+    val onlyOthers = changes.onlyOtherSkies && !late
+    guess(echo || onlyOthers)
+    if (!onlyOthers) {
+      val follows = moving || scrollRest() > Duration.ZERO
+      // A guess gets its last refreshes anyway, see [owed].
+      if (follows || refreshPending) unsure = true
+      if (follows || guessed) refreshCaptures()
+    }
     unchecked = true
-    if (check?.isActive != true) check = coroutineScope.launch { checkFrames() }
+    afterThisFrame(checkFrame)
+  }
+
+  /** Compares what the frame has drawn, before other messages change it. */
+  private val checkFrame: () -> Unit = {
+    if (isAttached && unchecked) {
+      // It may be waiting. What it waits for is looked at again.
+      check?.cancel()
+      check = coroutineScope.launch(start = CoroutineStart.UNDISPATCHED) { checkFrames() }
+    }
   }
 
   /** Whether the last refresh caused this frame. */
@@ -210,7 +239,10 @@ internal class SkyModifierNode(private var sky: Sky) :
     return echo
   }
 
-  /** Decides whether this frame refreshes a backdrop that [comparison] cannot judge. */
+  /**
+   * Decides whether this frame refreshes a backdrop that [comparison] cannot judge. An [echo] is a frame that a
+   * refresh caused, of this sky or of another one.
+   */
   private fun guess(echo: Boolean) {
     if (!comparison.isBlind) {
       guessed = false
@@ -242,7 +274,7 @@ internal class SkyModifierNode(private var sky: Sky) :
         echoes = 1
         refreshing = true
         lastEcho = TimeSource.Monotonic.markNow()
-        refreshCaptures()
+        refreshOnceMore()
         continue
       }
       val rest = scrollRest()
@@ -258,7 +290,12 @@ internal class SkyModifierNode(private var sky: Sky) :
       // Comparing records a layer that waits for a redraw, with the last drawing of the overlay in it. The
       // overlay may have been what it waited for.
       sky.requestPendingRedraws()
-      if (moving) refreshCaptures()
+      if (moving) {
+        refreshCaptures()
+      } else if (unsure) {
+        refreshOnceMore()
+      }
+      unsure = false
     }
   }
 
@@ -268,18 +305,45 @@ internal class SkyModifierNode(private var sky: Sky) :
     sky.frameDriver.invalidateOverlays()
   }
 
+  /**
+   * Refreshes for something that already happened. It does not make the captures [unsure] again, or a state
+   * that changes all the time beside a still backdrop would keep the refreshes going. So if the backdrop
+   * changes in this very frame, and another thread changes it back before [check] compares, that is missed.
+   */
+  private fun refreshOnceMore() {
+    val pending = refreshPending
+    refreshCaptures()
+    refreshPending = pending
+  }
+
   private fun attachToSky() {
-    val changes = StateChanges(sky.contentVersionState)
+    if (sky.followsContent) startFollowing()
+    sky.onFollowsContentChanged = followsContentChanged
+    sky.frameDriver.attachRecorder(coroutineScope, recapture)
+    sky.snapshots.attach(coroutineScope, requireGraphicsContext())
+    // The overlays may still show what another recorder of this sky left.
+    refreshCaptures()
+  }
+
+  private val followsContentChanged: () -> Unit = {
+    stopFollowing()
+    if (sky.followsContent) {
+      // The backdrop may have changed since, also in the frame that comes next.
+      startFollowing(changed = true)
+      refreshCaptures()
+    }
+  }
+
+  private fun startFollowing(changed: Boolean = false) {
+    val changes = StateChanges(sky.contentVersionState, changed)
     val stop = beforeEachFrame { followBackdrop(changes) }
     stopWatching = {
       stop()
       changes.dispose()
     }
-    sky.frameDriver.attachRecorder(coroutineScope, recapture)
-    sky.snapshots.attach(coroutineScope, requireGraphicsContext())
   }
 
-  private fun detachFromSky() {
+  private fun stopFollowing() {
     stopWatching?.invoke()
     stopWatching = null
     check?.cancel()
@@ -290,8 +354,16 @@ internal class SkyModifierNode(private var sky: Sky) :
     owed = false
     echoes = 0
     refreshing = false
+    unsure = false
     lastEcho = null
     repeats = 0
+    // It holds a bitmap of the size of the sky.
+    comparison = DrawingComparison()
+  }
+
+  private fun detachFromSky() {
+    stopFollowing()
+    if (sky.onFollowsContentChanged === followsContentChanged) sky.onFollowsContentChanged = null
     lastScroll = null
     lateResult = false
     lateResultShown = false
@@ -311,6 +383,7 @@ internal class SkyModifierNode(private var sky: Sky) :
       drawContent()
       return
     }
+    refreshPending = false
     val context = requireGraphicsContext()
     val layer = graphicsLayer ?: context.createGraphicsLayer().also {
       graphicsLayer = it
@@ -324,6 +397,7 @@ internal class SkyModifierNode(private var sky: Sky) :
     sky.recorder = this@SkyModifierNode
     contentCanvas = drawContext.canvas
     val recordedSky = sky
+    val lastSize = layer.size
     layer.record {
       recordedSky.capturing {
         recordedSky.captureCanvas = drawContext.canvas
@@ -342,6 +416,8 @@ internal class SkyModifierNode(private var sky: Sky) :
 
     drawContent()
     recordedSky.finishRedraws()
+    // An overlay in a layer of its own does not draw again just because the sky around it did.
+    if (lastSize != IntSize.Zero && lastSize != layer.size) recordedSky.frameDriver.redrawOverlays()
   }
 
   override fun onDetach() {

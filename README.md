@@ -354,7 +354,15 @@ Call `Sky.invalidate()` for changes Compose does not know about or Cloudy cannot
 sky.invalidate(durationMillis = 240)
 ```
 
-> **Cost on Android:** some glasses draw a capture of the background: `cloudy(sky)` on Android 30 and below, `mirage(sky)` on every version, and `cloudy(sky)` on Android 31+ with a layer between it and its sky. They capture once or more for each frame the background changes in, which can drop frames on a slow device. While the background stands still nothing is captured, even if something on the glass moves. Exceptions are the first seconds after a scroll of the background, the frame after an animation, and a background with an AGSL `RuntimeShader`: there, every frame in which any state of the app changed counts. To tell, Cloudy runs the drawing of the background once or twice more after a frame in which any state of the app changed. Keep side effects and large allocations out of its draw blocks.
+> **Cost on Android:** some glasses draw a capture of the background: `cloudy(sky)` on Android 30 and below, `mirage(sky)` on every version, and `cloudy(sky)` on Android 31+ with a layer between it and its sky. They capture once or more for each frame the background changes in, which can drop frames on a slow device. When the background comes to rest, they capture once more. While the background stands still nothing is captured, even if something on the glass moves. Exceptions are the first seconds after a scroll of the background, the frame after an animation, and a background with an AGSL `RuntimeShader`: there, every frame in which any state of the app changed counts. To tell, Cloudy runs the drawing of the background once or twice more after a frame in which any state of the app changed. Keep side effects and large allocations out of its draw blocks.
+
+If the background moves all the time but does not need to move behind the glass, turn this off. Those glasses then refresh only for scroll gestures and `invalidate()`, and Cloudy no longer runs the drawing of the background again. Call `invalidate()` after a change that the glass has to show, such as an image that finished loading:
+
+```kotlin
+val sky = rememberSky(followsContent = false)
+```
+
+It makes no difference for `cloudy(sky)` on Android 31+ without such a layer, which draws the background live, nor on iOS, macOS, desktop and web.
 
 ### Parameters (`Modifier.cloudy(sky = …)`)
 
