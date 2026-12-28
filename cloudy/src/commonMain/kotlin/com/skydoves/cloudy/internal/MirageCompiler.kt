@@ -310,15 +310,16 @@ internal object MirageCompiler {
     "#version",
     "#",
   )
-}
 
-/**
- * Builtins/functions a runtime shader lacks. Identifiers, so they are matched whole-token rather than by
- * substring — otherwise a kernel name like `dFdxScale` would be rejected for a function it never calls.
- */
-internal val FORBIDDEN_IDENTIFIER_TOKENS: List<String> = listOf(
-  "fwidth",
-  "dFdx",
-  "dFdy",
-  "sk_FragCoord",
-)
+  /**
+   * Builtins/functions a runtime shader lacks. Identifiers, so they are matched whole-token (via
+   * [referencesIdentifier]) rather than by substring — otherwise a kernel name like `dFdxScale` would
+   * be rejected for a function it never calls.
+   */
+  private val FORBIDDEN_IDENTIFIER_TOKENS = listOf(
+    "fwidth",
+    "dFdx",
+    "dFdy",
+    "sk_FragCoord",
+  )
+}

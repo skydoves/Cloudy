@@ -23,8 +23,6 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.window.ComposeViewport
 import examples.exampleList
-import org.jetbrains.compose.resources.ExperimentalResourceApi
-import org.jetbrains.compose.resources.configureWebResources
 
 /** Whether an example may move by itself. False off the screen, and with reduced motion. */
 val LocalMoving = compositionLocalOf { true }
@@ -34,18 +32,13 @@ private val stages = mutableMapOf<String, Props>()
 /**
  * Gives the page `CloudyExamples.mount(id, name)` and `CloudyExamples.set(id, key, value)`, where `id` is
  * the element to draw in. The keys `paused` and `still` stop the motion. The element gets a
- * `example-ready` event once the example is on the screen. The name `Bands` is the site's own [Bands].
+ * `example-ready` event once the example is on the screen.
  */
-@OptIn(ExperimentalComposeUiApi::class, ExperimentalResourceApi::class)
+@OptIn(ExperimentalComposeUiApi::class)
 fun main() {
-  configureWebResources { resourcePathMapping { path -> filesFolder() + path } }
   expose(
     mount = { id, name ->
-      val example = if (name == "Bands") {
-        { props -> Bands(props) }
-      } else {
-        requireNotNull(exampleList[name]) { "There is no example '$name'" }
-      }
+      val example = requireNotNull(exampleList[name]) { "There is no example '$name'" }
       val props = stages.getOrPut(id, ::Props)
       ComposeViewport(viewportContainerId = id) {
         val moving = props.text("paused") != "true" && props.text("still") != "true"
@@ -65,11 +58,6 @@ private fun Ready(id: String) {
     dispatchReady(id)
   }
 }
-
-/** The folder of the script, which is not the folder of the page. */
-@OptIn(ExperimentalWasmJsInterop::class)
-private fun filesFolder(): String =
-  js("new URL('.', document.querySelector('script[src$=\"/examples.js\"]').src).href")
 
 @OptIn(ExperimentalWasmJsInterop::class)
 private fun expose(mount: (String, String) -> Unit, set: (String, String, String) -> Unit): Unit =

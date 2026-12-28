@@ -64,7 +64,7 @@ internal class BlurStrategy(private val fallback: BlurFallback, private val tint
   private val legacyBackdrop = LegacyBackdropBlurrer()
   private val backdropClear = BackdropClearBlurrer()
 
-  private var lastState: CloudyState = CloudyState.Idle
+  private var lastState: CloudyState = CloudyState.Nothing
 
   private fun stageOf(node: EffectNode): Stage.PlatformFilter? =
     node.stages.firstOrNull { it is Stage.PlatformFilter } as? Stage.PlatformFilter
@@ -83,10 +83,6 @@ internal class BlurStrategy(private val fallback: BlurFallback, private val tint
       BlurTier.Scrim -> captureScaleFor(0)
     }
   }
-
-  // A running CPU blur asks for no capture, but has to hear of a change to run again after it.
-  override fun samplesCaptures(node: EffectNode): Boolean =
-    captureScale(node) != null || (node.sky != null && !legacyBackdrop.needsCapture)
 
   override fun ContentDrawScope.draw(node: EffectNode, recordSource: DrawScope.() -> Unit) {
     val stage = stageOf(node) ?: return
@@ -199,8 +195,6 @@ internal class BlurStrategy(private val fallback: BlurFallback, private val tint
 
   override fun onContentDrawn() = legacyForeground.onContentDrawn()
 
-  override val hidesContent: Boolean get() = legacyForeground.hidesContent
-
   override fun shouldDrawContentBehind(node: EffectNode): Boolean =
     BlurTier.resolve(Build.VERSION.SDK_INT >= Build.VERSION_CODES.S, fallback) ==
       BlurTier.Scrim && (stageOf(node)?.let(node::radiusPx) ?: 0) > 0
@@ -229,7 +223,7 @@ internal class BlurStrategy(private val fallback: BlurFallback, private val tint
       recordSource()
     }
     drawRect(color = scrim, blendMode = BlendMode.SrcOver)
-    lastState = CloudyState.Success.ColorOverlay
+    lastState = CloudyState.Success.Scrim
   }
 
   override fun currentState(node: EffectNode): CloudyState {

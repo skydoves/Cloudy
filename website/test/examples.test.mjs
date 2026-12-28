@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { exampleCode, parseExample, readExamples, replaceExamples } from '../src/lib/examples.mjs';
-import { exampleHtml } from '../src/lib/exampleHtml.mjs';
 
 const source = `
 @Composable
@@ -50,27 +49,6 @@ test('the calls become controls', () => {
     { key: 'alpha', kind: 'number', default: '0.45', min: 0, max: 1, step: 0.01, unit: '' },
     { key: 'fade', kind: 'choice', default: 'Fade.None', options: ['Fade.None', 'Fade.Edges()'] },
   ]);
-});
-
-test('a color is opaque and shown as code', () => {
-  const color = 'import a.b\nimport stage.Props\n// docs:start\nshadow(props.color("shadow", 0xFF1B1B3A))\n// docs:end';
-  const { code, imports, controls, places } = parseExample('Paint', color);
-  assert.equal(code, 'shadow(Color(0xFF1B1B3A))');
-  assert.equal(imports, 'import a.b\nimport androidx.compose.ui.graphics.Color');
-  assert.deepEqual(controls, [{ key: 'shadow', kind: 'color', default: '0xFF1B1B3A' }]);
-  assert.equal(code.slice(places[0].start, places[0].end), 'Color(0xFF1B1B3A)');
-  assert.equal(exampleCode({ code, imports }), '```kotlin\nimport a.b\nimport androidx.compose.ui.graphics.Color\n\nshadow(Color(0xFF1B1B3A))\n```');
-  for (const wrong of ['0x801B1B3A', '0xff1b1b3a']) {
-    assert.throws(() => parseExample('Paint', color.replace('0xFF1B1B3A', wrong)), /0xFFRRGGBB/);
-  }
-});
-
-test('a page shows the color control and the imports', () => {
-  const html = exampleHtml(parseExample('Paint', 'import a.b\n// docs:start\nshadow(props.color("shadow", 0xFF1B1B3A))\n// docs:end'));
-  assert.match(html, /<input type="color" value="#1b1b3a" data-key="shadow">/);
-  assert.match(html, /&quot;kind&quot;:&quot;color&quot;/);
-  assert.match(html, /<details class="imports"[^>]*>[^]*import a\.b/);
-  assert.doesNotMatch(exampleHtml(parseExample('Plain', '// docs:start\na()\n// docs:end')), /<details/);
 });
 
 test('parts of a file are joined', () => {

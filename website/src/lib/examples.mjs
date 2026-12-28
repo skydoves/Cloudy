@@ -4,10 +4,8 @@ import { join } from 'node:path';
 /**
  * @typedef {{ key: string, kind: 'number', default: string, min: number, max: number, step: number, unit: string }
  *   | { key: string, kind: 'flag', default: string }
- *   | { key: string, kind: 'color', default: string }
  *   | { key: string, kind: 'choice', default: string, options: string[] }} Control
- * @typedef {{ name: string, code: string, imports: string, controls: Control[], places: { key: string, start: number, end: number }[] }} Example
- *   `imports` are the imports of the file, without those of the stage.
+ * @typedef {{ name: string, code: string, controls: Control[], places: { key: string, start: number, end: number }[] }} Example
  *   `places` are the parts of `code` that show the value of a control.
  */
 
@@ -15,20 +13,16 @@ const number = String.raw`-?\d+(?:\.\d+)?`;
 const calls = new RegExp(
   String.raw`props\.number\(\s*"(?<number>\w+)",\s*(?<value>${number})f,\s*(?<min>${number})f\.\.(?<max>${number})f,?\s*\)(?<dp>\.dp)?` +
     String.raw`|props\.flag\(\s*"(?<flag>\w+)",\s*(?<on>true|false),?\s*\)` +
-    String.raw`|props\.color\(\s*"(?<color>\w+)",\s*(?<argb>0xFF[0-9A-F]{6}),?\s*\)` +
     String.raw`|props\.choice\(\s*"(?<choice>\w+)",(?<options>(?:\s*"[^"]*" to [^\n]*,\s*?\n)+)\s*\)`,
   'g',
 );
 
 /** How the code shows a value of a control. */
-export const shown = (control, value) => {
-  if (control.kind === 'color') return `Color(${value})`;
-  return control.kind === 'number' ? value + (control.unit === 'dp' ? '.dp' : 'f') : value;
-};
+export const shown = (control, value) =>
+  control.kind === 'number' ? value + (control.unit === 'dp' ? '.dp' : 'f') : value;
 
-function controlOf({ number, value, min, max, dp, flag, on, color, argb, choice, options }) {
+function controlOf({ number, value, min, max, dp, flag, on, choice, options }) {
   if (flag) return { key: flag, kind: 'flag', default: on };
-  if (color) return { key: color, kind: 'color', default: argb };
   if (choice) {
     const all = [...options.matchAll(/^\s*"([^"]*)" to /gm)].map((it) => it[1]);
     return { key: choice, kind: 'choice', default: all[0], options: all };
@@ -67,12 +61,9 @@ export function parseExample(name, source) {
   }
   code += template.slice(last);
   if (/\bprops\b/.test(code)) {
-    throw new Error(`${name}.kt reads props in a form that the site cannot show. Use literal arguments, and 0xFFRRGGBB in capitals for a color`);
+    throw new Error(`${name}.kt reads props in a form that the site cannot show. Use literal arguments`);
   }
-  const imports = new Set([...source.matchAll(/^import (?!stage\.).*$/gm)].map((it) => it[0]));
-  // The file itself can do without it, because `props.color` already returns a color.
-  if ([...controls.values()].some((it) => it.kind === 'color')) imports.add('import androidx.compose.ui.graphics.Color');
-  return { name, code, imports: [...imports].sort().join('\n'), controls: [...controls.values()], places };
+  return { name, code, controls: [...controls.values()], places };
 }
 
 /** All examples of a folder, by name. */
@@ -101,6 +92,4 @@ export function replaceExamples(text, examples, show) {
 }
 
 /** An example in Markdown, for readers without the running one. */
-export const exampleCode = ({ code, imports }) => kotlin([imports, code].filter(Boolean).join('\n\n'));
-
-export const kotlin = (code) => `\`\`\`kotlin\n${code}\n\`\`\``;
+export const exampleCode = ({ code }) => `\`\`\`kotlin\n${code}\n\`\`\``;

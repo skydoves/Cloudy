@@ -19,20 +19,19 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
 
 /**
- * The state of a blur, as reported by `onStateChanged`.
- *
- * Only this library defines states, and a later version can add more. Give a `when` over a state an
- * `else` branch.
+ * Represents the state of the blur processing operation in the Cloudy library.
+ * This sealed interface provides different states that indicate the current status
+ * of the blur effect processing.
  */
 @Stable
-public abstract class CloudyState internal constructor() {
+public sealed interface CloudyState {
 
   /**
    * Represents the initial state where no blur processing has been initiated.
    * This is the default state before any blur operation begins.
    */
   @Stable
-  public data object Idle : CloudyState()
+  public data object Nothing : CloudyState
 
   /**
    * Represents the state where blur processing is currently in progress.
@@ -40,28 +39,25 @@ public abstract class CloudyState internal constructor() {
    * should show appropriate loading indicators if needed.
    */
   @Stable
-  public data object Loading : CloudyState()
+  public data object Loading : CloudyState
 
   /**
    * Represents the successful completion of the blur processing operation.
    *
-   * It has these subtypes, and a later version can add more:
+   * This sealed interface has two subtypes:
    * - [Applied]: GPU-accelerated blur was applied in the rendering pipeline (no bitmap available)
    * - [Captured]: CPU-based blur completed with a captured bitmap
-   * - [ColorOverlay]: a color was drawn instead of a blur
    *
    * ## Platform Behavior
    * - **iOS**: Returns [Applied] (Skia ImageFilter via Metal GPU)
    * - **Android 31+**: Returns [Applied] (RenderEffect GPU)
-   * - **Android 30-**: Returns [Captured] (Native C++ CPU blur with bitmap), or [ColorOverlay] for a
-   *   backdrop blur with [BlurFallback.ColorOverlay], which is the default
+   * - **Android 30-**: Returns [Captured] (Native C++ CPU blur with bitmap)
    *
    * @see Applied
    * @see Captured
-   * @see ColorOverlay
    */
   @Stable
-  public abstract class Success internal constructor() : CloudyState() {
+  public sealed interface Success : CloudyState {
 
     /**
      * GPU-accelerated blur was applied directly in the rendering pipeline.
@@ -73,7 +69,7 @@ public abstract class CloudyState internal constructor() {
      * No bitmap is extracted for performance reasons (avoiding GPU→CPU readback).
      */
     @Immutable
-    public data object Applied : Success()
+    public data object Applied : Success
 
     /**
      * CPU-based blur completed with a captured bitmap.
@@ -87,10 +83,10 @@ public abstract class CloudyState internal constructor() {
      * @property bitmap The resulting blurred bitmap.
      */
     @Stable
-    public data class Captured(public val bitmap: PlatformBitmap) : Success()
+    public data class Captured(public val bitmap: PlatformBitmap) : Success
 
     /**
-     * A color was drawn over the sharp background instead of a blur.
+     * Scrim-only fallback was applied (no blur processing).
      *
      * This state is returned when CPU-based blur is disabled on Android 30 and below:
      * - With [BlurFallback.ColorOverlay] (default)
@@ -99,14 +95,7 @@ public abstract class CloudyState internal constructor() {
      * This follows the Haze library approach for better performance on older devices.
      */
     @Immutable
-    public data object ColorOverlay : Success()
-
-    /** The former name of [ColorOverlay]. Both names are the same object. */
-    @Deprecated(
-      "Renamed to ColorOverlay.",
-      ReplaceWith("CloudyState.Success.ColorOverlay", "com.skydoves.cloudy.CloudyState"),
-    )
-    public typealias Scrim = ColorOverlay
+    public data object Scrim : Success
   }
 
   /**
@@ -115,12 +104,5 @@ public abstract class CloudyState internal constructor() {
    *                    This can be used for error reporting and debugging.
    */
   @Immutable
-  public data class Error(val throwable: Throwable) : CloudyState()
-
-  /** The former name of [Idle]. Both names are the same object. */
-  @Deprecated(
-    "Renamed to Idle.",
-    ReplaceWith("CloudyState.Idle", "com.skydoves.cloudy.CloudyState"),
-  )
-  public typealias Nothing = Idle
+  public data class Error(val throwable: Throwable) : CloudyState
 }

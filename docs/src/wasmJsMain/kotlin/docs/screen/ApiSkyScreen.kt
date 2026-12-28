@@ -220,11 +220,7 @@ fun ApiSkyScreen() {
     Spacer(modifier = Modifier.height(12.dp))
 
     Text(
-      text = "The blur follows scrolls, animations and changed content by itself. Call " +
-        "invalidate() for a change that has no Compose state behind it, such as a View that " +
-        "redraws, where only a render effect or a shadow changes, and for random drawing. On " +
-        "platforms other than Android, also call it when the glass sits inside the sky with a " +
-        "layer in between, where only scroll gestures refresh it.",
+      text = "Call invalidate() when background content changes to invalidate cached blur results.",
       style = DocsTheme.typography.body,
       color = DocsTheme.colors.onSurfaceVariant,
     )
@@ -234,11 +230,13 @@ fun ApiSkyScreen() {
     CodeBlock(
       code = """
         val sky = rememberSky()
+        var imageUrl by remember { mutableStateOf("image1.jpg") }
 
         Box(modifier = Modifier.sky(sky)) {
-          AndroidView(
-            factory = ::ChartView,
-            update = { it.onRedraw = { sky.invalidate() } } // A View redraws without a Compose state
+          AsyncImage(
+            model = imageUrl,
+            contentDescription = null,
+            onSuccess = { sky.invalidate() } // Invalidate blur cache when image loads
           )
 
           Card(modifier = Modifier.cloudy(sky = sky, radius = 8.dp)) {
@@ -260,8 +258,10 @@ fun ApiSkyScreen() {
     Spacer(modifier = Modifier.height(12.dp))
 
     Text(
-      text = "Use this overload when such a change lasts longer. A plain invalidate() refreshes " +
-        "only for a short time, so the blur would stop partway.",
+      text = "Use this overload when the backdrop changes over an animation, e.g. a cross-fade " +
+        "between two backgrounds or a tab transition. A plain invalidate() arms only a short " +
+        "settle tail, so a longer animation would freeze the blur partway. Pass the animation " +
+        "duration so the blur tracks it to completion.",
       style = DocsTheme.typography.body,
       color = DocsTheme.colors.onSurfaceVariant,
     )
@@ -272,8 +272,10 @@ fun ApiSkyScreen() {
       code = """
         val sky = rememberSky()
 
-        // Refresh the blur while a View animates for 240 ms.
-        sky.invalidate(durationMillis = 240L)
+        // Re-capture the backdrop across a 240ms cross-fade between tabs.
+        LaunchedEffect(selectedTab) {
+          sky.invalidate(durationMillis = 240L)
+        }
       """,
     )
 

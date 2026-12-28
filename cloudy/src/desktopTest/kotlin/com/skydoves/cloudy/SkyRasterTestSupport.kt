@@ -96,9 +96,6 @@ internal class ScenePump(private val scene: ImageComposeScene) {
     return nextFrame().use { imageBytes(it) }
   }
 
-  /** Whether the scene asks for another frame. */
-  val wantsFrame: Boolean get() = scene.hasInvalidations()
-
   private fun nextFrame(): Image = scene.render(++frame * FRAME_NANOS)
 }
 

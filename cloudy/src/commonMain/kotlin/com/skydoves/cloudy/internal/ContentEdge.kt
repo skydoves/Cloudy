@@ -20,9 +20,6 @@ internal const val CONTENT_SIZE = "_mirageContentSize"
 
 private const val READ_CONTENT = "_mirageReadContent"
 
-/** What [withTransparentOutside] declares, so a shader cannot use these names. */
-internal val CONTENT_EDGE_NAMES: Set<String> = setOf(CONTENT_SIZE, READ_CONTENT)
-
 /**
  * [source] with every `content.eval` reading transparent outside the content, for the Android versions whose
  * own `content.eval` repeats the edge color there. The share of the content fades within half a pixel around

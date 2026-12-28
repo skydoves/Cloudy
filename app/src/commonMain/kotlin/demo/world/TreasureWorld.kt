@@ -142,7 +142,7 @@ fun TreasureWorld(art: WorldArt, stage: Stage, publish: (Recipe) -> Unit) {
     publish(
       Recipe(
         summary = "Your finger is the only lamp. The shader marches the depth map for shadows " +
-          "and lights each coin by its own slope. The loupe magnifies the sky behind it.",
+          "and lights each coin by its own slope.",
         code = """
           Modifier.mirage {
             filter(FlameLight) {
@@ -152,7 +152,6 @@ fun TreasureWorld(art: WorldArt, stage: Stage, publish: (Recipe) -> Unit) {
             overlay(GenieSmoke)
             overlay(FlameSprite, BlendMode.Plus)
           }
-          Modifier.mirage(sky) { filter(Loupe) }
         """.trimIndent(),
         dials = listOf(
           Dial("Reach of the light", { reach }) { reach = it },

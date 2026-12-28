@@ -4,7 +4,6 @@ on:
   pull_request:
     paths:
       - 'website/**'
-      - 'docs-examples/src/**'
       - 'buildSrc/src/main/kotlin/com/skydoves/cloudy/Configuration.kt'
       - '.github/workflows/website.yml'
 

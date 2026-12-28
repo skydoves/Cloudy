@@ -11,7 +11,7 @@ Cloudy is on Maven Central as `com.github.skydoves:cloudy`.
 
 In a Kotlin Multiplatform module, add it to `commonMain` in `build.gradle.kts`:
 
-```kotlin gradle
+```kotlin
 kotlin {
   sourceSets {
     commonMain.dependencies {
@@ -23,7 +23,7 @@ kotlin {
 
 In an Android module, add it to `dependencies`:
 
-```kotlin gradle
+```kotlin
 dependencies {
   implementation("com.github.skydoves:cloudy:{{version}}")
 }

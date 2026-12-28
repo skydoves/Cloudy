@@ -1,47 +1,10 @@
 ---
-import BandLine from '../components/BandLine.astro';
-import Notice from '../components/Notice.astro';
 import Page from '../layouts/Page.astro';
-import { bands } from '../lib/bands';
-import { path } from '../lib/docs';
-import { exampleView } from '../lib/exampleHtml.mjs';
-import { examples } from '../lib/exampleList.mjs';
-import { notice, version } from '../lib/version.mjs';
 
 const summary = 'Blur, liquid glass and shader effects for Compose Multiplatform.';
-const inApp = examples.get('BackdropBlur')!;
 ---
 
-<Page title="Cloudy: blur, liquid glass and shaders for Compose" summary={summary}>
-  <main id="main">
-    <h1 class="sr">Cloudy: {summary}</h1>
-    <div class="bands" data-stage="Bands">
-      <div class="host" id="bands" data-values={JSON.stringify(Object.fromEntries(bands.map(({ value }, i) => [`v${i}`, value])))} inert></div>
-      <ul>
-        {bands.map((band, i) => (
-          <li class="band" data-band={i} data-home>
-            <a href={path(`${band.page}/`)}><b>{band.title}</b> <span>{band.does}</span></a>
-            <BandLine band={band} />
-          </li>
-        ))}
-      </ul>
-      <Notice />
-    </div>
-
-    <section class="in-app" aria-labelledby="in-app">
-      <div class="words">
-        <h2 id="in-app">Glass over anything that moves</h2>
-        <p>The bar blurs the covers as they scroll under it. This is the library running in your browser, from the same Kotlin code as on Android, iOS and desktop.</p>
-        <p><a href={path('effects/backdrop-blur/')}>How to build this bar</a></p>
-      </div>
-      <Fragment set:html={exampleView(inApp)} />
-    </section>
-
-    <section class="install" aria-labelledby="install">
-      <h2 id="install">Add it to your project</h2>
-      <div class="code"><pre tabindex="0"><code>{`implementation("com.github.skydoves:cloudy:${version}")`}</code></pre></div>
-      {notice && <p class="unreleased">{notice}</p>}
-      <p><a href={path('start/quick-start/')}>Quick start</a> <a href={path('start/choose/')}>Which effect?</a></p>
-    </section>
-  </main>
+<Page title="Cloudy" summary={summary}>
+  <h1>Cloudy</h1>
+  <p>{summary}</p>
 </Page>

@@ -130,13 +130,12 @@ fun ApiCloudyScreen() {
                 is CloudyState.Success.Captured -> {
                   // CPU blur done, bitmap available: state.bitmap
                 }
-                CloudyState.Success.ColorOverlay -> {
+                CloudyState.Success.Scrim -> {
                   // Only Modifier.cloudy(sky = ...) reports this (Android 30-)
                 }
                 CloudyState.Loading -> { /* Processing */ }
                 is CloudyState.Error -> { /* Handle error */ }
-                CloudyState.Idle -> { /* Initial state */ }
-                else -> { /* A state added in a later version */ }
+                CloudyState.Nothing -> { /* Initial state */ }
               }
             }
           )

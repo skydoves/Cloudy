@@ -34,7 +34,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import docs.theme.DocsTheme
 
@@ -46,15 +45,6 @@ enum class CalloutType {
 
 @Composable
 fun Callout(text: String, modifier: Modifier = Modifier, type: CalloutType = CalloutType.INFO) {
-  Callout(text = AnnotatedString(text), modifier = modifier, type = type)
-}
-
-@Composable
-fun Callout(
-  text: AnnotatedString,
-  modifier: Modifier = Modifier,
-  type: CalloutType = CalloutType.INFO,
-) {
   val (backgroundColor, iconColor, icon) = when (type) {
     CalloutType.INFO -> Triple(
       DocsTheme.colors.primary.copy(alpha = 0.15f),

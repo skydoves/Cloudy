@@ -56,7 +56,6 @@ import androidx.compose.ui.unit.dp
 import cloudydemo.docs.generated.resources.Res
 import cloudydemo.docs.generated.resources.logo_dark
 import cloudydemo.docs.generated.resources.logo_light
-import docs.component.VersionNotice
 import docs.navigation.DocsRoute
 import docs.theme.DocsTheme
 import org.jetbrains.compose.resources.painterResource
@@ -71,10 +70,6 @@ fun HomeScreen(onNavigate: (DocsRoute) -> Unit) {
   ) {
     // Hero Section
     HeroSection(onNavigate = onNavigate)
-
-    Spacer(modifier = Modifier.height(32.dp))
-
-    VersionNotice()
 
     Spacer(modifier = Modifier.height(48.dp))
 

@@ -1,5 +1,7 @@
 # Live examples of the documentation
 
+> The site does not show examples yet. Until #252 is merged, only the tests read them.
+
 To add an example:
 
 1. Add `src/wasmJsMain/kotlin/examples/Name.kt` in `package examples`, with `@Composable fun Name(props: Props)`.
@@ -15,16 +17,6 @@ There is no list to update. A wrong name fails the build of the site.
   ```
 
   Write the arguments as literals, because the site reads them from the source. A key has only letters, digits and `_`.
-- A color is `props.color("shadow", 0xFF1B1B3A)`, opaque and in capitals. The page shows `Color(0xFF1B1B3A)`.
-- The page also lists the imports of the file, without those from `stage`.
-- Examples of one page share the values that have the same key.
 - `Covers`, `PlayerBar` and `LocalMoving` in `stage/` are for all examples. Stop your own motion when `LocalMoving` is false.
 
 `./gradlew :docs-examples:wasmJsBrowserDistribution` builds all of them into `build/dist/wasmJs/productionExecutable`.
-
-## The other code in the pages
-
-Kotlin code that is written in a page is compiled too, by `./gradlew :docs-examples:compileTestKotlinWasmJs`, which is part of `build`. An error names the page and the line.
-
-- `src/wasmJsTest/kotlin/snippets` has what the code takes from the app around it, such as `sky` or `posters`.
-- Write a word after `kotlin` for code that is something else: `signature` for declarations of the library, which must match its source, `gradle` for a build script, and `old` for code of an earlier version.

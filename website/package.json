@@ -4,14 +4,12 @@
   "type": "module",
   "scripts": {
     "dev": "astro dev",
-    "examples": "node scripts/copy-examples.mjs",
-    "build": "astro build && pagefind --site dist",
+    "build": "astro build",
     "preview": "astro preview",
     "test": "node --test 'test/*.test.mjs'",
     "check": "npm test && npm run build && node scripts/check-links.mjs"
   },
   "dependencies": {
-    "astro": "^7.5.3",
-    "pagefind": "^1.6.0"
+    "astro": "^7.5.3"
   }
 }

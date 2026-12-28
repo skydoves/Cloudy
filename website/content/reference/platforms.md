@@ -18,7 +18,7 @@ Cloudy runs on Android, iOS, macOS, desktop (JVM) and the web (Wasm). iOS, macOS
 
 | Platform | Blur | Liquid glass and shaders |
 | --- | --- | --- |
-| Android | `RenderEffect` from Android 12 (API 31). C++ with NEON or SIMD before that | `RuntimeShader` (AGSL) from Android 13 (API 33). Shaders use OpenGL ES 3.0 or `ColorMatrix` on API 29–32 and `ColorMatrix` on API 23–28 |
+| Android | `RenderEffect` from Android 12 (API 31). C++ with NEON or SIMD before that | `RuntimeShader` (AGSL) from Android 13 (API 33). Shaders use OpenGL ES 3.0 on API 29–32 and `ColorMatrix` on API 23–28 |
 | iOS, macOS, desktop, web | Skia `BlurEffect` | Skia `RuntimeEffect` (SkSL) |
 
 Cloudy does not use the deprecated `RenderScript`.
@@ -28,7 +28,6 @@ Cloudy does not use the deprecated `RenderScript`.
 - [Content blur](../effects/content-blur.md#platform-support): the state that each platform reports
 - [Backdrop blur](../effects/backdrop-blur.md#older-android-devices): choose what Android 11 and older show
 - [Progressive blur](../effects/backdrop-blur.md#fade-the-blur-out): needs `BlurFallback.CpuBlur` on Android 11 and older
-- [Texture](../effects/texture.md#platform-support): the shaders that older Android versions can run over a background
 - [Liquid glass](../effects/liquid-glass.md#parameters): the parameters that work without a shader
 - [Moving light](../effects/liquid-glass.md#moving-light): sensors and reduced motion
 - [Shader effects](../shaders/mirage.md#platform-support): the shaders that older Android versions can run

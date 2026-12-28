@@ -28,7 +28,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.style.TextAlign
@@ -37,7 +36,6 @@ import com.skydoves.cloudy.rememberGyroLightSource
 import com.skydoves.cloudy.rememberSky
 import com.skydoves.cloudy.sky
 import demo.component.GlassChrome
-import demo.component.LoupeGlass
 import demo.component.Recipe
 import demo.stage.Stage
 import demo.stage.aimsCamera
@@ -64,7 +62,6 @@ fun WorldScene(world: World, artwork: Artwork, stage: Stage, onBack: () -> Unit)
         World.Treasure -> TreasureWorld(art, stage, publish)
       }
     }
-    if (world == World.Treasure) LoupeGlass(sky, Modifier.align(BiasAlignment(0.8f, 0.5f)))
     Caption(world)
     recipe.value?.let { GlassChrome(sky, light, it, world.accent, onBack) }
   }

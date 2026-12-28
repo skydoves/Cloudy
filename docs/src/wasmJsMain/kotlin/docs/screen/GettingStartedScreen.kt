@@ -27,7 +27,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import docs.component.CodeBlock
-import docs.component.VersionNotice
 import docs.theme.DocsTheme
 
 @Composable
@@ -54,10 +53,6 @@ fun GettingStartedScreen() {
       style = DocsTheme.typography.body,
       color = DocsTheme.colors.onSurfaceVariant,
     )
-
-    Spacer(modifier = Modifier.height(32.dp))
-
-    VersionNotice()
 
     Spacer(modifier = Modifier.height(32.dp))
 
@@ -168,7 +163,7 @@ fun GettingStartedScreen() {
                 // CPU blur with bitmap (Android 30-)
                 val bitmap = state.bitmap
               }
-              is CloudyState.Success.ColorOverlay -> {
+              is CloudyState.Success.Scrim -> {
                 // Only Modifier.cloudy(sky = ...) reports this (Android 30-)
               }
               is CloudyState.Loading -> {
@@ -177,11 +172,8 @@ fun GettingStartedScreen() {
               is CloudyState.Error -> {
                 // Handle error: state.throwable
               }
-              CloudyState.Idle -> {
+              CloudyState.Nothing -> {
                 // Initial state
-              }
-              else -> {
-                // A state added in a later version
               }
             }
           }
