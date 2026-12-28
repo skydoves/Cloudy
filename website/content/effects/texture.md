@@ -87,6 +87,16 @@ Argument type mismatch: actual type is 'ImageBitmap',
 but 'CloudyTexture' was expected.
 ```
 
+## Round corners
+
+Pass the shape of the panel as `shape`, not as a `Modifier.clip` around it:
+
+```kotlin
+Modifier.cloudy(sky, texture = Ripple, shape = RoundedCornerShape(24.dp))
+```
+
+A `clip` smooths the edge of the texture and the edge of the `fallback` under it one after the other, so a thin line of the `fallback` can show around the panel. It can also show if the panel is rotated or scaled. `shape` smooths both at once.
+
 ## Together with a blur
 
 Two `cloudy(sky)` on one composable do not mix. Each draws the background anew, so the last one covers the other:
