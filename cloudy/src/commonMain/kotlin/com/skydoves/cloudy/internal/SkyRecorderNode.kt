@@ -60,6 +60,20 @@ internal fun Sky.isForeignTo(node: EffectNode): Boolean {
   return foreign
 }
 
+/** Whether the content of this node holds a glass whose sky is recording right now. */
+internal fun EffectNode.holdsGlassOfRecordingSky(): Boolean {
+  var holds = false
+  traverseDescendants(EffectNode.TraverseKey) {
+    if ((it as EffectNode).sky?.isCapturing == true) holds = true
+    if (holds) {
+      TraversableNode.Companion.TraverseDescendantsAction.CancelTraversal
+    } else {
+      TraversableNode.Companion.TraverseDescendantsAction.ContinueTraversal
+    }
+  }
+  return holds
+}
+
 /**
  * Compose hands a node its parent's canvas unless a layer sits in between, so sharing the recorder's
  * [canvas] tells [OverlayPlacement.Inline] from [OverlayPlacement.Layered].
