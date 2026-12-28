@@ -227,13 +227,8 @@ private fun asSksl(translation: GlslEsTranslation): String =
 
 private fun draw(shader: FilterShader<*>, translate: Boolean = false): (x: Int, y: Int) -> Int {
   val original = MirageCompiler.compile(shader, Dialect.GlslEs)
-  val compiled = CompiledProgram(
-    original.name,
+  val compiled = original.withSource(
     if (translate) asSksl(translateAgsl(original.source)) else original.source,
-    original.schema,
-    original.usesContent,
-    original.frameUniforms,
-    original.category,
   )
   val program = checkNotNull(createBackendProgram(compiled))
   val sink = program.uniformSink()

@@ -62,7 +62,11 @@ internal val AGSL_FUNCTIONS: Map<String, AgslFunction> = buildMap {
 
   add("any all", 1, AgslFunction.Result.Bool)
   add("not", 1, AgslFunction.Result.Bools)
-  add("lessThan lessThanEqual greaterThan greaterThanEqual equal notEqual", 2, AgslFunction.Result.Bools)
+  add(
+    "lessThan lessThanEqual greaterThan greaterThanEqual equal notEqual",
+    2,
+    AgslFunction.Result.Bools,
+  )
 
   // The content is sRGB on this path, so the conversions are too.
   val unpremul =

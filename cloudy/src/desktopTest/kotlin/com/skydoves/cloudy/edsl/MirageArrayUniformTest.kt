@@ -114,15 +114,6 @@ private fun handRolledSource(): String = """
 private fun bindWeights(source: String): Shader {
   val builder = RuntimeShaderBuilder(RuntimeEffect.makeForShader(source))
   builder.uniform("weights", WEIGHTS)
-  builder.child("content", contentShader())
+  builder.child("content", contentShader(RASTER))
   return builder.makeShader()
 }
-
-private fun contentShader(): Shader = RuntimeEffect.makeForShader(
-  """
-  half4 main(float2 xy) {
-    float2 uv = xy / float2($RASTER.0, $RASTER.0);
-    return half4(half(uv.x), half(uv.y), half(1.0 - uv.x), 1.0);
-  }
-  """.trimIndent(),
-).let { RuntimeShaderBuilder(it).makeShader() }
