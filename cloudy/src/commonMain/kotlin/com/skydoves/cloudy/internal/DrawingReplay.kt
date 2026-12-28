@@ -18,6 +18,7 @@ package com.skydoves.cloudy.internal
 import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.layer.GraphicsLayer
+import androidx.compose.ui.node.DelegatableNode
 
 /**
  * A capture that runs the drawing of a sky again, on a canvas of its own, and leaves the overlays of that
@@ -74,14 +75,17 @@ internal object DrawingReplay {
 }
 
 /**
- * Whether a capture has to leave the overlays alone on the screen. On Android 10 and 11 the render thread
+ * Whether a capture of the window of this node uses a [DrawingReplay]. On Android 10 and 11 the render thread
  * can draw a frame of its own with the values that a capture sees, so an overlay hidden for the capture
  * is missing on the screen for a moment.
+ *
+ * False when the window holds an Android View, or something that may be one. The canvas of a replay is not
+ * hardware accelerated, and a `TextureView` draws nothing there. The answer can change with every frame.
  */
-internal expect fun capturesReplayDrawings(): Boolean
+internal expect fun DelegatableNode.capturesReplayDrawings(): Boolean
 
 /**
  * Rasterizes this layer by running its drawing again, and that of every layer in it. [onCanvas] gets the
- * canvas before that. Only for a platform with [capturesReplayDrawings].
+ * canvas before that. Only where [capturesReplayDrawings].
  */
 internal expect fun GraphicsLayer.replayToImageBitmap(onCanvas: (Canvas) -> Unit): ImageBitmap

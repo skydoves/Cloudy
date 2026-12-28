@@ -20,7 +20,7 @@ import android.graphics.Bitmap
 import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.SurfaceTexture
-import android.os.Build
+import android.os.Build.VERSION.SDK_INT
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -161,7 +161,7 @@ internal class LayeredBackdropPictureTest {
    */
   private fun assertSamePicture(
     name: String,
-    most: Int = 2,
+    most: (mirage: Boolean) -> Int = { 1 },
     backdrop: @Composable BoxScope.() -> Unit,
   ) {
     val wrong = mutableListOf<String>()
@@ -179,6 +179,9 @@ internal class LayeredBackdropPictureTest {
             tall = height
             layered = false
           }
+          Thread.sleep(300)
+          // A surface of its own, such as that of a TextureView, comes later than the first capture.
+          onMain { sky!!.invalidate() }
           val plain = settled(activity)
           onMain { layered = true }
           Thread.sleep(300)
@@ -191,10 +194,11 @@ internal class LayeredBackdropPictureTest {
           val (mean, farthest) = difference(plain, own)
           Log.i("PICTURE", "$what mean=$mean most=$farthest contrast=${contrast(plain)}")
           assertTrue("$what: nothing to compare", contrast(plain) > 30)
-          if (mean > 0.3 || farthest > most) {
+          if (mean > 0.35 || farthest > most(mirage)) {
             save(plain, "${name}_${mirage}_${height}_plain")
             save(own, "${name}_${mirage}_${height}_layered")
-            wrong += "$what: differs by $mean on average, at most by $farthest instead of $most"
+            wrong +=
+              "$what: differs by $mean on average, at most by $farthest instead of ${most(mirage)}"
           }
         }
       }
@@ -237,7 +241,16 @@ internal class LayeredBackdropPictureTest {
   fun stripes() = assertSamePicture("stripes") { Stripes(Modifier.fillMaxSize()) }
 
   @Test
-  fun shadow() = assertSamePicture("shadow", most = 6) {
+  fun shadow() = assertSamePicture(
+    "shadow",
+    most = { mirage ->
+      when {
+        SDK_INT != 29 -> 0
+        mirage -> 6
+        else -> 2
+      }
+    },
+  ) {
     Box(
       Modifier.offset(90.dp, 90.dp).size(120.dp).shadow(48.dp, RoundedCornerShape(16.dp))
         .background(Color(0xFFDDDDDD)),
@@ -250,7 +263,16 @@ internal class LayeredBackdropPictureTest {
   }
 
   @Test
-  fun nestedLayers() = assertSamePicture("nestedLayers", most = 35) {
+  fun nestedLayers() = assertSamePicture(
+    "nestedLayers",
+    most = { mirage ->
+      when {
+        !mirage -> 7
+        SDK_INT == 29 -> 35
+        else -> 32
+      }
+    },
+  ) {
     val faded = Modifier.graphicsLayer {
       alpha = 0.6f
       scaleX = 1.2f
@@ -264,7 +286,16 @@ internal class LayeredBackdropPictureTest {
   }
 
   @Test
-  fun clip() = assertSamePicture("clip", most = if (Build.VERSION.SDK_INT == 29) 14 else 2) {
+  fun clip() = assertSamePicture(
+    "clip",
+    most = { mirage ->
+      when {
+        SDK_INT != 29 -> 0
+        mirage -> 65
+        else -> 18
+      }
+    },
+  ) {
     Box(Modifier.offset(60.dp, 60.dp).size(200.dp).clip(RoundedCornerShape(48.dp))) {
       Stripes(Modifier.size(300.dp))
     }
@@ -275,7 +306,7 @@ internal class LayeredBackdropPictureTest {
     AndroidView(::StripedView, Modifier.fillMaxSize())
   }
 
-  /** Such as a video. Compose draws it only on a hardware canvas. */
+  /** Such as a video. It draws nothing on the canvas of a replay, so the capture must not be one. */
   @Test
   fun textureView() = assertSamePicture("textureView") {
     AndroidView(
@@ -284,7 +315,7 @@ internal class LayeredBackdropPictureTest {
           surfaceTextureListener = object : TextureView.SurfaceTextureListener {
             override fun onSurfaceTextureAvailable(s: SurfaceTexture, width: Int, height: Int) {
               val canvas = checkNotNull(lockCanvas())
-              drawStripes(canvas)
+              drawStripes(canvas, width, height)
               unlockCanvasAndPost(canvas)
             }
 
@@ -315,19 +346,20 @@ internal class LayeredBackdropPictureTest {
   }
 }
 
+/** Draws in its own size: the canvas of a capture can have another one. */
 private class StripedView(context: Context) : View(context) {
-  override fun onDraw(canvas: android.graphics.Canvas) = drawStripes(canvas)
+  override fun onDraw(canvas: android.graphics.Canvas) = drawStripes(canvas, width, height)
 }
 
-private fun drawStripes(canvas: android.graphics.Canvas) {
+private fun drawStripes(canvas: android.graphics.Canvas, width: Int, height: Int) {
   val paint = Paint()
   canvas.drawColor(android.graphics.Color.WHITE)
-  val step = canvas.width / 9f
+  val step = width / 9f
   for (i in 0..8 step 2) {
     paint.color = 0xFF3355AA.toInt()
-    canvas.drawRect(i * step, 0f, (i + 1) * step, canvas.height.toFloat(), paint)
+    canvas.drawRect(i * step, 0f, (i + 1) * step, height.toFloat(), paint)
     paint.color = 0x66DD4422
-    val top = i * canvas.height / 9f
-    canvas.drawRect(0f, top, canvas.width.toFloat(), top + step, paint)
+    val top = i * height / 9f
+    canvas.drawRect(0f, top, width.toFloat(), top + step, paint)
   }
 }

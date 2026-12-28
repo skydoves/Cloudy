@@ -18,8 +18,9 @@ package com.skydoves.cloudy.internal
 import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.layer.GraphicsLayer
+import androidx.compose.ui.node.DelegatableNode
 
-internal actual fun capturesReplayDrawings(): Boolean = false
+internal actual fun DelegatableNode.capturesReplayDrawings(): Boolean = false
 
 internal actual fun GraphicsLayer.replayToImageBitmap(onCanvas: (Canvas) -> Unit): ImageBitmap =
   error("a capture does not replay here")

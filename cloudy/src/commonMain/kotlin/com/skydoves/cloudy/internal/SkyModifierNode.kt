@@ -262,7 +262,10 @@ internal class SkyModifierNode(private var sky: Sky) :
       changes.dispose()
     }
     sky.frameDriver.attachRecorder(coroutineScope, recapture)
-    sky.snapshots.attach(coroutineScope, requireGraphicsContext())
+    sky.snapshots.attach(coroutineScope, requireGraphicsContext()) {
+      isAttached &&
+        capturesReplayDrawings()
+    }
   }
 
   private fun detachFromSky() {

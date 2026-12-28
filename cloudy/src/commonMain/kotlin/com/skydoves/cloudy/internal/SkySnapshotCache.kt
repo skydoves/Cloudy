@@ -96,6 +96,10 @@ internal class SkySnapshotCache(
   private var scope: CoroutineScope? = null
   private var graphicsContext: GraphicsContext? = null
 
+  /** See [capturesReplayDrawings]. */
+  var replaysDrawings: () -> Boolean = { false }
+    private set
+
   private val layeredOverlays = mutableSetOf<GraphicsLayer>()
 
   val hasLayeredOverlays: Boolean get() = layeredOverlays.isNotEmpty()
@@ -127,7 +131,7 @@ internal class SkySnapshotCache(
   inline fun <T> withoutLayeredOverlays(
     capture: (rasterize: suspend (GraphicsLayer) -> ImageBitmap) -> T,
   ): T {
-    if (hasLayeredOverlays && capturesReplayDrawings()) {
+    if (hasLayeredOverlays && replaysDrawings()) {
       return capture { DrawingReplay.rasterize(it, this) }
     }
     for (overlay in layeredOverlays) overlay.alpha = 0f
@@ -172,9 +176,14 @@ internal class SkySnapshotCache(
   internal val sampledLive: Boolean get() = slots.values.any { it.liveSource != null }
 
   /** Binds the cache to the sky recorder, which outlives every capture of its layer. */
-  fun attach(scope: CoroutineScope, graphicsContext: GraphicsContext) {
+  fun attach(
+    scope: CoroutineScope,
+    graphicsContext: GraphicsContext,
+    replaysDrawings: () -> Boolean = { false },
+  ) {
     if (this.scope === scope) return
     clear()
+    this.replaysDrawings = replaysDrawings
     this.scope = scope
     this.graphicsContext = graphicsContext
   }
@@ -184,6 +193,7 @@ internal class SkySnapshotCache(
     clear()
     this.scope = null
     graphicsContext = null
+    replaysDrawings = { false }
   }
 
   /**
