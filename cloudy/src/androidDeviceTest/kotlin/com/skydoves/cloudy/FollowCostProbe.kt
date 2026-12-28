@@ -28,9 +28,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -50,12 +54,13 @@ import java.util.Collections
 
 /** What following the backdrop costs. Uses the public API only, so that older versions run the same file. */
 internal class FollowCostProbe {
-  private enum class Scene { Still, OtherState, BackdropMoves, ContentStill, ContentMoves }
+  private enum class Scene { Still, OtherState, BackdropMoves, BackdropMovesSometimes, GlassList, ContentStill, ContentMoves }
 
   private val instrumentation = InstrumentationRegistry.getInstrumentation()
   private var beside by mutableIntStateOf(0)
   private var moved by mutableIntStateOf(0)
   private var draws = 0
+  private var list = LazyListState()
 
   /** Forty cards with a text and a shape, each in a layer, like the items of a list. */
   @Composable
@@ -81,6 +86,20 @@ internal class FollowCostProbe {
   private fun Screen(scene: Scene) = Box(Modifier.fillMaxSize().background(Color.White)) {
     if (scene == Scene.ContentStill || scene == Scene.ContentMoves) {
       Box(Modifier.fillMaxSize().cloudy(radius = 12.dp)) { Cards() }
+    } else if (scene == Scene.GlassList) {
+      val sky = rememberSky()
+      Box(Modifier.fillMaxSize().sky(sky)) {
+        Canvas(Modifier.fillMaxSize().graphicsLayer {}) {
+          draws++
+          drawRect(Color.DarkGray)
+          drawCircle(Color.White, 60f, Offset((moved * 7 % 600).toFloat(), 400f))
+        }
+        LazyColumn(Modifier.fillMaxSize(), list) {
+          items(200) {
+            Box(Modifier.fillMaxWidth().height(60.dp).cloudy(sky = sky, radius = 12.dp, fallback = BlurFallback.ColorOverlay(Color.Gray.copy(alpha = 0.5f))))
+          }
+        }
+      }
     } else {
       val sky = rememberSky()
       Box(Modifier.fillMaxSize().sky(sky)) {
@@ -101,8 +120,13 @@ internal class FollowCostProbe {
   @Test(timeout = 180_000)
   fun cost() {
     val version = InstrumentationRegistry.getArguments().getString("version") ?: "?"
+    if (version == "noskip") {
+      val rules = Class.forName("com.skydoves.cloudy.internal.Rules")
+      rules.getMethod("setSkipsUnplaced", Boolean::class.java).invoke(rules.getField("INSTANCE").get(null), false)
+    }
     val thread = HandlerThread("frame-metrics").apply { start() }
     for (scene in Scene.entries) {
+      list = LazyListState()
       ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
         val frames = Collections.synchronizedList(mutableListOf<FrameMetrics>())
         val listener = Window.OnFrameMetricsAvailableListener { _, metrics, _ -> frames += FrameMetrics(metrics) }
@@ -110,15 +134,24 @@ internal class FollowCostProbe {
           it.setContentView(ComposeView(it).apply { setContent { Screen(scene) } })
           it.window.addOnFrameMetricsAvailableListener(listener, Handler(thread.looper))
         }
+        val sometimes = scene == Scene.BackdropMovesSometimes
         fun drive(steps: Int) = repeat(steps) {
           instrumentation.runOnMainSync {
             if (scene == Scene.OtherState || scene == Scene.ContentStill) beside++
-            if (scene == Scene.BackdropMoves || scene == Scene.ContentMoves) moved++
+            if (scene != Scene.Still && scene != Scene.OtherState && scene != Scene.ContentStill) moved++
           }
-          Thread.sleep(24)
+          Thread.sleep(if (sometimes) 200 else 24)
         }
         Thread.sleep(1500)
-        drive(30)
+        if (scene == Scene.GlassList) {
+          // Makes items in advance, which are not placed.
+          repeat(12) {
+            instrumentation.runOnMainSync { list.dispatchRawDelta(60f) }
+            Thread.sleep(33)
+          }
+        }
+        drive(if (sometimes) 3 else 30)
+        val steps = if (sometimes) 30 else STEPS
         if (scene == Scene.Still) Thread.sleep(1500)
         frames.clear()
         var cpu = 0L
@@ -127,7 +160,7 @@ internal class FollowCostProbe {
           cpu = Debug.threadCpuTimeNanos()
           runs = draws
         }
-        drive(STEPS)
+        drive(steps)
         Thread.sleep(100)
         instrumentation.runOnMainSync {
           cpu = Debug.threadCpuTimeNanos() - cpu
@@ -139,10 +172,10 @@ internal class FollowCostProbe {
         Log.i(
           "PROBE",
           "COST $version $scene frames=${seen.size} cpuMsPerStep=%.3f draw=%.2f total=%.2f runsPerStep=%.1f".format(
-            cpu / 1e6 / STEPS,
+            cpu / 1e6 / steps,
             median(FrameMetrics.DRAW_DURATION),
             median(FrameMetrics.TOTAL_DURATION),
-            runs.toDouble() / STEPS,
+            runs.toDouble() / steps,
           ),
         )
       }

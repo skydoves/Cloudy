@@ -16,7 +16,7 @@ jobs:
     env:
       old: 46ab2f16db6fa05e15c4319f3862c6fa7dd70dd9
       main: 838066e12af31fbfe1babcaff32f586de5e10575
-      new: 134ddbc76ddf0c909586090ed77f1cf71a87af75
+      new: 1d057415ae86b776f23ac9d3ac7dca5f45dee56f
     steps:
       - uses: actions/checkout@v6.0.1
         with:

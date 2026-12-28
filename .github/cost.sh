@@ -16,11 +16,14 @@ if [ $1 = build ]; then
 else
   adb shell settings put global hide_error_dialogs 1
   adb logcat -G 4M; adb logcat -c
-  for round in 1 2 3 4; do
-    for v in old main new new main old; do
-      adb install -r -t -g $v.apk > /dev/null
-      timeout 170 adb shell am instrument -w -e version $v -e class com.skydoves.cloudy.FollowCostProbe -e androidx.benchmark.suppressErrors EMULATOR,UNLOCKED,LOW-BATTERY,ENG-BUILD com.skydoves.cloudy.test/androidx.benchmark.junit4.AndroidBenchmarkRunner | grep -E "^OK|FAIL|Error" || true
+  : > cost.txt
+  for round in 1 2 3; do
+    for v in old main new noskip noskip new main old; do
+      apk=$v; [ $v = noskip ] && apk=new
+      adb install -r -t -g $apk.apk > /dev/null
+      adb logcat -c
+      timeout 175 adb shell am instrument -w -e version $v -e class com.skydoves.cloudy.FollowCostProbe -e androidx.benchmark.suppressErrors EMULATOR,UNLOCKED,LOW-BATTERY,ENG-BUILD com.skydoves.cloudy.test/androidx.benchmark.junit4.AndroidBenchmarkRunner | grep -E "^OK|FAIL|Error" || true
+      adb logcat -d -s PROBE | grep -o "COST .*" | tee -a cost.txt || true
     done
   done
-  adb logcat -d -s PROBE | grep -o "COST .*" | tee cost.txt
 fi
