@@ -354,7 +354,7 @@ internal class EffectNode(
     if (drawContext.canvas.comparesPictures) {
       // The picture of a slow blur lands later than the version it is made from.
       val picture = (effect.currentState(this@EffectNode) as? CloudyState.Success.Captured)?.bitmap
-      drawContext.canvas.compare(picture ?: drawnVersion)
+      drawContext.canvas.compare(picture ?: glesBackdrop.picture ?: drawnVersion)
     }
     drawContext.canvas.compare(drawnStates.stateValues())
     drawContext.canvas.compare(timeSeconds)

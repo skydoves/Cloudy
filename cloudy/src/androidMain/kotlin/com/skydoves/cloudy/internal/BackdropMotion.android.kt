@@ -47,4 +47,6 @@ internal actual fun DelegatableNode.beforeEachFrame(block: () -> Unit): () -> Un
   }
 }
 
+internal actual fun DelegatableNode.requestFrame() = requireView().invalidate()
+
 internal actual fun popupsKeepTheirPicture(): Boolean = false

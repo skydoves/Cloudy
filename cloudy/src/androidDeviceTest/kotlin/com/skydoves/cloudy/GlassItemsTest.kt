@@ -192,6 +192,19 @@ internal class GlassItemsTest {
         repeat(4) { round ->
           change(start, round)
           // A fling goes on after the finger, and one more capture follows a second after its end.
+          if (start == Start.Finger) {
+            // Once the list stands still, and before the capture that follows a second later.
+            var moving = true
+            while (moving) {
+              val was = list.firstVisibleItemIndex * 100_000 + list.firstVisibleItemScrollOffset
+              Thread.sleep(100)
+              moving = was != list.firstVisibleItemIndex * 100_000 + list.firstVisibleItemScrollOffset
+            }
+            Thread.sleep(200)
+            val soon = worst(glass)
+            Log.i("PROBE", "ITEMS $glass Soon $round picture=${soon ?: "right"} frames=0")
+            if (soon != null) problems += "$start $round soon: $soon"
+          }
           Thread.sleep(if (start == Start.Finger) 5000 else 2000)
           val picture = worst(glass)
           var before = 0

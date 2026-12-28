@@ -327,12 +327,10 @@ internal class SkyModifierNode(private var sky: Sky) :
     sky.recorder = this@SkyModifierNode
     contentCanvas = drawContext.canvas
     val recordedSky = sky
-    atOneMoment {
-      recordContent(layer, recordedSky)
-      if (recordedSky.contentVersion != recordedSky.recordedVersion) compareBeforeCapture(layer)
-      recordedSky.markRecorded()
-      with(recordedSky.snapshots) { captureRequested(layer, recordedSky.recordedVersion) }
-    }
+    recordContent(layer, recordedSky)
+    if (recordedSky.contentVersion != recordedSky.recordedVersion) compareBeforeCapture(layer)
+    recordedSky.markRecorded()
+    with(recordedSky.snapshots) { captureRequested(layer, recordedSky.recordedVersion) }
     // An overlay in a layer that was recorded with the sky redraws in one more frame.
     if (refreshing && recordedSky.redrawAfterCapture.isNotEmpty()) echoes++
     refreshing = false
@@ -348,7 +346,12 @@ internal class SkyModifierNode(private var sky: Sky) :
     val missed = recordedSky.takePendingRedraws()
     if (Rules.refreshesMissed && missed.isNotEmpty()) return recordedSky.frameDriver.requestRefresh()
     // An invalidation made while drawing schedules nothing.
-    if (missed.isNotEmpty()) coroutineScope.launch { missed.forEach { it() } }
+    if (missed.isNotEmpty()) {
+      coroutineScope.launch {
+        missed.forEach { it() }
+        requestFrame()
+      }
+    }
   }
 
   private fun ContentDrawScope.recordContent(layer: GraphicsLayer, recordedSky: Sky) = layer.record {

@@ -33,12 +33,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
-import com.skydoves.cloudy.internal.Rules
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import kotlin.concurrent.thread
@@ -52,17 +51,14 @@ internal class OneMomentTest {
   /** What it writes: a new value that stays, or one that is taken back once the frame is over. */
   private enum class Write { Stays, IsTakenBack }
 
+  private enum class Glass { Blur, Mirage, BlurredContent }
+
   private val instrumentation = InstrumentationRegistry.getInstrumentation()
   private val main = Handler(Looper.getMainLooper())
   private var level by mutableIntStateOf(0)
   private var armed: When? = null
   private var write = Write.Stays
   private var fired = 0
-
-  @After
-  fun reset() {
-    Rules.oneMoment = true
-  }
 
   private fun onOtherThread(value: Int) = thread { level = value }.join()
 
@@ -86,7 +82,7 @@ internal class OneMomentTest {
     error("no screenshot")
   }
 
-  private fun lost(layer: Boolean, mirage: Boolean, at: When): String {
+  private fun lost(layer: Boolean, glass: Glass, at: When): String {
     val sky = Sky()
     level = 60
     fired = 0
@@ -99,7 +95,8 @@ internal class OneMomentTest {
             setContent {
               Box(Modifier.fillMaxSize()) {
                 val full = Modifier.fillMaxSize()
-                Box(full.sky(sky)) {
+                val content = glass == Glass.BlurredContent
+                Box(full.sky(sky).then(if (content) Modifier.cloudy(radius = 12.dp) else Modifier)) {
                   Canvas(if (layer) full.graphicsLayer() else full) {
                     val gray = level
                     drawn(drawContext.canvas.nativeCanvas.isHardwareAccelerated)
@@ -107,13 +104,11 @@ internal class OneMomentTest {
                   }
                 }
                 val card = Modifier.align(Alignment.Center).size(120.dp)
-                Box(
-                  if (mirage) {
-                    card.marked(sky)
-                  } else {
-                    card.cloudy(sky = sky, radius = 12.dp, fallback = BlurFallback.CpuBlur)
-                  },
-                )
+                when (glass) {
+                  Glass.Mirage -> Box(card.marked(sky))
+                  Glass.Blur -> Box(card.cloudy(sky = sky, radius = 12.dp, fallback = BlurFallback.CpuBlur))
+                  Glass.BlurredContent -> Unit
+                }
               }
             }
           },
@@ -135,7 +130,8 @@ internal class OneMomentTest {
           sky.invalidate()
         }
         Thread.sleep(700)
-        val right = color()
+        // Blurred content does not follow the sky, and has to show the value itself.
+        val right = if (glass == Glass.BlurredContent) Color(level, level, level).toArgb() else color()
         val off = listOf(0, 8, 16).maxOf { abs((followed shr it and 255) - (right shr it and 255)) }
         worst = maxOf(worst, off)
         if (off > 3) lost++
@@ -144,36 +140,28 @@ internal class OneMomentTest {
     return "lost=$lost of $TIMES worst=$worst fired=$fired"
   }
 
-  private fun check(write: Write, oneMoment: Boolean) {
+  private fun check(write: Write) {
     instrumentation.uiAutomation.executeShellCommand("settings put global hide_error_dialogs 1").close()
     this.write = write
-    Rules.oneMoment = oneMoment
     val problems = mutableListOf<String>()
     for (at in When.entries) {
       for (layer in listOf(false, true)) {
-        for (mirage in listOf(false, true)) {
-          val result = lost(layer, mirage, at)
-          val name = "write=$write after=$at layer=$layer mirage=$mirage"
-          Log.i("PROBE", "MOMENT oneMoment=$oneMoment $name $result")
+        for (glass in Glass.entries) {
+          val result = lost(layer, glass, at)
+          val name = "write=$write after=$at layer=$layer glass=$glass"
+          Log.i("PROBE", "MOMENT $name $result")
           if (!result.startsWith("lost=0")) problems += "$name $result"
         }
       }
     }
-    if (oneMoment) assertEquals(emptyList<String>(), problems)
+    assertEquals(emptyList<String>(), problems)
   }
 
   @Test(timeout = 400_000)
-  fun aValueThatStays() = check(Write.Stays, oneMoment = true)
+  fun aValueThatStays() = check(Write.Stays)
 
   @Test(timeout = 400_000)
-  fun aValueThatIsTakenBack() = check(Write.IsTakenBack, oneMoment = true)
-
-  /** Only measured: shows that the tests above can fail. */
-  @Test(timeout = 400_000)
-  fun aValueThatStaysWithoutTheRule() = check(Write.Stays, oneMoment = false)
-
-  @Test(timeout = 400_000)
-  fun aValueThatIsTakenBackWithoutTheRule() = check(Write.IsTakenBack, oneMoment = false)
+  fun aValueThatIsTakenBack() = check(Write.IsTakenBack)
 
   private companion object {
     const val OTHER = 220

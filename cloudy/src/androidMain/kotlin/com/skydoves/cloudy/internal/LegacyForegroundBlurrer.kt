@@ -137,6 +137,13 @@ internal class LegacyForegroundBlurrer(private val blur: BitmapBlur = NativeBlur
 
   /** Whether [comparison] knows what [captured] showed. */
   private var hasBaseline = false
+
+  /**
+   * Whether the last capture showed something new. Another thread may have written a state while it was
+   * made, which then already is in what [comparison] knows, but not in the capture. Compose tells of that
+   * write only later, so the next change after such a capture leads to another one.
+   */
+  private var changedInCapture = false
   private var look: Job? = null
   private var stopWatching: (() -> Unit)? = null
 
@@ -158,7 +165,10 @@ internal class LegacyForegroundBlurrer(private val blur: BitmapBlur = NativeBlur
     look = node.coroutineScope.launch(Dispatchers.Main) {
       val layer = captured ?: return@launch
       // A capture that is still to come looks for itself.
-      if (!hasBaseline || !comparison.hasChanged(layer)) return@launch
+      if (!hasBaseline) return@launch
+      val outdated = comparison.hasChanged(layer) || changedInCapture
+      changedInCapture = false
+      if (!outdated) return@launch
       contentMayHaveChanged = true
       // A real change resets the retry budget: the next transparent capture is a fresh layout race.
       emptyCaptureRetries = 0
@@ -396,7 +406,7 @@ internal class LegacyForegroundBlurrer(private val blur: BitmapBlur = NativeBlur
 
   /** At the moment of the capture. This also records the layers inside that wait for a redraw. */
   private fun compareBeforeCapture(layer: GraphicsLayer) {
-    comparison.hasChanged(layer)
+    changedInCapture = comparison.hasChanged(layer)
     hasBaseline = true
   }
 
@@ -405,12 +415,10 @@ internal class LegacyForegroundBlurrer(private val blur: BitmapBlur = NativeBlur
     // draws unchanged content. Rasterizing never suspends there; below it does, and a change of the
     // content meanwhile is real.
     val image = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-      atOneMoment {
-        compareBeforeCapture(layer)
-        withContentCapture { layer.toImageBitmap() }
-      }
+      compareBeforeCapture(layer)
+      withContentCapture { layer.toImageBitmap() }
     } else {
-      atOneMoment { compareBeforeCapture(layer) }
+      compareBeforeCapture(layer)
       layer.toImageBitmap()
     }
     var bmp = image.asAndroidBitmap()
@@ -453,6 +461,7 @@ internal class LegacyForegroundBlurrer(private val blur: BitmapBlur = NativeBlur
     captured?.let { node?.graphicsContext()?.releaseGraphicsLayer(it) }
     captured = null
     hasBaseline = false
+    changedInCapture = false
     debounceJob?.cancel()
     debounceJob = null
     blurJob?.cancel()

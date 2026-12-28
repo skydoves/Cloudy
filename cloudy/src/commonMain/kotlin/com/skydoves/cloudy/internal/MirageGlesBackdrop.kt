@@ -68,6 +68,9 @@ internal class MirageGlesBackdrop {
   private var result: Result? = null
   private var job: Job? = null
 
+  /** The last picture, which is another object for each blit. */
+  val picture: Any? get() = result?.image
+
   /** Blits that failed since the last one that worked. */
   private var failures = 0
 

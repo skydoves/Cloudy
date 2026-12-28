@@ -76,26 +76,16 @@ internal expect class DrawingComparison(ofPictures: Boolean = false) {
 
 /** Temporary: switches for the rules of the prototype. */
 internal object Rules {
-  var oneMoment = true
   var reachesOverlays = true
   var skipsUnplaced = true
   var refreshesMissed = false
 }
 
 /**
- * Runs [block] with all states as they are now. Compose first hears of every write until now, and [block]
- * sees none that another thread makes meanwhile. So its comparison and its capture show the same.
+ * Makes the window of this node draw once more. An invalidation of a layer that is already waiting for its
+ * redraw does not, and one made while drawing leaves a layer in that state.
  */
-internal inline fun <T> atOneMoment(block: () -> T): T {
-  if (!Rules.oneMoment) return block()
-  val moment = Snapshot.takeMutableSnapshot()
-  try {
-    // A draw block may write a state.
-    return moment.enter(block).also { moment.apply() }
-  } finally {
-    moment.dispose()
-  }
-}
+internal expect fun DelegatableNode.requestFrame()
 
 /** Whether what is drawn here is only compared by a [DrawingComparison]. */
 internal expect val Canvas.isComparing: Boolean
