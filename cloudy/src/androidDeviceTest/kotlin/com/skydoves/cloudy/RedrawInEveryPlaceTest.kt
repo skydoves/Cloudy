@@ -65,6 +65,7 @@ internal class RedrawInEveryPlaceTest {
   private var state by mutableStateOf(Color.Black)
   private var at = Offset.Unspecified
   private lateinit var sky: Sky
+  private var last_ = 0
 
   private fun onMain(block: () -> Unit) = instrumentation.runOnMainSync(block)
 
@@ -79,7 +80,12 @@ internal class RedrawInEveryPlaceTest {
       .onGloballyPositioned { at = it.positionOnScreen() + Offset(it.size.width / 2f, it.size.height / 2f) }
       .then(
         when (glass) {
-          Glass.Overlay -> Modifier.cloudy(sky = sky, radius = 12.dp)
+          // A thin color, so that the backdrop shows and the glass can still be told from it.
+          Glass.Overlay -> Modifier.cloudy(
+            sky = sky,
+            radius = 12.dp,
+            fallback = BlurFallback.ColorOverlay(Color.Black.copy(alpha = 0.1f)),
+          )
           Glass.Blur -> Modifier.cloudy(sky = sky, radius = 12.dp, fallback = BlurFallback.CpuBlur)
           Glass.Mirage -> Modifier.mirage(sky = sky) {
             filter(MirageShaders.Duotone) {
@@ -132,6 +138,7 @@ internal class RedrawInEveryPlaceTest {
       val last = System.nanoTime() > end
       Thread.sleep(150)
       val now = brightness()
+      last_ = now
       if (if (white) now > 200 else now in 0..55) return true
       if (last) return false
     }
@@ -154,7 +161,7 @@ internal class RedrawInEveryPlaceTest {
       for (white in listOf(true, false, true)) {
         plain = if (white) Color.White else Color.Black
         onMain { sky.invalidate() }
-        if (problem == null && !shows(white)) problem = "invalidate() did not show white=$white"
+        if (problem == null && !shows(white)) problem = "invalidate() did not show white=$white but $last_"
       }
       plain = Color.Black
       onMain { sky.invalidate() }
