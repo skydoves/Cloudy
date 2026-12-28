@@ -33,6 +33,7 @@ import org.jetbrains.skia.ImageFilter
 import org.jetbrains.skia.Rect
 import org.jetbrains.skia.RuntimeEffect
 import org.jetbrains.skia.RuntimeShaderBuilder
+import org.jetbrains.skiko.kotlinBackend
 import kotlin.concurrent.atomics.AtomicReference
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlin.math.ceil
@@ -159,7 +160,7 @@ internal actual fun MirageBackendProgram.asContentRenderEffect(
  * a clip, such as a glass that draws its part of the sky, it would then leave out the content that the
  * shader reads from elsewhere. A tile over the whole layer asks for all of it.
  *
- * A layer beyond [MAX_WHOLE_SIDE] or [MAX_WHOLE_AREA] keeps what Skia does, so there a shader still finds
+ * A layer beyond [maxWholeSide] or [maxWholeArea] keeps what Skia does, so there a shader still finds
  * only the content in the clip.
  */
 internal fun RuntimeShaderBuilder.contentFilter(size: Size, contentBlur: Float = 0f): ImageFilter {
@@ -174,7 +175,7 @@ internal fun RuntimeShaderBuilder.contentFilter(size: Size, contentBlur: Float =
   } else {
     null
   }
-  if (max(size.width, size.height) > MAX_WHOLE_SIDE || size.width * size.height > MAX_WHOLE_AREA) {
+  if (max(size.width, size.height) > maxWholeSide || size.width * size.height > maxWholeArea) {
     return ImageFilter.makeRuntimeShader(this, "content", blur)
   }
   // The blur draws up to three standard deviations around the layer.
@@ -188,10 +189,11 @@ internal fun RuntimeShaderBuilder.contentFilter(size: Size, contentBlur: Float =
  * an 8K screen has 7680 px. Skia draws nothing at all for a layer that exceeds the largest texture of the GPU,
  * which is 16384 px on current Apple devices and 8192 px on older GPUs.
  */
-private const val MAX_WHOLE_SIDE = 8192f
+// WebGL on some phones has no texture over 4096 px, which still fits a 4K screen of 3840 px.
+internal val maxWholeSide: Float = if (kotlinBackend.isWeb()) 4096f else 8192f
 
-/** The same for the area: an 8K screen fits, while a canvas of 8192 px both ways would take 256 MB. */
-private const val MAX_WHOLE_AREA = MAX_WHOLE_SIDE * MAX_WHOLE_SIDE / 2
+/** The same for the area: a screen fits, while a canvas of 8192 px both ways would take 256 MB. */
+private val maxWholeArea = maxWholeSide * maxWholeSide / 2
 
 internal actual val contentRenderEffectNeedsClip: Boolean = false
 

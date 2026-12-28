@@ -17,6 +17,7 @@ package com.skydoves.cloudy
 
 import androidx.compose.ui.geometry.Size
 import com.skydoves.cloudy.internal.contentFilter
+import com.skydoves.cloudy.internal.maxWholeSide
 import org.jetbrains.skia.Bitmap
 import org.jetbrains.skia.Paint
 import org.jetbrains.skia.Rect
@@ -58,12 +59,13 @@ internal class ClippedContentTest {
   /** The GPU has no texture for a very large layer, and Skia would draw nothing. */
   @Test
   fun onlyALayerOfUpToAScreenIsDrawnWhole() {
+    val side = maxWholeSide.toInt()
     for (contentBlur in listOf(0f, 2f)) {
-      assertTrue(isDrawnWhole(width = 100, height = 4000, contentBlur))
-      assertTrue(isDrawnWhole(width = 100, height = 8192, contentBlur))
-      assertFalse(isDrawnWhole(width = 100, height = 8193, contentBlur))
+      assertTrue(isDrawnWhole(width = 100, height = 3840, contentBlur))
+      assertTrue(isDrawnWhole(width = 100, height = side, contentBlur))
+      assertFalse(isDrawnWhole(width = 100, height = side + 1, contentBlur))
       assertFalse(isDrawnWhole(width = 20_000, height = 100, contentBlur))
-      assertFalse(isDrawnWhole(width = 8000, height = 8000, contentBlur))
+      assertFalse(isDrawnWhole(width = side, height = side, contentBlur))
     }
   }
 
