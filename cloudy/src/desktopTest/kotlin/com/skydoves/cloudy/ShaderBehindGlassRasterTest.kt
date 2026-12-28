@@ -34,6 +34,11 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import com.skydoves.cloudy.edsl.half4
+import com.skydoves.cloudy.edsl.minus
+import com.skydoves.cloudy.edsl.plus
+import com.skydoves.cloudy.edsl.rgb
+import com.skydoves.cloudy.edsl.times
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.doubles.shouldBeGreaterThan
 import io.kotest.matchers.doubles.shouldBeLessThan
@@ -49,6 +54,12 @@ internal class ShaderBehindGlassRasterTest :
     // Each backdrop draws something else in the corners than the content that it reads there.
     val backdrops = mapOf<String, Modifier>(
       "a filter that reads elsewhere" to Modifier.mirage { filter(TowardsCenter) },
+      "a filter written as a lambda" to Modifier.mirage {
+        imageFilter {
+          val center = resolution * 0.5f
+          half4(content(center + (xy - center) * 0.7f).rgb, 1f)
+        }
+      },
       "a filter with a content blur" to Modifier.mirage { filter(BlurredTowardsCenter) },
       "a filter that reads outside" to Modifier.mirage { filter(AwayFromCenter) },
       "a filter that reads outside a content blur" to
