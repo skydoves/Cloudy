@@ -27,6 +27,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.graphicsLayer
@@ -37,6 +38,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.dp
 import androidx.test.filters.SdkSuppress
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -56,6 +58,8 @@ internal class MirageSkyFallbackTest {
   private val solid = MirageFallback.Solid(Color.Green)
   private var cardSize by mutableIntStateOf(100)
   private var skySize by mutableIntStateOf(200)
+  private var backdrop by mutableStateOf(Color.Red)
+  private lateinit var shown: Sky
   private var current by mutableStateOf<FilterShader<NoUniforms>?>(HIDE)
 
   private fun setCard(
@@ -65,12 +69,13 @@ internal class MirageSkyFallbackTest {
   ) {
     rule.setContent {
       val sky = rememberSky()
+      shown = sky
       Box(
         Modifier.testTag(
           "root",
         ).size(skySize.dp).then(if (recording) Modifier.sky(sky) else Modifier),
       ) {
-        Box(Modifier.fillMaxSize().background(Color.Red))
+        Box(Modifier.fillMaxSize().graphicsLayer().drawBehind { drawRect(backdrop) })
         Box(
           Modifier
             .size(cardSize.dp)
@@ -195,6 +200,21 @@ internal class MirageSkyFallbackTest {
     rule.mainClock.autoAdvance = false
     setCard(solid, layered = true)
     awaitEffect(Color.Green)
+  }
+
+  @Test
+  fun solidHidesABackdropThatMoves() {
+    setCard(solid)
+    val shows = if (Build.VERSION.SDK_INT >= 29) Color.Blue else Color.Green
+    if (shows == Color.Blue) awaitEffect(Color.Green) else assertCard(shows)
+    val version = shown.contentVersion
+    repeat(12) {
+      backdrop = if (it % 2 == 0) Color.Magenta else Color.Red
+      rule.mainClock.advanceTimeByFrame()
+      assertCard(shows, Color.Green)
+    }
+    // Capturing the backdrop would be for nothing where only the cover shows.
+    if (shows == Color.Green) assertEquals(version, shown.contentVersion)
   }
 
   /** Whatever draws in the next frames, it is not the backdrop. */

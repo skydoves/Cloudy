@@ -17,6 +17,7 @@
 
 package com.skydoves.cloudy.internal
 
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -124,8 +125,18 @@ internal class EffectNode(
   // Stable re-blur invalidator (a field, not a fresh lambda) so the frame driver can identity-match it.
   private val reblur: () -> Unit = { if (isAttached) invalidateDraw() }
 
-  private val captureScale: () -> Int? = {
-    if (isAttached && enabled && stages.isNotEmpty()) this.effect.captureScale(this) else null
+  /** Whether nothing of the sky ever shows here, so it needs no capture. */
+  private val showsOnlyCover: Boolean
+    get() = postProcess.cover.isSpecified && !pipelineRendersOverSky(stages)
+
+  private val captureOverlay = object : SkySnapshotCache.Overlay {
+    private val draws get() = isAttached && enabled && stages.isNotEmpty() && !showsOnlyCover
+
+    override val nextScale: Int?
+      get() = if (draws) this@EffectNode.effect.captureScale(this@EffectNode) else null
+
+    override val samplesCaptures: Boolean
+      get() = draws && this@EffectNode.effect.samplesCaptures(this@EffectNode)
   }
 
   // Last state relayed to onStateChanged, so a steady-state frame does not re-notify the same state.
@@ -238,7 +249,32 @@ internal class EffectNode(
     }
   }
 
+  /** The snapshot states that the last [draw] read. */
+  private val drawnStates = mutableSetOf<Any>()
+
   override fun ContentDrawScope.draw() {
+    if (drawContext.canvas.isComparing) return compareDrawing()
+    // The last drawing of a sky that is capturing stays on the screen, with what it read.
+    if (sky?.isCapturing != true) drawnStates.clear()
+    Snapshot.observe(readObserver = { drawnStates += it }) { drawNode() }
+  }
+
+  /**
+   * Stands in for [draw] while the sky around this node is compared. The layer around it unsubscribes from
+   * every state that this run does not read, so it reads what [draw] did.
+   */
+  private fun ContentDrawScope.compareDrawing() {
+    // A glass is no part of its own backdrop.
+    if (sky?.isCapturing == true) {
+      return drawContext.canvas.withoutComparing { drawnStates.stateValues() }
+    }
+    drawContext.canvas.compare(drawnStates.stateValues())
+    drawContext.canvas.compare(timeSeconds)
+    drawContext.canvas.compare(stages.filterIsInstance<Stage.PlatformFilter>().map { it.radius })
+    drawContent()
+  }
+
+  private fun ContentDrawScope.drawNode() {
     // #112: sample nothing while this sky is recording. Must be the first statement.
     val sky = sky
     if (sky != null && sky.isCapturing) {
@@ -263,8 +299,8 @@ internal class EffectNode(
       // While recording, this scope's density is the scope itself, so reading it would never return.
       val drawDensity = Density(density, fontScale)
       overlay.record {
-        this@draw.drawContext.density = drawDensity
-        this@draw.drawEffect()
+        this@drawNode.drawContext.density = drawDensity
+        this@drawNode.drawEffect()
       }
       drawLayer(overlay)
     } else {
@@ -308,8 +344,8 @@ internal class EffectNode(
       recordSource = { this@drawEffect.drawContent() }
     } else {
       val backgroundLayer = sky.backgroundLayer
-      if (backgroundLayer == null) {
-        // No captured backdrop yet: draw this node's own content and relay any state.
+      if (backgroundLayer == null || showsOnlyCover) {
+        // No captured backdrop yet, or none that shows: draw this node's own content and relay any state.
         drawCover()
         drawContent()
         relayState()
@@ -492,7 +528,7 @@ internal class EffectNode(
 
   private fun joinSky(sky: Sky) {
     sky.frameDriver.addOverlay(reblur)
-    sky.snapshots.addOverlay(captureScale)
+    sky.snapshots.addOverlay(captureOverlay)
   }
 
   /** Unregisters from [sky], freeing its captures when this was the last overlay sampling it. */
@@ -500,7 +536,7 @@ internal class EffectNode(
     sky.redrawAfterCapture.remove(reblur)
     releaseOverlayLayer()
     sky.frameDriver.removeOverlay(reblur)
-    sky.snapshots.removeOverlay(captureScale)
+    sky.snapshots.removeOverlay(captureOverlay)
     if (!sky.frameDriver.hasOverlays) sky.snapshots.clear()
   }
 

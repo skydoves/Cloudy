@@ -84,6 +84,10 @@ internal class BlurStrategy(private val fallback: BlurFallback, private val tint
     }
   }
 
+  // A running CPU blur asks for no capture, but has to hear of a change to run again after it.
+  override fun samplesCaptures(node: EffectNode): Boolean =
+    captureScale(node) != null || (node.sky != null && !legacyBackdrop.needsCapture)
+
   override fun ContentDrawScope.draw(node: EffectNode, recordSource: DrawScope.() -> Unit) {
     val stage = stageOf(node) ?: return
     val sky = node.sky
