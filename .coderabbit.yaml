@@ -199,7 +199,7 @@ reviews:
     # ===== Documentation site (Kotlin/Wasm) =====
     - path: "docs/**"
       instructions: >-
-        A Compose-for-Web (Kotlin/Wasm) documentation site deployed to gh-pages — sample, not
+        The previous documentation site (Compose for Web), no longer deployed — sample, not
         production. Verify that API code snippets shown to users (Modifier.cloudy, liquidGlass,
         progressive blur, CloudyState handling) match the CURRENT public API signatures and the
         platform-support table reflects real platform behavior. Do not nitpick UI/prose styling.
@@ -242,7 +242,7 @@ reviews:
       instructions: >-
         CI invariants: `spotlessCheck` owns formatting, `checkKotlinAbi` enforces binary compatibility
         against committed .api dumps, and the build job compiles all targets. The docs workflow
-        publishes the Kotlin/Wasm site to gh-pages on changes under docs/** or cloudy/**. Flag
+        publishes website/ to gh-pages on changes under website/**, docs-examples/** or cloudy/**. Flag
         GitHub Action version downgrades, any step that could leak signing secrets / OSSRH
         credentials into logs, and removal of the spotless or checkKotlinAbi gates.
 
