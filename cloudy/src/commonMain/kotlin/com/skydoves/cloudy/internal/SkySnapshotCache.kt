@@ -121,7 +121,7 @@ internal class SkySnapshotCache(
    * Alpha is a render node property, so it takes effect without re-recording the layers in between.
    */
   inline fun <T> withoutLayeredOverlays(capture: () -> T): T {
-    for (overlay in layeredOverlays) overlay.alpha = 0f
+    if (Probe.hide) for (overlay in layeredOverlays) overlay.alpha = 0f
     isRasterizing = true
     try {
       return capture()
