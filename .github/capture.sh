@@ -3,7 +3,7 @@
 set -e
 if [ $1 = build ]; then
   python3 .github/probe.py new; cp cloudy/src/commonMain/kotlin/com/skydoves/cloudy/internal/CaptureProbe.kt /tmp/
-  find cloudy/src/androidDeviceTest -type f ! -name GlassCountProbe.kt ! -name AndroidManifest.xml -delete
+  find cloudy/src/androidDeviceTest -type f ! -name KeepsUpProbe.kt ! -name AndroidManifest.xml -delete
   ./gradlew -q :cloudy:assembleAndroidDeviceTest; cp cloudy/build/outputs/apk/androidTest/cloudy-androidTest.apk new.apk
   git fetch -q --depth 1 https://github.com/skydoves/Cloudy $main
   rm -rf cloudy/src/{common,android,skiko,ios,macos,desktop,wasmJs}Main
@@ -12,13 +12,13 @@ if [ $1 = build ]; then
   ./gradlew -q :cloudy:assembleAndroidDeviceTest; cp cloudy/build/outputs/apk/androidTest/cloudy-androidTest.apk main.apk
 else
   adb shell settings put global hide_error_dialogs 1
-  for round in 1 2 3; do
-    for v in main new hiding hiding new main; do
+  for round in 1 2 3 4; do
+    for v in main new new main; do
       apk=$v; if [ $v = hiding ]; then apk=new; fi
       adb install -r -t -g $apk.apk > /dev/null
       adb logcat -c
-      timeout 200 adb shell am instrument -w -e version $v -e class com.skydoves.cloudy.GlassCountProbe -e androidx.benchmark.suppressErrors EMULATOR,UNLOCKED,LOW-BATTERY,ENG-BUILD com.skydoves.cloudy.test/androidx.benchmark.junit4.AndroidBenchmarkRunner | grep -E "^OK|FAIL|Error" || true
-      adb logcat -d -s GLASS | grep -o "SUM .*" || true
+      timeout 200 adb shell am instrument -w -e version $v -e class com.skydoves.cloudy.KeepsUpProbe -e androidx.benchmark.suppressErrors EMULATOR,UNLOCKED,LOW-BATTERY,ENG-BUILD com.skydoves.cloudy.test/androidx.benchmark.junit4.AndroidBenchmarkRunner | grep -E "^OK|FAIL|Error" || true
+      adb logcat -d -s GLASS | grep -o "SUM $v .*" || true
     done
   done
 fi
