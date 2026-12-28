@@ -123,6 +123,24 @@ Modifier
 
 Keep it opaque for a texture that has to hide the background. A translucent color lets the background show through.
 
+The color also shows for a moment when a texture appears:
+
+- **Android 10 to 12L**, until the first result is ready, also for an item that scrolls into a list.
+- **iOS, macOS, desktop and the web**, for two frames, if a layer lies between the texture and its `sky`, such as `Modifier.clip` or an item of a `LazyColumn`.
+
+A black panel that flashes is easy to notice. If the texture does not have to hide the background, let the background show instead:
+
+```kotlin
+Modifier.cloudy(
+  sky = sky,
+  texture = Ripple,
+  tint = Color.Black.copy(alpha = 0.55f),
+  fallback = Color.Transparent,
+)
+```
+
+The background then also shows, for good, where the device cannot run the shader. The `tint` keeps text readable there: with 55% black, white text has a contrast of at least 4.5:1 over any background. Do not use a transparent `fallback` for a texture that has to hide something, such as a mosaic.
+
 ## Texture or mirage
 
 Use `cloudy(sky, texture = …)` for one look over the background. Use [`Modifier.mirage`](../shaders/mirage.md) for several shaders, overlays, a clock of your own, or an effect on the composable's own content. The same shader works in both, but the block goes to another place:
