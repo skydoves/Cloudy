@@ -136,6 +136,7 @@ public sealed class MirageShader<P : ShaderUniforms> protected constructor(
     ) = MirageFilter(
       shader(nameOf(recorded.source), recorded.source),
       SourceBinding(recorded.uniforms.sources),
+      recorded.shape,
     )
 
     /** Tells the shaders without a name apart in a message. */

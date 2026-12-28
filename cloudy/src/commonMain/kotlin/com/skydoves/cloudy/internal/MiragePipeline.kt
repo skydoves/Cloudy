@@ -35,6 +35,7 @@ import com.skydoves.cloudy.ShaderUniforms
 import com.skydoves.cloudy.SourceBinding
 import com.skydoves.cloudy.UniformTexture
 import com.skydoves.cloudy.edsl.Half4
+import com.skydoves.cloudy.edsl.Shape
 import com.skydoves.cloudy.edsl.emitMain
 import com.skydoves.cloudy.recordBody
 
@@ -71,6 +72,9 @@ internal sealed class Stage {
     /** The caller's per-draw uniform block, re-run each draw against [uniforms]. */
     val uniformsBlock: (ShaderUniforms.() -> Unit)?
 
+    /** What the body of a shader without a class recorded, apart from its numbers. `null` for the others. */
+    val shape: Shape?
+
     /**
      * The program this stage draws with, or null when the platform cannot build it. Resolved on first
      * use and kept, because resolving lowers the shader source again. The answer cannot change later:
@@ -93,6 +97,7 @@ internal sealed class Stage {
     override val shader: FilterShader<*>,
     override val uniforms: ShaderUniforms,
     override val uniformsBlock: (ShaderUniforms.() -> Unit)?,
+    override val shape: Shape? = null,
   ) : Stage(),
     Program {
     override val program by lazy(LazyThreadSafetyMode.NONE) { resolveProgram() }
@@ -121,6 +126,7 @@ internal sealed class Stage {
     override val uniforms: ShaderUniforms,
     override val uniformsBlock: (ShaderUniforms.() -> Unit)?,
     val blendMode: BlendMode,
+    override val shape: Shape? = null,
   ) : Stage(),
     Program {
     override val program by lazy(LazyThreadSafetyMode.NONE) { resolveProgram() }
@@ -168,7 +174,13 @@ internal class MiragePipelineBuilder : MirageScopeImplementation {
   }
 
   override fun filter(filter: MirageFilter) {
-    stages += Stage.ProgramFilter(filter.shader, filter.shader.uniformsFactory(), filter.binding)
+    stages +=
+      Stage.ProgramFilter(
+        filter.shader,
+        filter.shader.uniformsFactory(),
+        filter.binding,
+        filter.shape,
+      )
   }
 
   override fun imageFilter(body: ImageFilterScope.() -> Half4) =
@@ -189,6 +201,7 @@ internal class MiragePipelineBuilder : MirageScopeImplementation {
       shader.uniformsFactory(),
       SourceBinding(recorded.uniforms.sources),
       blendMode,
+      recorded.shape,
     )
   }
 
@@ -276,6 +289,19 @@ internal fun sameStructure(a: List<Stage>, b: List<Stage>): Boolean {
   }
   return true
 }
+
+/**
+ * True when [b] is [a] with other numbers: a body that calculates with a Kotlin number can need another
+ * program for another one. Its animation goes on then.
+ */
+@OptIn(ExperimentalMirage::class)
+internal fun differsOnlyInNumbers(a: List<Stage>, b: List<Stage>): Boolean =
+  a.size == b.size && a.zip(b).all { (x, y) ->
+    x::class == y::class && (
+      x !is Stage.Program || y !is Stage.Program ||
+        (x.shape == y.shape && (x.shape != null || x.shader.runsSameProgram(y.shader)))
+      )
+  }
 
 /** True when [a] and [b] declare the same uniforms with the same defaults. */
 @OptIn(ExperimentalMirage::class)

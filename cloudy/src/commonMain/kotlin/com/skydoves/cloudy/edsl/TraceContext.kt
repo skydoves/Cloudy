@@ -155,7 +155,8 @@ internal class TraceContext(val uniforms: ShaderUniforms, val takesAnyNumber: Bo
   private fun duplicateHelper(name: String) = MirageShaderException(
     MirageDiagnosticCode.RESERVED_IDENTIFIER,
     "shader function name '$name' is already used by a different shader function",
-    "give each shader function in one shader its own name",
+    "give each shader function in one shader its own name, and pass what differs between two " +
+      "calls as a parameter",
   )
 
   /**

@@ -29,6 +29,7 @@ import com.skydoves.cloudy.edsl.Half4
 import com.skydoves.cloudy.edsl.Kernel
 import com.skydoves.cloudy.edsl.KernelCache
 import com.skydoves.cloudy.edsl.ShaderModule
+import com.skydoves.cloudy.edsl.Shape
 import com.skydoves.cloudy.edsl.trace
 
 /**
@@ -123,7 +124,7 @@ internal class SourceBinding(private val sources: List<() -> Any?>) : (ShaderUni
 }
 
 /** A recorded body, before it becomes a filter or an overlay. */
-internal class RecordedBody(val source: String, val uniforms: ScopeUniforms)
+internal class RecordedBody(val source: String, val shape: Shape, val uniforms: ScopeUniforms)
 
 /** Runs [body] with a new [scope]. [write] prints the kernel, given the names of the uniforms. */
 internal fun <S : ShaderScope> recordBody(
@@ -140,5 +141,5 @@ internal fun <S : ShaderScope> recordBody(
     write(module, if (lifted > 0) names + "_u${names.size}" else names)
   }
   if (kernel.lifted.isNotEmpty()) uniforms.array(kernel.lifted.size, ChangedNumbers(kernel.lifted))
-  return RecordedBody(kernel.source, uniforms)
+  return RecordedBody(kernel.source, kernel.shape, uniforms)
 }

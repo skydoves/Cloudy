@@ -18,6 +18,7 @@
 package com.skydoves.cloudy
 
 import androidx.compose.ui.graphics.ColorMatrix
+import com.skydoves.cloudy.edsl.Shape
 
 /**
  * A filter that brings its own values, from [MirageShader.imageFilter] or [MirageShader.colorFilter] with a
@@ -38,6 +39,7 @@ import androidx.compose.ui.graphics.ColorMatrix
 public class MirageFilter internal constructor(
   internal val shader: FilterShader<ScopeUniforms>,
   internal val binding: SourceBinding,
+  internal val shape: Shape,
 ) : CloudyTexture {
   override fun equals(other: Any?): Boolean = this === other ||
     (other is MirageFilter && shader == other.shader && binding == other.binding)

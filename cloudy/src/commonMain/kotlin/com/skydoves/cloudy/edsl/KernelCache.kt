@@ -19,8 +19,8 @@ import com.skydoves.cloudy.internal.warn
 import kotlin.concurrent.atomics.AtomicReference
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
 
-/** The source of a recorded body. It reads the [lifted] numbers from an array uniform. */
-internal class Kernel(val source: String, val lifted: List<Float>)
+/** The source of a recorded body of [shape]. It reads the [lifted] numbers from an array uniform. */
+internal class Kernel(val source: String, val lifted: List<Float>, val shape: Shape)
 
 /**
  * The kernels of the bodies that run whenever a modifier is made. Recording a body is cheap, and writing its
@@ -36,7 +36,7 @@ internal object KernelCache {
   /** The first [numbers] of a recording, the places of the [lifted] ones, and the source that reads those. */
   private class Entry(val numbers: List<Float>, val lifted: List<Int>, val source: String)
 
-  private val entries = AtomicReference<Map<Recording, Entry>>(emptyMap())
+  private val entries = AtomicReference<Map<Shape, Entry>>(emptyMap())
 
   /** How many sources were written, for tests. */
   var written: Int = 0
@@ -56,29 +56,30 @@ internal object KernelCache {
     val numbers = recording.literals.map { it.value }
     while (true) {
       val known = entries.load()
-      val entry = known[recording]
+      val entry = known[recording.shape]
       val before = entry?.lifted.orEmpty()
       val changed = numbers.indices.filter { i ->
         val differs = entry != null && entry.numbers[i] != numbers[i]
         i !in before && (differs || i in recording.unwritable)
       }
-      if (entry != null && changed.isEmpty()) return entry.kernelFor(numbers)
+      if (entry != null && changed.isEmpty()) return entry.kernelFor(recording, numbers)
 
       val lifted = before + changed
       val module = module(context, result, lifted.map { recording.literals[it] })
       val source = write(module, lifted.size)
       written++
-      val others = if (known.size < CAPACITY) known else emptyMap()
+      val others = if (known.size < CAPACITY) known else known - known.keys.first()
       val new = Entry(entry?.numbers ?: numbers, lifted, source)
-      if (!entries.compareAndSet(known, others + (recording to new))) continue
+      if (!entries.compareAndSet(known, others + (recording.shape to new))) continue
       if (entry != null && before.isEmpty()) {
         warnChangedNumber(entry.numbers[changed.first()], numbers[changed.first()])
       }
-      return new.kernelFor(numbers)
+      return new.kernelFor(recording, numbers)
     }
   }
 
-  private fun Entry.kernelFor(numbers: List<Float>) = Kernel(source, lifted.map { numbers[it] })
+  private fun Entry.kernelFor(recording: Recording, numbers: List<Float>) =
+    Kernel(source, lifted.map { numbers[it] }, recording.shape)
 
   /**
    * The finished shader, which reads the [lifted] numbers from the uniform. The nodes of the body stay as they
@@ -103,8 +104,20 @@ internal object KernelCache {
 }
 
 /**
- * What a body recorded, as a flat list. Bodies with equal lists have the same source, apart from their
- * [literals]. Each node is in it once, and a later use is its number, so that a graph with many paths stays
+ * What a body recorded, as a flat list without its numbers. It outlives the body in the cache, so it must not
+ * lead to a value of the app.
+ */
+internal class Shape(private val parts: List<Any>) {
+  private val hash = parts.hashCode()
+
+  override fun hashCode(): Int = hash
+
+  override fun equals(other: Any?): Boolean =
+    this === other || (other is Shape && hash == other.hash && parts == other.parts)
+}
+
+/**
+ * Lists what a body recorded. Bodies with one [shape] have the same source, apart from their [literals]. Each node is in it once, and a later use is its number, so that a graph with many paths stays
  * short and nodes that are used twice differ from two nodes that look alike.
  *
  * A value of another shader or function is an error here, because a body whose source is known already is
@@ -113,11 +126,15 @@ internal object KernelCache {
 private class Recording(kind: String, private val context: TraceContext, result: Expression) {
   private val parts = ArrayList<Any>(128)
   private val places = HashMap<Identity, Int>()
+  private val constants = HashMap<Identity, Boolean>()
   private var needsCheck = false
 
   val literals = mutableListOf<Literal>()
 
-  /** The literals that a shader cannot contain: NaN, an infinite number, and a zero that it divides by. */
+  /**
+   * The literals that a shader cannot contain: NaN, an infinite number, and those of a divisor that is or may
+   * be zero. Skia calculates a divisor that has only numbers in it, also through functions.
+   */
   val unwritable = mutableSetOf<Int>()
 
   init {
@@ -136,12 +153,7 @@ private class Recording(kind: String, private val context: TraceContext, result:
     if (needsCheck) context.finish(result)
   }
 
-  private val hash = parts.hashCode()
-
-  override fun hashCode(): Int = hash
-
-  override fun equals(other: Any?): Boolean =
-    this === other || (other is Recording && hash == other.hash && parts == other.parts)
+  val shape = Shape(parts)
 
   private fun add(statements: List<Statement>) {
     parts += statements.size
@@ -216,11 +228,7 @@ private class Recording(kind: String, private val context: TraceContext, result:
         parts += node.operator
         add(node.left)
         add(node.right)
-        if (node.operator == "/" &&
-          node.right.numbers.orEmpty().any { it == 0f }
-        ) {
-          liftNumbers(node.right)
-        }
+        if (node.operator == "/") liftDivisor(node.right)
       }
 
       is Unary -> add("unary", node.operator).also { add(node.operand) }
@@ -271,8 +279,24 @@ private class Recording(kind: String, private val context: TraceContext, result:
     needsCheck = needsCheck || (node.owner != null && node.owner !== context.uniforms)
   }
 
-  private fun liftNumbers(node: Expression) {
-    if (node is Literal) unwritable += literals.indexOfFirst { it === node }
-    children(node).forEach { if (it.numbers != null) liftNumbers(it) }
+  private fun liftDivisor(divisor: Expression) {
+    val hasZero = divisor.numbers.orEmpty().any { it == 0f }
+    val seen = HashSet<Identity>()
+    fun lift(node: Expression, all: Boolean) {
+      if (!seen.add(Identity(node))) return
+      if (node is Literal && all) unwritable += literals.indexOfFirst { it === node }
+      val calculates = node is Select || (node is Call && node.functionName != typeToken(node.type))
+      val folds = calculates && isConstant(node)
+      children(node).forEach { lift(it, all || folds) }
+    }
+    lift(divisor, hasZero)
+  }
+
+  /** Whether [node] has only numbers in it. The body of a function that the shader declares does not count. */
+  private fun isConstant(node: Expression): Boolean = constants.getOrPut(Identity(node)) {
+    node is Literal || (
+      children(node).isNotEmpty() && (node as? Call)?.helperOf == null &&
+        children(node).all { isConstant(it) }
+      )
   }
 }

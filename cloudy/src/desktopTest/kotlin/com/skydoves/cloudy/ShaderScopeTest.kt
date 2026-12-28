@@ -23,6 +23,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.BlendMode
@@ -53,6 +54,7 @@ import com.skydoves.cloudy.edsl.mirageResolution
 import com.skydoves.cloudy.edsl.mirageTime
 import com.skydoves.cloudy.edsl.plus
 import com.skydoves.cloudy.edsl.r
+import com.skydoves.cloudy.edsl.shaderFunction
 import com.skydoves.cloudy.edsl.times
 import com.skydoves.cloudy.edsl.x
 import com.skydoves.cloudy.internal.Dialect
@@ -66,6 +68,7 @@ import io.kotest.matchers.ints.shouldBeLessThan
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
+import java.lang.ref.WeakReference
 import java.util.concurrent.Callable
 import java.util.concurrent.Executors
 
@@ -261,6 +264,54 @@ internal class ShaderScopeTest :
       MirageShader.imageFilter { content(xy / float2(0f, 1f)) }.red()
     }
 
+    context("a divisor of numbers that is zero through a function does not stop the app") {
+      // Each has another shape, so that no earlier number makes the zero a uniform.
+      val divisors = mapOf<String, ImageFilterScope.(Float) -> Float1>(
+        "length" to { length(float2(it, it)) },
+        "max" to { max(float1(it), 0f) },
+        "min" to { min(float1(it), 10f) },
+        "floor" to { floor(float1(it + 0.4f)) },
+        "clamp and mix" to { clamp(mix(float1(it), float1(0f), 0.5f), 0f, 1f) },
+        "select" to { select(xy.x lessThan 3f, it, 0f) },
+        "a part of a vector" to { (xy / float2(abs(float1(it)), 1f)).y },
+        "in a function" to {
+          val divided by shaderFunction(Float1, Float1) { x -> x / sqrt(float1(it)) }
+          divided(xy.x) + 1f
+        },
+      )
+      for ((name, divisor) in divisors) {
+        test(name) {
+          MirageShader.imageFilter { half4(content(xy).rgb * (1f - xy.x / divisor(0f)), 1f) }.red()
+        }
+      }
+    }
+
+    test("a sum of zeros is found without following each path") {
+      MirageShader.imageFilter {
+        var v = float2(0f, 0f)
+        repeat(40) { v += v }
+        content(xy / v)
+      }.red()
+    }
+
+    test("the cache does not hold on to the values of a body") {
+      var screen: ByteArray? = ByteArray(1000)
+      val held = WeakReference(screen)
+      fun record(bytes: ByteArray) = MirageShader.imageFilter {
+        content(xy) *
+          uniform { bytes.size * 0.977f }
+      }
+      record(checkNotNull(screen))
+      screen = null
+      repeat(20) {
+        if (held.get() != null) {
+          System.gc()
+          Thread.sleep(20)
+        }
+      }
+      held.get() shouldBe null
+    }
+
     test("the source of a body is written once") {
       dim { 0.5f }
       val written = KernelCache.written
@@ -268,7 +319,27 @@ internal class ShaderScopeTest :
       KernelCache.written shouldBe written
     }
 
-    test("another program does not start the clock again") {
+    test("another animated shader starts at the time 0") {
+      var second by mutableStateOf(false)
+      withScene({
+        val now = second
+        Box(
+          Modifier.size(SURFACE.dp).mirage {
+            if (now) {
+              overlay { half4(0f, mirageTime * 0.5f, 0f, 1f) }
+            } else {
+              overlay { half4(mirageTime * 0.5f, 0f, 0f, 1f) }
+            }
+          },
+        )
+      }) {
+        (pump(100)[0].toInt() and 0xFF) shouldBeGreaterThan 100
+        second = true
+        (pump(3)[1].toInt() and 0xFF) shouldBeLessThan 20
+      }
+    }
+
+    test("another number in a body does not start the clock again") {
       var number by mutableFloatStateOf(1f)
       withScene({
         val now = number

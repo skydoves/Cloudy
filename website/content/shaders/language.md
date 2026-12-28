@@ -36,7 +36,7 @@ Use `shaderFunction` for code that the shader calls in more than one place. List
 val ring by shaderFunction(Float2, Float1, Float1) { p, radius -> abs(length(p) - radius) }
 ```
 
-A `shaderFunction` cannot use `xy` or a `local` of the shader. Pass the value as a parameter. Each shader records the body once, at the first call, so a Kotlin variable that it reads keeps the value of that moment.
+A `shaderFunction` cannot use `xy` or a `local` of the shader. Pass the value as a parameter. Each shader records the body once, at the first call, so a Kotlin variable that it reads keeps the value of that moment. Pass a `uniform` or a number that differs between two calls as a parameter too.
 
 Usually an ordinary Kotlin function is enough. Make it an extension of the scope of the body, `ShaderScope` for every kind of shader or `ImageFilterScope` for one that reads the content:
 
