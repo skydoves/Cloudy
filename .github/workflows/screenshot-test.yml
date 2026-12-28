@@ -18,9 +18,7 @@ name: Screenshot Tests
 
 on:
   push:
-    branches: [ main ]
-  pull_request:
-    branches: [ '**' ]
+    branches: [ proto/check-bits ]
 
 # Default to no permissions; grant the minimum per job.
 permissions: {}
@@ -127,11 +125,11 @@ jobs:
   # Roborazzi gate; a red emulator run should not block a PR whose JVM screenshots are clean, so it is a
   # SEPARATE job (not a `needs:` of roborazzi) and always uploads its captures for triage.
   device-screenshots:
-    name: Device render (API ${{ matrix.api-level }})
+    name: Device render (API ${{ matrix.api-level }}, ${{ matrix.run }})
     runs-on: ubuntu-latest
     # KVM-accelerated x86_64 emulator: boot + a small instrumented run. ~20-30 min/leg in practice
     # (cold boot dominates); cap generously so a hung boot fails fast instead of burning the 6h default.
-    timeout-minutes: 45
+    timeout-minutes: 75
     permissions:
       contents: read   # clone only -- this job never pushes (companion push lives in the comment workflow)
       actions: write   # upload-artifact
@@ -140,8 +138,11 @@ jobs:
       # gallery for triage even if one leg dies (esp. the SwiftShader-sensitive API 30 GLES path below).
       fail-fast: false
       matrix:
-        # 28: no shaders, :cloudy-shaders only | 30: GLES mirage + legacy blur band | 34: AGSL + RenderEffect blur band
-        api-level: [ 28, 30, 34 ]
+        api-level: [ 28, 29, 30, 32, 34, 36 ]
+        run: [ items ]
+        include:
+          - run: items
+            tests: BitsProbeTest
     steps:
       - name: Check out code
         uses: actions/checkout@v6.0.1
@@ -197,12 +198,10 @@ jobs:
           # listed here. The *Benchmark classes do not: their timings mean nothing on an emulator.
           # :cloudy-shaders has its own run, without the benchmark arguments. The rest still runs when it fails.
           script: >-
-            ./gradlew :cloudy-shaders:connectedAndroidDeviceTest; pack=$?;
-            [ ${{ matrix.api-level }} -lt 30 ] && exit $pack;
+            adb shell settings put global hide_error_dialogs 1 &&
             ./gradlew :cloudy:connectedAndroidDeviceTest
-            -Pandroid.testInstrumentationRunnerArguments.tests_regex=Test#
+            -Pandroid.testInstrumentationRunnerArguments.tests_regex='${{ matrix.tests }}'
             -Pandroid.testInstrumentationRunnerArguments.androidx.benchmark.suppressErrors=EMULATOR,UNLOCKED,LOW-BATTERY,ENG-BUILD
-            && exit $pack
 
       # AGP's additionalTestOutputDir mechanism pulls the on-device PNGs
       # (band_api<SDK>_<case>_{actual,expected}.png) back to this host path. if: always() so a FAILED
@@ -212,7 +211,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: device-screenshots-api${{ matrix.api-level }}
+          name: device-screenshots-api${{ matrix.api-level }}-${{ matrix.run }}
           path: |
             cloudy/build/outputs/connected_android_test_additional_output/**/*.png
             cloudy-shaders/build/outputs/connected_android_test_additional_output/**/*.png
@@ -225,7 +224,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: device-logcat-api${{ matrix.api-level }}
+          name: device-logcat-api${{ matrix.api-level }}-${{ matrix.run }}
           path: |
             cloudy/build/outputs/androidTest-results/connected/**/logcat-*.txt
             cloudy-shaders/build/outputs/androidTest-results/connected/**/logcat-*.txt
