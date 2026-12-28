@@ -90,9 +90,15 @@ class DslReferenceTest {
     return if (shown.size == overloads.size) described else "$described, and mixes with numbers"
   }
 
-  /** One overload for each result and number of arguments, and those that take a Compose color. */
+  /**
+   * One overload for each result and number of arguments, and those that take a Compose color or convert a
+   * vector.
+   */
   private fun first(overloads: List<Pair<List<String>, String>>) =
-    overloads.distinctBy { (types, result) -> Triple(result, types.size, "Color" in types) }
+    overloads.distinctBy { (types, result) ->
+      val converted = types.singleOrNull()?.takeIf { it != result && it.last() in '2'..'4' }
+      listOf(result, types.size, "Color" in types, converted)
+    }
 
   private val symbols = mapOf(
     "plus" to "+",

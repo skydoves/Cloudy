@@ -48,7 +48,7 @@ fun dim(amount: () -> Float): MirageFilter = MirageShader.colorFilter {
 
 Each body also has `resolution` (size in pixels), `mirageTime` (seconds) and `mirageDensity`, and returns a `Half4`. The
 functions and operators need no import. Only `shaderFunction`, `unroll`, the type names such as `Float2`, and helpers outside of
-a body do, from `com.skydoves.cloudy.edsl`. Such a helper can extend the scope:
+a body do, from `com.skydoves.cloudy.edsl`. A helper can also extend the scope, which is in `com.skydoves.cloudy`:
 `fun ImageFilterScope.shifted(p: Float2): Half4 = content(p + 4f)`.
 
 Values of the app come in through these, which take a lambda that runs on every draw:
@@ -109,7 +109,7 @@ Use it with `mirage { filter(Cells) { cell(32f) } }` or `cloudy(sky, texture = C
 | `content(xy) * strength()` or `* state.value` in a body written in place | keeps the value of the last composition | `uniform(strength)`, `uniform { state.value }` |
 | `remember { ... }` around a modifier or filter that reads parameters | keeps the first parameters. Making it again costs little | no `remember` |
 | `mirage { dim { 0.5f } }` | compiles, draws nothing | `mirage { filter(dim { 0.5f }) }` |
-| `branch(c) { gain } Else { otherGain }` in the class form, when every arm is a uniform or a loop index; the same in `When` | compiles, then a `ClassCastException` when the shader is built | name the type: `branch<Float1>(c) { gain } Else { otherGain }`, `When<Float1> { ... }` |
+| `branch(c) { gain } Else { otherGain }` when every arm is a uniform of a class or a loop index; the same in `When` | compiles, then a `ClassCastException` when the shader is built | name the type: `branch<Float1>(c) { gain } Else { otherGain }`, `When<Float1> { ... }` |
 | a plain `var` assigned inside `If` or `loop` | throws, or ignores the condition when the block also changes a `local` | `var x by local(...)` |
 | `a == b`, `radius.value` | throws | `a equalTo b`, `radius` |
 | Kotlin `if` on a shader value | does not compile | `If`, `select`, `branch` |
@@ -121,7 +121,10 @@ Use it with `mirage { filter(Cells) { cell(32f) } }` or `cloudy(sky, texture = C
 | `x / 0f`, a number that is NaN or infinite, in the class form | throws | a divisor that cannot be 0: `max(size, 1f)` |
 | a position outside of the content | reads transparent | to repeat the edge: `content(clamp(p, float2(0.5f), resolution - 0.5f))` |
 
-A mistake that the library detects throws a `MirageShaderException` where the shader is created. Its `hint` tells the fix.
+A mistake that the library detects in a Kotlin body throws a `MirageShaderException` where the shader is created. For a body
+written in place that is while the modifier is made, so usually in composition. Its `hint` tells the fix. Mistakes in source
+text show only when the shader is compiled for drawing, and a syntax error throws the platform's own exception. Android 12L and
+earlier skip such a shader instead.
 
 ## From AGSL
 
@@ -139,7 +142,7 @@ Functions, operators and swizzles have the same names. These differ:
 | `&&`, `\|\|`, `!` | `and`, `or`, `!`. Put each comparison in parentheses |
 | `float f(float2 p) { ... }` | `val f by shaderFunction(Float2, Float1) { p -> ... }`: the parameter types, then the result type, up to 5 parameters. The name must not be a shader built-in |
 | `for (int i = 0; i < 4; i++)` | a Kotlin `for (i in 0 until 4)`, or `unroll(4) { i -> ... }` |
-| a loop with a computed count | `loop(count, maxIterations = 16) { i -> ... }`, where `i` is a `Float1` that also reads an array: `weights[i]` |
+| a loop with a computed count | `loop(count, maxIterations = 16) { i -> ... }`, where `i` is a `Float1` that also reads an array: `weights[i]`. `maxIterations` cannot be larger than the array |
 | `uniform shader noise; noise.eval(p)` | `val noise = texture { image }`, then `noise(p)` |
 | `fwidth`, `dFdx`, `#define`, `half2`, matrices | not available |
 
@@ -176,11 +179,11 @@ and, or: (Bool, Bool) -> Bool
 !: (Bool) -> Bool
 float1: (Float) -> Float1 | (Half1) -> Float1
 float2: (Float1) -> Float2 | (Float) -> Float2 | (Float1, Float1) -> Float2 | (Float1, Float) -> Float2 | (Float, Float1) -> Float2 | (Float, Float) -> Float2 | (Half1, Half1) -> Float2
-float3: (Float1) -> Float3 | (Float1, Float1, Float1) -> Float3 | (Float2, Float1) -> Float3, and mixes with numbers
-float4: (Float1) -> Float4 | (Float1, Float1, Float1, Float1) -> Float4 | (Float2, Float2) -> Float4 | (Float2, Float1, Float1) -> Float4, and mixes with numbers
+float3: (Float1) -> Float3 | (Float1, Float1, Float1) -> Float3 | (Half3) -> Float3 | (Float2, Float1) -> Float3, and mixes with numbers
+float4: (Float1) -> Float4 | (Float1, Float1, Float1, Float1) -> Float4 | (Half4) -> Float4 | (Float2, Float2) -> Float4 | (Float2, Float1, Float1) -> Float4, and mixes with numbers
 half: (Float) -> Half1 | (Float1) -> Half1
-half3: (Half1) -> Half3 | (Half1, Half1, Half1) -> Half3, and mixes with numbers
-half4: (Half1) -> Half4 | (Half1, Half1, Half1, Half1) -> Half4 | (Half3, Half1) -> Half4, and mixes with numbers
+half3: (Half1) -> Half3 | (Half1, Half1, Half1) -> Half3 | (Float3) -> Half3, and mixes with numbers
+half4: (Half1) -> Half4 | (Half1, Half1, Half1, Half1) -> Half4 | (Float4) -> Half4 | (Half3, Half1) -> Half4, and mixes with numbers
 atan: (T) -> T for Float1, Float2, Float3, Float4, Half1, Half3, Half4 | (T, T) -> T for Float1, Float2, Float3, Float4, Half1, Half3, Half4, and mixes with numbers
 min, max, mod, pow: (T, T) -> T for Float1, Float2, Float3, Float4, Half1, Half3, Half4, and mixes with numbers
 step: (T, T) -> T for Float1, Float2, Float3, Float4, Half1, Half3, Half4, and mixes with numbers

@@ -36,9 +36,14 @@ What each Android version draws. iOS, macOS, desktop and web draw everything.
 | `cloudy(sky, texture)` | `CloudyTextures.Duotone`; for others the `fallback` color | the texture | the texture | everything |
 
 On Android 10-12L, `mirage(sky)` and `cloudy(sky, texture)` cannot run overlays, `MirageShader.raw`, or a shader that reads
-`mirageTime` or an image. `mirage` throws nothing when it skips a stage: the content or the backdrop shows unchanged. Its
-argument `fallback = MirageFallback.Solid(color)` or `MirageFallback.Content(modifier)` draws something else when no stage can
-run. Tell the user when the app's `minSdk` includes a version that does not draw what they asked for.
+`mirageTime` or an image. There the first result also comes a few frames late, and again after a resize.
+
+`mirage` throws nothing when it skips a stage: the content or the backdrop shows unchanged. When no stage can run, its argument
+`fallback` draws something else: `MirageFallback.Content(modifier)`, or `MirageFallback.Solid(color)`, which lies under the
+composable's own content. Over a `sky`, only `Solid` also covers the frames before the first result. To always hide the
+backdrop, use `cloudy(sky, texture)`, which has an opaque `fallback` by default.
+
+Tell the user when the app's `minSdk` includes a version that does not draw what they asked for.
 
 ## When to use something else
 
@@ -46,6 +51,9 @@ run. Tell the user when the app's `minSdk` includes a version that does not draw
 - A lens that refracts the background behind it: `liquidGlass` cannot do it, because it only sees its own content.
 
 ## Set up
+
+Check that a version after `1.0.0-alpha01` is published before you add Cloudy to a project. If it is not, tell the user: use
+`1.0.0-alpha01` with the old names, and do not invent a version.
 
 Add `com.github.skydoves:cloudy` to `commonMain` (or to the Android module). `CloudyTextures` needs
 `com.github.skydoves:cloudy-shaders` too, in the same version; `1.0.0-alpha01` and earlier do not have it.
@@ -206,16 +214,17 @@ composable's own content. A texture covers a blur of the same `sky` instead of m
 - **Two `Modifier.sky` with one `Sky`.** A `Sky` holds one background. Use one `rememberSky()` for each.
 - **State read too early.** Read changing values inside the block of a texture or of `filter(...) { }`, or in a shader body
   through `uniform { state.value }`. Those run on every draw, without recomposition.
-- **`light.direction = ...`.** `direction` is read-only. For a fixed light, create a `LiquidGlassLight(Offset(0f, -1f))`. For
+- **`light.direction = ...`.** `direction` is read-only. For a fixed light, use `remember { LiquidGlassLight(Offset(0f, -1f)) }`. For
   one that moves, use `rememberGyroLightSource` or `rememberTransformLightSource`, with
-  `@OptIn(ExperimentalLiquidGlassMotion::class)`. Read `light.direction` while drawing to light something else the same way:
+  `@OptIn(ExperimentalLiquidGlassMotion::class)`. The gyro light needs `NSMotionUsageDescription` in the iOS app's
+  `Info.plist`, or iOS ends the app. It stands still below Android 13, on desktop and on web. Read `light.direction` while drawing to light something else the same way:
   it points toward the light, y grows down, and its length has no meaning and can be zero.
 - **Uniforms set with `=`.** Call them: `ribWidth(16.dp)`, not `ribWidth = 16.dp`.
 
 ## Migrate
 
-Follow [references/migration.md](references/migration.md). Some renamed arguments also changed their unit, and one case
-compiles without a warning and draws something else.
+Follow [references/migration.md](references/migration.md). Some renamed arguments also changed their unit, and a few cases
+compile without a warning and draw something else, such as a call that leaves out a length.
 
 ## Check the app
 

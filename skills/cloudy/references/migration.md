@@ -16,6 +16,9 @@ that stays on an older version, use that version's column.
   plain `Dp` value is better for new code, because it looks the same on every screen: divide the old number by the density
   it was chosen on, which is 2.5 to 3 on most phones.
 
+- **A radius that the old call left out changes without a warning.** `cloudy()` was 10 pixels and is now 4 dp.
+  `cloudy(sky = sky)` was 20 pixels and is now 8 dp. To keep the look, pass the old value converted to `Dp`.
+
 ## Liquid glass
 
 | 0.7.x and 1.0.0-alpha01 | Current |
@@ -35,10 +38,10 @@ that stays on an older version, use that version's column.
 `lensCenter` stays in pixels, like pointer positions. To keep the exact old size, convert each pixel value with the
 density: `with(LocalDensity.current) { DpSize(350f.toDp(), 350f.toDp()) }`. A plain `Dp` value looks the same on every screen.
 
-- **A length that the old call left out changes too.** The old defaults were 350 x 350 and 50 pixels, the new ones are
+- **A length that the old call left out changes too**, without a warning if it left out `lensSize`. The old defaults were 350 x 350 and 50 pixels, the new ones are
   130 x 130 and 20 dp. To keep the look, pass the old value converted to `Dp`.
-- **`edge` passed by position** is the tenth argument, after `tint`. It is now read as `rimWidth` in pixels, and the
-  warning is only about `Dp`. Multiply it by 20, and for 0 also pass `NoSpecular`.
+- **`edge` passed by position** is the tenth argument, after `tint`. It is now read as `rimWidth` in pixels, and
+  every call with pixels gets the same warning. Multiply it by 20, and for 0 also pass `NoSpecular`.
 - Old and new argument names in one call do not compile. Rename all of them.
 - Where there is a shader (Android 13+, iOS, macOS, desktop, web), the old rim was 12 pixels wide for every `edge` above
   0. `x * 20` pixels is the library's mapping, and 12 pixels keeps the old look there.
@@ -102,7 +105,7 @@ both are the same text.
 | `signSelect(v)` | `select(v greaterThanEqual 0f, float1(1f), float1(-1f))` |
 | `processColor`, `lensNormalDirection`, `foilHash` | removed: write the code in a `shaderFunction` |
 
-**Two changes compile and draw something else.** After `val old = pixel`, writing to `pixel` no longer changes `old`. And
+**Two changes in a body compile and draw something else.** After `val old = pixel`, writing to `pixel` no longer changes `old`. And
 on Android 10-14, `content.eval` outside of the content is now transparent instead of the color of the edge; to keep the
 old picture, limit the position as in [shader-dsl.md](shader-dsl.md).
 
