@@ -91,11 +91,17 @@ internal class ViewProbe {
 
     else -> AndroidView({ context ->
       WebView(context).apply {
-        loadData(
-          "<body style='margin:0;background:repeating-linear-gradient(90deg,blue 0 24px,yellow 24px 48px)'></body>",
-          "text/html",
-          "utf-8",
-        )
+        // It measures itself to nothing otherwise.
+        layoutParams = android.view.ViewGroup.LayoutParams(-1, -1)
+        webViewClient = object : android.webkit.WebViewClient() {
+          override fun onPageFinished(view: WebView, url: String) {
+            Log.i("GLASS", "WEB finished ${view.width}x${view.height} content ${view.contentHeight}")
+          }
+        }
+        val bars = (0..9).joinToString("") {
+          "<div style='float:left;width:10vw;height:100vh;background:${if (it % 2 == 0) "blue" else "yellow"}'></div>"
+        }
+        loadData("<html><body style='margin:0'>$bars</body></html>", "text/html", "utf-8")
       }
     }, Modifier.fillMaxSize())
   }
@@ -103,7 +109,7 @@ internal class ViewProbe {
   /** What a glass in a layer shows of a View with a surface of its own. */
   @Test
   fun pictures() {
-    for (kind in listOf("surface", "web")) {
+    for (kind in listOf("web")) {
       for (glass in listOf("blur", "mirage")) {
         for ((mode, name) in listOf(0 to "main", 2 to "replay", 1 to "product")) {
           CaptureProbe.mode = mode
@@ -137,7 +143,7 @@ internal class ViewProbe {
                 }
               })
             }
-            Thread.sleep(3000)
+            Thread.sleep(6000)
             repeat(3) {
               onMain { sky!!.invalidate() }
               Thread.sleep(700)
