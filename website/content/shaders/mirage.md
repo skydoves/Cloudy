@@ -118,15 +118,15 @@ Modifier.mirage(
 
 For one shader over the background, [`Modifier.cloudy(sky, texture = …)`](../effects/texture.md) is shorter and always covers the background with a color.
 
-With a `sky`, an effect that hides the background, such as a mosaic, would show it sharp whenever the effect cannot be drawn. Pass an opaque color to cover it:
+With a `sky`, the background shows sharp whenever the effect cannot be drawn. Pass an opaque color to show that instead:
 
 ```kotlin
 Modifier.mirage(sky = sky, fallback = MirageFallback.Solid(Color.DarkGray)) {
-  filter(CloudyTextures.Mosaic)
+  filter(CloudyTextures.Reeded)
 }
 ```
 
-The color also shows on a device that can run the shader, while there is no result yet: on Android 10 to 12L before the first result and after a change of size, and anywhere without a capture of the background.
+The color also shows on a device that can run the shader, while there is no result yet: on Android 10 to 12L before the first result and after a change of size, and anywhere without a capture of the background. It does not lie under a drawn effect, so for a mosaic that has to hide the background use `Modifier.cloudy(sky, texture = …)`.
 
 ## Signatures
 

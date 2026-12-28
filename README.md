@@ -636,11 +636,11 @@ Modifier.mirage {
 A stage that cannot render is skipped, and the content passes through unchanged. On Android, Cloudy logs a warning with the tag `Mirage` once for each shader that a drawn pipeline skips. When a `fallback` replaces the whole pipeline, a skipped shader may not be logged. To draw something else when no stage renders, pass a `fallback`:
 
 - `MirageFallback.Content(modifier)` applies another modifier in place of the pipeline on a device that renders none of its stages.
-- `MirageFallback.Solid(color)` fills the node with a color. With `Modifier.mirage(sky = …)` it also shows while the effect is not ready, for example until the first result on Android 10 to 12L. Use it with an opaque color for an effect that has to hide the backdrop:
+- `MirageFallback.Solid(color)` fills the node with a color. With `Modifier.mirage(sky = …)` it also shows while the effect is not ready, for example until the first result on Android 10 to 12L. It does not lie under a drawn effect, so to hide the backdrop use [`Modifier.cloudy(sky, texture)`](#cloudy-shaders) instead:
 
 ```kotlin
 Modifier.mirage(sky = sky, fallback = MirageFallback.Solid(Color.DarkGray)) {
-  filter(CloudyTextures.Mosaic)
+  filter(CloudyTextures.Reeded)
 }
 ```
 
@@ -903,9 +903,9 @@ On Android 10 to 14, `content.eval` used to repeat the color of the edge outside
 | `MirageShaders.Specular` | Removed: use `Modifier.liquidGlass` with a `LiquidGlassSpecular`. The picture is not the same |
 | `MirageShaders.Foil` | Removed, with no replacement |
 
-On translucent pixels `Duotone` is now a little darker, because the shadow color is scaled by the alpha. On opaque content, and over a `sky` whose content is opaque, it looks the same.
+On translucent pixels `Duotone` is now a little darker, because the shadow color is scaled by the alpha. On opaque content, and over a `sky` whose content is opaque, it looks the same. On Android 6 to 9, a `shadow` or `highlight` that is not in sRGB now has the same color as everywhere else.
 
-To replace `Specular` over a backdrop, lay an empty glass panel over it. It needs no `sky`:
+To replace `Specular` over a backdrop, lay an empty glass panel over it. It needs no `sky`. On Android 12L and older a glass has no such highlight, only a fixed translucent rim:
 
 ```kotlin
 val size = DpSize(260.dp, 220.dp)

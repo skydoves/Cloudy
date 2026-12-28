@@ -136,11 +136,11 @@ fun ApiMirageScreen() {
 
     Text(
       text = "Declare one filter stage with a shader, here Duotone from the cloudy-shaders " +
-        "package. A shader whose uniforms extend MirageLensUniforms draws in the shape of " +
-        "a lens: lensCenter defaults to the node center and lensSize to the node size, so " +
-        "it covers the whole node until you set them. The uniforms block runs per draw, " +
-        "so reading snapshot state inside it invalidates only the draw — never a " +
-        "recomposition.",
+        "package. The uniforms block runs per draw, so reading snapshot state inside it " +
+        "invalidates only the draw — never a recomposition. The uniforms of a lens shader " +
+        "extend MirageLensUniforms: lensCenter defaults to the node center and lensSize to " +
+        "the node size. The shader itself has to limit its effect to that lens, as the " +
+        "ThinFilm example does.",
       style = DocsTheme.typography.body,
       color = DocsTheme.colors.onSurfaceVariant,
     )
