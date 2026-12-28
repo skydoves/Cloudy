@@ -60,6 +60,24 @@ for (const table of all('.prose table')) {
   frame.setAttribute('aria-label', same > 1 ? `${name}, ${same}` : name);
   table.replaceWith(frame);
   frame.append(table);
+
+  // Where a long name may break: after a dot and before a capital letter. The styles say on which screens.
+  for (const code of table.querySelectorAll('code')) {
+    const parts = code.textContent!.split(/(?<=[A-Za-z)]\.|[(_])|(?<=[a-z\d])(?=[A-Z])/);
+    code.replaceChildren(...parts.flatMap((part, i) => (i ? [document.createElement('wbr'), part] : [part])));
+  }
+
+  const columns = [...table.querySelectorAll('thead th')].map((it) => it.textContent!);
+  if (columns.length < 4) continue;
+  // On a phone, the styles show each row as a block. The roles keep it a table for screen readers.
+  frame.classList.add('many');
+  const roles = { table: 'table', 'thead, tbody': 'rowgroup', tr: 'row', th: 'columnheader', td: 'cell' };
+  for (const [parts, role] of Object.entries(roles)) {
+    for (const part of frame.querySelectorAll(parts)) part.setAttribute('role', role);
+  }
+  for (const row of table.querySelectorAll('tbody tr')) {
+    [...row.children].forEach((cell, i) => cell.setAttribute('data-column', columns[i]));
+  }
 }
 
 const menu = document.querySelector<HTMLDetailsElement>('.menu')!;

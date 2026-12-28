@@ -33,7 +33,9 @@ Both mistakes throw a `MirageShaderException`. The exception is `==` after the b
 Use `shaderFunction` for code that the shader calls in more than one place. List the types of the parameters, and then the type of the result:
 
 ```kotlin
-val ring by shaderFunction(Float2, Float1, Float1) { p, radius -> abs(length(p) - radius) }
+val ring by shaderFunction(Float2, Float1, Float1) { p, radius ->
+  abs(length(p) - radius)
+}
 ```
 
 A `shaderFunction` cannot use `xy` or a `local` of the shader. Pass the value as a parameter. Each shader records the body once, at the first call, so a Kotlin variable that it reads keeps the value of that moment. Pass a `uniform` or a number that differs between two calls as a parameter too.
