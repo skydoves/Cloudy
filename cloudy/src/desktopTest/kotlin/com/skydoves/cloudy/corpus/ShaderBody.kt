@@ -21,6 +21,7 @@ import com.skydoves.cloudy.ExperimentalMirage
 import com.skydoves.cloudy.FilterShader
 import com.skydoves.cloudy.MirageShader
 import com.skydoves.cloudy.ShaderUniforms
+import com.skydoves.cloudy.UniformFloatArray
 import com.skydoves.cloudy.edsl.Bool
 import com.skydoves.cloudy.edsl.ContentScope
 import com.skydoves.cloudy.edsl.Else
@@ -147,7 +148,8 @@ internal data class ShaderBody(
 
 /** A function of two numbers. Its locals start with the arguments. */
 internal data class ShaderFunctionBody(val statements: List<Statement>, val value: Value) {
-  fun record(content: ContentScope, weights: UniformWeights): (Float1, Float1) -> Float1 {
+  fun record(content: ContentScope, weights: UniformFloatArray): (Float1, Float1) -> Float1 {
+    // The shader calls the function by the name of a property, and any one does.
     val name = ::statements
     return shaderFunction(Float1, Float1, Float1) { a, b ->
       val recorder = Recorder(content, weights) { _, _ -> error("a function that calls itself") }
@@ -162,8 +164,6 @@ internal data class ShaderFunctionBody(val statements: List<Statement>, val valu
   }
 }
 
-private typealias UniformWeights = com.skydoves.cloudy.UniformFloatArray
-
 internal class BodyUniforms : ShaderUniforms() {
   val weights by uniform(FloatArray(4) { it * 0.25f })
 }
@@ -171,7 +171,7 @@ internal class BodyUniforms : ShaderUniforms() {
 /** Runs the DSL. */
 private class Recorder(
   private val content: ContentScope,
-  private val weights: UniformWeights,
+  private val weights: UniformFloatArray,
   private val function: (Float1, Float1) -> Float1,
 ) {
   class Scope(outer: Scope? = null) {
@@ -339,7 +339,7 @@ private class Meaning(
       function.value.compute(inner)
     }
 
-    is Value.Element -> terms.of("weights[${scope.index}]")
+    is Value.Element -> terms.of("[${scope.index}]", terms.of("weights"))
   }
 
   private fun Condition.compute(scope: Scope): Term = when (this) {

@@ -16,15 +16,25 @@
 package com.skydoves.cloudy.corpus
 
 /**
- * A value that a shader computes, written as the formula that gives it: `(xy.x * 0.5) + gain`. Nothing is known
- * about an operation except that it gives the same result for the same operands. So two equal terms are equal for
- * every input and every way to round.
+ * A value that a shader computes, written as the formula that gives it: `(xy.x * 0.5) + gain`. An operation is only
+ * known to give the same result for the same operands. So two equal terms are equal for every input. A compiler that
+ * rewrites formulas, such as `a - 0.0` to `a`, needs a rule for that in [Terms].
  *
  * Terms come from one [Terms], which has only one term for each formula. Compare them with `===`.
  */
 internal class Term(val operation: String, val operands: List<Term>, val number: Float?) {
   /** The formula down to a few levels, because a term that is used often makes the whole formula huge. */
   override fun toString(): String = text(levels = 5)
+
+  /** Where this term and [other] differ, as the smallest pair of terms that explains it. */
+  fun differenceFrom(other: Term): String {
+    if (operation == other.operation && operands.size == other.operands.size) {
+      val (a, b) = operands.zip(other.operands).firstOrNull { (a, b) -> a !== b }
+        ?: return "$this instead of $other"
+      return a.differenceFrom(b)
+    }
+    return "$this instead of $other"
+  }
 
   private fun text(levels: Int): String = when {
     number != null -> "$number"
@@ -63,9 +73,7 @@ internal class Terms {
 internal class Paths(private val terms: Terms, private val limit: Int) {
   private val chosen = LinkedHashMap<Term, Boolean>()
 
-  /** How many ways [forEach] went through. */
-  var count = 0
-    private set
+  private var count = 0
 
   /** Whether [condition] holds on this path. A comparison may do so or not, but always gives the same answer. */
   fun holds(condition: Term): Boolean = when (condition.operation) {

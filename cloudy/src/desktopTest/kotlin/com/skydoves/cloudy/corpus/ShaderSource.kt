@@ -15,14 +15,13 @@
  */
 package com.skydoves.cloudy.corpus
 
-import com.skydoves.cloudy.internal.ENTRY_POINT
-
 /**
  * Reads the source that the library writes, AGSL or its GLSL ES translation, and computes the [Term] that it
  * returns. It is made for this test and shares no code with the library, so that both do not make the same mistake.
  *
- * It knows only what the DSL writes. Everything else is an error, and so is a read of a variable that has no value or
- * is not in scope.
+ * It reads the syntax that the DSL writes. A read of a variable that has no value or is not in scope is an error. It
+ * does not check types, so a compiler has to accept the source as well. A `float(v)` of a vector `v` would count as
+ * `v`.
  *
  * Vectors stay whole: a swizzle and a constructor are operations like any other. A conversion between `half` and
  * `float` is not there, because this compares formulas and not their precision.
@@ -43,7 +42,7 @@ internal class ShaderSource(text: String) {
   fun run(terms: Terms, paths: Paths): Term {
     val run = Run(terms, paths)
     globals.forEach { run.globals[it.name] = run.compute(it.value!!, run.globals) }
-    val main = if (ENTRY_POINT in functions) ENTRY_POINT else "main"
+    val main = if ("_glesMain" in functions) "_glesMain" else "main"
     return run.call(functions.getValue(main), listOf(terms.of("xy"))) as Term
   }
 
@@ -251,8 +250,12 @@ internal class ShaderSource(text: String) {
       check(function.parameters.size == arguments.size) { "wrong number of arguments" }
       val variables = Variables(globals)
       function.parameters.zip(arguments) { name, argument -> variables[name] = argument }
-      return checkNotNull(run(function.body, variables)) { "a function without a result" }
+      return checkNotNull(runInside(function.body, variables)) { "a function without a result" }
     }
+
+    /** Runs the block of a function or a loop, which is one scope with its parameters or its counter. */
+    private fun runInside(block: Step, variables: Variables): Any? =
+      (block as Group).steps.firstNotNullOfOrNull { run(it, variables) }
 
     /** What [step] returns, [Broken] when it leaves the loop, or `null` when the next step runs. */
     private fun run(step: Step, variables: Variables): Any? {
@@ -269,9 +272,7 @@ internal class ShaderSource(text: String) {
 
         is Break -> return Broken
 
-        is Group -> Variables(variables).let { inner ->
-          for (inside in step.steps) run(inside, inner)?.let { return it }
-        }
+        is Group -> return runInside(step, Variables(variables))
 
         is Branch -> {
           val taken = if (isTrue(step.condition, variables)) step.first else step.second
@@ -282,7 +283,8 @@ internal class ShaderSource(text: String) {
           val inner = Variables(variables)
           run(step.start, inner)
           while (isTrue(step.condition, inner)) {
-            val result = run(step.body, inner)
+            val iteration = Variables(inner)
+            val result = runInside(step.body, iteration)
             if (result === Broken) break
             if (result != null) return result
             inner.values[step.update] = inner.values[step.update] as Int + 1
@@ -322,22 +324,22 @@ internal class ShaderSource(text: String) {
     }
 
     private fun operate(operation: String, nodes: List<Node>, variables: Variables): Any {
-      if (operation == "eval") return sample(compute(nodes[1], variables))
+      if (operation == "eval") {
+        val (sampler, position) = nodes
+        check(nodes.size == 2 && (sampler as? Name)?.name == "content") { "an unknown sampler" }
+        return sample(compute(position, variables))
+      }
       val values = nodes.map { compute(it, variables) }
       if (operation == "_glesSampleContent()") return sample(values[0])
       functions[operation.removeSuffix("()")]?.let { return call(it, values) }
-      if (operation == "[]") return terms.of("${values[0]}[${values[1] as Int}]")
-      if (operation == "<" &&
-        values.all { it is Int }
-      ) {
-        return (values[0] as Int) < (values[1] as Int)
-      }
+      if (operation == "[]") return terms.of("[${values[1] as Int}]", values[0] as Term)
+      val whole = values.filterIsInstance<Int>()
+      if (operation == "<" && whole.size == 2) return whole[0] < whole[1]
       val name = operation.removeSuffix("()")
       val size = if (operation.endsWith("()")) TYPES[name] else null
-      if (size ==
-        1
-      ) {
-        return (values.single() as? Int)?.let { terms.of(it.toFloat()) } ?: values.single()
+      if (size == 1) {
+        val value = values.single()
+        return if (value is Int) terms.of(value.toFloat()) else value
       }
       check(size != 0) { "a conversion to $name" }
       // A whole number in the place of a real one is an error in GLSL ES.
@@ -349,7 +351,7 @@ internal class ShaderSource(text: String) {
   }
 
   private companion object {
-    val COMMENT = Regex("""//[^\n]*|/\*.*?\*/|#[^\n]*""", RegexOption.DOT_MATCHES_ALL)
+    val COMMENT = Regex("""//[^\n]*|/\*.*?\*/""", RegexOption.DOT_MATCHES_ALL)
     val TOKEN = Regex(
       """[A-Za-z_]\w*|(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?|\+\+|--|&&|\|\||[<>=!]=|[^\s\w]""",
     )

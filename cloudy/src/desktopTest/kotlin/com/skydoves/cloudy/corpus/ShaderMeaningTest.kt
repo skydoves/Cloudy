@@ -27,6 +27,7 @@ import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.ints.shouldBeGreaterThan
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
+import org.jetbrains.skia.RuntimeEffect
 
 private const val BODIES = 3000
 
@@ -34,12 +35,13 @@ private const val BODIES = 3000
 private const val MAX_PATHS = 512
 
 /**
- * Proves for one shader at a time that its source computes what its body says. The proof goes through every path of
- * the shader and compares formulas, so it holds for every pixel, uniform and content. It needs no renderer, and finds
- * mistakes that hardly change a picture.
+ * Proves for one random body at a time that its source computes what the body says, and for one DSL shader at a time
+ * that its GLSL ES computes the same as its AGSL. The proof goes through every path of the shader and compares
+ * formulas, so it holds for every pixel, uniform and content. It also finds mistakes that hardly change a picture.
  *
- * It says nothing about a shader that is not here, about the precision of `half`, or about what Skia or a GPU makes of
- * the source. [ShaderCorpusTest] draws pictures for that.
+ * It does not cover other shaders, the precision of `half`, the sign of a zero, the code around `main` such as the
+ * sampling of the content on GLSL ES, or what Skia or a GPU makes of the source. [ShaderCorpusTest] draws pictures
+ * for that. The random bodies have only the statements and operations of [Statement] and [Value].
  */
 internal class ShaderMeaningTest :
   FunSpec({
@@ -54,7 +56,7 @@ internal class ShaderMeaningTest :
           null
         }
       }.shouldBeEmpty()
-      proven shouldBeGreaterThan BODIES * 98 / 100
+      proven shouldBeGreaterThan BODIES * 99 / 100
     }
 
     test("the GLSL ES translations of DSL shaders compute the same as their AGSL") {
@@ -77,23 +79,32 @@ internal class ShaderMeaningTest :
 
 /** What is wrong with the sources of [body], or `null` when they are proven right. */
 private fun problemOf(body: ShaderBody): String? {
-  val agsl = UNIFORMS + body.shader.agsl
+  var source = "$body"
+  return try {
+    val agsl = UNIFORMS + body.shader.agsl
+    source = agsl
+    // Checks the types, which the proof does not.
+    RuntimeEffect.makeForShader(agsl).close()
+    problemOf(body, agsl) ?: glslOf(agsl).let {
+      source = it
+      problemOf(body, it)
+    }
+  } catch (e: Paths.TooManyPaths) {
+    throw e
+  } catch (e: Exception) {
+    "$e"
+  }?.let { "$it\n$source" }
+}
+
+private fun problemOf(body: ShaderBody, source: String): String? {
   val terms = Terms()
   val paths = Paths(terms, MAX_PATHS)
-  val problem = try {
-    val sources = listOf("AGSL" to ShaderSource(agsl), "GLSL ES" to ShaderSource(glslOf(agsl)))
-    paths.forEach {
-      val meant = body.colorOf(terms, paths)
-      sources.firstNotNullOfOrNull { (language, source) ->
-        val color = source.run(terms, paths)
-        if (color === meant) null else "$language computes $color instead of $meant"
-      }
-    }
-  } catch (e: IllegalStateException) {
-    // The source reads a variable that is not there, or is no source at all.
-    e.message
+  val shader = ShaderSource(source)
+  return paths.forEach {
+    val meant = body.colorOf(terms, paths)
+    val color = shader.run(terms, paths)
+    if (color === meant) null else "computes ${color.differenceFrom(meant)}"
   }
-  return problem?.let { "$it\n$agsl" }
 }
 
 private fun differenceOf(first: String, second: String): String? {
@@ -102,7 +113,7 @@ private fun differenceOf(first: String, second: String): String? {
   val (a, b) = ShaderSource(first) to ShaderSource(second)
   return paths.forEach {
     val (x, y) = a.run(terms, paths) to b.run(terms, paths)
-    if (x === y) null else "$y instead of $x"
+    if (x === y) null else y.differenceFrom(x)
   }
 }
 
@@ -139,6 +150,11 @@ private val DIFFERENT = listOf(
     "operands in another order",
     "return half4(a - b);",
     "return half4(b - a);",
+  ),
+  Triple(
+    "another element of a long value",
+    "float2 v = float2(a, a - (b - (a - (b - (a - 1.0))))); return half4(v[1]);",
+    "float2 v = float2(a, a - (b - (a - (b - (a - 2.0))))); return half4(v[1]);",
   ),
   Triple(
     "a number that lost its digits",
