@@ -196,7 +196,7 @@ internal class EffectNode(
   // Stable re-blur invalidator (a field, not a fresh lambda) so the frame driver can identity-match it.
   // One that is not placed, such as an item that a list made in advance, has no layer of its own yet: its
   // invalidation would redraw the whole list. It draws when it is placed.
-  private val reblur: () -> Unit = { if (isAttached && placed) invalidateDraw() }
+  private val reblur: () -> Unit = { if (isAttached && (placed || !Rules.skipsUnplaced)) invalidateDraw() }
 
   /** Whether this node was drawn since it was last taken off the screen. */
   private var placed = false

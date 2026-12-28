@@ -327,19 +327,12 @@ internal class SkyModifierNode(private var sky: Sky) :
     sky.recorder = this@SkyModifierNode
     contentCanvas = drawContext.canvas
     val recordedSky = sky
-    layer.record {
-      if (reaching) {
-        this@draw.drawContent()
-      } else {
-        recordedSky.capturing {
-          recordedSky.captureCanvas = drawContext.canvas
-          this@draw.drawContent()
-        }
-      }
+    atOneMoment {
+      recordContent(layer, recordedSky)
+      if (recordedSky.contentVersion != recordedSky.recordedVersion) compareBeforeCapture(layer)
+      recordedSky.markRecorded()
+      with(recordedSky.snapshots) { captureRequested(layer, recordedSky.recordedVersion) }
     }
-    if (recordedSky.contentVersion != recordedSky.recordedVersion) compareBeforeCapture(layer)
-    recordedSky.markRecorded()
-    with(recordedSky.snapshots) { captureRequested(layer, recordedSky.recordedVersion) }
     // An overlay in a layer that was recorded with the sky redraws in one more frame.
     if (refreshing && recordedSky.redrawAfterCapture.isNotEmpty()) echoes++
     refreshing = false
@@ -353,8 +346,20 @@ internal class SkyModifierNode(private var sky: Sky) :
     drawContent()
     reachOverlays(layer)
     val missed = recordedSky.takePendingRedraws()
+    if (Rules.refreshesMissed && missed.isNotEmpty()) return recordedSky.frameDriver.requestRefresh()
     // An invalidation made while drawing schedules nothing.
     if (missed.isNotEmpty()) coroutineScope.launch { missed.forEach { it() } }
+  }
+
+  private fun ContentDrawScope.recordContent(layer: GraphicsLayer, recordedSky: Sky) = layer.record {
+    if (reaching) {
+      this@recordContent.drawContent()
+    } else {
+      recordedSky.capturing {
+        recordedSky.captureCanvas = drawContext.canvas
+        this@recordContent.drawContent()
+      }
+    }
   }
 
   /**
@@ -374,6 +379,7 @@ internal class SkyModifierNode(private var sky: Sky) :
 
   /** Draws the overlays below two layers, which the drawing of an unchanged outer one does not reach. */
   private fun reachOverlays(layer: GraphicsLayer) {
+    if (!Rules.reachesOverlays) return
     if (sky.redrawAfterCapture.isEmpty() || scrollRest() > Duration.ZERO) return
     reaching = true
     try {

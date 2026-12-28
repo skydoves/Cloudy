@@ -74,6 +74,29 @@ internal expect class DrawingComparison(ofPictures: Boolean = false) {
   val isBlind: Boolean
 }
 
+/** Temporary: switches for the rules of the prototype. */
+internal object Rules {
+  var oneMoment = true
+  var reachesOverlays = true
+  var skipsUnplaced = true
+  var refreshesMissed = false
+}
+
+/**
+ * Runs [block] with all states as they are now. Compose first hears of every write until now, and [block]
+ * sees none that another thread makes meanwhile. So its comparison and its capture show the same.
+ */
+internal inline fun <T> atOneMoment(block: () -> T): T {
+  if (!Rules.oneMoment) return block()
+  val moment = Snapshot.takeMutableSnapshot()
+  try {
+    // A draw block may write a state.
+    return moment.enter(block).also { moment.apply() }
+  } finally {
+    moment.dispose()
+  }
+}
+
 /** Whether what is drawn here is only compared by a [DrawingComparison]. */
 internal expect val Canvas.isComparing: Boolean
 

@@ -270,9 +270,6 @@ internal class LegacyForegroundBlurrer(private val blur: BitmapBlur = NativeBlur
         // [dispose] released the layer.
         ensureActive()
         val capturedBitmap: Bitmap = try {
-          // At the moment of the capture. This also records the layers inside that wait for a redraw.
-          comparison.hasChanged(graphicsLayer)
-          hasBaseline = true
           captureSmallLayer(graphicsLayer)
         } catch (e: CancellationException) {
           throw e
@@ -397,13 +394,23 @@ internal class LegacyForegroundBlurrer(private val blur: BitmapBlur = NativeBlur
     }
   }
 
+  /** At the moment of the capture. This also records the layers inside that wait for a redraw. */
+  private fun compareBeforeCapture(layer: GraphicsLayer) {
+    comparison.hasChanged(layer)
+    hasBaseline = true
+  }
+
   private suspend fun captureSmallLayer(layer: GraphicsLayer): Bitmap {
     // API 28 drops the display lists it rasterized and records them again when it needs them, which
     // draws unchanged content. Rasterizing never suspends there; below it does, and a change of the
     // content meanwhile is real.
     val image = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-      withContentCapture { layer.toImageBitmap() }
+      atOneMoment {
+        compareBeforeCapture(layer)
+        withContentCapture { layer.toImageBitmap() }
+      }
     } else {
+      atOneMoment { compareBeforeCapture(layer) }
       layer.toImageBitmap()
     }
     var bmp = image.asAndroidBitmap()
