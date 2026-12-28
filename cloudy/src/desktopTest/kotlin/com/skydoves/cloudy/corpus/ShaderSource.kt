@@ -283,7 +283,9 @@ internal class ShaderSource(text: String) {
           val inner = Variables(variables)
           run(step.start, inner)
           while (isTrue(step.condition, inner)) {
+            // The body must not declare the counter again.
             val iteration = Variables(inner)
+            iteration[step.update] = inner.values[step.update]
             val result = runInside(step.body, iteration)
             if (result === Broken) break
             if (result != null) return result

@@ -26,14 +26,13 @@ internal class Term(val operation: String, val operands: List<Term>, val number:
   /** The formula down to a few levels, because a term that is used often makes the whole formula huge. */
   override fun toString(): String = text(levels = 5)
 
-  /** Where this term and [other] differ, as the smallest pair of terms that explains it. */
+  /** The innermost pair of terms that holds every difference, or a part of it that reads differently. */
   fun differenceFrom(other: Term): String {
-    if (operation == other.operation && operands.size == other.operands.size) {
-      val (a, b) = operands.zip(other.operands).firstOrNull { (a, b) -> a !== b }
-        ?: return "$this instead of $other"
-      return a.differenceFrom(b)
-    }
-    return "$this instead of $other"
+    val isSameOperation = operation == other.operation && operands.size == other.operands.size
+    val different = operands.zip(other.operands).filter { (a, b) -> a !== b }
+    val goesDeeper = different.size == 1 || "$this" == "$other"
+    if (!isSameOperation || different.isEmpty() || !goesDeeper) return "$this instead of $other"
+    return different.first().let { (a, b) -> a.differenceFrom(b) }
   }
 
   private fun text(levels: Int): String = when {

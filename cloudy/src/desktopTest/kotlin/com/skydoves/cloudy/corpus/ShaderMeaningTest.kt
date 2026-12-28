@@ -59,12 +59,20 @@ internal class ShaderMeaningTest :
       proven shouldBeGreaterThan BODIES * 99 / 100
     }
 
+    // The proof does not check types, so a compiler does. A tenth of the bodies is enough for that.
+    test("the GLSL ES of random bodies compiles").config(enabled = Glslang.isUsable) {
+      val sources = (0 until BODIES / 10).map { seed ->
+        translateAgsl(UNIFORMS + randomBody(seed).shader.agsl).fragmentShader()
+      }
+      Glslang.errorOf(*sources.toTypedArray()) shouldBe null
+    }
+
     test("the GLSL ES translations of DSL shaders compute the same as their AGSL") {
       val shaders = tracedCases.map { it.name to it.shader } +
         listOf(TestShaders.ThinFilm, TestShaders.Duotone).map { it.name to it }
       shaders.mapNotNull { (name, shader) ->
         val agsl = MirageCompiler.compile(shader, Dialect.GlslEs).source
-        differenceOf(agsl, glslOf(agsl))?.let { "$name: $it" }
+        runCatching { differenceOf(agsl, glslOf(agsl)) }.getOrElse { "$it" }?.let { "$name: $it" }
       }.shouldBeEmpty()
     }
 
