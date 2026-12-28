@@ -300,7 +300,34 @@ internal class DrawingComparisonTest {
     }
   }
 
+  /** A glass over another sky is part of the backdrop. Its texture comes from recomposition. */
+  @Test
+  fun textureOverAnotherSky() {
+    assertNoticed("shader") {
+      Box(Modifier.size(50.dp).cloudy(rememberSky(), if (on.value) Fill else OtherFill))
+    }
+    assertNoticed("parameter") {
+      val level = if (on.value) 1f else 0f
+      Box(Modifier.size(50.dp).cloudy(rememberSky(), Fill { level(level) }))
+    }
+    val same = compare {
+      val level = on.value.let { 1f }
+      Box(Modifier.size(50.dp).cloudy(rememberSky(), Fill { level(level) }))
+    }
+    assertEquals("the same parameter in a new block", false to false, same)
+  }
+
+  private class FillUniforms : ShaderUniforms() {
+    val level by uniform(0.5f)
+  }
+
   private companion object {
     const val SETTLE_MS = 400L
+
+    fun fill(name: String, color: String) =
+      MirageShader.imageFilter(name, ::FillUniforms, agsl = "half4 main(float2 p) { return $color; }")
+
+    val Fill = fill("fill", "half4(level, 0.0, 0.0, 1.0)")
+    val OtherFill = fill("otherFill", "half4(0.0, level, 0.0, 1.0)")
   }
 }

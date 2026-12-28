@@ -272,6 +272,14 @@ internal class EffectNode(
     drawContext.canvas.compare(drawnStates.stateValues())
     drawContext.canvas.compare(timeSeconds)
     drawContext.canvas.compare(stages.filterIsInstance<Stage.PlatformFilter>().map { it.radius })
+    for (stage in stages) {
+      if (stage !is Stage.Program) continue
+      drawContext.canvas.compare(stage.shader)
+      // A recomposition can put other values into the block without a state that it reads.
+      resetToDefaults(stage.uniforms, UniformSchema(stage.uniforms.schemaEntries))
+      stage.uniformsBlock?.invoke(stage.uniforms)
+      drawContext.canvas.compare(uniformValues(stage.uniforms))
+    }
     drawContent()
   }
 
