@@ -568,20 +568,8 @@ internal class EffectNode(
     val density = density()
     val time = resolveTime()
 
-    // First applicable filter that reports a Blit (the async GLES FBO path); single-stage on this band.
-    var stage: Stage.ProgramFilter? = null
-    var cached: CachedProgram? = null
-    for (candidate in stages) {
-      if (candidate !is Stage.ProgramFilter) continue
-      val program = candidate.program ?: continue
-      if (program.backend.isBlit) {
-        stage = candidate
-        cached = program
-        break
-      }
-    }
-    val blitStage = stage ?: return false
-    val blitProgram = cached ?: return false
+    val blitStage = blitStageOf(stages) ?: return false
+    val blitProgram = blitStage.program ?: return false
 
     val glesBlit = blitProgram.backend.prepareGlesBlit(
       blitProgram,
