@@ -92,7 +92,7 @@ public interface MirageScope {
 
 /**
  * What to draw when a mirage pipeline cannot render on the current device — e.g. a lens shader on
- * Android below API 33, where no runtime shader is available. The library never invents a degraded look
+ * Android 9 and older, or without a [Sky] on Android 10 to 12L. The library never invents a degraded look
  * for a lens shader (a tint would be a different effect, not the one authored); instead the caller decides.
  *
  * A pipeline is considered unrenderable only when **no** stage produces any output on this platform. A

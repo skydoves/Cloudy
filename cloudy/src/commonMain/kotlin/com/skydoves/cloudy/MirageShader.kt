@@ -255,7 +255,7 @@ public sealed class MirageShader<P : ShaderUniforms> protected constructor(
      * Creates a raw [FilterShader] — an escape hatch with **no codegen**.
      *
      * The dialect sources are used verbatim: the author owns the uniform declarations and must keep
-     * them in sync with [P] by hand (a later debug lint cross-checks the two). Always
+     * them in sync with [P] by hand. The library does not check that the two match. Always
      * [ImageFilter][ShaderCategory.ImageFilter], since a raw kernel is assumed to access content.
      *
      * @param name Stable identifier for cache keys / diagnostics.

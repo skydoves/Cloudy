@@ -732,7 +732,7 @@ The body cannot use a Kotlin `if` on a shader value, because the value is known 
 
 For the same reason, compare with `equalTo` instead of `==`, and use a uniform itself instead of its `value`. The library throws a `MirageShaderException` for both mistakes, except that `==` goes unnoticed after the body has put shader values in a set or a map.
 
-An `If` or a `loop` has to change a `local` from outside of it, or have a `guard`, and throws otherwise. An assignment to an ordinary Kotlin variable ignores the condition, and it goes unnoticed in a block that also changes a `local`.
+An `If` or a `loop` has to change a `local` from outside of it, or have a `guard`, and throws otherwise. An assignment to an ordinary Kotlin variable runs once, while the shader is recorded, whatever the condition is. It goes unnoticed in a block that also changes a `local` or has a `guard`, and in a `branch` or a `When`.
 
 ### Shader source text
 
@@ -834,7 +834,7 @@ A helper that reads the content takes it as an argument:
 fun shifted(content: ContentScope, xy: Float2): Half4 = content.eval(xy + float2(4f, 0f))
 ```
 
-A mistake that the library detects in a shader throws a `MirageShaderException`, which is still an `IllegalArgumentException`. Its `code` tells what is wrong, and its `hint` how to fix it. One in a Kotlin body throws where you create the shader. A source that uses a forbidden token, or `content` where there is none, throws later, when the shader is compiled for drawing. A syntax error in a source is reported by the platform, with its own exception.
+A mistake that the library detects in a shader throws a `MirageShaderException`, which is still an `IllegalArgumentException`. Its `code` tells what is wrong, and its `hint` how to fix it. Such a mistake in a Kotlin body throws where you create the shader. A source that uses a forbidden token, or `content` where there is none, throws later, when the shader is compiled for drawing. A syntax error in a source is reported by the platform, with its own exception. Android 12L and older skip the shader instead.
 
 These mistakes in a shader body now throw it too: `==` between two shader values, the `value` of a uniform, a number that is NaN or infinite, a `loop` with fewer than 1 or more than 99,999 iterations, and a `guard` in a shader function that does not return a `Half4`.
 

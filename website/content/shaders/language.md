@@ -46,7 +46,7 @@ fun shifted(content: ContentScope, xy: Float2): Half4 = content.eval(xy + float2
 ## Scope and effects
 
 - **A value keeps the color it was read with.** After `val old = pixel`, a later `pixel = …` does not change `old`.
-- **`If` and `loop` need an effect.** A block must write to a `local` from outside it, or have a `guard`. Otherwise it throws. An ordinary Kotlin variable does not count, because it ignores the condition. A block that also changes a `local` does not throw, so an ordinary variable in it goes unnoticed.
+- **`If` and `loop` need an effect.** A block must write to a `local` from outside it, or have a `guard`. Otherwise it throws. An ordinary Kotlin variable does not count. Its assignment runs once, while the shader is recorded, whatever the condition or the number of iterations is. It goes unnoticed in a block that also changes a `local` or has a `guard`, and in a `branch` or a `When`.
 - **A value stays in its block and function.**
 
 ## Built-in values
@@ -119,9 +119,9 @@ A mistake that the library finds throws a `MirageShaderException`, which is an `
 
 | Mistake | When it throws |
 | --- | --- |
-| In a Kotlin body | Where you create the shader. A `shaderFunction` outside of a body checks its name where you declare it, except against the uniforms of the shader |
+| In a Kotlin body | Where you create the shader. Only a `shaderFunction` outside of a body throws where you declare it, for a name that the shader language reserves or cannot read |
 | A forbidden word in source text, or `content` where there is none | When the shader is compiled for drawing |
-| A syntax error in source text | When the platform compiles it, with the platform's own exception |
+| A syntax error in source text | When the platform compiles it, with the platform's own exception. Android 12L and older skip the shader instead |
 
 A Kotlin body also throws for:
 
@@ -133,4 +133,4 @@ A Kotlin body also throws for:
 - a `loop` whose `maxIterations` is not from 1 to 99,999. A `count` outside that range is fine: it is known only when the shader runs, and `maxIterations` limits it
 - a `guard` in a shader function that does not return a `Half4`
 
-Other mistakes compile and draw a wrong picture, such as a color that is not multiplied by its alpha, a position from 0 to 1 where pixels are expected, or a large number in a `half`, which has only about three digits. A few, such as blocks nested more than about 14 levels deep, fail when the shader is drawn.
+Other mistakes compile and draw a wrong picture, such as a color that is not multiplied by its alpha, a position from 0 to 1 where pixels are expected, or a large number in a `half`, which has only about three digits on many phones, although it can look right on a desktop. A few, such as blocks nested more than about 14 levels deep, fail when the shader is drawn.
