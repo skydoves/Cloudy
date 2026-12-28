@@ -1,7 +1,7 @@
 ---
 title: Cloudy Textures
 symbol: CloudyTextures
-summary: Ready-made textures for a panel over a moving background - reeded glass, frosted glass, a mosaic and a duotone.
+summary: Ready-made textures for a panel over a moving background, from reeded glass to a duotone.
 section: Effects
 order: 5
 status: experimental
