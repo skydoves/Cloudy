@@ -18,9 +18,12 @@
 package com.skydoves.cloudy.corpus
 
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import com.skydoves.cloudy.ExperimentalMirage
 import com.skydoves.cloudy.FilterShader
+import com.skydoves.cloudy.ImageFilterScope
+import com.skydoves.cloudy.MirageFilter
 import com.skydoves.cloudy.MirageShader
 import com.skydoves.cloudy.ShaderUniforms
 import com.skydoves.cloudy.edsl.Binary
@@ -75,6 +78,41 @@ import kotlin.reflect.KProperty
 /** The components of a value. A condition has one, which is not 0 when it is true. */
 private typealias Components = FloatArray
 
+private interface Uniforms {
+  val gain: Float1
+  val shift: Float2
+  val tint: Half4
+  val scale: Float3
+  val four: Float4
+  val count: Float1
+  fun weight(index: Int): Float1
+  fun weight(index: LoopIndex): Float1
+}
+
+/** The uniforms of a lambda, which has none for three or four numbers. */
+private class ScopeValues(scope: ImageFilterScope) : Uniforms {
+  private val weights = scope.uniformArray(4) { floatArrayOf(0.1f, 0.2f, 0.3f, 0.4f) }
+  override val gain = scope.uniform { 0.5f }
+  override val shift = scope.uniform(Offset(0.5f, 0.75f))
+  override val tint = scope.uniform { Color(255, 128, 64) }
+  override val scale = scope.run { float3(uniform { 0.25f }, uniform(0.5f), 1f) }
+  override val four = scope.run { float4(uniform(Size(0.25f, 0.5f)), 0.75f, 1f) }
+  override val count = scope.uniform { 3 }
+  override fun weight(index: Int) = weights[index]
+  override fun weight(index: LoopIndex) = weights[index]
+}
+
+private class ClassValues(private val uniforms: RandomUniforms) : Uniforms {
+  override val gain get() = uniforms.gain
+  override val shift get() = uniforms.shift
+  override val tint get() = uniforms.tint
+  override val scale get() = uniforms.scale
+  override val four get() = uniforms.four
+  override val count get() = uniforms.count.toFloat1()
+  override fun weight(index: Int) = uniforms.weights[index]
+  override fun weight(index: LoopIndex) = uniforms.weights[index]
+}
+
 private class RandomUniforms : ShaderUniforms() {
   val gain by uniform(0.5f)
   val shift by uniform(Offset(0.5f, 0.75f))
@@ -87,8 +125,17 @@ private class RandomUniforms : ShaderUniforms() {
   val count by uniform(3)
 }
 
-/** What a shader body refers to by the number that the generator gave it. */
-private class Body(val uniforms: RandomUniforms, val content: ContentScope, val xy: Float2) {
+/**
+ * What a shader body refers to by the number that the generator gave it.
+ *
+ * @property change what each number in the body is off by.
+ */
+private class Body(
+  val uniforms: Uniforms,
+  val content: ContentScope,
+  val xy: Float2,
+  val change: Float = 0f,
+) {
   val values = HashMap<Int, ShaderValue>()
   val locals = HashMap<Int, ShaderLocal<ShaderValue>>()
   val functions = HashMap<Int, (List<ShaderValue>) -> ShaderValue>()
@@ -165,11 +212,18 @@ internal class RandomShader(seed: Int) {
 
   val shader: FilterShader<*> =
     MirageShader.imageFilter("random$seed", ::RandomUniforms) { content, xy ->
-      with(Body(this, content, xy)) {
-        for (step in body) step.trace(this)
-        opaque(result.trace(this) as Half4)
-      }
+      Body(ClassValues(this), content, xy).record()
     }
+
+  /** The same body as a lambda. It was recorded with other numbers before, so all of them are uniforms. */
+  val filter: MirageFilter = listOf(0.125f, 0f).map { change ->
+    MirageShader.imageFilter { Body(ScopeValues(this), content, xy, change).record() }
+  }.last()
+
+  private fun Body.record(): Half4 {
+    for (step in body) step.trace(this)
+    return opaque(result.trace(this) as Half4)
+  }
 
   fun colorAt(x: Int, y: Int): Rgb {
     val run = Run(x + 0.5f, y + 0.5f)
@@ -753,7 +807,7 @@ internal class RandomShader(seed: Int) {
 
       ShaderType.Float4 -> constant(type, 0.25f, 0.5f, 0.75f, 1f) { uniforms.four }
 
-      ShaderType.Half1 -> NUMBERS.random(random).let { constant(type, it) { half(it) } }
+      ShaderType.Half1 -> NUMBERS.random(random).let { constant(type, it) { half(it + change) } }
 
       ShaderType.Half3 -> constant(type, 1f, 128 / 255f, 64 / 255f) { uniforms.tint.rgb }
 
@@ -770,7 +824,7 @@ internal class RandomShader(seed: Int) {
       val loop = scope.loops.random(random)
       return Expr(
         type,
-        { uniforms.weights[values.getValue(loop) as LoopIndex] },
+        { uniforms.weight(values.getValue(loop) as LoopIndex) },
         { floatArrayOf((values.getValue(loop)[0] + 1) * 0.1f) },
       )
     }
@@ -779,9 +833,9 @@ internal class RandomShader(seed: Int) {
     }
     return when (random.nextInt(4)) {
       0 -> constant(type, 0.5f) { uniforms.gain }
-      1 -> constant(type, (index + 1) * 0.1f) { uniforms.weights[index] }
-      2 -> constant(type, 0.75f) { uniforms.count.toFloat1() * 0.25f }
-      else -> NUMBERS.random(random).let { constant(type, it) { number(it) } }
+      1 -> constant(type, (index + 1) * 0.1f) { uniforms.weight(index) }
+      2 -> constant(type, 0.75f) { uniforms.count * 0.25f }
+      else -> NUMBERS.random(random).let { constant(type, it) { number(it + change) } }
     }
   }
 

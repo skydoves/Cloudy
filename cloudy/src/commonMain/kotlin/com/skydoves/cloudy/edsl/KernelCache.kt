@@ -285,9 +285,9 @@ private class Recording(kind: String, private val context: TraceContext, result:
     fun lift(node: Expression, all: Boolean) {
       if (!seen.add(Identity(node))) return
       if (node is Literal && all) unwritable += literals.indexOfFirst { it === node }
-      val calculates = node is Select || (node is Call && node.functionName != typeToken(node.type))
-      val folds = calculates && isConstant(node)
-      children(node).forEach { lift(it, all || folds) }
+      val folds = node is Call && node.functionName != typeToken(node.type) && isConstant(node)
+      // Skia drops the condition when both values are the same.
+      children(node).forEach { lift(it, all || folds || (node is Select && isConstant(it))) }
     }
     lift(divisor, hasZero)
   }

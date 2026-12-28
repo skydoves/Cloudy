@@ -18,6 +18,8 @@
 package com.skydoves.cloudy.edsl
 
 import com.skydoves.cloudy.ExperimentalMirage
+import com.skydoves.cloudy.ImageFilterScope
+import com.skydoves.cloudy.MirageShader
 import com.skydoves.cloudy.corpus.Glslang
 import com.skydoves.cloudy.internal.translateAgsl
 import io.kotest.core.spec.style.FunSpec
@@ -40,6 +42,22 @@ internal class ShaderMathTest :
       functions.filter { it.call().e.type.name != it.returnType.simpleName }.shouldBeEmpty()
     }
 
+    test("a member of the scope of a body records what the function does") {
+      lateinit var scope: ImageFilterScope
+      MirageShader.imageFilter {
+        scope = this
+        content(xy)
+      }
+      val members = ShaderFunctions::class.java.declaredMethods
+        .filter {
+          Modifier.isPublic(it.modifiers) && !it.isSynthetic
+        }.associateBy { it.signature() }
+      members.keys shouldBe functions.map { it.signature() }.toSet()
+      functions.filter {
+        it.call().e != members.getValue(it.signature()).call(scope).e
+      }.shouldBeEmpty()
+    }
+
     for ((index, group) in functions.chunked(GROUP).withIndex()) {
       test("Skia compiles group $index") {
         RuntimeEffect.makeForShader(shaderCalling(group)).close()
@@ -59,12 +77,14 @@ private val functions: List<Method> =
     .sortedBy { it.toString() }
 
 /** Calls the function with a shader variable for every parameter, or `0.5` for a Kotlin Float. */
-private fun Method.call(): ShaderValue {
+private fun Method.call(receiver: Any? = null): ShaderValue {
   val arguments = parameterTypes.map { type ->
     if (type == Float::class.java) 0.5f else variable(ShaderType.valueOf(type.simpleName))
   }
-  return invoke(null, *arguments.toTypedArray()) as ShaderValue
+  return invoke(receiver, *arguments.toTypedArray()) as ShaderValue
 }
+
+private fun Method.signature() = "$name(${parameterTypes.joinToString { it.simpleName }})"
 
 private fun variable(type: ShaderType): ShaderValue = when (type) {
   ShaderType.Bool -> Bool(VarRef("vBool", type))
