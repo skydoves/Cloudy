@@ -167,7 +167,9 @@ internal class RandomShader(seed: Int) {
   fun colorAt(x: Int, y: Int): Rgb {
     val run = Run(x + 0.5f, y + 0.5f)
     for (step in body) step.run(run)
-    val color = run.guarded ?: result.run(run)
+    // The last expression can have a guard as well.
+    val last = result.run(run)
+    val color = run.guarded ?: last
     return Rgb(abs(color[0]), abs(color[1]), abs(color[2]))
   }
 
@@ -277,7 +279,8 @@ internal class RandomShader(seed: Int) {
           {
             if (guarded == null && isTrue(condition.run(this))) {
               steps.forEach { it.run(this) }
-              if (guarded == null) guarded = color.run(this)
+              val last = color.run(this)
+              if (guarded == null) guarded = last
             }
           },
         )
@@ -313,7 +316,8 @@ internal class RandomShader(seed: Int) {
       run.values[parameters[0].first] = a
       run.values[parameters[1].first] = b
       steps.forEach { it.run(run) }
-      run.guarded ?: value.run(run)
+      val last = value.run(run)
+      run.guarded ?: last
     }
     return Step({
       val declared = shaderFunction(
