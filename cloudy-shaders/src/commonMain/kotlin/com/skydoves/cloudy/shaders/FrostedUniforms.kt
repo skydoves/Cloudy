@@ -24,6 +24,7 @@ import com.skydoves.cloudy.UniformFloat
  * The parameters of [CloudyTextures.Frosted].
  *
  * @property amount the strength, from `0` for the plain backdrop to `1`. Animate it to fade the glass in.
+ *   Values outside that range count as its nearest end.
  * @property softness how far the backdrop is spread, in dp. Default `24`.
  */
 @ExperimentalMirage

@@ -596,7 +596,7 @@ Lengths are in dp. `amount` goes from `0`, the plain backdrop, to `1`, and suits
 
 > **`Mosaic` is not a security feature.** Text under a mosaic can be recovered. Do not put anything on the screen that its viewer may not see: show a placeholder instead.
 
-`Mosaic` blurs the backdrop before it draws the cells, which keeps their colors steady while the backdrop scrolls. On an Android 14 emulator that takes about half as much GPU time again; no real device has been measured. It costs nothing while the backdrop stands still.
+`Mosaic` blurs the backdrop before it draws the cells, which keeps their colors steady while the backdrop scrolls. On an Android 14 emulator that takes about half as much GPU time again; no real device has been measured. It costs nothing while the backdrop stands still. Make the cells larger than a line of the text behind them: smaller cells still change their color a lot while the text scrolls fast.
 
 The textures draw on Android 10 and above, iOS, macOS, desktop and the web. Elsewhere the panel shows its `fallback` color, which is an opaque `tint` unless you set another one, and opaque black without a tint. That color also lies under a texture where the sky is transparent, for example when a parent of the `Modifier.sky` paints the background. Set `fallback` to the color of that background.
 

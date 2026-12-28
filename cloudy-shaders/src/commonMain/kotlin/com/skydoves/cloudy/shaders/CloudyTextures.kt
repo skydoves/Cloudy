@@ -20,6 +20,7 @@ package com.skydoves.cloudy.shaders
 import com.skydoves.cloudy.ExperimentalMirage
 import com.skydoves.cloudy.ImageFilterShader
 import com.skydoves.cloudy.MirageShader
+import com.skydoves.cloudy.edsl.Float1
 import com.skydoves.cloudy.edsl.a
 import com.skydoves.cloudy.edsl.abs
 import com.skydoves.cloudy.edsl.clamp
@@ -61,6 +62,10 @@ private const val GRID = 3
 
 /** The size of a mosaic cell in dp, unless the caller sets one. */
 internal const val DEFAULT_CELL = 24f
+
+/** [amount] in `0..1`. Comparing with NaN is false, so that counts as `1`: it must not uncover the backdrop. */
+private fun limited(amount: Float1): Float1 =
+  select(amount lessThan 1f, max(amount, 0f), float1(1f))
 
 /** The turn between two points of a spiral that leaves no direction empty, in radians. */
 private const val GOLDEN_ANGLE = 2.3999632f
@@ -128,7 +133,7 @@ public object CloudyTextures {
     MirageShader.imageFilter("frosted", ::FrostedUniforms) { content, xy ->
       val first = float2(0.5f, 0.5f)
       val last = mirageResolution - 0.5f
-      val reach = softness * mirageDensity * amount
+      val reach = softness * mirageDensity * limited(amount)
 
       // Points on a spiral cover the disk evenly. Turning it by another angle at each pixel turns the
       // gaps between the points into grain.
@@ -161,7 +166,7 @@ public object CloudyTextures {
   public val Mosaic: ImageFilterShader<MosaicUniforms> =
     MirageShader.imageFilter("mosaic", ::MosaicUniforms, MosaicUniforms::blur) { content, xy ->
       // Values that make no sense must not uncover the backdrop. Comparing with NaN is false.
-      val strength = select(amount lessThan 1f, max(amount, 0f), float1(1f))
+      val strength = limited(amount)
       val cell = select(cellSize greaterThan 0f, cellSize, float1(DEFAULT_CELL)) * mirageDensity
       val size = clamp(cell, 2f, max(mirageResolution.x, mirageResolution.y))
       val first = float2(0.5f, 0.5f)

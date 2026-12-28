@@ -96,6 +96,21 @@ internal class HiddenBackdropTest {
   }
 
   @Test
+  fun frostedGlassLimitsItsAmount() {
+    fun drawn(amount: Float) = render {
+      MaterialScene { sky -> Modifier.cloudy(sky, CloudyTextures.Frosted { amount(amount) }) }
+    }.pixels()
+
+    assertNull(mismatch(drawn(-0.5f), drawn(0f)))
+    for (amount in listOf(
+      1.5f,
+      Float.NaN,
+    )) {
+      assertNull(mismatch(drawn(amount), drawn(1f)), "$amount")
+    }
+  }
+
+  @Test
   fun theCheckNoticesAPlainBackdrop() {
     val plain = render { MaterialScene { Modifier } }
     assertNotNull(detailIn(plain.pixels(), 120, 80))
