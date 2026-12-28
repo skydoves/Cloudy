@@ -295,7 +295,11 @@ internal class EffectNode(
         // [Sky.finishRedraws], so a new layer starts with the cover.
         val isNew = overlayLayer == null
         val overlay = overlayLayer(sky)
-        if (isNew && enabled && postProcess.cover.isSpecified) overlay.record { drawCover() }
+        if (isNew && enabled &&
+          postProcess.cover.isSpecified
+        ) {
+          recordOverlay(overlay) { drawCover() }
+        }
         drawLayer(overlay)
         if (reblur !in sky.redrawAfterCapture) sky.redrawAfterCapture += reblur
       }
@@ -305,16 +309,23 @@ internal class EffectNode(
     val placement = sky?.placementOf(this@EffectNode, drawContext.canvas)
     if (sky != null && placement == OverlayPlacement.Layered) {
       val overlay = overlayLayer(sky)
-      // While recording, this scope's density is the scope itself, so reading it would never return.
-      val drawDensity = Density(density, fontScale)
-      overlay.record {
-        this@drawNode.drawContext.density = drawDensity
-        this@drawNode.drawEffect()
-      }
+      recordOverlay(overlay) { drawEffect() }
       drawLayer(overlay)
     } else {
       releaseOverlayLayer()
       drawEffect()
+    }
+  }
+
+  private fun ContentDrawScope.recordOverlay(
+    overlay: GraphicsLayer,
+    block: ContentDrawScope.() -> Unit,
+  ) {
+    // While recording, this scope's density is the scope itself, so reading it would never return.
+    val drawDensity = Density(density, fontScale)
+    overlay.record {
+      this@recordOverlay.drawContext.density = drawDensity
+      this@recordOverlay.block()
     }
   }
 

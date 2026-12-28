@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -94,6 +95,18 @@ internal class CloudyTextureTest {
     tint = Color.Black.copy(alpha = 0.5f)
     rule.mainClock.advanceTimeByFrame()
     assertPixel(tint.compositeOver(if (RUNS_SHADERS) Color.Blue else Color.Green))
+  }
+
+  /** A corner in dp reads the density, also while the node records its layer. */
+  @Test
+  fun aTextureBelowALayerHidesTheBackdrop() {
+    rule.mainClock.autoAdvance = false
+    val shape = RoundedCornerShape(20.dp)
+    setCard {
+      Modifier.graphicsLayer().cloudy(it, Hide, fallback = Color.Green, shape = shape)
+    }
+    awaitTexture(Color.Green)
+    assertPixel(Color.Red, at = 0.01f)
   }
 
   @Test
@@ -174,7 +187,9 @@ internal class CloudyTextureTest {
   ) {
     val actual = pixel(at)
     assertTrue(
-      "expected ${hex(expected.toArgb())} at $at, was ${hex(actual)} on API ${Build.VERSION.SDK_INT}",
+      "expected ${hex(
+        expected.toArgb(),
+      )} at $at, was ${hex(actual)} on API ${Build.VERSION.SDK_INT}",
       near(actual, expected, tolerance) || near(actual, orElse, tolerance),
     )
   }
@@ -221,7 +236,12 @@ internal class CloudyTextureTest {
       ::NoUniforms,
       agsl = "half4 kernel(float2 p, half4 src) { return half4(0.0, 0.0, src.r, src.a); }",
       colorMatrix = {
-        ColorMatrix(FloatArray(20).also { it[10] = 1f; it[18] = 1f })
+        ColorMatrix(
+          FloatArray(20).also {
+            it[10] = 1f
+            it[18] = 1f
+          },
+        )
       },
     )
   }

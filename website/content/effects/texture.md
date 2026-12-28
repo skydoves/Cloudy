@@ -15,7 +15,9 @@ class RippleUniforms : ShaderUniforms() {
 }
 
 val Ripple = MirageShader.imageFilter("ripple", ::RippleUniforms) { content, xy ->
-  content.eval(xy + float2(sin(xy.y * 0.05f) * strength, 0f))
+  val from = xy + float2(sin(xy.y * 0.05f) * strength, 0f)
+  // Stay inside the panel: outside it, the content is transparent
+  content.eval(clamp(from, float2(0.5f, 0.5f), mirageResolution - 0.5f))
 }
 
 @OptIn(ExperimentalMirage::class)
@@ -88,15 +90,18 @@ Two `cloudy(sky)` on one composable do not mix. Each draws the background anew, 
 Modifier.cloudy(sky, radius = 8.dp).cloudy(sky, texture = Ripple)
 ```
 
-To blur the result of a texture, put a [content blur](content-blur.md) before it. That also blurs the content of the composable, so use an empty `Box` and lay the content over it:
+To blur the result of a texture, put a [content blur](content-blur.md) before it. That also blurs the content of the composable, so use an empty `Box` and lay the content over it. The blur spreads over the edge, so clip it:
 
 ```kotlin
-Modifier.cloudy(radius = 6.dp).cloudy(sky, texture = Ripple)
+Modifier
+  .clip(RoundedCornerShape(24.dp))
+  .cloudy(radius = 6.dp)
+  .cloudy(sky, texture = Ripple)
 ```
 
 ## When a texture cannot be drawn
 
-`fallback` is the color in place of the texture, under the `tint`. It shows where the device cannot run the shader, and in every frame without a result yet. It also lies under a texture that is transparent in places. The default is an opaque `tint`, or black without a `tint`.
+`fallback` is the color in place of the texture, under the `tint`. It shows where the device cannot run the shader, and in every frame without a result yet. It also lies under a texture that is transparent in places, such as one that reads [outside the content](../shaders/first-shader.md#outside-the-content). The default is an opaque `tint`, or black without a `tint`.
 
 Keep it opaque for a texture that has to hide the background. A translucent color lets the background show through.
 

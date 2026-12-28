@@ -21,6 +21,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -30,6 +31,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import com.skydoves.cloudy.edsl.float2
+import com.skydoves.cloudy.edsl.plus
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.doubles.shouldBeGreaterThan
 import io.kotest.matchers.doubles.shouldBeLessThan
@@ -88,12 +90,16 @@ internal class CloudyTextureRasterTest :
       val tint = Color.Red.copy(alpha = 0.5f)
       card { Modifier.cloudy(it, Blue, tint = tint) } shouldLookLike
         card { Modifier.background(Color.Blue).background(tint) }
-      card(recording = false) { Modifier.cloudy(it, Blue, tint, fallback = Color.Green) } shouldLookLike
+      card(recording = false) {
+        Modifier.cloudy(it, Blue, tint, fallback = Color.Green)
+      } shouldLookLike
         card(recording = false) { Modifier.background(Color.Green).background(tint) }
     }
 
     test("the fallback is the opaque tint, or black") {
-      card(recording = false) { Modifier.cloudy(it, Blue, tint = Color.Red.copy(alpha = 0.2f)) } shouldLookLike
+      card(recording = false) {
+        Modifier.cloudy(it, Blue, tint = Color.Red.copy(alpha = 0.2f))
+      } shouldLookLike
         card(recording = false) { Modifier.background(Color.Red) }
       for (panel in listOf<(Sky) -> Modifier>(
         { Modifier.cloudy(it, Blue) },
@@ -144,14 +150,19 @@ internal class CloudyTextureRasterTest :
     }
 
     test("a texture hides the backdrop from the first frame below a layer") {
+      // A corner in dp reads the density, also while the node records its layer.
+      val shape = RoundedCornerShape(12.dp)
       withScene({
         BackdropScene { sky ->
           Box(Modifier.graphicsLayer()) {
-            Box(Modifier.size(CARD_W.dp, CARD_H.dp).cloudy(sky, Blue, fallback = Color.Blue))
+            Box(
+              Modifier.size(CARD_W.dp, CARD_H.dp)
+                .cloudy(sky, Blue, fallback = Color.Blue, shape = shape),
+            )
           }
         }
       }) {
-        repeat(3) { pump(1) shouldLookLike card { Modifier.background(Color.Blue) } }
+        repeat(3) { pump(1) shouldLookLike card { Modifier.background(Color.Blue, shape) } }
       }
     }
 

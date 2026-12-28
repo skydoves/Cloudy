@@ -324,8 +324,11 @@ internal class DrawingComparisonTest {
   private companion object {
     const val SETTLE_MS = 400L
 
-    fun fill(name: String, color: String) =
-      MirageShader.imageFilter(name, ::FillUniforms, agsl = "half4 main(float2 p) { return $color; }")
+    fun fill(name: String, color: String) = MirageShader.imageFilter(
+      name,
+      ::FillUniforms,
+      agsl = "half4 main(float2 p) { return $color; }",
+    )
 
     val Fill = fill("fill", "half4(level, 0.0, 0.0, 1.0)")
     val OtherFill = fill("otherFill", "half4(0.0, level, 0.0, 1.0)")

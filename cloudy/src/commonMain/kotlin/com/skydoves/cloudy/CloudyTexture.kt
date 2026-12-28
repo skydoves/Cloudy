@@ -32,7 +32,8 @@ import com.skydoves.cloudy.internal.mirageElement
  * texture. Call the shader to set its parameters:
  * ```kotlin
  * val Ripple = MirageShader.imageFilter("ripple", ::RippleUniforms) { content, xy ->
- *   content.eval(xy + float2(sin(xy.y * 0.05f) * strength, 0f))
+ *   val from = xy + float2(sin(xy.y * 0.05f) * strength, 0f)
+ *   content.eval(clamp(from, float2(0.5f, 0.5f), mirageResolution - 0.5f))
  * }
  *
  * val Calm: CloudyTexture = Ripple
@@ -66,7 +67,8 @@ internal data class TextureWithUniforms<P : ShaderUniforms>(
  * ## Together with a blur
  * `Modifier.cloudy(sky, 8.dp).cloudy(sky, texture)` does not mix the two. Each draws the backdrop anew, so
  * the texture covers the blur. To blur the result of a texture, put a [cloudy] with only a radius before it,
- * on a node without content of its own: `Modifier.cloudy(radius = 6.dp).cloudy(sky, texture)`.
+ * on a node without content of its own: `Modifier.cloudy(radius = 6.dp).cloudy(sky, texture)`. The blur
+ * spreads over the edge, so add a `Modifier.clip` in front.
  *
  * ## Platform support
  * A texture draws where [mirage] over a sky draws the same shader. On Android 6 to 9 that is only a color
