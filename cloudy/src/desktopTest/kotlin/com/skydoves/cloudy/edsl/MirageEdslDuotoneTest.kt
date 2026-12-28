@@ -31,7 +31,7 @@ import org.jetbrains.skia.Shader
 private const val RASTER = 32
 
 /**
- * MVP proof that [TestShaders.Duotone] — now traced through the eDSL (see [traceDuotone] /
+ * MVP proof that [TestShaders.Duotone] — now traced through the eDSL (see
  * [emitColorFilterKernel]) instead of authored as two hand-written AGSL/SkSL strings — still compiles
  * through the real skiko [RuntimeEffect] and rasterizes byte-for-byte identically to a build of the
  * old hand-written kernel text. A text diff would catch a wording change, but only a pixel diff proves

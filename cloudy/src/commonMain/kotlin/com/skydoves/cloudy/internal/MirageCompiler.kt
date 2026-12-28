@@ -96,7 +96,7 @@ internal object MirageCompiler {
     lintCode(code, category)
 
     val usesContent = category != ShaderCategory.Generate
-    val declarations = declarationsOf(schema, category, dialect, frameUniforms, usesContent)
+    val declarations = declarationsOf(schema, category, frameUniforms, usesContent)
 
     return CompiledProgram(
       name = shader.name,
@@ -219,13 +219,12 @@ internal object MirageCompiler {
   private fun declarationsOf(
     schema: UniformSchema,
     category: ShaderCategory,
-    dialect: Dialect,
     frameUniforms: Set<FrameUniform>,
     usesContent: Boolean,
   ): String = buildString {
     // ColorFilter is point-wise and does not read the lens field, so it gets no preamble.
     if (category != ShaderCategory.ColorFilter) {
-      append(miragePreambleHelpers(dialect))
+      append(MIRAGE_PREAMBLE)
       append('\n')
     }
 
