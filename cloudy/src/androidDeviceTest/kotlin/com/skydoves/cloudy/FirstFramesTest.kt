@@ -98,14 +98,18 @@ internal class FirstFramesTest {
               var n = 0
               override fun doFrame(time: Long) {
                 if (n == 1 && !scrolls) on.value = true
-                if (n in 1..6 && scrolls) list.dispatchRawDelta(70f)
+                if (place == "listScrolledFast") {
+                  if (n in 1..16) list.dispatchRawDelta(200f)
+                } else if (n in 1..6 && scrolls) {
+                  list.dispatchRawDelta(70f)
+                }
                 if (round == 1) {
                   val picture = Bitmap.createBitmap(90, 160, Bitmap.Config.ARGB_8888)
                   pictures += picture to time
                   val decor = activity.window.decorView
                   PixelCopy.request(activity.window, Rect(0, 0, decor.width, decor.height), picture, {}, Handler(thread.looper))
                 }
-                if (++n < 16) choreographer.postFrameCallback(this)
+                if (++n < 24) choreographer.postFrameCallback(this)
               }
             },
           )
@@ -146,7 +150,7 @@ internal class FirstFramesTest {
   }
 
   private companion object {
-    val PLACES = listOf("shape", "clip", "beside", "listAppears", "listScrolled", "listScrolledClip", "listScrolledAnimated")
+    val PLACES = listOf("shape", "clip", "beside", "listAppears", "listScrolled", "listScrolledClip", "listScrolledAnimated", "listScrolledFast")
   }
 }
 
@@ -164,7 +168,7 @@ private fun Scene(place: String, on: Boolean, list: LazyListState) {
         "shape" -> if (on) Box(card.then(shape))
         "clip" -> if (on) Box(card.then(clip))
         "listAppears" -> if (on) LazyColumn(Modifier.fillMaxSize(), list) { items(60) { Box(card.then(shape)) } }
-        "listScrolled" -> LazyColumn(Modifier.fillMaxSize(), list) { items(60) { Box(card.then(shape)) } }
+        "listScrolled", "listScrolledFast" -> LazyColumn(Modifier.fillMaxSize(), list) { items(60) { Box(card.then(shape)) } }
         "listScrolledAnimated" -> LazyColumn(Modifier.fillMaxSize(), list) {
           items(60, key = { it }) { Box(Modifier.animateItem().then(card).then(shape)) }
         }
