@@ -93,7 +93,7 @@ internal actual fun createBackendProgram(compiled: CompiledProgram): MirageBacke
     // content-version cache key — see the backdrop path in EffectNode).
     MirageBackendBand.Gles -> {
       fun noEffect(reason: String?): MirageBackendProgram? {
-        warnOnce("The shader '${compiled.name}' has no effect on Android 10 to 12L: $reason.")
+        warnOnce("Android 10 to 12L cannot run the shader '${compiled.name}': $reason.")
         return null
       }
       val reason = MirageGlslEs.whyUnsupported(compiled)
@@ -128,7 +128,33 @@ private val warnings = Collections.newSetFromMap(ConcurrentHashMap<String, Boole
 
 /** Every node asks for the program of its shaders again, so the same message would repeat. */
 private fun warnOnce(message: String) {
-  if (warnings.add(message)) Log.w("MirageGles", message)
+  if (warnings.add(message)) Log.w("Mirage", message)
+}
+
+internal actual fun warnSkippedStage(stage: Stage.Program, overSky: Boolean) {
+  val name = stage.shader.name
+  when (MirageBackendBand.resolve(Build.VERSION.SDK_INT)) {
+    MirageBackendBand.Agsl -> Unit
+
+    MirageBackendBand.Gles -> when {
+      // createBackendProgram gave the reason.
+      stage.program == null -> Unit
+
+      overSky -> warnOnce(
+        "The shader '$name' is skipped in a pipeline: Android 10 to 12L run only one filter over a sky.",
+      )
+
+      else -> warnOnce(
+        "The shader '$name' has no effect on the content of a node on Android 10 to 12L. " +
+          "Shaders run there only with Modifier.mirage(sky).",
+      )
+    }
+
+    MirageBackendBand.ColorGrade -> warnOnce(
+      "The shader '$name' has no effect on Android 9 and below, which only draw a color filter " +
+        "with a colorMatrix.",
+    )
+  }
 }
 
 internal actual fun MirageBackendProgram.uniformSink(): UniformSink = when (val b = backend) {

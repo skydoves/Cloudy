@@ -330,24 +330,23 @@ Modifier.cloudy(
 
 ### Refreshing the Blur
 
-The backdrop refreshes automatically while the background **scrolls or animates**, and parks at zero frames once it settles. When the background changes outside of a scroll/animation (for example, an image finishes loading or you swap content), call `Sky.invalidate()` to re-capture:
+The blur follows the background by itself: scrolls, animations, and content that changes, whether or not a gesture drives them. Once nothing on the screen moves, it draws no more frames.
+
+Call `Sky.invalidate()` for changes Compose does not know about or Cloudy cannot see:
+
+- Content that redraws without a Compose state, such as a video in an `AndroidView`.
+- On Android, content where only a render effect or a shadow changes, such as an animated `Modifier.blur` or `liquidGlass`.
+- On Android, a dash effect or a color matrix that a draw block makes from a value it does not read from a state itself, such as a parameter of the composable.
+- On Android, a background with a draw block that draws something else each time it runs, such as random particles, unless a state that a draw block reads changes too.
+- On iOS, macOS, desktop and web, a glass inside the sky with a layer in between, such as a `cloudy(sky)` item of a `LazyColumn` in the sky. Only scroll gestures refresh it.
+
+`invalidate()` refreshes for a short moment. For a change that lasts longer, pass its duration, or the blur stops partway:
 
 ```kotlin
-AsyncImage(
-  model = imageUrl,
-  contentDescription = null,
-  modifier = Modifier.sky(sky),
-  onSuccess = { sky.invalidate() },
-)
+sky.invalidate(durationMillis = 240)
 ```
 
-For an animated change that lasts a known duration (e.g. a tab cross-fade), pass the duration so the blur tracks the whole transition instead of freezing once the short settle tail elapses:
-
-```kotlin
-LaunchedEffect(selectedTab) {
-  sky.invalidate(durationMillis = 240) // matches the cross-fade duration
-}
-```
+> **Cost on Android:** some glasses draw a capture of the background: `cloudy(sky)` on Android 30 and below, `mirage(sky)` on every version, and `cloudy(sky)` on Android 31+ with a layer between it and its sky. They capture once or more for each frame the background changes in, which can drop frames on a slow device. While the background stands still nothing is captured, even if something on the glass moves. Exceptions are the first seconds after a scroll of the background, the frame after an animation, and a background with an AGSL `RuntimeShader`: there, every frame in which any state of the app changed counts. To tell, Cloudy runs the drawing of the background once or twice more after a frame in which any state of the app changed. Keep side effects and large allocations out of its draw blocks.
 
 ### Parameters (`Modifier.cloudy(sky = …)`)
 
@@ -593,7 +592,7 @@ Modifier.mirage {
 | Android 23–28 | ColorMatrix | Filters with a color matrix |
 | iOS / macOS / Desktop (JVM) / WASM | Skia RuntimeEffect (SKSL) | Full effect |
 
-A stage that cannot render is skipped, and the content passes through unchanged. To draw something else when no stage renders, pass a `fallback`:
+A stage that cannot render is skipped, and the content passes through unchanged. On Android, Cloudy logs a warning with the tag `Mirage` once for each shader that a drawn pipeline skips. When a `fallback` replaces the whole pipeline, a skipped shader may not be logged. To draw something else when no stage renders, pass a `fallback`:
 
 - `MirageFallback.Content(modifier)` applies another modifier in place of the pipeline on a device that renders none of its stages.
 - `MirageFallback.Solid(color)` fills the node with a color. With `Modifier.mirage(sky = …)` it also shows while the effect is not ready, for example until the first result on Android 10 to 12L. Use it with an opaque color for an effect that has to hide the backdrop:

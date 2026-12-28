@@ -98,6 +98,9 @@ internal actual fun createBackendProgram(compiled: CompiledProgram): MirageBacke
   return MirageBackendProgram(RuntimeShaderBuilder(effect), effect)
 }
 
+/** Skiko runs every stage. */
+internal actual fun warnSkippedStage(stage: Stage.Program, overSky: Boolean) = Unit
+
 internal actual fun MirageBackendProgram.uniformSink(): UniformSink = SkikoUniformSink(this)
 
 /** Skiko always runs a content-bound RenderEffect — there is no blit-back path. */

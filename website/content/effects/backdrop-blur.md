@@ -112,24 +112,23 @@ On Android 11 (API 30) and older, this needs `fallback = BlurFallback.CpuBlur`. 
 
 ## Refresh the blur
 
-The blur follows the background while it scrolls. Once the scroll ends, it draws no more frames. Tell the `sky` about other changes, such as an image that finishes loading:
+The blur follows the background by itself, whether it scrolls, animates or changes its content. Once nothing on the screen moves, it draws no more frames.
+
+Call `invalidate()` for the changes it cannot see:
+
+- Content that redraws without a Compose state, such as a video in an `AndroidView`.
+- On Android, content where only a render effect or a shadow changes, such as an animated `Modifier.blur` or `liquidGlass`.
+- On Android, a dash effect or a color matrix that a draw block makes from a value it does not read from a state itself, such as a parameter of the composable.
+- On Android, a background with a draw block that draws something else each time it runs, such as random particles, unless a state that a draw block reads changes too.
+- On iOS, macOS, desktop and web, a glass inside the sky with a layer in between, such as a `cloudy(sky)` item of a `LazyColumn` in the sky. Only scroll gestures refresh it.
+
+`invalidate()` refreshes only for a short time. For a longer change, pass its duration. Otherwise the blur stops partway:
 
 ```kotlin
-AsyncImage(
-  model = imageUrl,
-  contentDescription = null,
-  modifier = Modifier.sky(sky),
-  onSuccess = { sky.invalidate() },
-)
+sky.invalidate(durationMillis = 240)
 ```
 
-`invalidate()` refreshes only for a short time. For an animation, such as a cross-fade between tabs, pass its duration. Otherwise the blur stops partway:
-
-```kotlin
-LaunchedEffect(selectedTab) {
-  sky.invalidate(durationMillis = 240) // the duration of the cross-fade
-}
-```
+> **Cost on Android:** some glasses draw a capture of the background. These are `cloudy(sky)` on Android 11 (API 30) and older, `mirage(sky)` on every version, and `cloudy(sky)` on Android 12 (API 31) and newer with a layer between it and its sky. They capture once or more for each frame in which the background changes, which can drop frames on a slow device. While the background stands still nothing is captured, even if something on the glass moves. Exceptions are the first seconds after a scroll of the background, the frame after an animation, and a background with an AGSL `RuntimeShader`: there, every frame in which any state of the app changed counts. To tell, Cloudy runs the drawing of the background once or twice more after a frame in which any state of the app changed. Keep side effects and large allocations out of its draw blocks.
 
 ## Older Android devices
 
