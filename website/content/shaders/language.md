@@ -59,6 +59,8 @@ fun shifted(content: ContentScope, xy: Float2): Half4 = content.eval(xy + float2
 
 They exist in the compiled shader only if it uses them.
 
+An integer uniform is a `UniformInt1`. Read it in a body as a number with `toFloat1()`.
+
 ## Source text
 
 Each factory also takes the shader as a string, for one that you already have. AGSL, which Android uses, and SkSL, which the other platforms use, are the same text for most shaders. One string is then enough:
@@ -126,6 +128,7 @@ A mistake that the library finds throws a `MirageShaderException`, which is an `
 A Kotlin body also throws for:
 
 - `==` between two shader values, or the `value` of a uniform
+- a uniform or a `shaderFunction` with a name that the shader language already uses, such as `sign` or `distance`
 - a number that is NaN or infinite
 - a `loop` whose `maxIterations` is not from 1 to 99,999. A `count` outside that range is fine: it is known only when the shader runs, and `maxIterations` limits it
 - a `guard` in a shader function that does not return a `Half4`

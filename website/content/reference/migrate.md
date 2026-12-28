@@ -98,7 +98,7 @@ Calls that use the 0.7.x argument names still compile, with a deprecation warnin
 
 ## Compiled libraries
 
-A library compiled against 0.7.x that calls `liquidGlass` keeps working without a rebuild. One that calls `sky` or `cloudy` must be rebuilt, because these functions are no longer `@Composable`. So must one that uses `CloudyState.Nothing` or `CloudyState.Success.Scrim`.
+A library compiled against 0.7.x that calls `liquidGlass` keeps working without a rebuild. One that calls `sky` or `cloudy` must be rebuilt, because these functions are no longer `@Composable`. So must one that uses `CloudyState.Nothing` or `CloudyState.Success.Scrim`. A library that uses `Modifier.mirage` needs the new names of the [shader API](#shader-api) and a rebuild.
 
 `LiquidGlassShaderSource` is deprecated, because it is the source that the library runs and not an API. Its text can change, but it keeps its uniform names (`refraction`, `curve`, `specStrength`, `specPower`). To change the glass, copy the source into your own project.
 

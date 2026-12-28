@@ -29,6 +29,7 @@ Update the imports too.
 | `ChromaticParams`, `FoilParams`, `DuotoneParams` | `ThinFilmUniforms`, `FoilUniforms`, `DuotoneUniforms` |
 | `paramsFactory` argument | `uniformsFactory` |
 | `params` argument of `filter` and `overlay` | `uniforms` |
+| `mirage(sky, clock, enabled, { … })`, with the block inside the parentheses | Write the block after them. `fallback` now comes before it |
 | `UFloat`, `UOffset`, `USize` | `UniformFloat`, `UniformOffset`, `UniformSize` |
 | `UInt1`, `UVec3`, `UVec4` | `UniformInt1`, `UniformVec3`, `UniformVec4` |
 | `UFloatArray`, `UColor`, `UTexture` | `UniformFloatArray`, `UniformColor`, `UniformTexture` |
