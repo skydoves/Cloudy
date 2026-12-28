@@ -138,23 +138,22 @@ jobs:
       # gallery for triage even if one leg dies (esp. the SwiftShader-sensitive API 30 GLES path below).
       fail-fast: false
       matrix:
-        api-level: [ 28, 30, 32, 34, 36 ]
-        run: [ nested, others, circles, suite ]
+        api-level: [ 28, 29, 30, 32, 34, 36 ]
+        run: [ nested, others, circles, dialogs, suite ]
         include:
           - run: nested
             tests: PicturesInPicturesTest#nested.*
           - run: others
-            tests: (PicturesInPicturesTest#a.*|TwoSkiesTest)
+            tests: (PicturesInPicturesTest#(a|the).*|TwoSkiesTest)
+          - run: dialogs
+            tests: PopupBackdropTest#probeAnimations
           - run: circles
             tests: PicturesInPicturesTest#.*InACircle
           - run: suite
             tests: ^(?!.*(PicturesInPictures|TwoSkies|probeAnimations|ColorErrorProbe)).*Test.*
           - api-level: 30
             run: main
-            tests: PicturesInPicturesTest
-          - api-level: 34
-            run: main
-            tests: PicturesInPicturesTest
+            tests: PicturesInPicturesTest#(a|the|.*Circle).*
     steps:
       - name: Check out code
         uses: actions/checkout@v6.0.1
