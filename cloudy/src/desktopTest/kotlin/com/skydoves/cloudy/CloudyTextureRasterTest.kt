@@ -28,6 +28,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
@@ -139,15 +140,21 @@ internal class CloudyTextureRasterTest :
       }
     }
 
-    test("the fallback does not show around a rounded texture") {
-      val shape = RoundedCornerShape(24.dp)
-      val frame = renderScene {
-        val sky = rememberSky()
-        Box(Modifier.size(SURFACE.dp).sky(sky).background(Color.White), Alignment.Center) {
-          Box(Modifier.size(CARD_W.dp, CARD_H.dp).cloudy(sky, Shift, shape = shape))
+    val rounded = RoundedCornerShape(24.dp)
+    for ((name, panel) in mapOf<String, (Sky) -> Modifier>(
+      "with a shape" to { Modifier.cloudy(it, Shift, shape = rounded) },
+      "in a clip" to { Modifier.clip(rounded).cloudy(it, Shift) },
+      "that is rotated" to { Modifier.graphicsLayer { rotationZ = 7f }.cloudy(it, Shift) },
+    )) {
+      test("the fallback does not show around a texture $name") {
+        val frame = renderScene {
+          val sky = rememberSky()
+          Box(Modifier.size(SURFACE.dp).sky(sky).background(Color.White), Alignment.Center) {
+            Box(Modifier.size(CARD_W.dp, CARD_H.dp).then(panel(sky)))
+          }
         }
+        frame.minOf { it.toInt() and 0xFF }.shouldBeGreaterThan(250)
       }
-      frame.minOf { it.toInt() and 0xFF }.shouldBeGreaterThan(250)
     }
 
     test("a fallback has its tint from the first frame below two layers") {

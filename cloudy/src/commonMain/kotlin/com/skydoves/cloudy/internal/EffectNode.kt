@@ -26,7 +26,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.GraphicsContext
 import androidx.compose.ui.graphics.Paint
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.isSpecified
@@ -559,13 +558,12 @@ internal class EffectNode(
   /** Draws [effect], over the cover if that [lies under it][PostProcess.coverLiesUnder]. */
   private inline fun ContentDrawScope.drawOverCover(effect: ContentDrawScope.() -> Unit) {
     if (!postProcess.coverLiesUnder) return effect()
-    // At the edge of a clip each drawing blends on its own, so the cover would show there as a line around
-    // the effect. A layer blends once.
-    val blendsAtEdge = postProcess.shape !== RectangleShape
-    if (blendsAtEdge) drawContext.canvas.saveLayer(size.toRect(), Paint())
+    // At an edge each drawing blends on its own, so the cover would show there as a line around the effect. A
+    // layer blends once. A rectangle needs it too: a clip around the node or a rotation blends its edges.
+    drawContext.canvas.saveLayer(size.toRect(), Paint())
     drawRect(postProcess.cover)
     effect()
-    if (blendsAtEdge) drawContext.canvas.restore()
+    drawContext.canvas.restore()
   }
 
   private fun ContentDrawScope.drawCover() {
