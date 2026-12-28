@@ -1,0 +1,119 @@
+# Temporary, for one measurement. Not for main.
+name: Glass during a capture
+
+on:
+  pull_request:
+    branches: [ '**' ]
+
+permissions: {}
+
+jobs:
+  device-screenshots:
+    name: ${{ matrix.way }} ${{ matrix.part }} (API ${{ matrix.api-level }})
+    runs-on: ubuntu-latest
+    # KVM-accelerated x86_64 emulator: boot + a small instrumented run. ~20-30 min/leg in practice
+    # (cold boot dominates); cap generously so a hung boot fails fast instead of burning the 6h default.
+    timeout-minutes: 60
+    permissions:
+      contents: read   # clone only -- this job never pushes (companion push lives in the comment workflow)
+      actions: write   # upload-artifact
+    strategy:
+      # One band's emulator failing must not cancel the other's -- we want BOTH bands' captures in the
+      # gallery for triage even if one leg dies (esp. the SwiftShader-sensitive API 30 GLES path below).
+      fail-fast: false
+      matrix:
+        api-level: [ 29, 30 ]
+        way: [ GlassCountProbe ]
+        part: [ 1, 2 ]
+        include:
+          - { api-level: 29, way: LayeredBackdropPictureTest, part: 1 }
+          - { api-level: 30, way: LayeredBackdropPictureTest, part: 1 }
+          - { api-level: 29, way: ViewProbe, part: 1 }
+          - { api-level: 30, way: ViewProbe, part: 1 }
+          - { api-level: 29, way: Test, part: 1 }
+          - { api-level: 30, way: Test, part: 1 }
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v6.0.1
+        with:
+          persist-credentials: false   # this job never pushes
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v5.1.0
+        with:
+          distribution: zulu
+          java-version: 21
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Make Gradle executable
+        run: chmod +x ./gradlew
+
+      # KVM hardware acceleration for the x86_64 emulator. ubuntu-latest ships KVM but the runner user
+      # is not in the kvm group; this udev rule opens /dev/kvm to all so the emulator can use it (the
+      # documented android-emulator-runner setup). Without it the emulator falls back to software and
+      # boot times balloon past the timeout.
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      # ponytail: pinned to the @v2 major tag to match this repo's action-pinning convention (see
+      # actions/checkout@v6.0.1, gradle/actions@v4, peter-evans/*@v3 elsewhere -- all tag-pinned).
+      # cicd-security KB recommends a full commit SHA for third-party actions (immutable vs a movable
+      # tag); upgrade path is to SHA-pin ALL actions repo-wide at once, not just this one.
+      #
+      # gpu: swiftshader_indirect is REQUIRED on GitHub-hosted runners (no host GPU). RISK: on API 30
+      # SwiftShader's GLES may not satisfy the mirage EGL window-surface + ImageReader round-trip, so the
+      # capture can be blank/garbled or the test can fail on the first run. That is exactly why captures
+      # upload on if: always() below -- a broken GLES band shows up as a changed or missing screenshot.
+      - name: Run instrumented render capture
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api-level }}
+          arch: x86_64
+          target: google_apis            # Pixel-class system image; default images lag on newer APIs
+          profile: pixel_6
+          ram-size: 4096M
+          disable-animations: true
+          disable-spellchecker: true
+          # -Pandroid...suppressErrors: the device-test runner is AndroidBenchmarkRunner (see
+          # cloudy/build.gradle.kts withDeviceTest), which aborts on an emulator/unlocked/low-battery
+          # host by default. Suppress those CI-environment checks so the screenshot spec can run; this
+          # is the per-run CLI override that build.gradle's comment anticipates.
+          # tests_regex matches against "<class>#<method>", so every class named *Test runs without being
+          # listed here. The *Benchmark classes do not: their timings mean nothing on an emulator.
+          # :cloudy-shaders has its own run, without the benchmark arguments. The rest still runs when it fails.
+          script: |
+            adb shell settings put global hide_error_dialogs 1
+            ./gradlew :cloudy:connectedAndroidDeviceTest -Pandroid.testInstrumentationRunnerArguments.tests_regex=${{ matrix.way }}# -Pandroid.testInstrumentationRunnerArguments.androidx.benchmark.suppressErrors=EMULATOR,UNLOCKED,LOW-BATTERY,ENG-BUILD
+
+      # AGP's additionalTestOutputDir mechanism pulls the on-device PNGs
+      # (band_api<SDK>_<case>_{actual,expected}.png) back to this host path. if: always() so a FAILED
+      # instrumented run (very possible on the API 30 SwiftShader band) still surfaces whatever was
+      # captured: a red run is when the images matter most.
+      - name: Upload device screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: device-screenshots-api${{ matrix.api-level }}-${{ matrix.way }}-${{ matrix.part }}
+          path: |
+            cloudy/build/outputs/connected_android_test_additional_output/**/*.png
+            cloudy-shaders/build/outputs/connected_android_test_additional_output/**/*.png
+          if-no-files-found: warn
+          retention-days: 30   # pull requests compare with the captures of main
+
+      # The captures show that a band drew the wrong thing, not why. AGP writes one device log per test,
+      # and it is gone with the emulator unless it is uploaded here.
+      - name: Upload device logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: device-logcat-api${{ matrix.api-level }}-${{ matrix.way }}-${{ matrix.part }}
+          path: |
+            cloudy/build/outputs/androidTest-results/connected/**/logcat-*.txt
+            cloudy-shaders/build/outputs/androidTest-results/connected/**/logcat-*.txt
+          if-no-files-found: warn
+          retention-days: 7
