@@ -88,7 +88,7 @@ public sealed class MirageShader<P : ShaderUniforms> protected constructor(
     /**
      * Creates a shader that draws each pixel from any part of the content.
      *
-     * [body] runs once, when the shader is built, and records the shader that every platform then runs.
+     * [body] runs once, when the shader is built, and records the shader.
      * Its receiver is the shader's [ShaderUniforms]. It gets the content to sample with
      * `content.eval(position)` and the position `xy` of the pixel in px, and returns the color:
      * ```kotlin

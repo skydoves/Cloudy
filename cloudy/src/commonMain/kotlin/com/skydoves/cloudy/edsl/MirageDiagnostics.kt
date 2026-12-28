@@ -82,7 +82,8 @@ public enum class MirageDiagnosticCode {
  * Thrown when the library finds a mistake in a shader; [MirageDiagnosticCode] lists what it looks for.
  * A syntax error in a source is reported by the platform instead, with its own exception.
  *
- * A mistake in a Kotlin body throws where the shader is created. [MirageDiagnosticCode.FORBIDDEN_TOKEN]
+ * One in a Kotlin body throws where the shader is created, or where a [shaderFunction] with an unusable name is
+ * declared. [MirageDiagnosticCode.FORBIDDEN_TOKEN]
  * and [MirageDiagnosticCode.CONTENT_NOT_AVAILABLE] throw later, when the shader is compiled for
  * drawing.
  *
