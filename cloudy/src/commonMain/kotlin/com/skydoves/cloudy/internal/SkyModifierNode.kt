@@ -125,7 +125,7 @@ internal class SkyModifierNode(private var sky: Sky) :
 
   private var stopWatching: (() -> Unit)? = null
 
-  private val comparison = DrawingComparison()
+  private var comparison = DrawingComparison()
 
   private var check: Job? = null
 
@@ -255,17 +255,31 @@ internal class SkyModifierNode(private var sky: Sky) :
   }
 
   private fun attachToSky() {
-    val changes = StateChanges(sky.contentVersionState)
+    if (sky.followsContent) startFollowing()
+    sky.onFollowsContentChanged = followsContentChanged
+    sky.frameDriver.attachRecorder(coroutineScope, recapture)
+    sky.snapshots.attach(coroutineScope, requireGraphicsContext())
+  }
+
+  private val followsContentChanged: () -> Unit = {
+    stopFollowing()
+    if (sky.followsContent) {
+      // The backdrop may have changed since, also in the frame that comes next.
+      startFollowing(changed = true)
+      refreshCaptures()
+    }
+  }
+
+  private fun startFollowing(changed: Boolean = false) {
+    val changes = StateChanges(sky.contentVersionState, changed)
     val stop = beforeEachFrame { followBackdrop(changes) }
     stopWatching = {
       stop()
       changes.dispose()
     }
-    sky.frameDriver.attachRecorder(coroutineScope, recapture)
-    sky.snapshots.attach(coroutineScope, requireGraphicsContext())
   }
 
-  private fun detachFromSky() {
+  private fun stopFollowing() {
     stopWatching?.invoke()
     stopWatching = null
     check?.cancel()
@@ -278,6 +292,13 @@ internal class SkyModifierNode(private var sky: Sky) :
     refreshing = false
     lastEcho = null
     repeats = 0
+    // It holds a bitmap of the size of the sky.
+    comparison = DrawingComparison()
+  }
+
+  private fun detachFromSky() {
+    stopFollowing()
+    if (sky.onFollowsContentChanged === followsContentChanged) sky.onFollowsContentChanged = null
     lastScroll = null
     sky.frameDriver.detachRecorder(coroutineScope)
     sky.snapshots.detach(coroutineScope)

@@ -81,6 +81,11 @@ internal class SkyFrameDriver {
     for (i in overlays.indices) overlays[i]()
   }
 
+  /** Like [invalidateOverlays], for a call while drawing, where an invalidation schedules nothing. */
+  fun redrawOverlays() {
+    recorderScope?.launch { invalidateOverlays() }
+  }
+
   /** Registers an overlay's re-blur invalidator. */
   fun addOverlay(invalidate: () -> Unit) {
     if (overlays.none { it === invalidate }) overlays += invalidate

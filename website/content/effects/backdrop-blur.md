@@ -128,6 +128,14 @@ sky.invalidate(durationMillis = 240)
 
 > **Cost on Android:** some glasses draw a capture of the background. These are `cloudy(sky)` on Android 11 (API 30) and older, `mirage(sky)` on every version, and `cloudy(sky)` on Android 12 (API 31) and newer with a layer between it and its sky. They capture once or more for each frame in which the background changes, which can drop frames on a slow device. While the background stands still nothing is captured, even if something on the glass moves. Exceptions are the first seconds after a scroll of the background, the frame after an animation, and a background with an AGSL `RuntimeShader`: there, every frame in which any state of the app changed counts. To tell, Cloudy runs the drawing of the background once or twice more after a frame in which any state of the app changed. Keep side effects and large allocations out of its draw blocks.
 
+If the background moves all the time but does not need to move behind the glass, turn this off. Those glasses then refresh only for scroll gestures and `invalidate()`, and Cloudy no longer runs the drawing of the background again. Call `invalidate()` after a change that the glass has to show, such as an image that finished loading:
+
+```kotlin
+val sky = rememberSky(followsContent = false)
+```
+
+It makes no difference for `cloudy(sky)` on Android 12 (API 31) and newer without such a layer, which draws the background live, nor on iOS, macOS, desktop and web.
+
 ## Older Android devices
 
 Android 11 (API 30) and older cannot blur while drawing. By default they show a color over the sharp background, which costs almost nothing, and report `CloudyState.Success.Scrim`. Choose what they show with `fallback`:
@@ -169,7 +177,7 @@ fun GlassBar(sky: Sky) {
 
 ```kotlin
 @Composable
-fun rememberSky(): Sky
+fun rememberSky(followsContent: Boolean = true): Sky
 
 fun Modifier.sky(sky: Sky): Modifier
 

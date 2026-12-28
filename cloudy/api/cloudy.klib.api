@@ -426,7 +426,7 @@ final fun com.skydoves.cloudy/com_skydoves_cloudy_UniformTexture$stableprop_gett
 final fun com.skydoves.cloudy/com_skydoves_cloudy_UniformVec3$stableprop_getter(): kotlin/Int // com.skydoves.cloudy/com_skydoves_cloudy_UniformVec3$stableprop_getter|com_skydoves_cloudy_UniformVec3$stableprop_getter(){}[0]
 final fun com.skydoves.cloudy/com_skydoves_cloudy_UniformVec4$stableprop_getter(): kotlin/Int // com.skydoves.cloudy/com_skydoves_cloudy_UniformVec4$stableprop_getter|com_skydoves_cloudy_UniformVec4$stableprop_getter(){}[0]
 final fun com.skydoves.cloudy/rememberCloudyState(com.skydoves.cloudy/CloudyState?, kotlin/Any?, androidx.compose.runtime/Composer?, kotlin/Int, kotlin/Int): androidx.compose.runtime/MutableState<com.skydoves.cloudy/CloudyState> // com.skydoves.cloudy/rememberCloudyState|rememberCloudyState(com.skydoves.cloudy.CloudyState?;kotlin.Any?;androidx.compose.runtime.Composer?;kotlin.Int;kotlin.Int){}[0]
-final fun com.skydoves.cloudy/rememberSky(androidx.compose.runtime/Composer?, kotlin/Int): com.skydoves.cloudy/Sky // com.skydoves.cloudy/rememberSky|rememberSky(androidx.compose.runtime.Composer?;kotlin.Int){}[0]
+final fun com.skydoves.cloudy/rememberSky(kotlin/Boolean, androidx.compose.runtime/Composer?, kotlin/Int, kotlin/Int): com.skydoves.cloudy/Sky // com.skydoves.cloudy/rememberSky|rememberSky(kotlin.Boolean;androidx.compose.runtime.Composer?;kotlin.Int;kotlin.Int){}[0]
 
 // Targets: [ios]
 final fun (androidx.compose.ui.graphics/ImageBitmap).com.skydoves.cloudy/toUIImage(): platform.UIKit/UIImage? // com.skydoves.cloudy/toUIImage|toUIImage@androidx.compose.ui.graphics.ImageBitmap(){}[0]

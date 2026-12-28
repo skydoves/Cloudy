@@ -24,12 +24,13 @@ import kotlin.concurrent.Volatile
 
 /**
  * Tells whether the app changed any snapshot state since the last [take]. Whatever moves in Compose goes
- * through such a state. [ignored] is the state Cloudy writes itself.
+ * through such a state. [ignored] is the state Cloudy writes itself. [initially] is what the first [take]
+ * returns if nothing changes until then.
  */
-internal class StateChanges(private val ignored: Any) {
+internal class StateChanges(private val ignored: Any, initially: Boolean = false) {
   // Apply observers run on the thread that applied the snapshot.
   @Volatile
-  private var changed = false
+  private var changed = initially
 
   private val observer = Snapshot.registerApplyObserver { states, _ ->
     if (!changed && states.any { it !== ignored }) changed = true

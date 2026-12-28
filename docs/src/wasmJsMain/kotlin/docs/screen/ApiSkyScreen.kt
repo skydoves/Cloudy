@@ -82,8 +82,19 @@ fun ApiSkyScreen() {
     CodeBlock(
       code = """
         @Composable
-        fun rememberSky(): Sky
+        fun rememberSky(followsContent: Boolean = true): Sky
       """,
+    )
+
+    Spacer(modifier = Modifier.height(12.dp))
+
+    Text(
+      text =
+      "On Android, followsContent = false stops overlays that draw a capture from refreshing " +
+        "when the background changes by itself. They still refresh for scroll gestures and " +
+        "invalidate().",
+      style = DocsTheme.typography.body,
+      color = DocsTheme.colors.onSurfaceVariant,
     )
 
     Spacer(modifier = Modifier.height(32.dp))
@@ -222,7 +233,8 @@ fun ApiSkyScreen() {
     Text(
       text = "The blur follows scrolls, animations and changed content by itself. Call " +
         "invalidate() for a change that has no Compose state behind it, such as a View that " +
-        "redraws, where only a render effect or a shadow changes, and for random drawing. On " +
+        "redraws, where only a render effect or a shadow changes, for random drawing, and for a " +
+        "dash effect or a color matrix that a draw block makes from a parameter. On " +
         "platforms other than Android, also call it when the glass sits inside the sky with a " +
         "layer in between, where only scroll gestures refresh it.",
       style = DocsTheme.typography.body,
