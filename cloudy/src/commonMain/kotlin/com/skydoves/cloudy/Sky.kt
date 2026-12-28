@@ -26,6 +26,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.node.TraversableNode
+import com.skydoves.cloudy.internal.EffectNode
 import com.skydoves.cloudy.internal.SkySnapshotCache
 
 /**
@@ -108,6 +109,9 @@ public class Sky internal constructor() {
   /** The node recording this sky. It tells an overlay where it sits relative to the capture. */
   internal var recorder: TraversableNode? = null
 
+  /** The overlays that sample this sky. */
+  internal val overlayNodes: MutableList<EffectNode> = mutableListOf()
+
   /** Canvas of the capture in progress, or of the last one. */
   internal var captureCanvas: Canvas? = null
 
@@ -189,6 +193,8 @@ public class Sky internal constructor() {
    *   that a draw block reads changes too.
    * - On platforms other than Android, any change but a scroll gesture, when the overlay sits inside the sky
    *   with a layer in between, such as an item of a `LazyColumn` in the sky.
+   * - On Android 12L and older, an effect that finishes late, when two overlays are part of the background of
+   *   each other, or when blurred content holds an overlay that samples the background around it.
    *
    * It re-captures the background and refreshes the overlays for a short moment.
    *
