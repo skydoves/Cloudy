@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.Popup
+import com.skydoves.cloudy.internal.offsetOnScreen
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 
@@ -45,6 +46,12 @@ import io.kotest.matchers.shouldBe
  */
 internal class PopupBackdropRasterTest :
   FunSpec({
+
+    test("a window without a position on the screen gives no offset") {
+      offsetOnScreen(Offset(9f, 7f), Offset(4f, 1f)) shouldBe Offset(5f, 6f)
+      offsetOnScreen(Offset.Unspecified, Offset(4f, 1f)) shouldBe null
+      offsetOnScreen(Offset(9f, 7f), Offset.Unspecified) shouldBe null
+    }
 
     val glasses: Map<String, (Sky) -> Modifier> = mapOf(
       "cloudy" to { sky -> Modifier.cloudy(sky, radius = 0.dp) },

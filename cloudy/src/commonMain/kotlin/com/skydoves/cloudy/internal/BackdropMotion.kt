@@ -52,6 +52,13 @@ internal class StateChanges(private val ignored: Any) {
 internal expect fun DelegatableNode.beforeEachFrame(block: () -> Unit): () -> Unit
 
 /**
+ * Whether a popup or a dialog has a surface that keeps its picture while the content below it changes, and
+ * nothing tells of that change. True on iOS. Android has [beforeEachFrame], and the others draw a popup on
+ * the canvas of its window.
+ */
+internal expect fun popupsKeepTheirPicture(): Boolean
+
+/**
  * Tells whether a layer draws something else than before, without rendering it. Compose does not tell a
  * layer when one inside it changed.
  */

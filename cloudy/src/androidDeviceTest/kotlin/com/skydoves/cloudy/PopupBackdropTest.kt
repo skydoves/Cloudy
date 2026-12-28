@@ -193,8 +193,36 @@ internal class PopupBackdropTest {
     error("$name: a still screen keeps drawing")
   }
 
-  private fun screenshot(): Bitmap = checkNotNull(instrumentation.uiAutomation.takeScreenshot())
-    .copy(Bitmap.Config.ARGB_8888, false)
+  /** A busy emulator sometimes returns no screenshot. */
+  private fun screenshot(): Bitmap {
+    repeat(5) {
+      val shot = instrumentation.uiAutomation.takeScreenshot()
+      if (shot != null) return shot.copy(Bitmap.Config.ARGB_8888, false)
+      SystemClock.sleep(500)
+    }
+    error("the device returned no screenshot")
+  }
+
+  /**
+   * A screenshot of a screen that stayed the same for two seconds. The CPU blur of an old Android runs beside
+   * the frames, so on a busy device it may come later than [settle] waits.
+   */
+  private fun stillScreenshot(name: String): Bitmap {
+    var last = screenshot()
+    var since = SystemClock.uptimeMillis()
+    val deadline = since + 30_000
+    while (SystemClock.uptimeMillis() < deadline) {
+      SystemClock.sleep(500)
+      val next = screenshot()
+      if (!next.sameAs(last)) {
+        last = next
+        since = SystemClock.uptimeMillis()
+      } else if (SystemClock.uptimeMillis() - since >= 2_000) {
+        return next
+      }
+    }
+    error("$name: the screen keeps changing")
+  }
 
   /** Compares the glass with what the screen shows there once the glass is gone. */
   private fun Scene.assertShowsWhatIsBehind(step: String) {
@@ -202,17 +230,18 @@ internal class PopupBackdropTest {
     settle(name)
     lateinit var bounds: Rect
     onMain { bounds = bounds() }
-    val glass = screenshot()
+    val glass = stillScreenshot(name)
     onMain { shown = false }
     settle(name)
-    SystemClock.sleep(200)
-    val behind = screenshot()
+    val behind = stillScreenshot(name)
     var difference = 0L
     var count = 0
     for (y in bounds.top until bounds.bottom step 3) {
       for (x in bounds.left until bounds.right step 3) {
         val a = glass.getPixel(x, y)
         val b = behind.getPixel(x, y)
+        // The backdrop has no blue. A system dialog above the scene would make both pictures the same.
+        assertTrue("$name: another window covers the scene", b and 0xFF < 8)
         for (shift in listOf(16, 8, 0)) {
           difference += abs((a shr shift and 0xFF) - (b shr shift and 0xFF))
         }
