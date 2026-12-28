@@ -42,6 +42,7 @@ import androidx.compose.ui.node.TraversableNode
 import androidx.compose.ui.node.currentValueOf
 import androidx.compose.ui.node.invalidateDraw
 import androidx.compose.ui.node.requireGraphicsContext
+import androidx.compose.ui.node.traverseAncestors
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.unit.Density
@@ -274,7 +275,11 @@ internal class EffectNode(
     if (sky?.isCapturing == true) {
       return drawContext.canvas.withoutComparing { drawnStates.stateValues() }
     }
-    drawContext.canvas.compare(drawnStates.stateValues())
+    // A refresh of the sky that is compared is no change of its backdrop. A node that draws a glass of that sky
+    // as a part of its own content has read the version. The version of another sky tells a real change.
+    val refreshes = versionsOfComparedSkies()
+    drawContext.canvas.withoutComparing { refreshes.stateValues() }
+    drawContext.canvas.compare((drawnStates - refreshes).stateValues())
     drawContext.canvas.compare(timeSeconds)
     drawContext.canvas.compare(stages.filterIsInstance<Stage.PlatformFilter>().map { it.radius })
     if (enabled) {
@@ -282,6 +287,14 @@ internal class EffectNode(
       for (stage in stages) if (stage is Stage.Program && stage !in skipped) compareStage(stage)
     }
     drawContent()
+  }
+
+  private fun versionsOfComparedSkies(): Set<Any> = buildSet {
+    traverseAncestors(SkyRecorderKey) {
+      val sky = (it as SkyRecorderNode).recordedSky
+      if (sky.isCapturing && sky.contentVersionState in drawnStates) add(sky.contentVersionState)
+      true
+    }
   }
 
   /** A recomposition can put other values into the blocks of a stage without a state that they read. */
