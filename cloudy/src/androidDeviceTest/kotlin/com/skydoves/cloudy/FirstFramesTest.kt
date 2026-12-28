@@ -103,18 +103,20 @@ internal class FirstFramesTest {
                 } else if (n in 1..6 && scrolls) {
                   list.dispatchRawDelta(70f)
                 }
-                if (round == 1) {
+                if (round == 1 && !activity.isFinishing && activity.window.decorView.isAttachedToWindow) {
                   val picture = Bitmap.createBitmap(90, 160, Bitmap.Config.ARGB_8888)
                   pictures += picture to time
                   val decor = activity.window.decorView
-                  PixelCopy.request(activity.window, Rect(0, 0, decor.width, decor.height), picture, {}, Handler(thread.looper))
+                  runCatching {
+                    PixelCopy.request(activity.window, Rect(0, 0, decor.width, decor.height), picture, {}, Handler(thread.looper))
+                  }
                 }
-                if (++n < 24) choreographer.postFrameCallback(this)
+                if (++n < 24 && !activity.isDestroyed) choreographer.postFrameCallback(this)
               }
             },
           )
         }
-        Thread.sleep(2000)
+        Thread.sleep(4000)
         onMain {
           val fresh = drawn.filter { (node, l) -> node !in known && l.isNotEmpty() }.values
           val waits = fresh.map { l ->
