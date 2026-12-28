@@ -78,7 +78,9 @@ private typealias Components = FloatArray
 private class RandomUniforms : ShaderUniforms() {
   val gain by uniform(0.5f)
   val shift by uniform(Offset(0.5f, 0.75f))
-  val tint by uniformColor(Color(1f, 0.5f, 0.25f, 1f))
+
+  // A color keeps 8 bits per channel, so not every fraction.
+  val tint by uniformColor(Color(255, 128, 64))
   val weights by uniform(floatArrayOf(0.1f, 0.2f, 0.3f, 0.4f))
   val scale by uniform3(floatArrayOf(0.25f, 0.5f, 1f))
   val four by uniform4(floatArrayOf(0.25f, 0.5f, 0.75f, 1f))
@@ -718,9 +720,9 @@ internal class RandomShader(seed: Int) {
 
       ShaderType.Half1 -> NUMBERS.random(random).let { constant(type, it) { half(it) } }
 
-      ShaderType.Half3 -> constant(type, 1f, 0.5f, 0.25f) { uniforms.tint.rgb }
+      ShaderType.Half3 -> constant(type, 1f, 128 / 255f, 64 / 255f) { uniforms.tint.rgb }
 
-      ShaderType.Half4 -> constant(type, 1f, 0.5f, 0.25f, 1f) { uniforms.tint }
+      ShaderType.Half4 -> constant(type, 1f, 128 / 255f, 64 / 255f, 1f) { uniforms.tint }
 
       ShaderType.Bool -> condition(0, scope)
     }
