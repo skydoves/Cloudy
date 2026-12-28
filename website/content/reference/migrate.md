@@ -139,6 +139,8 @@ If you upgrade from 0.7.x, also apply these renames, which first shipped in `1.0
 | `ColorizeOptic`, `CompositeOptic`, `GenerateOptic` | `ColorFilterShader`, `ImageFilterShader`, `GeneratorShader` |
 | `optic` argument of `filter` and `overlay` | `shader` |
 
+A body that you pass in a variable now needs its name. `MirageShader.imageFilter("name", ::Uniforms, body)` does not compile anymore, because `contentBlur` comes before the body: write `body = body`. A body in braces after the call stays as it is.
+
 These changes in a shader body are not caught by the compiler:
 
 - **A value keeps the color it was read with.** After `val old = pixel`, a later `pixel = …` no longer changes `old`. A shader that relied on the change draws another picture.

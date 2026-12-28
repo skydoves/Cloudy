@@ -363,8 +363,9 @@ internal class EffectNode(
         canvas.compare(value)
       }
     }
-    // It is no part of the hash of the shader.
+    // These are no part of the hash of the shader.
     canvas.compare(colorMatrixOf(stage)?.values?.toList())
+    if (stage is Stage.ProgramFilter) canvas.compare(stage.contentBlur(density))
   }
 
   private fun ContentDrawScope.drawNode() {
@@ -581,6 +582,7 @@ internal class EffectNode(
       height,
       density,
       time,
+      contentBlur = { blitStage.contentBlur(density) },
     ) ?: return false
 
     val recordInput: DrawScope.() -> Unit = {
@@ -611,6 +613,7 @@ internal class EffectNode(
               density = density,
               program = blitProgram.backend,
               uniforms = uniformValues(blitStage.uniforms),
+              contentBlur = blitStage.contentBlur(density),
             ),
             recordRaw = placeholder,
             recordInput = recordInput,

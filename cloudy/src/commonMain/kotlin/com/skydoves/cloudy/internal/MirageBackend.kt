@@ -117,7 +117,7 @@ internal sealed interface FilterApplication {
  * Call *after* the per-draw [uniformSink] writes, since an [Effect] captures the program's current
  * uniforms (same ordering contract as [asContentRenderEffect]).
  */
-internal expect fun MirageBackendProgram.filterApplication(): FilterApplication
+internal expect fun MirageBackendProgram.filterApplication(contentBlur: Float): FilterApplication
 
 /**
  * Whether [filterApplication] is a [FilterApplication.Blit]. Asking [filterApplication] itself builds an
@@ -132,6 +132,8 @@ internal expect val MirageBackendProgram.isBlit: Boolean
  * backend that is not GLES (skiko always; Android AGSL), i.e. those that apply via
  * [filterApplication] instead.
  *
+ * [contentBlur] is read once the uniforms are bound.
+ *
  * The returned closure suspends on the GL thread's dispatcher (see [GlEnv][MirageGlesBackdrop]); the
  * backdrop node owns the async capture around it.
  */
@@ -143,15 +145,16 @@ internal expect fun MirageBackendProgram.prepareGlesBlit(
   height: Float,
   density: Float,
   time: Float,
+  contentBlur: () -> Float = { 0f },
 ): (suspend (ImageBitmap) -> ImageBitmap)?
 
 /**
  * Builds a [RenderEffect] that runs this program over the layer's content, binding the content as the
- * `content` shader child. This is the **filter** application path (`usesContent = true`): the node
+ * `content` shader child. A [contentBlur] above 0 blurs it first, by that standard deviation in px. This is the **filter** application path (`usesContent = true`): the node
  * sets it as `graphicsLayer { renderEffect = … }` so the program's output replaces the content. Call
  * *after* the per-draw [uniformSink] writes, since the effect captures the program's current uniforms.
  */
-internal expect fun MirageBackendProgram.asContentRenderEffect(): RenderEffect
+internal expect fun MirageBackendProgram.asContentRenderEffect(contentBlur: Float): RenderEffect
 
 /** Whether [asContentRenderEffect] paints past an unclipped layer, over everything around the node. */
 internal expect val contentRenderEffectNeedsClip: Boolean

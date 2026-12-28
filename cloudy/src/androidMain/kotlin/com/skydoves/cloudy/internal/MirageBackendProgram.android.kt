@@ -170,12 +170,20 @@ internal actual fun MirageBackendProgram.uniformSink(): UniformSink = when (val 
  * API 31+, unavailable in their bands — so [filterApplication] steers the chain past this for them and
  * a call here is a wiring bug.
  */
-internal actual fun MirageBackendProgram.asContentRenderEffect(): RenderEffect =
+internal actual fun MirageBackendProgram.asContentRenderEffect(contentBlur: Float): RenderEffect =
   when (val b = backend) {
-    is AndroidBackend.Agsl ->
-      AndroidRenderEffect
-        .createRuntimeShaderEffect(b.shader, "content")
-        .asComposeRenderEffect()
+    is AndroidBackend.Agsl -> {
+      val shader = AndroidRenderEffect.createRuntimeShaderEffect(b.shader, "content")
+      // The framework takes a radius and turns it into a standard deviation of 0.57735 * radius + 0.5.
+      val radius = (contentBlur - 0.5f) / 0.57735f
+      val effect = if (radius > 0f) {
+        val blur = AndroidRenderEffect.createBlurEffect(radius, radius, Shader.TileMode.CLAMP)
+        AndroidRenderEffect.createChainEffect(shader, blur)
+      } else {
+        shader
+      }
+      effect.asComposeRenderEffect()
+    }
 
     is AndroidBackend.Gles ->
       error("only the Agsl backend applies via RenderEffect; others use FilterApplication.Blit")
@@ -191,9 +199,9 @@ internal actual val contentRenderEffectNeedsClip: Boolean = true
  *   self-lit content node has no async capture path for it, so it treats this marker as unsupported
  *   (GLES is backdrop-only; see the node and pipelineRenders).
  */
-internal actual fun MirageBackendProgram.filterApplication(): FilterApplication =
+internal actual fun MirageBackendProgram.filterApplication(contentBlur: Float): FilterApplication =
   when (val b = backend) {
-    is AndroidBackend.Agsl -> FilterApplication.Effect(asContentRenderEffect())
+    is AndroidBackend.Agsl -> FilterApplication.Effect(asContentRenderEffect(contentBlur))
     is AndroidBackend.Gles -> FilterApplication.Blit { it }
   }
 
@@ -212,11 +220,15 @@ internal actual fun MirageBackendProgram.prepareGlesBlit(
   height: Float,
   density: Float,
   time: Float,
+  contentBlur: () -> Float,
 ): (suspend (ImageBitmap) -> ImageBitmap)? {
   val gles = backend as? AndroidBackend.Gles ?: return null
   val (sink, writes) = gles.program.uniformSink()
   bindUniformsInto(sink, cached, uniforms, uniformsBlock, width, height, density, time)
-  return { input -> gles.program.render(input.asAndroidBitmap(), writes)?.asImageBitmap() ?: input }
+  val blur = contentBlur()
+  return { input ->
+    gles.program.render(input.asAndroidBitmap(), writes, blur)?.asImageBitmap() ?: input
+  }
 }
 
 internal actual fun MirageBackendProgram.asShaderBrush(): ShaderBrush = when (val b = backend) {
