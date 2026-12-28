@@ -233,8 +233,9 @@ public fun <A, B, C, D, E, R> shaderFunction(
 private fun <F> callable(function: F): ReadOnlyProperty<Any?, F> =
   ReadOnlyProperty { _, _ -> function }
 
-/** Fails with [MirageDiagnosticCode.RESERVED_IDENTIFIER] if [MirageReservedNames] reserves [name]. */
+/** Fails with [MirageDiagnosticCode.RESERVED_IDENTIFIER] if a shader function cannot be called [name]. */
 private fun reservedGuard(name: String): String {
+  if (!MirageReservedNames.isIdentifier(name)) throw notAnIdentifier("shader function", name)
   if (MirageReservedNames.isReserved(name)) {
     throw MirageShaderException(
       MirageDiagnosticCode.RESERVED_IDENTIFIER,
