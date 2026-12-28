@@ -96,6 +96,10 @@ internal class SkySnapshotCache(
   private var scope: CoroutineScope? = null
   private var graphicsContext: GraphicsContext? = null
 
+  /** See [capturesReplayDrawings]. */
+  var replaysDrawings: () -> Boolean = { false }
+    private set
+
   private val layeredOverlays = mutableSetOf<GraphicsLayer>()
 
   val hasLayeredOverlays: Boolean get() = layeredOverlays.isNotEmpty()
@@ -117,19 +121,37 @@ internal class SkySnapshotCache(
   }
 
   /**
-   * Runs [capture] with the layered overlays invisible, or each blur would sample its own last frame.
-   * Alpha is a render node property, so it takes effect without re-recording the layers in between.
+   * Runs [capture] with a way to rasterize [layer] without the layered overlays, or each blur would sample
+   * its own last frame.
+   *
+   * It makes them invisible. Alpha is a render node property, so it takes effect without re-recording the
+   * layers in between. Where the screen could show that, see [capturesReplayDrawings], it leaves them out of
+   * a [DrawingReplay].
    */
-  inline fun <T> withoutLayeredOverlays(capture: () -> T): T {
+  inline fun <T> withoutLayeredOverlays(
+    layer: GraphicsLayer,
+    capture: (rasterize: suspend (GraphicsLayer) -> ImageBitmap) -> T,
+  ): T {
+    if (hasLayeredOverlays && replaysDrawings() && (comparedReplay ?: canReplay(layer))) {
+      return capture { DrawingReplay.rasterize(it, this) }
+    }
     for (overlay in layeredOverlays) overlay.alpha = 0f
     isRasterizing = true
     try {
-      return capture()
+      return capture { it.toImageBitmap() }
     } finally {
       isRasterizing = false
       for (overlay in layeredOverlays) overlay.alpha = 1f
     }
   }
+
+  /** What the comparison right before a capture already found out, see [canReplay]. */
+  var comparedReplay: Boolean? = null
+
+  private var replayCheck: ReplayCheck? = null
+
+  fun canReplay(layer: GraphicsLayer): Boolean =
+    DrawingReplay.canRasterize(layer, this, replayCheck ?: ReplayCheck().also { replayCheck = it })
 
   /** An overlay of the sky, as far as captures go. */
   interface Overlay {
@@ -163,9 +185,14 @@ internal class SkySnapshotCache(
   internal val sampledLive: Boolean get() = slots.values.any { it.liveSource != null }
 
   /** Binds the cache to the sky recorder, which outlives every capture of its layer. */
-  fun attach(scope: CoroutineScope, graphicsContext: GraphicsContext) {
+  fun attach(
+    scope: CoroutineScope,
+    graphicsContext: GraphicsContext,
+    replaysDrawings: () -> Boolean = { false },
+  ) {
     if (this.scope === scope) return
     clear()
+    this.replaysDrawings = replaysDrawings
     this.scope = scope
     this.graphicsContext = graphicsContext
   }
@@ -175,6 +202,7 @@ internal class SkySnapshotCache(
     clear()
     this.scope = null
     graphicsContext = null
+    replaysDrawings = { false }
   }
 
   /**
@@ -233,10 +261,10 @@ internal class SkySnapshotCache(
     // returns; on a suspending one the same coroutine finishes the job later.
     // Restoring the overlays right after launch is safe for a suspending capture too: it submits its
     // frame before it suspends and only waits for the result.
-    val job = withoutLayeredOverlays {
+    val job = withoutLayeredOverlays(source) { rasterize ->
       scope.launch(start = CoroutineStart.UNDISPATCHED) {
         try {
-          slot.snapshot = Snapshot(source.toImageBitmap(), skySize, version)
+          slot.snapshot = Snapshot(rasterize(source), skySize, version)
           error = null
         } catch (e: CancellationException) {
           throw e
@@ -335,6 +363,8 @@ internal class SkySnapshotCache(
       }
     }
     slots.clear()
+    // It holds a bitmap of the size of the sky.
+    replayCheck = null
     error = null
   }
 }

@@ -69,6 +69,9 @@ internal expect class DrawingComparison(ofPictures: Boolean = false) {
 
   /** Whether the last layer draws something that can change without [hasChanged] seeing any of it. */
   val isBlind: Boolean
+
+  /** Whether a [DrawingReplay] shows the last layer as the screen does. */
+  val canReplay: Boolean
 }
 
 /** Temporary: switches for the rules of the prototype. */

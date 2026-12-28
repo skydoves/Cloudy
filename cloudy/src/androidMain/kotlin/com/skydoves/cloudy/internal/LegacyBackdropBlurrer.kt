@@ -95,7 +95,8 @@ internal class LegacyBackdropBlurrer {
     progressive: CloudyProgressive,
   ) {
     if (size.width < 1f || size.height < 1f) return
-    if (!needsCapture) {
+    // A capture of another sky shows what the screen does, and starts nothing.
+    if (!needsCapture || DrawingReplay.isOn(drawContext.canvas)) {
       drawBlurred()
       return
     }

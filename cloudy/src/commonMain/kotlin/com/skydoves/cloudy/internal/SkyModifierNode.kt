@@ -273,7 +273,10 @@ internal class SkyModifierNode(private var sky: Sky) :
       changes.dispose()
     }
     sky.frameDriver.attachRecorder(coroutineScope, recapture)
-    sky.snapshots.attach(coroutineScope, requireGraphicsContext())
+    sky.snapshots.attach(coroutineScope, requireGraphicsContext()) {
+      isAttached &&
+        capturesReplayDrawings()
+    }
   }
 
   private fun detachFromSky() {
@@ -311,6 +314,11 @@ internal class SkyModifierNode(private var sky: Sky) :
       drawContent()
       return
     }
+    if (DrawingReplay.isOn(drawContext.canvas)) {
+      // The same for a capture of the sky around this one.
+      drawContent()
+      return
+    }
     val context = requireGraphicsContext()
     val layer = graphicsLayer ?: context.createGraphicsLayer().also {
       graphicsLayer = it
@@ -327,7 +335,15 @@ internal class SkyModifierNode(private var sky: Sky) :
     recordContent(layer, recordedSky)
     if (recordedSky.contentVersion != recordedSky.recordedVersion) compareBeforeCapture(layer)
     recordedSky.markRecorded()
+    val canvas = drawContext.canvas
+    val size = drawContext.size
+    val parentLayer = drawContext.graphicsLayer
     with(recordedSky.snapshots) { captureRequested(layer, recordedSky.recordedVersion) }
+    recordedSky.snapshots.comparedReplay = null
+    // A capture runs draw blocks again. One that throws there leaves this scope with the canvas it had.
+    drawContext.canvas = canvas
+    drawContext.size = size
+    drawContext.graphicsLayer = parentLayer
     // An overlay in a layer that was recorded with the sky redraws in one more frame.
     if (refreshing && recordedSky.redrawAfterCapture.isNotEmpty()) echoes++
     refreshing = false
@@ -369,6 +385,7 @@ internal class SkyModifierNode(private var sky: Sky) :
     // The sky does not draw what the layers inside it read.
     if (Snapshot.withoutReadObservation { comparison.hasChanged(layer) }) changedInCapture = true
     unknownCapture = false
+    sky.snapshots.comparedReplay = comparison.canReplay
   }
 
   override fun onDetach() {

@@ -113,6 +113,8 @@ internal class MirageGlesBackdrop {
     // scrolling backdrop, which changes every frame, from showing the unfiltered backdrop on every step.
     if (current != null) drawImage(current.image, dstSize = size) else recordRaw()
     if (current?.key == key || abandoned == key || job?.isActive == true) return
+    // A capture of another sky shows what the screen does, and starts nothing.
+    if (DrawingReplay.isOn(drawContext.canvas)) return
 
     val layer = context.createGraphicsLayer()
     layer.record(size = size) { recordInput() }

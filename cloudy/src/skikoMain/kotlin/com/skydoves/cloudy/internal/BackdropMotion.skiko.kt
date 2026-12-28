@@ -30,6 +30,8 @@ internal actual class DrawingComparison actual constructor(ofPictures: Boolean) 
   actual fun hasChanged(layer: GraphicsLayer): Boolean = false
 
   actual val isBlind: Boolean get() = false
+
+  actual val canReplay: Boolean get() = false
 }
 
 internal actual val Canvas.isComparing: Boolean get() = false
