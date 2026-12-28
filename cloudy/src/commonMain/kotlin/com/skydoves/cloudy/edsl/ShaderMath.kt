@@ -18,6 +18,7 @@
 package com.skydoves.cloudy.edsl
 
 import com.skydoves.cloudy.ExperimentalMirage
+import kotlin.jvm.JvmName
 
 // Generated from the table in ShaderMathSource.kt (desktopTest). Edit the table, then run
 // `UPDATE_SHADER_MATH=1 ./gradlew :cloudy:desktopTest --tests '*ShaderMathSourceTest'`.
@@ -572,6 +573,46 @@ public infix fun Half1.lessThan(o: Half1): Bool = Bool(Comparison("<", e, o.e))
 @ExperimentalMirage
 public infix fun Half1.lessThan(o: Float): Bool = Bool(Comparison("<", e, lit(o)))
 
+/** The same as `a lessThan b`, in the order of the shader languages. */
+@ExperimentalMirage
+@JvmName("lessThanFunction")
+public fun lessThan(a: Float1, b: Float1): Bool = Bool(Comparison("<", a.e, b.e))
+
+/** The same as `a lessThan b`, in the order of the shader languages. */
+@ExperimentalMirage
+@JvmName("lessThanFunction")
+public fun lessThan(a: Float1, b: Half1): Bool = Bool(Comparison("<", a.e, b.e))
+
+/** The same as `a lessThan b`, in the order of the shader languages. */
+@ExperimentalMirage
+@JvmName("lessThanFunction")
+public fun lessThan(a: Float1, b: Float): Bool = Bool(Comparison("<", a.e, lit(b)))
+
+/** The same as `a lessThan b`, in the order of the shader languages. */
+@ExperimentalMirage
+@JvmName("lessThanFunction")
+public fun lessThan(a: Half1, b: Float1): Bool = Bool(Comparison("<", a.e, b.e))
+
+/** The same as `a lessThan b`, in the order of the shader languages. */
+@ExperimentalMirage
+@JvmName("lessThanFunction")
+public fun lessThan(a: Half1, b: Half1): Bool = Bool(Comparison("<", a.e, b.e))
+
+/** The same as `a lessThan b`, in the order of the shader languages. */
+@ExperimentalMirage
+@JvmName("lessThanFunction")
+public fun lessThan(a: Half1, b: Float): Bool = Bool(Comparison("<", a.e, lit(b)))
+
+/** The same as `a lessThan b`, in the order of the shader languages. */
+@ExperimentalMirage
+@JvmName("lessThanFunction")
+public fun lessThan(a: Float, b: Float1): Bool = Bool(Comparison("<", lit(a), b.e))
+
+/** The same as `a lessThan b`, in the order of the shader languages. */
+@ExperimentalMirage
+@JvmName("lessThanFunction")
+public fun lessThan(a: Float, b: Half1): Bool = Bool(Comparison("<", lit(a), b.e))
+
 @ExperimentalMirage
 public infix fun Float1.lessThanEqual(o: Float1): Bool = Bool(Comparison("<=", e, o.e))
 
@@ -589,6 +630,46 @@ public infix fun Half1.lessThanEqual(o: Half1): Bool = Bool(Comparison("<=", e, 
 
 @ExperimentalMirage
 public infix fun Half1.lessThanEqual(o: Float): Bool = Bool(Comparison("<=", e, lit(o)))
+
+/** The same as `a lessThanEqual b`, in the order of the shader languages. */
+@ExperimentalMirage
+@JvmName("lessThanEqualFunction")
+public fun lessThanEqual(a: Float1, b: Float1): Bool = Bool(Comparison("<=", a.e, b.e))
+
+/** The same as `a lessThanEqual b`, in the order of the shader languages. */
+@ExperimentalMirage
+@JvmName("lessThanEqualFunction")
+public fun lessThanEqual(a: Float1, b: Half1): Bool = Bool(Comparison("<=", a.e, b.e))
+
+/** The same as `a lessThanEqual b`, in the order of the shader languages. */
+@ExperimentalMirage
+@JvmName("lessThanEqualFunction")
+public fun lessThanEqual(a: Float1, b: Float): Bool = Bool(Comparison("<=", a.e, lit(b)))
+
+/** The same as `a lessThanEqual b`, in the order of the shader languages. */
+@ExperimentalMirage
+@JvmName("lessThanEqualFunction")
+public fun lessThanEqual(a: Half1, b: Float1): Bool = Bool(Comparison("<=", a.e, b.e))
+
+/** The same as `a lessThanEqual b`, in the order of the shader languages. */
+@ExperimentalMirage
+@JvmName("lessThanEqualFunction")
+public fun lessThanEqual(a: Half1, b: Half1): Bool = Bool(Comparison("<=", a.e, b.e))
+
+/** The same as `a lessThanEqual b`, in the order of the shader languages. */
+@ExperimentalMirage
+@JvmName("lessThanEqualFunction")
+public fun lessThanEqual(a: Half1, b: Float): Bool = Bool(Comparison("<=", a.e, lit(b)))
+
+/** The same as `a lessThanEqual b`, in the order of the shader languages. */
+@ExperimentalMirage
+@JvmName("lessThanEqualFunction")
+public fun lessThanEqual(a: Float, b: Float1): Bool = Bool(Comparison("<=", lit(a), b.e))
+
+/** The same as `a lessThanEqual b`, in the order of the shader languages. */
+@ExperimentalMirage
+@JvmName("lessThanEqualFunction")
+public fun lessThanEqual(a: Float, b: Half1): Bool = Bool(Comparison("<=", lit(a), b.e))
 
 @ExperimentalMirage
 public infix fun Float1.greaterThan(o: Float1): Bool = Bool(Comparison(">", e, o.e))
@@ -608,6 +689,46 @@ public infix fun Half1.greaterThan(o: Half1): Bool = Bool(Comparison(">", e, o.e
 @ExperimentalMirage
 public infix fun Half1.greaterThan(o: Float): Bool = Bool(Comparison(">", e, lit(o)))
 
+/** The same as `a greaterThan b`, in the order of the shader languages. */
+@ExperimentalMirage
+@JvmName("greaterThanFunction")
+public fun greaterThan(a: Float1, b: Float1): Bool = Bool(Comparison(">", a.e, b.e))
+
+/** The same as `a greaterThan b`, in the order of the shader languages. */
+@ExperimentalMirage
+@JvmName("greaterThanFunction")
+public fun greaterThan(a: Float1, b: Half1): Bool = Bool(Comparison(">", a.e, b.e))
+
+/** The same as `a greaterThan b`, in the order of the shader languages. */
+@ExperimentalMirage
+@JvmName("greaterThanFunction")
+public fun greaterThan(a: Float1, b: Float): Bool = Bool(Comparison(">", a.e, lit(b)))
+
+/** The same as `a greaterThan b`, in the order of the shader languages. */
+@ExperimentalMirage
+@JvmName("greaterThanFunction")
+public fun greaterThan(a: Half1, b: Float1): Bool = Bool(Comparison(">", a.e, b.e))
+
+/** The same as `a greaterThan b`, in the order of the shader languages. */
+@ExperimentalMirage
+@JvmName("greaterThanFunction")
+public fun greaterThan(a: Half1, b: Half1): Bool = Bool(Comparison(">", a.e, b.e))
+
+/** The same as `a greaterThan b`, in the order of the shader languages. */
+@ExperimentalMirage
+@JvmName("greaterThanFunction")
+public fun greaterThan(a: Half1, b: Float): Bool = Bool(Comparison(">", a.e, lit(b)))
+
+/** The same as `a greaterThan b`, in the order of the shader languages. */
+@ExperimentalMirage
+@JvmName("greaterThanFunction")
+public fun greaterThan(a: Float, b: Float1): Bool = Bool(Comparison(">", lit(a), b.e))
+
+/** The same as `a greaterThan b`, in the order of the shader languages. */
+@ExperimentalMirage
+@JvmName("greaterThanFunction")
+public fun greaterThan(a: Float, b: Half1): Bool = Bool(Comparison(">", lit(a), b.e))
+
 @ExperimentalMirage
 public infix fun Float1.greaterThanEqual(o: Float1): Bool = Bool(Comparison(">=", e, o.e))
 
@@ -625,6 +746,46 @@ public infix fun Half1.greaterThanEqual(o: Half1): Bool = Bool(Comparison(">=", 
 
 @ExperimentalMirage
 public infix fun Half1.greaterThanEqual(o: Float): Bool = Bool(Comparison(">=", e, lit(o)))
+
+/** The same as `a greaterThanEqual b`, in the order of the shader languages. */
+@ExperimentalMirage
+@JvmName("greaterThanEqualFunction")
+public fun greaterThanEqual(a: Float1, b: Float1): Bool = Bool(Comparison(">=", a.e, b.e))
+
+/** The same as `a greaterThanEqual b`, in the order of the shader languages. */
+@ExperimentalMirage
+@JvmName("greaterThanEqualFunction")
+public fun greaterThanEqual(a: Float1, b: Half1): Bool = Bool(Comparison(">=", a.e, b.e))
+
+/** The same as `a greaterThanEqual b`, in the order of the shader languages. */
+@ExperimentalMirage
+@JvmName("greaterThanEqualFunction")
+public fun greaterThanEqual(a: Float1, b: Float): Bool = Bool(Comparison(">=", a.e, lit(b)))
+
+/** The same as `a greaterThanEqual b`, in the order of the shader languages. */
+@ExperimentalMirage
+@JvmName("greaterThanEqualFunction")
+public fun greaterThanEqual(a: Half1, b: Float1): Bool = Bool(Comparison(">=", a.e, b.e))
+
+/** The same as `a greaterThanEqual b`, in the order of the shader languages. */
+@ExperimentalMirage
+@JvmName("greaterThanEqualFunction")
+public fun greaterThanEqual(a: Half1, b: Half1): Bool = Bool(Comparison(">=", a.e, b.e))
+
+/** The same as `a greaterThanEqual b`, in the order of the shader languages. */
+@ExperimentalMirage
+@JvmName("greaterThanEqualFunction")
+public fun greaterThanEqual(a: Half1, b: Float): Bool = Bool(Comparison(">=", a.e, lit(b)))
+
+/** The same as `a greaterThanEqual b`, in the order of the shader languages. */
+@ExperimentalMirage
+@JvmName("greaterThanEqualFunction")
+public fun greaterThanEqual(a: Float, b: Float1): Bool = Bool(Comparison(">=", lit(a), b.e))
+
+/** The same as `a greaterThanEqual b`, in the order of the shader languages. */
+@ExperimentalMirage
+@JvmName("greaterThanEqualFunction")
+public fun greaterThanEqual(a: Float, b: Half1): Bool = Bool(Comparison(">=", lit(a), b.e))
 
 /** Compares in the shader. Do not use Kotlin's `==` in a shader body. */
 @ExperimentalMirage
@@ -650,6 +811,46 @@ public infix fun Half1.equalTo(o: Half1): Bool = Bool(Comparison("==", e, o.e))
 @ExperimentalMirage
 public infix fun Half1.equalTo(o: Float): Bool = Bool(Comparison("==", e, lit(o)))
 
+/** Compares in the shader. Do not use Kotlin's `==` in a shader body. */
+@ExperimentalMirage
+@JvmName("equalToFunction")
+public fun equalTo(a: Float1, b: Float1): Bool = Bool(Comparison("==", a.e, b.e))
+
+/** Compares in the shader. Do not use Kotlin's `==` in a shader body. */
+@ExperimentalMirage
+@JvmName("equalToFunction")
+public fun equalTo(a: Float1, b: Half1): Bool = Bool(Comparison("==", a.e, b.e))
+
+/** Compares in the shader. Do not use Kotlin's `==` in a shader body. */
+@ExperimentalMirage
+@JvmName("equalToFunction")
+public fun equalTo(a: Float1, b: Float): Bool = Bool(Comparison("==", a.e, lit(b)))
+
+/** Compares in the shader. Do not use Kotlin's `==` in a shader body. */
+@ExperimentalMirage
+@JvmName("equalToFunction")
+public fun equalTo(a: Half1, b: Float1): Bool = Bool(Comparison("==", a.e, b.e))
+
+/** Compares in the shader. Do not use Kotlin's `==` in a shader body. */
+@ExperimentalMirage
+@JvmName("equalToFunction")
+public fun equalTo(a: Half1, b: Half1): Bool = Bool(Comparison("==", a.e, b.e))
+
+/** Compares in the shader. Do not use Kotlin's `==` in a shader body. */
+@ExperimentalMirage
+@JvmName("equalToFunction")
+public fun equalTo(a: Half1, b: Float): Bool = Bool(Comparison("==", a.e, lit(b)))
+
+/** Compares in the shader. Do not use Kotlin's `==` in a shader body. */
+@ExperimentalMirage
+@JvmName("equalToFunction")
+public fun equalTo(a: Float, b: Float1): Bool = Bool(Comparison("==", lit(a), b.e))
+
+/** Compares in the shader. Do not use Kotlin's `==` in a shader body. */
+@ExperimentalMirage
+@JvmName("equalToFunction")
+public fun equalTo(a: Float, b: Half1): Bool = Bool(Comparison("==", lit(a), b.e))
+
 /** Compares in the shader. Kotlin's `!=` throws in a shader body. */
 @ExperimentalMirage
 public infix fun Float1.notEqualTo(o: Float1): Bool = Bool(Comparison("!=", e, o.e))
@@ -673,6 +874,46 @@ public infix fun Half1.notEqualTo(o: Half1): Bool = Bool(Comparison("!=", e, o.e
 /** Compares in the shader. Kotlin's `!=` throws in a shader body. */
 @ExperimentalMirage
 public infix fun Half1.notEqualTo(o: Float): Bool = Bool(Comparison("!=", e, lit(o)))
+
+/** Compares in the shader. Kotlin's `!=` throws in a shader body. */
+@ExperimentalMirage
+@JvmName("notEqualToFunction")
+public fun notEqualTo(a: Float1, b: Float1): Bool = Bool(Comparison("!=", a.e, b.e))
+
+/** Compares in the shader. Kotlin's `!=` throws in a shader body. */
+@ExperimentalMirage
+@JvmName("notEqualToFunction")
+public fun notEqualTo(a: Float1, b: Half1): Bool = Bool(Comparison("!=", a.e, b.e))
+
+/** Compares in the shader. Kotlin's `!=` throws in a shader body. */
+@ExperimentalMirage
+@JvmName("notEqualToFunction")
+public fun notEqualTo(a: Float1, b: Float): Bool = Bool(Comparison("!=", a.e, lit(b)))
+
+/** Compares in the shader. Kotlin's `!=` throws in a shader body. */
+@ExperimentalMirage
+@JvmName("notEqualToFunction")
+public fun notEqualTo(a: Half1, b: Float1): Bool = Bool(Comparison("!=", a.e, b.e))
+
+/** Compares in the shader. Kotlin's `!=` throws in a shader body. */
+@ExperimentalMirage
+@JvmName("notEqualToFunction")
+public fun notEqualTo(a: Half1, b: Half1): Bool = Bool(Comparison("!=", a.e, b.e))
+
+/** Compares in the shader. Kotlin's `!=` throws in a shader body. */
+@ExperimentalMirage
+@JvmName("notEqualToFunction")
+public fun notEqualTo(a: Half1, b: Float): Bool = Bool(Comparison("!=", a.e, lit(b)))
+
+/** Compares in the shader. Kotlin's `!=` throws in a shader body. */
+@ExperimentalMirage
+@JvmName("notEqualToFunction")
+public fun notEqualTo(a: Float, b: Float1): Bool = Bool(Comparison("!=", lit(a), b.e))
+
+/** Compares in the shader. Kotlin's `!=` throws in a shader body. */
+@ExperimentalMirage
+@JvmName("notEqualToFunction")
+public fun notEqualTo(a: Float, b: Half1): Bool = Bool(Comparison("!=", lit(a), b.e))
 
 @ExperimentalMirage
 public infix fun Bool.and(o: Bool): Bool = Bool(Comparison("&&", e, o.e))
@@ -3871,8 +4112,3 @@ public fun refract(incident: Half4, normal: Half4, eta: Float1): Half4 =
 @ExperimentalMirage
 public fun refract(incident: Half4, normal: Half4, eta: Float): Half4 =
   Half4(call("refract", ShaderType.Half4, incident.e, normal.e, lit(eta)))
-
-private fun lit(value: Float): Expression = Literal(value)
-
-private fun call(name: String, type: ShaderType, vararg args: Expression): Expression =
-  Call(name, args.toList(), type)

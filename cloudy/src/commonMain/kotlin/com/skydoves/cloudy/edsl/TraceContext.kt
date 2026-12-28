@@ -18,6 +18,7 @@
 package com.skydoves.cloudy.edsl
 
 import com.skydoves.cloudy.ExperimentalMirage
+import com.skydoves.cloudy.ShaderUniforms
 import com.skydoves.cloudy.UniformFloatArray
 import kotlin.reflect.KProperty
 
@@ -29,12 +30,17 @@ import kotlin.reflect.KProperty
  * per-scope list. That splice is what lets a [local]'s reassignment (which always targets *this* list)
  * land correctly inside a nested `If` — a per-block child list would make the reassignment blind to
  * which block is currently open.
+ *
+ * @property uniforms The uniforms of the shader. The body can read no others.
+ * @property takesAnyNumber Whether NaN, an infinite number and a division by the number 0 are recorded, for
+ *   [KernelCache] to pass as uniforms. A body that runs for each modifier calculates with the numbers of the
+ *   moment, such as a width that is 0 before the first layout.
  */
-internal class TraceContext {
+internal class TraceContext(val uniforms: ShaderUniforms, val takesAnyNumber: Boolean = false) {
   val statements: MutableList<Statement> = mutableListOf()
 
   /**
-   * User-defined helper functions the body called (Foil's `foilHash`), de-duplicated by name so a
+   * User-defined helper functions the body called, de-duplicated by name so a
    * helper referenced more than once is still declared once. Spliced ahead of the kernel by the emitter.
    */
   val helpers: MutableList<HelperFunction> = mutableListOf()
@@ -149,7 +155,8 @@ internal class TraceContext {
   private fun duplicateHelper(name: String) = MirageShaderException(
     MirageDiagnosticCode.RESERVED_IDENTIFIER,
     "shader function name '$name' is already used by a different shader function",
-    "give each shader function in one shader its own name",
+    "give each shader function in one shader its own name, and pass what differs between two " +
+      "calls as a parameter",
   )
 
   /**
@@ -257,7 +264,11 @@ internal expect var currentTrace: TraceContext?
  * is already tracing (a shader built inside another's body), which would otherwise interleave two bodies'
  * statements into one list.
  */
-internal fun <P, R> trace(uniforms: P, body: P.() -> R): Pair<R, TraceContext> {
+internal fun <P : ShaderUniforms, R> trace(
+  uniforms: P,
+  takesAnyNumber: Boolean = false,
+  body: P.() -> R,
+): Pair<R, TraceContext> {
   if (currentTrace != null) {
     throw MirageShaderException(
       MirageDiagnosticCode.NESTED_TRACE,
@@ -265,7 +276,7 @@ internal fun <P, R> trace(uniforms: P, body: P.() -> R): Pair<R, TraceContext> {
       "do not construct a MirageShader from inside another's body lambda",
     )
   }
-  val ctx = TraceContext()
+  val ctx = TraceContext(uniforms, takesAnyNumber)
   currentTrace = ctx
   try {
     return uniforms.body() to ctx
@@ -420,8 +431,7 @@ public class ShaderLocal<T : ShaderValue> internal constructor(
 
 /**
  * Registers an N-param, statement-body helper function once per [declaration] and returns the
- * [Expression] a call to it produces. The library-facing counterpart to [foilHash]'s single-expression
- * registration: [traceBody] runs against fresh [Argument] handles the caller builds for [params],
+ * [Expression] a call to it produces. [traceBody] runs against fresh [Argument] handles the caller builds for [params],
  * declaring mutable [local]s and calling other helpers as needed, and returns the helper's final
  * expression; everything it records under [TraceContext.traceHelper] becomes the helper's own body.
  *
@@ -462,9 +472,12 @@ public sealed interface ContentScope {
    *
    * Reads transparent more than half a pixel outside the content, and possibly in the parts that a parent
    * clips away. To repeat the color of the edge instead, limit the coordinates to the centers of the outermost pixels:
-   * `content.eval(clamp(p, float2(0.5f, 0.5f), mirageResolution - 0.5f))`.
+   * `content.eval(clamp(p, float2(0.5f), mirageResolution - 0.5f))`.
    */
   public fun eval(coord: Float2): Half4
+
+  /** The same as [eval]: `content(xy)`. */
+  public operator fun invoke(coord: Float2): Half4 = eval(coord)
 }
 
 internal object Content : ContentScope {

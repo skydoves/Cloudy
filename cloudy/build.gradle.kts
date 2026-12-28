@@ -200,7 +200,12 @@ kotlin {
     // The shaders that every backend must draw alike. The device tests are not part of the commonTest tree,
     // so both source sets compile this folder.
     commonTest { kotlin.srcDir("src/shaderCorpus/kotlin") }
-    getByName("androidDeviceTest") { kotlin.srcDir("src/shaderCorpus/kotlin") }
+    getByName("androidDeviceTest") {
+      kotlin.srcDir("src/shaderCorpus/kotlin")
+      // Shared with :cloudy-shaders.
+      kotlin.srcDir("src/deviceTestSupport/kotlin")
+      resources.srcDir("src/deviceTestSupport/resources")
+    }
     // The skiko group covers the iOS targets but not the shared iosTest source set.
     iosTest { dependsOn(getByName("skikoTest")) }
 

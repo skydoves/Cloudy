@@ -25,8 +25,9 @@ Update the imports too.
 | --- | --- |
 | `MirageShader.composite`, `CompositeShader` | `MirageShader.imageFilter`, `ImageFilterShader` |
 | `MirageShader.colorize`, `ColorizeShader` | `MirageShader.colorFilter`, `ColorFilterShader` |
+| `MirageShaders` | Removed: see [Moving from MirageShaders](migrate.md#moving-from-mirageshaders) |
+| `RainyWindowOptic`, `RainyWindowParams` | Removed, with no replacement |
 | `MirageParams`, `MirageLensParams` | `ShaderUniforms`, `MirageLensUniforms` |
-| `ChromaticParams`, `FoilParams`, `DuotoneParams` | `ThinFilmUniforms`, `FoilUniforms`, `DuotoneUniforms` |
 | `paramsFactory` argument | `uniformsFactory` |
 | `params` argument of `filter` and `overlay` | `uniforms` |
 | `mirage(sky, clock, enabled, { … })`, with the block inside the parentheses | Write the block after them. `fallback` now comes before it |
@@ -34,16 +35,16 @@ Update the imports too.
 | `UInt1`, `UVec3`, `UVec4` | `UniformInt1`, `UniformVec3`, `UniformVec4` |
 | `UFloatArray`, `UColor`, `UTexture` | `UniformFloatArray`, `UniformColor`, `UniformTexture` |
 | `iLight` uniform | `lightDir` |
-| `chromatic*` uniforms | `thinFilm*` |
-| `MirageShaders.Chromatic` | `MirageShaders.ThinFilm` |
-| `MirageShaders.OilSlick`, `SoapBubble`, `MetallicFoil`, `Pearl` | `MirageShaders.ThinFilm`, with the values in [Thin film looks](migrate.md#thin-film-looks) |
-| `MirageShaders.Specular`, `SpecularParams` | Removed: use `Modifier.liquidGlass` with a `LiquidGlassSpecular` |
-| `RainyWindowOptic`, `RainyWindowParams` | Removed, with no replacement |
+| `chromatic*` uniforms | `thinFilm*`, in the [ThinFilm example](https://github.com/skydoves/Cloudy/blob/main/docs/src/wasmJsMain/kotlin/docs/example/ThinFilm.kt) |
 | `MirageDiagnosticCode.CONTENT_IN_COLORIZE` | `CONTENT_NOT_AVAILABLE` |
 
-In the source text of a shader, `boxRoundedSDF` is now `sdRoundedBox`.
+`lensCenter` and `lensSize` keep their names. In the source text of a shader, `boxRoundedSDF` is now `sdRoundedBox`.
+
+`MirageScope` is now a sealed interface. An app that implements it no longer compiles; call `Modifier.mirage` and use the scope of its block instead.
 
 ## Shaders written in Kotlin
+
+You can now write a shader as a lambda inside `mirage { }`, which brings its own values and needs no class. See [Your first shader](../shaders/first-shader.md). The form with a class stays, and the rest of this section is about it.
 
 These names changed for the body of a shader:
 
@@ -61,6 +62,8 @@ These names changed for the body of a shader:
 
 If one assignment reads the result of the one before it, such as `color.rgb = …` and then `color.a = color.rgb.r`, use two `copy` calls. A helper that changed its `Half4` argument now has to return the new color.
 
+A body that you pass in a variable now needs its name, because `contentBlur` and `colorMatrix` come before it. Write `body = body` in `MirageShader.imageFilter("name", ::Uniforms, body = body)`, and the same in `colorFilter`. A body in braces after the call stays as it is.
+
 A helper that reads the content takes it as an argument:
 
 ```kotlin
@@ -74,7 +77,21 @@ In a shader body, `clamp` of a `Half1` now returns a `Half1` instead of a `Float
 - **A value keeps the color it was read with.** After `val old = pixel`, a later `pixel = …` no longer changes `old`. A shader that relied on the change draws another picture.
 - **`If` and `loop` need an effect.** A block that neither writes to a `local` from outside it nor has a `guard` now throws. It usually assigned to an ordinary Kotlin variable, which ignored the condition: declare the variable with `var c by local(…)`.
 - **A value stays in its block and function.** A `shaderFunction` that uses `xy` or a `local` of the shader now throws with an explanation. Before, the shader failed to compile on the device. Pass the value as a parameter.
-- **More mistakes throw.** They are listed in [Errors](../shaders/language.md#errors). The exception is now a public `MirageShaderException`, and it is still an `IllegalArgumentException`.
+
+### Mistakes that throw now
+
+A mistake that the library finds throws a public `MirageShaderException`, which is still an `IllegalArgumentException`. [Errors](../shaders/language.md#errors) lists all of them and when they throw. These used to draw a wrong picture, or failed only when the shader was drawn:
+
+- **Uniforms of another object.** A body reads only the uniforms of its receiver. Those of another `ShaderUniforms` object, even one of the same class, were read as whichever uniform has the same position.
+- **A division by the number 0**, in any component, such as `xy / float2(1f, 0f)`. Arithmetic on numbers counts too. Another divisor that turns out to be zero, such as `max(0f, 0f)`, is not checked.
+- **A number that is NaN or infinite.**
+- **`==` between two shader values or int uniforms.** It compared the Kotlin objects. Use `equalTo`, for int uniforms on their `toFloat1()`.
+- **The `value` of a uniform in a body.** Use the uniform itself.
+- **Names that the shader languages cannot read:** a uniform or a `shaderFunction` with letters other than A to Z, a name in backticks with a space, `sk_FragCoord`, or two uniforms with one name. A private property of a superclass counts as well.
+- **The names `_mirageContentSize` and `_mirageReadContent`,** which Cloudy uses on Android 13 and 14.
+- **A `loop` whose `maxIterations` is not from 1 to 99,999,** and a `guard` in a shader function that does not return a `Half4`.
+
+An array uniform without elements now throws an `IllegalArgumentException` too.
 
 ## Edges on Android 10 to 14
 

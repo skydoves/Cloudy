@@ -45,6 +45,8 @@ The old names are the same objects as the new ones, so `is`, `==` and `when` mat
 
 `CloudyState` is no longer sealed, because a later version can add states. A `when` that returns a value now needs an `else` branch, and so does one over `CloudyState.Success`. One that returns nothing compiles as before, but the compiler no longer tells you about a state it misses. Kotlin code can no longer implement either type.
 
+`state.bitmap` of `CloudyState.Success.Captured` now stays valid for as long as you keep it. In 0.7.x a backdrop blur recycled it as soon as the next blur was ready, and when it left the screen. A copy made only to avoid that is no longer needed. Do not change or recycle the bitmap.
+
 ## Liquid glass names
 
 The refraction and specular renames do not change the rendering of a call that also passes its lengths. A call without `lensSize` or `cornerRadius` moves from the pixel defaults of the old names to the `Dp` defaults of the new ones, so its lens changes size. To keep the size, convert 350 and 50 pixels to `Dp` and pass them. If you do not pass `edge`, the rim also changes on devices that cannot run the shader: it was 4 pixels wide and is now `1.5.dp`.
@@ -108,7 +110,7 @@ This part is only for code that uses `Modifier.mirage`. The shader API is experi
 
 | 0.7.x | 1.0 |
 | --- | --- |
-| `MirageOptics` | `MirageShaders` |
+| `MirageOptics` | Removed: see [Moving from MirageShaders](#moving-from-mirageshaders) |
 | `Optic`, `FilterOptic` | `MirageShader`, `FilterShader` |
 | `Optic.composite`, `CompositeOptic` | `MirageShader.imageFilter`, `ImageFilterShader` |
 | `Optic.colorize`, `ColorizeOptic` | `MirageShader.colorFilter`, `ColorFilterShader` |
@@ -117,16 +119,16 @@ This part is only for code that uses `Modifier.mirage`. The shader API is experi
 | `optic` and `params` arguments of `filter` and `overlay` | `shader`, `uniforms` |
 | `plan` argument of `Modifier.mirage` | `pipeline` |
 | `MirageParams`, `MirageLensParams` | `ShaderUniforms`, `MirageLensUniforms` |
-| `ChromaticParams`, `FoilParams`, `DuotoneParams` | `ThinFilmUniforms`, `FoilUniforms`, `DuotoneUniforms` |
 | `paramsFactory` argument | `uniformsFactory` |
 | `UFloat`, `UOffset`, `USize` | `UniformFloat`, `UniformOffset`, `UniformSize` |
 | `UInt1`, `UVec3`, `UVec4` | `UniformInt1`, `UniformVec3`, `UniformVec4` |
 | `UFloatArray`, `UColor`, `UTexture` | `UniformFloatArray`, `UniformColor`, `UniformTexture` |
 | `iLight` uniform | `lightDir` |
-| `chromatic*` uniforms | `thinFilm*` |
-| `Chromatic` | `ThinFilm` |
-| `OilSlick`, `SoapBubble`, `MetallicFoil`, `Pearl` | `ThinFilm`, with the values in [Thin film looks](#thin-film-looks) |
-| `Specular`, `SpecularParams` | Removed: use `Modifier.liquidGlass` with a `LiquidGlassSpecular` |
+| `chromatic*` uniforms | `thinFilm*`, in the [ThinFilm example](https://github.com/skydoves/Cloudy/blob/main/docs/src/wasmJsMain/kotlin/docs/example/ThinFilm.kt) |
+
+`lensCenter` and `lensSize` keep their names.
+
+`MirageScope` is now a sealed interface. An app that implements it no longer compiles; call `Modifier.mirage` and use the scope of its block instead.
 
 In the source text of a shader:
 
@@ -136,9 +138,46 @@ In the source text of a shader:
 
 You can now also write a shader in Kotlin instead of source text. See [Your first shader](../shaders/first-shader.md).
 
-### Thin film looks
+A forbidden word in source text, or `content` where there is none, still throws an `IllegalArgumentException` when the shader is compiled for drawing. It is now a public `MirageShaderException`, with a `code` and a `hint`, see [Errors](../shaders/language.md#errors). An array uniform now needs at least one element.
 
-`MirageShaders.ThinFilm` has the look that `Chromatic` had. Set these uniforms for the other looks:
+### Edges on Android 10 to 14
+
+On Android 10 to 14, `content.eval` used to repeat the color of the edge outside the content. It now reads transparent, as on Android 15 and the other platforms. A shader that moves or spreads the content can look different along the edges there. To keep the old picture, limit the coordinates as shown in [Outside the content](../shaders/first-shader.md#outside-the-content).
+
+## Moving from MirageShaders
+
+`MirageShaders`, which was `MirageOptics` in 0.7.x, is gone. Only `Duotone` moved to the [Cloudy Textures](../effects/texture-gallery.md) package, and the core library has no ready-made shaders any more. Shaders of your own that extend `ShaderUniforms` or `MirageLensUniforms` need no new dependency.
+
+| Before | Now |
+| --- | --- |
+| `Duotone`, `DuotoneParams` | `CloudyTextures.Duotone` and `DuotoneUniforms` in `com.skydoves.cloudy.shaders` |
+| `Chromatic`, `ChromaticParams` | Removed: copy the [ThinFilm example](https://github.com/skydoves/Cloudy/blob/main/docs/src/wasmJsMain/kotlin/docs/example/ThinFilm.kt) into your app |
+| `OilSlick`, `SoapBubble`, `MetallicFoil`, `Pearl` | Removed: the same example, with the values below |
+| `Specular`, `SpecularParams` | Removed: use `Modifier.liquidGlass` with a `LiquidGlassSpecular`. The picture is not the same |
+| `Foil`, `FoilParams` | Removed, with no replacement |
+
+On translucent pixels `Duotone` is now a little darker, because the shadow color is scaled by the alpha. Android 6 to 9 always did that. On opaque content, and over a `sky` whose content is opaque, it looks the same. On Android 6 to 9, a `shadow` or `highlight` that is not in sRGB now has the same color as everywhere else.
+
+To replace `Specular` over a backdrop, lay an empty glass panel over it. It needs no `sky`. On Android 12L and older a glass has no such highlight, only a fixed translucent rim:
+
+```kotlin
+val size = DpSize(260.dp, 220.dp)
+val center = with(LocalDensity.current) { Offset(size.width.toPx() / 2, size.height.toPx() / 2) }
+
+Box(
+  Modifier
+    .size(size)
+    .liquidGlass(
+      lensCenter = center,
+      lensSize = size,
+      cornerRadius = 24.dp,
+      refractionAmount = 0f, // Only the highlight
+      specular = LiquidGlassSpecular(intensity = 0.5f),
+    ),
+)
+```
+
+The ThinFilm example has the look of `Chromatic`. For the other looks, set these uniforms in the block of `filter(ThinFilm)`:
 
 | Look | `thinFilmGain` | `thinFilmKRGB` | `thinFilmFloor` | `thinFilmWashout` | `thinFilmModulate` | `thinFilmRimBoost` |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -146,19 +185,3 @@ You can now also write a shader in Kotlin instead of source text. See [Your firs
 | `SoapBubble` | 1.7 | 1, 1.11, 1.26 | 0.22 | 0.50 | 0.22 | 0 |
 | `MetallicFoil` | 3.6 | 1, 1.26, 1.62 | 0.03 | 0.05 | 0.82 | 0.45 |
 | `Pearl` | 2.4 | 1, 1.07, 1.18 | 0.46 | 0.58 | 0.20 | 0.45 |
-
-```kotlin
-Modifier.mirage {
-  filter(MirageShaders.ThinFilm) { // OilSlick
-    thinFilmGain(5.5f)
-    thinFilmKRGB(1f, 1.30f, 1.72f, 0f)
-    thinFilmFloor(0.05f)
-    thinFilmWashout(0.07f)
-    thinFilmModulate(0.75f)
-  }
-}
-```
-
-### Edges on Android 10 to 14
-
-On Android 10 to 14, `content.eval` used to repeat the color of the edge outside the content. It now reads transparent, as on Android 15 and the other platforms. A shader that moves or spreads the content can look different along the edges there. To keep the old picture, limit the coordinates as shown in [Outside the content](../shaders/first-shader.md#outside-the-content).

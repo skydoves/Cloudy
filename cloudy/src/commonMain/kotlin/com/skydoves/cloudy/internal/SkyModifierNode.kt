@@ -282,11 +282,14 @@ internal class SkyModifierNode(private var sky: Sky) :
     sky.frameDriver.detachRecorder(coroutineScope)
     sky.snapshots.detach(coroutineScope)
     sky.backgroundLayer = null
+    sky.sourceCoordinates = null
     if (sky.recorder === this) sky.recorder = null
   }
 
   override fun onGloballyPositioned(coordinates: LayoutCoordinates) {
     sky.sourceBounds = Rect(coordinates.positionInRoot(), coordinates.size.toSize())
+    sky.sourceCoordinates = coordinates
+    sky.onSourceChanged.forEach { it() }
   }
 
   override fun ContentDrawScope.draw() {
@@ -314,7 +317,8 @@ internal class SkyModifierNode(private var sky: Sky) :
         this@draw.drawContent()
       }
     }
-    with(recordedSky.snapshots) { captureRequested(layer, recordedSky.contentVersion) }
+    recordedSky.markRecorded()
+    with(recordedSky.snapshots) { captureRequested(layer, recordedSky.recordedVersion) }
     // An overlay in a layer that was recorded with the sky redraws in one more frame.
     if (refreshing && recordedSky.redrawAfterCapture.isNotEmpty()) echoes++
     refreshing = false
@@ -323,6 +327,7 @@ internal class SkyModifierNode(private var sky: Sky) :
     // Plain (non-snapshot) field: the overlay re-reads it each draw and the frame driver re-runs the
     // overlay, so no snapshot observation is needed. A snapshot write here caused an idle redraw loop.
     sky.backgroundLayer = layer
+    sky.onSourceChanged.forEach { it() }
 
     drawContent()
     recordedSky.finishRedraws()

@@ -106,6 +106,7 @@ button { cursor: pointer; }
 .prose blockquote { padding: 0.9rem 1.2rem; background: var(--cream); }
 .prose blockquote p, .prose li p { margin: 0; }
 .prose :is(p, li) code { overflow-wrap: anywhere; }
+.prose img { display: block; width: 100%; height: auto; }
 .prose code { font-family: Martian, monospace; font-size: 0.86em; font-stretch: 80%; }
 /* The head: what the page is about on the left, and ways through it on the right. */
 .prose .head { grid-column: text-start / full-end; display: grid; grid-template-columns: minmax(0, 46rem) minmax(0, 1fr); gap: 1.5rem clamp(2rem, 5vw, 5rem); margin: 0 var(--edge) 1.4rem 0; }
@@ -125,10 +126,11 @@ button { cursor: pointer; }
 .code pre:focus-visible, .table:focus-visible { outline-offset: -3px; }
 .code button { position: absolute; top: 0.6rem; right: 0.6rem; padding: 0.2rem 0.6rem; border: 0; background: var(--night); color: #fff; font-size: 0.85rem; }
 .code mark { padding: 0.1em 0.2em; margin: 0 -0.2em; background: var(--lime); color: var(--night); }
-.table { overflow-x: auto; }
-.table table { border-collapse: collapse; min-width: 34rem; width: 100%; font-size: 0.97rem; line-height: 1.5; }
-.table th, .table td { padding: 0.6rem 1.2rem 0.6rem 0; text-align: left; vertical-align: top; border-bottom: 1px solid #1a0a3c33; }
+.table { position: relative; overflow-x: auto; }
+.table table { border-collapse: collapse; width: 100%; font-size: 0.97rem; line-height: 1.5; }
+.table th, .table td { overflow-wrap: break-word; padding: 0.6rem 1.2rem 0.6rem 0; text-align: left; vertical-align: top; border-bottom: 1px solid #1a0a3c33; }
 .table th { border-bottom: 2px solid; }
+.table td wbr { display: none; }
 
 .prose .example { grid-column: full; display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); margin: 1.4rem 0 2.6rem; background: var(--sheet); }
 .example .source { display: flex; flex-direction: column; min-width: 0; }
@@ -155,17 +157,34 @@ dialog li a { display: block; padding: 0.7rem 0.4rem; text-decoration: none; }
 dialog li a:hover, dialog li a:focus { background: var(--cream); }
 dialog li span { display: block; font-size: 0.95rem; }
 
+@media (max-width: 1200px) {
+  .code pre { padding: 3rem 1.4rem 1.2rem; } /* the copy button is above the first line */
+}
 @media (max-width: 1100px) {
   .prose .head { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 860px) {
-  .code pre { padding: 3rem 1.4rem 1.2rem; } /* the copy button is above the first line */
+  .table th, .table td { padding-right: 0.7rem; }
+  .table td wbr { display: revert; }
   .wide { display: none; }
   .bands .band:not(.open) a span { display: none; }
   .menu > div { left: 0; right: 0; grid-template-columns: 1fr 1fr; padding-inline: var(--edge); }
   .in-app, .prose .example { grid-template-columns: minmax(0, 1fr); }
   .in-app .words { padding-block: 2.6rem 2rem; }
   .view, .in-app .view { min-height: 22rem; }
+}
+@media (max-width: 640px) {
+  /* A table with many columns: a row is a block, and each cell has the name of its column. */
+  .table.many :is(table, tbody, tr) { display: block; }
+  .table.many thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .table.many tr { padding: 0.7rem 0; border-bottom: 1px solid #1a0a3c33; }
+  .table.many td { display: block; padding: 0.15rem 0; border: 0; }
+  .table.many td::before { content: attr(data-column) ": "; font-weight: 600; }
+  .table.many td:first-child { font-weight: 700; }
+  .table.many td:first-child::before { content: none; }
+}
+@media (max-width: 360px) {
+  .table :is(th, td) { overflow-wrap: anywhere; }
 }
 @media (prefers-reduced-motion: reduce) {
   @view-transition { navigation: none; }

@@ -69,19 +69,29 @@ internal class GlProgram(private val name: String, private val fragmentSource: S
   /**
    * Renders [content] through this shader at [content]'s size and returns the result bitmap (via
    * [GlEnv]), or `null` on GL failure. [writes] are the uniform closures recorded by the paired
-   * [uniformSink], replayed on the GL thread.
+   * [uniformSink], replayed on the GL thread. A [contentBlur] above 0 blurs [content] first, by that
+   * standard deviation in px.
    */
-  suspend fun render(content: Bitmap, writes: List<(Int) -> Unit>): Bitmap? {
+  suspend fun render(
+    content: Bitmap,
+    writes: List<(Int) -> Unit>,
+    contentBlur: Float = 0f,
+  ): Bitmap? {
     if (isRefused) return null
     val w = content.width
     val h = content.height
     return GlEnv.render(w, h) {
       ensureInitialized()
-      GLES30.glUseProgram(program)
-
       uploadContent(content)
+      val source = if (contentBlur > 0f) {
+        GlContentBlur.blur(contentTex, w, h, contentBlur)
+      } else {
+        contentTex
+      }
+
+      GLES30.glUseProgram(program)
       GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
-      GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, contentTex)
+      GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, source)
       GLES30.glUniform1i(GLES30.glGetUniformLocation(program, "content"), 0)
       val resLoc = GLES30.glGetUniformLocation(program, "_glesResolution")
       GLES30.glUniform2f(resLoc, w.toFloat(), h.toFloat())
@@ -166,21 +176,8 @@ internal class GlProgram(private val name: String, private val fragmentSource: S
     return ids[0]
   }
 
-  private fun createTexture(): Int {
-    val ids = IntArray(1)
-    GLES30.glGenTextures(1, ids, 0)
-    GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, ids[0])
-    // The effects sample sub-pixel offsets, so bilinear. MirageGlslEs.CONTENT_HELPER makes the outside
-    // transparent, which GLSL ES has no wrap mode for. It needs the edge color up to half a pixel out.
-    GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_S, GLES30.GL_CLAMP_TO_EDGE)
-    GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_T, GLES30.GL_CLAMP_TO_EDGE)
-    GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_LINEAR)
-    GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_LINEAR)
-    return ids[0]
-  }
-
-  private companion object {
-    const val VERTEX_SOURCE =
+  internal companion object {
+    private const val VERTEX_SOURCE =
       "#version 300 es\n" +
         "in vec2 aPos;\n" +
         "void main() { gl_Position = vec4(aPos, 0.0, 1.0); }\n"
@@ -210,7 +207,28 @@ internal class GlProgram(private val name: String, private val fragmentSource: S
       }
     }
 
-    fun compile(type: Int, source: String): Int {
+    fun createTexture(): Int {
+      val ids = IntArray(1)
+      GLES30.glGenTextures(1, ids, 0)
+      GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, ids[0])
+      // The effects sample sub-pixel offsets, so bilinear. MirageGlslEs.CONTENT_HELPER makes the outside
+      // transparent, which GLSL ES has no wrap mode for. It needs the edge color up to half a pixel out.
+      GLES30.glTexParameteri(
+        GLES30.GL_TEXTURE_2D,
+        GLES30.GL_TEXTURE_WRAP_S,
+        GLES30.GL_CLAMP_TO_EDGE,
+      )
+      GLES30.glTexParameteri(
+        GLES30.GL_TEXTURE_2D,
+        GLES30.GL_TEXTURE_WRAP_T,
+        GLES30.GL_CLAMP_TO_EDGE,
+      )
+      GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_LINEAR)
+      GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_LINEAR)
+      return ids[0]
+    }
+
+    private fun compile(type: Int, source: String): Int {
       val shader = GLES30.glCreateShader(type)
       check(shader != 0) { "no shader: 0x${Integer.toHexString(GLES30.glGetError())}" }
       GLES30.glShaderSource(shader, source)

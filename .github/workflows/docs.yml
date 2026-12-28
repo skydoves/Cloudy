@@ -8,6 +8,7 @@ on:
     paths:
       - 'docs/**'
       - 'cloudy/**'
+      - 'cloudy-shaders/**'
       - 'buildSrc/**'
       - 'gradle/**'
       - 'build.gradle.kts'

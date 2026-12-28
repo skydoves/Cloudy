@@ -70,19 +70,19 @@ internal class GyroLightSourceTest {
 
   @Test
   fun `a changed base replaces the resting light`() = runGyroTest {
-    assertEquals(Offset(-1f, -1f), light.direction.value)
+    assertEquals(Offset(-1f, -1f), light.direction)
     base = Offset(1f, 0f)
     recompose()
-    assertEquals(Offset(1f, 0f), light.direction.value)
+    assertEquals(Offset(1f, 0f), light.direction)
   }
 
   @Test
   fun `a changed tilt gain keeps the current light`() = runGyroTest {
     val tilted = Offset(0f, 1f)
-    (light.direction as MutableState<Offset>).value = tilted
+    (light.directionState as MutableState<Offset>).value = tilted
     tiltGain = 3f
     recompose()
-    assertEquals(tilted, light.direction.value)
+    assertEquals(tilted, light.direction)
   }
 
   @Test
@@ -103,8 +103,8 @@ internal class GyroLightSourceTest {
           shadowOf(Looper.getMainLooper()).idle()
         }
         val expected = normalizeOr(gravityToLight(9.81f, 0f, base, gain), base)
-        assertEquals("gain $gain x", expected.x, light.direction.value.x, 0.02f)
-        assertEquals("gain $gain y", expected.y, light.direction.value.y, 0.02f)
+        assertEquals("gain $gain x", expected.x, light.direction.x, 0.02f)
+        assertEquals("gain $gain y", expected.y, light.direction.y, 0.02f)
       }
 
       assertSettled(1.2f)
@@ -117,7 +117,7 @@ internal class GyroLightSourceTest {
   @Test
   fun `a non-positive rate does not crash`() {
     listOf(0, -5).forEach { hz ->
-      runGyroTest(hz) { assertEquals(base, light.direction.value) }
+      runGyroTest(hz) { assertEquals(base, light.direction) }
     }
   }
 }

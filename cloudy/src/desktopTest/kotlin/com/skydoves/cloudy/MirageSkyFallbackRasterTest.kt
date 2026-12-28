@@ -133,7 +133,7 @@ private fun MirageCard(
 ) = BackdropScene(recording = recording) { sky ->
   Card(
     Modifier.mirage(sky = sky, enabled = enabled, fallback = fallback) {
-      filter(MirageShaders.Duotone) {
+      filter(TestShaders.Duotone) {
         shadow(Color.Blue)
         highlight(Color.Red)
       }

@@ -43,7 +43,7 @@ internal class ReededTest {
         Canvas(Modifier.fillMaxSize()) { drawRect(Color.Gray) }
         Box(
           Modifier.fillMaxSize().mirage(sky = sky) {
-            filter(CloudyShaders.Reeded) { ribWidth(20.dp) }
+            filter(CloudyTextures.Reeded) { ribWidth(20.dp) }
           },
         )
       }
@@ -68,7 +68,7 @@ internal class ReededTest {
     val plain = render { MaterialScene { Modifier } }
     val none = render {
       MaterialScene { sky ->
-        Modifier.mirage(sky = sky) { filter(CloudyShaders.Reeded) { amount(0f) } }
+        Modifier.mirage(sky = sky) { filter(CloudyTextures.Reeded) { amount(0f) } }
       }
     }
     assertNull(mismatch(none.pixels(), plain.pixels()))

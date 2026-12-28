@@ -191,7 +191,7 @@ internal class BackdropMotionTest {
           Glass.Scrim -> placed.cloudy(sky = sky, radius = 12.dp)
 
           Glass.Mirage -> placed.mirage(sky = sky) {
-            filter(MirageShaders.Duotone) {
+            filter(TestShaders.Duotone) {
               shadow(Color.Blue)
               highlight(Color.Green)
               amount(1f)

@@ -26,7 +26,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.test.filters.SdkSuppress
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertNull
 import org.junit.Rule
@@ -36,7 +35,6 @@ import org.junit.runners.Parameterized
 import java.io.File
 
 /** Draws every material through the path of the running Android version and compares it with Skia's picture. */
-@SdkSuppress(minSdkVersion = 29)
 @RunWith(Parameterized::class)
 internal class MaterialReferenceDeviceTest(private val case: MaterialCase) {
 
@@ -52,7 +50,7 @@ internal class MaterialReferenceDeviceTest(private val case: MaterialCase) {
       .pixels()
     SceneActivity.scene = {
       CompositionLocalProvider(LocalDensity provides SCENE_DENSITY) {
-        Box(Modifier.testTag("scene")) { MaterialScene(case.panel) }
+        Box(Modifier.testTag("scene")) { MaterialScene(panel = case.panel) }
       }
     }
 
@@ -86,9 +84,10 @@ internal class MaterialReferenceDeviceTest(private val case: MaterialCase) {
 
     @JvmStatic
     @Parameterized.Parameters(name = "{0}")
-    fun cases(): List<MaterialCase> = materialCases
+    fun cases(): List<MaterialCase> =
+      materialCases.filter { Build.VERSION.SDK_INT >= 29 || it.hasMatrix }
   }
 }
 
-private fun Bitmap.pixels(): IntArray =
+internal fun Bitmap.pixels(): IntArray =
   IntArray(width * height).also { getPixels(it, 0, width, 0, 0, width, height) }

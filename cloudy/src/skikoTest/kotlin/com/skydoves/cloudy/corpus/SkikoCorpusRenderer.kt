@@ -38,7 +38,7 @@ internal fun renderWithSkiko(case: ShaderCase): (x: Int, y: Int) -> Int {
   bindUniforms(
     CachedProgram(compiled, program),
     case.shader.uniformsFactory(),
-    uniformsBlock = null,
+    uniformsBlock = case.uniformsBlock,
     width = size,
     height = size,
     density = 1f,

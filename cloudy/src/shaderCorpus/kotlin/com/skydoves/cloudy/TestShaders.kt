@@ -60,7 +60,6 @@ import com.skydoves.cloudy.edsl.unaryMinus
 import com.skydoves.cloudy.edsl.x
 import com.skydoves.cloudy.edsl.xyz
 import com.skydoves.cloudy.edsl.y
-import com.skydoves.cloudy.internal.duotoneMatrix
 
 /**
  * The shaders of the engine tests. They are the tests' own, so that the library can drop or change what it
@@ -156,6 +155,27 @@ internal object TestShaders {
     val light = half((1f - d) * (0.75f + 0.25f * sin(mirageTime)))
     half4(half3(1f) * light, light)
   }
+}
+
+/**
+ * The rows of the color matrix that gives the colors of [TestShaders.Duotone] on opaque pixels. The last
+ * column is in `0..255`.
+ */
+internal fun duotoneMatrix(shadow: Color, highlight: Color, amount: Float): FloatArray {
+  val from = floatArrayOf(shadow.red, shadow.green, shadow.blue)
+  val to = floatArrayOf(highlight.red, highlight.green, highlight.blue)
+  val rows = FloatArray(20)
+  for (channel in 0..2) {
+    val row = channel * 5
+    val ramp = (to[channel] - from[channel]) * amount
+    rows[row] = ramp * 0.2126f
+    rows[row + 1] = ramp * 0.7152f
+    rows[row + 2] = ramp * 0.0722f
+    rows[row + channel] += 1f - amount
+    rows[row + 4] = from[channel] * amount * 255f
+  }
+  rows[18] = 1f
+  return rows
 }
 
 /** `1` for zero and above, else `-1`; the built-in `sign` returns `0` for zero. */
