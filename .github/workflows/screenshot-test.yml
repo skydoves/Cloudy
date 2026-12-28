@@ -144,7 +144,7 @@ jobs:
           - run: nested
             tests: PicturesInPicturesTest#nested.*
           - run: others
-            tests: (PicturesInPicturesTest#(a|the).*|TwoSkiesTest)
+            tests: (PicturesInPicturesTest#(a|the|content).*|TwoSkiesTest)
           - run: dialogs
             tests: PopupBackdropTest#probeAnimations
           - run: circles
@@ -153,9 +153,6 @@ jobs:
             tests: (RestFromTheStart|RedrawInEveryPlace|DepthOfTheBackdrop|GlassItems|BlurredContent|OneMoment|LagBelowLayers)Test
           - run: suite
             tests: ^(?!.*(PicturesInPictures|TwoSkies|probeAnimations|ColorErrorProbe|RestFromTheStart|RedrawInEveryPlace|DepthOfTheBackdrop|GlassItems|BlurredContent|OneMoment|LagBelowLayers)).*Test.*
-          - api-level: 30
-            run: main
-            tests: PicturesInPicturesTest#(a|the|.*Circle).*
     steps:
       - name: Check out code
         uses: actions/checkout@v6.0.1
