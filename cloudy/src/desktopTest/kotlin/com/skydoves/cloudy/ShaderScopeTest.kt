@@ -342,6 +342,8 @@ internal class ShaderScopeTest :
       divided(by = -1e38f, shape = 13).vectors() shouldBe 1
       divided(by = 1e6f, shape = 14).vectors() shouldBe 0
       MirageShader.imageFilter { content(xy) * (float1(3e-38f) * 0.2f) }.vectors() shouldBe 1
+      MirageShader.imageFilter { content(xy) * exp(float1(-88f)) }.vectors() shouldBe 1
+      MirageShader.imageFilter { content(xy) * exp(-xy.x) * 0.2f }.vectors() shouldBe 0
     }
 
     test("a sum of zeros is found without following each path") {
