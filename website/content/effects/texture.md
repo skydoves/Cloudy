@@ -7,6 +7,8 @@ order: 4
 status: experimental
 ---
 
+![Upright colored bars, twice. On the left they are straight. On the right a dark panel with round corners and the words Rippled glass lies over them, and the bars behind it bend into waves.](../../public/pictures/texture.png)
+
 A texture is the look of a surface. It takes the place of the blur in a [backdrop blur](backdrop-blur.md), and needs the same `sky`:
 
 ```kotlin
@@ -30,8 +32,9 @@ fun RipplePanel(sky: Sky) {
       tint = Color.Black.copy(alpha = 0.4f),
       shape = RoundedCornerShape(24.dp),
     ),
+    contentAlignment = Alignment.Center,
   ) {
-    Text("Rippled glass")
+    Text("Rippled glass", color = Color.White)
   }
 }
 ```

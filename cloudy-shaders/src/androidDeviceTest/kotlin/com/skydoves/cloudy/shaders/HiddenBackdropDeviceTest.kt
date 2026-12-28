@@ -117,10 +117,13 @@ internal class HiddenBackdropDeviceTest {
       cellSize(Float.POSITIVE_INFINITY)
       amount(1f)
     }
-    repeat(FRAMES_AFTER) {
-      assertNull(detailIn(capture(), 120, 80))
+    val deadline = System.currentTimeMillis() + TIMEOUT_MS
+    do {
+      val pixels = capture()
+      assertNull(detailIn(pixels, 120, 80))
+      assertTrue("still more than one cell", System.currentTimeMillis() < deadline)
       rule.mainClock.advanceTimeByFrame()
-    }
+    } while (!isOneColor(pixels, 120, 80))
   }
 
   /** No scroll and no `Sky.invalidate()` tells the panel that the backdrop changed. */
