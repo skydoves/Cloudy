@@ -77,7 +77,7 @@ internal class SkyDownscaledCaptureTest {
 
   // Written on the main thread, read on the test thread.
   @Volatile
-  private var blurState: CloudyState = CloudyState.Nothing
+  private var blurState: CloudyState = CloudyState.Idle
 
   private companion object {
     const val ROOT_TAG = "sky-root"

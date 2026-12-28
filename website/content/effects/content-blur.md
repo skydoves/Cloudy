@@ -14,6 +14,8 @@ Text(
 )
 ```
 
+::example[ContentBlur]
+
 To blur what is *behind* a composable instead, use [Backdrop blur](backdrop-blur.md).
 
 ## Change the strength
@@ -24,7 +26,7 @@ To blur what is *behind* a composable instead, use [Backdrop blur](backdrop-blur
 Column(
   modifier = Modifier.cloudy(radius = 6.dp),
 ) {
-  Image(..)
+  Image(painter = painterResource(posterModel.image), contentDescription = null)
 
   Text(
     modifier = Modifier
@@ -32,7 +34,7 @@ Column(
       .padding(8.dp),
     text = posterModel.name,
     fontSize = 40.sp,
-    color = MaterialTheme.colors.onBackground,
+    color = MaterialTheme.colorScheme.onBackground,
     textAlign = TextAlign.Center,
   )
 
@@ -41,7 +43,7 @@ Column(
       .fillMaxWidth()
       .padding(8.dp),
     text = posterModel.description,
-    color = MaterialTheme.colors.onBackground,
+    color = MaterialTheme.colorScheme.onBackground,
     textAlign = TextAlign.Center,
   )
 }
@@ -49,7 +51,7 @@ Column(
 
 ## Parameters
 
-```kotlin
+```kotlin signature
 fun Modifier.cloudy(
   radius: Dp = CloudyDefaults.ContentBlurRadius,
   enabled: Boolean = true,
@@ -70,7 +72,7 @@ On the GPU, the radius becomes a Gaussian sigma of `0.57735 * radius + 0.5`, in 
 `onStateChanged` tells how the blur was drawn. [Backdrop blur](backdrop-blur.md) reports the same states.
 
 ```kotlin
-var blurState by remember { mutableStateOf<CloudyState>(CloudyState.Nothing) }
+var blurState by remember { mutableStateOf<CloudyState>(CloudyState.Idle) }
 
 Box(
   modifier = Modifier.cloudy(
@@ -82,7 +84,7 @@ Box(
 }
 
 when (val state = blurState) {
-  CloudyState.Nothing -> {
+  CloudyState.Idle -> {
     // Not started
   }
   CloudyState.Loading -> CircularProgressIndicator()
@@ -93,36 +95,39 @@ when (val state = blurState) {
     // Drawn on the CPU
     val blurredBitmap = state.bitmap
   }
-  CloudyState.Success.Scrim -> {
+  CloudyState.Success.ColorOverlay -> {
     // Only a backdrop blur reports this
   }
   is CloudyState.Error -> Text("Blur failed: ${state.throwable.message}")
+  else -> {
+    // A state added in a later version
+  }
 }
 ```
 
 | State | Meaning | When | Bitmap |
 | --- | --- | --- | --- |
-| `Nothing` | No blur has started | The first state | No |
+| `Idle` | No blur has started | The first state | No |
 | `Loading` | The blur is being made | Mostly with a CPU blur | No |
 | `Success.Applied` | The GPU blurred while drawing. No bitmap is read back, because that is slow | Android 12 (API 31) and newer, iOS, macOS, desktop, web | No |
 | `Success.Captured` | The CPU made a blurred bitmap | Android 11 (API 30) and older | `state.bitmap` |
-| `Success.Scrim` | A color was drawn over the sharp background instead of a blur | Backdrop blur only, on Android 11 (API 30) and older with `BlurFallback.ColorOverlay` | No |
+| `Success.ColorOverlay` | A color was drawn over the sharp background instead of a blur | Backdrop blur only, on Android 11 (API 30) and older with `BlurFallback.ColorOverlay` | No |
 | `Error` | The blur failed. The reason is in `state.throwable` | An unexpected error | No |
 
-`CloudyState` is a sealed interface, so a `when` can cover every state:
+Only Cloudy defines states, and a later version can add more. Give a `when` an `else` branch:
 
-```kotlin
-sealed interface CloudyState {
-  data object Nothing : CloudyState
-  data object Loading : CloudyState
+```kotlin signature
+abstract class CloudyState internal constructor() {
+  data object Idle : CloudyState()
+  data object Loading : CloudyState()
 
-  sealed interface Success : CloudyState {
-    data object Applied : Success
-    data class Captured(val bitmap: PlatformBitmap) : Success
-    data object Scrim : Success
+  abstract class Success internal constructor() : CloudyState() {
+    data object Applied : Success()
+    data class Captured(val bitmap: PlatformBitmap) : Success()
+    data object ColorOverlay : Success()
   }
 
-  data class Error(val throwable: Throwable) : CloudyState
+  data class Error(val throwable: Throwable) : CloudyState()
 }
 ```
 
@@ -131,29 +136,18 @@ sealed interface CloudyState {
 On Android 11 (API 30) and older, `Modifier.cloudy` captures a bitmap of the composable and blurs that. It also works on items of a lazy layout:
 
 ```kotlin
-LazyVerticalGrid(
-  state = rememberLazyGridState(),
-  columns = GridCells.Fixed(2),
-) {
-  itemsIndexed(key = { index, item -> item.id }, items = posters) { index, item ->
-    HomePoster(poster = item)
-  }
-}
-
 @Composable
-private fun HomePoster(poster: Poster) {
-  ConstraintLayout {
-    val (image, title, content) = createRefs()
-    GlideImage(
-      modifier = Modifier
-        .cloudy(radius = 6.dp)
-        .aspectRatio(0.8f)
-        .constrainAs(image) {
-          centerHorizontallyTo(parent)
-          top.linkTo(parent.top)
-        },
-      ..
-    )
+fun Posters(posters: List<Poster>) {
+  LazyVerticalGrid(columns = GridCells.Fixed(2)) {
+    items(posters, key = { it.id }) { poster ->
+      AsyncImage(
+        model = poster.imageUrl,
+        contentDescription = poster.name,
+        modifier = Modifier
+          .cloudy(radius = 6.dp)
+          .aspectRatio(0.8f),
+      )
+    }
   }
 }
 ```

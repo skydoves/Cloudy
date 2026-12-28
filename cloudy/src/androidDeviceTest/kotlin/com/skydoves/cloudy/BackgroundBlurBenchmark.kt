@@ -19,8 +19,8 @@ import android.graphics.Bitmap
 import android.graphics.Color
 import androidx.benchmark.junit4.BenchmarkRule
 import androidx.benchmark.junit4.measureRepeated
-import com.skydoves.cloudy.internal.backdropNativeRadius
-import com.skydoves.cloudy.internal.backdropReduction
+import com.skydoves.cloudy.internal.cpuBlurRadius
+import com.skydoves.cloudy.internal.cpuBlurReduction
 import com.skydoves.cloudy.internals.render.RenderScriptToolkit
 import org.junit.Rule
 import org.junit.Test
@@ -45,7 +45,7 @@ internal class BackgroundBlurBenchmark(private val case: Case) {
 
   private lateinit var src: Bitmap
   private lateinit var dst: Bitmap
-  private val reduction = backdropReduction(case.radius)
+  private val reduction = cpuBlurReduction(case.radius)
 
   private fun setUp() {
     src = gradientBitmap(case.srcW, case.srcH)
@@ -66,7 +66,7 @@ internal class BackgroundBlurBenchmark(private val case: Case) {
         dstBitmap = dst,
         cropX = case.cropX,
         cropY = case.cropY,
-        radius = backdropNativeRadius(case.radius),
+        radius = cpuBlurRadius(case.radius, captureScale = 4),
         cropWidth = case.cropW,
         cropHeight = case.cropH,
         reduce = reduction,

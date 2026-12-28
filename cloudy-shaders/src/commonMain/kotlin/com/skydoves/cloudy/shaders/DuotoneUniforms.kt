@@ -23,7 +23,7 @@ import com.skydoves.cloudy.UniformColor
 import com.skydoves.cloudy.UniformFloat
 
 /**
- * The parameters of [CloudyShaders.Duotone].
+ * The parameters of [CloudyTextures.Duotone].
  *
  * @property amount the strength, from `0` for the plain backdrop to `1`. Values outside that range count as its
  *   nearest end.
@@ -37,11 +37,12 @@ public class DuotoneUniforms : ShaderUniforms() {
   public val highlight: UniformColor by uniformColor(Color(0xFFFFE8C7))
 }
 
-/** The colors of [CloudyShaders.Duotone] as a matrix. Its last column is in `0..255`. */
+/** The colors of [CloudyTextures.Duotone] as a matrix. Its last column is in `0..255`. */
 internal fun duotoneMatrix(shadow: Color, highlight: Color, amount: Float): ColorMatrix {
   val from = floatArrayOf(shadow.red, shadow.green, shadow.blue)
   val to = floatArrayOf(highlight.red, highlight.green, highlight.blue)
-  val strength = amount.coerceIn(0f, 1f)
+  // The same limits as in the shader. Comparing with NaN is false.
+  val strength = if (amount < 1f) amount.coerceAtLeast(0f) else 1f
   val matrix = ColorMatrix()
   for (channel in 0..2) {
     val ramp = (to[channel] - from[channel]) * strength

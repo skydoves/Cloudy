@@ -62,6 +62,36 @@ class ShowcaseTest {
   }
 
   @Test
+  fun theSunOpensTheTiltLightAndBackReturns() = play(null) {
+    tap(Offset(496f, 38f))
+    advance(0.4f)
+    capture("tilt_light")
+    assertEquals(Route.TiltLight, backStack.last())
+    tap(Offset(38f, 38f))
+    assertEquals(listOf<Route>(Route.Shelf), backStack.toList())
+  }
+
+  @Test
+  fun theLandscapeRecipeLeavesTheTiltedDiscAndItsButtonFree() =
+    play(null, width = 1080, height = 486) {
+      tap(Offset(1036f, 38f))
+      advance(0.4f)
+      assertEquals(Route.TiltLight, backStack.last())
+      val closed = capture("tilt_landscape_closed").samples()
+      tap(Offset(1036f, 38f))
+      advance(1.2f)
+      val open = capture("tilt_landscape_open").samples()
+      val changed = closed.indices.filter { abs(open[it] - closed[it]) > 0.02f }
+      assertTrue(changed.isNotEmpty(), "The recipe did not open")
+      assertTrue(changed.all { it % 60 >= 24 }, "The recipe card covers the disc")
+      tap(Offset(1036f, 38f))
+      advance(1.6f)
+      val closedAgain = capture("tilt_landscape_closed_again").samples()
+      val left = closed.indices.count { abs(closedAgain[it] - closed[it]) > 0.02f }
+      assertEquals(0, left, "The recipe did not close")
+    }
+
+  @Test
   fun fireworksLightTheCastle() = compare(World.Castle, "castle_burst", atLeast = 0.01f) {
     tap(Offset(170f, 260f))
     advance(0.95f)
@@ -98,6 +128,13 @@ class ShowcaseTest {
         drag(Offset(350f, 570f), Offset(200f, 560f), steps = 6)
       }
       advance(1.5f)
+    }
+
+  @Test
+  fun theLoupeMagnifiesWhereItIsDragged() =
+    compare(World.Treasure, "treasure_loupe", atLeast = 0.03f, rows = 70..100) {
+      drag(Offset(419f, 769f), Offset(150f, 769f), steps = 8)
+      advance(0.3f)
     }
 
   @Test
@@ -190,27 +227,36 @@ class ShowcaseTest {
     throw e.targetException
   }
 
-  private fun play(world: World?, touching: Boolean = true, script: Player.() -> Unit) =
-    onUiThread {
-      chance = Random(7)
-      val backStack = mutableStateListOf<Route>(Route.Shelf)
-      if (world != null) backStack += Route.Inside(world)
-      val scene =
-        ImageComposeScene((540 * SCALE).toInt(), (1080 * SCALE).toInt(), Density(1.35f * SCALE)) {
-          CloudyDemoApp(backStack)
-        }
-      try {
-        Player(scene, backStack, touching).apply {
-          awaitArtwork()
-          chance = Random(7)
-          advance(if (world == null) 0.4f else 2.2f)
-          script()
-        }
-      } finally {
-        scene.close()
-        chance = Random.Default
+  private fun play(
+    world: World?,
+    touching: Boolean = true,
+    width: Int = 540,
+    height: Int = 1080,
+    script: Player.() -> Unit,
+  ) = onUiThread {
+    chance = Random(7)
+    val backStack = mutableStateListOf<Route>(Route.Shelf)
+    if (world != null) backStack += Route.Inside(world)
+    val scene =
+      ImageComposeScene(
+        (width * SCALE).toInt(),
+        (height * SCALE).toInt(),
+        Density(1.35f * SCALE),
+      ) {
+        CloudyDemoApp(backStack)
       }
+    try {
+      Player(scene, backStack, touching).apply {
+        awaitArtwork()
+        chance = Random(7)
+        advance(if (world == null) 0.4f else 2.2f)
+        script()
+      }
+    } finally {
+      scene.close()
+      chance = Random.Default
     }
+  }
 
   private class Player(
     val scene: ImageComposeScene,
@@ -285,7 +331,7 @@ class ShowcaseTest {
   }
 
   private companion object {
-    /** Scripts use a 540 x 1080 stage; frames rasterize on the CPU, so tests shrink it. */
+    /** Scripts use a 540 x 1080 stage unless they say otherwise; frames rasterize on the CPU, so tests shrink it. */
     val SCALE = System.getenv("SHOWCASE_SCALE")?.toFloat() ?: 0.2f
     const val FRAME_NANOS = 50_000_000L
     const val ARTWORK_TIMEOUT_NANOS = 60_000_000_000L

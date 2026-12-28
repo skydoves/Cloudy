@@ -98,6 +98,8 @@ sourceSets {
 
 Kotlin 2.4.0+ and Compose Multiplatform 1.11.1+. Android apps also need `minSdk` 23, `compileSdk` 35+, and Android Gradle Plugin 8.6.0+.
 
+> **Not released yet:** the examples on this page are for the next version. In `1.0.0-alpha01`, `radius` is an `Int` in pixels, such as `Modifier.cloudy(radius = 15)`, and some other names are different. For that version, read the [`1.0.0-alpha01` README](https://github.com/skydoves/Cloudy/blob/1.0.0-alpha01/README.md), but in its Mirage examples write `MirageShaders` for `MirageOptics` and `MirageShader` for `Optic`.
+
 # Part I — Effects
 
 ## Self blur
@@ -167,7 +169,7 @@ GlideImage(
             // Blurred bitmap available: state.bitmap
             val blurredBitmap = state.bitmap
           }
-          is CloudyState.Success.Scrim -> {
+          is CloudyState.Success.ColorOverlay -> {
             // Reported only by backdrop blur (Android 30-)
           }
           is CloudyState.Loading -> {
@@ -176,8 +178,11 @@ GlideImage(
           is CloudyState.Error -> {
             // Handle error: state.throwable
           }
-          CloudyState.Nothing -> {
+          CloudyState.Idle -> {
             // Initial state
+          }
+          else -> {
+            // A state added in a later version
           }
         }
       }
@@ -192,10 +197,12 @@ GlideImage(
 |-------|-------------|------------------|
 | `Success.Applied` | GPU blur applied in rendering pipeline | No |
 | `Success.Captured` | CPU blur completed with bitmap | Yes (`state.bitmap`) |
-| `Success.Scrim` | Sharp backdrop under a scrim instead of blur (backdrop blur only, on Android 30- with `BlurFallback.ColorOverlay`) | No |
+| `Success.ColorOverlay` | Sharp backdrop under a color instead of blur (backdrop blur only, on Android 30- with `BlurFallback.ColorOverlay`) | No |
 | `Loading` | Blur processing in progress | No |
 | `Error` | Blur operation failed | No |
-| `Nothing` | Initial state | No |
+| `Idle` | Initial state | No |
+
+A later version can add more states, so give a `when` an `else` branch. `Success.Scrim` and `Nothing` are the former names of `Success.ColorOverlay` and `Idle`. They still work, with a deprecation warning.
 
 ### Maintaining Blurring Effect on Responsive Composable
 
@@ -330,24 +337,23 @@ Modifier.cloudy(
 
 ### Refreshing the Blur
 
-The backdrop refreshes automatically while the background **scrolls or animates**, and parks at zero frames once it settles. When the background changes outside of a scroll/animation (for example, an image finishes loading or you swap content), call `Sky.invalidate()` to re-capture:
+The blur follows the background by itself: scrolls, animations, and content that changes, whether or not a gesture drives them. Once nothing on the screen moves, it draws no more frames.
+
+Call `Sky.invalidate()` for changes Compose does not know about or Cloudy cannot see:
+
+- Content that redraws without a Compose state, such as a video in an `AndroidView`.
+- On Android, content where only a render effect or a shadow changes, such as an animated `Modifier.blur` or `liquidGlass`.
+- On Android, a dash effect or a color matrix that a draw block makes from a value it does not read from a state itself, such as a parameter of the composable.
+- On Android, a background with a draw block that draws something else each time it runs, such as random particles, unless a state that a draw block reads changes too.
+- On iOS, macOS, desktop and web, a glass inside the sky with a layer in between, such as a `cloudy(sky)` item of a `LazyColumn` in the sky. Only scroll gestures refresh it.
+
+`invalidate()` refreshes for a short moment. For a change that lasts longer, pass its duration, or the blur stops partway:
 
 ```kotlin
-AsyncImage(
-  model = imageUrl,
-  contentDescription = null,
-  modifier = Modifier.sky(sky),
-  onSuccess = { sky.invalidate() },
-)
+sky.invalidate(durationMillis = 240)
 ```
 
-For an animated change that lasts a known duration (e.g. a tab cross-fade), pass the duration so the blur tracks the whole transition instead of freezing once the short settle tail elapses:
-
-```kotlin
-LaunchedEffect(selectedTab) {
-  sky.invalidate(durationMillis = 240) // matches the cross-fade duration
-}
-```
+> **Cost on Android:** some glasses draw a capture of the background: `cloudy(sky)` on Android 30 and below, `mirage(sky)` on every version, and `cloudy(sky)` on Android 31+ with a layer between it and its sky. They capture once or more for each frame the background changes in, which can drop frames on a slow device. While the background stands still nothing is captured, even if something on the glass moves. Exceptions are the first seconds after a scroll of the background, the frame after an animation, and a background with an AGSL `RuntimeShader`: there, every frame in which any state of the app changed counts. To tell, Cloudy runs the drawing of the background once or twice more after a frame in which any state of the app changed. Keep side effects and large allocations out of its draw blocks.
 
 ### Parameters (`Modifier.cloudy(sky = …)`)
 
@@ -371,7 +377,7 @@ LaunchedEffect(selectedTab) {
 | Android | 30- | Color overlay, or bitmap + CPU with `BlurFallback.CpuBlur` | Supported with `BlurFallback.CpuBlur` |
 | iOS / macOS / Desktop / WASM | – | Skia BlurEffect | Supported |
 
-On Android 30 and below, the default is a translucent color over the sharp backdrop (`CloudyState.Success.Scrim`) instead of a blur, following a performance-first approach. Choose what those devices show with `fallback`:
+On Android 30 and below, the default is a translucent color over the sharp backdrop (`CloudyState.Success.ColorOverlay`) instead of a blur, following a performance-first approach. Choose what those devices show with `fallback`:
 
 ```kotlin
 // The tint, or CloudyDefaults.DefaultScrimColor without one. This is the default.
@@ -535,9 +541,28 @@ The bundled shaders live in `MirageShaders`:
 
 For a lit-glass highlight, use [`Modifier.liquidGlass`](#liquid-glass).
 
+### Textures
+
+A texture is the look of a surface. `Modifier.cloudy(sky, texture = …)` draws the backdrop with it instead of a blur. Every filter shader is a texture, and a block after it sets its values:
+
+```kotlin
+Modifier.cloudy(
+  sky = sky,
+  texture = Ripple { strength(10f) },
+  tint = Color.Black.copy(alpha = 0.4f),
+  shape = RoundedCornerShape(24.dp),
+)
+```
+
+`fallback` is the color that shows while the texture cannot be drawn. It is an opaque `tint` by default, or black without one, so the backdrop stays hidden.
+
+- **A texture is not an image.** `CloudyTexture` is the look of a surface. `UniformTexture`, declared with `texture()` in a `ShaderUniforms`, is an image that a shader reads. `cloudy(sky, texture = imageBitmap)` does not compile: `actual type is 'ImageBitmap', but 'CloudyTexture' was expected`.
+- **It does not mix with a blur of the same sky.** In `Modifier.cloudy(sky, 8.dp).cloudy(sky, texture = Ripple)` the texture covers the blur. To blur the result, use `Modifier.clip(shape).cloudy(radius = 6.dp).cloudy(sky, texture = Ripple)` on an empty `Box`. The blur spreads over the edge without the `clip`. On Android 11 and below, that `Box` must not be inside the `Modifier.sky(sky)`.
+- **In `mirage`, write `filter(Ripple) { … }`.** `mirage(sky) { Ripple { … } }` without `filter` compiles, but draws nothing.
+
 ### Cloudy Shaders
 
-`cloudy-shaders` is a separate package of materials for panels that lie over a photo, a video or any other moving backdrop. Always use the same version of both packages:
+`cloudy-shaders` is a separate package of textures for panels that lie over a photo, a video or any other moving backdrop. Always use the same version of both packages:
 
 ```kotlin
 implementation("com.github.skydoves:cloudy:$version")
@@ -546,37 +571,37 @@ implementation("com.github.skydoves:cloudy-shaders:$version")
 
 > **Not released yet:** the package arrives in the next version.
 
-`Modifier.skyMaterial` makes a panel out of one of the materials in `CloudyShaders`:
+Pass one of the `CloudyTextures` to [`cloudy(sky, texture)`](#textures), and call it to set its parameters:
 
 ```kotlin
 Box(
-  Modifier.skyMaterial(
+  Modifier.cloudy(
     sky = sky,
-    material = CloudyShaders.Reeded,
+    texture = CloudyTextures.Reeded { ribWidth(24.dp) },
+    tint = Color.Black.copy(alpha = 0.4f),
     shape = RoundedCornerShape(24.dp),
-    scrim = Color.Black.copy(alpha = 0.4f),
-  ) {
-    ribWidth(24.dp)
-  },
+  ),
 ) {
   Text("Now playing", color = Color.White)
 }
 ```
 
-| Material | Look | Parameters |
+| Texture | Look | Parameters |
 |----------|------|------------|
 | `Reeded` | Reeded glass, also called fluted glass: ribs that split the backdrop into stripes | `ribWidth`, `angle`, `refraction`, `softness`, `shading`, `amount` |
 | `Frosted` | Sand-blasted glass: a blur that keeps a fine grain | `softness`, `amount` |
 | `Mosaic` | Flat cells that tell that something is there without showing it | `cellSize`, `amount` |
 | `Duotone` | Two colors in place of all others, so any photo fits the colors of a brand | `shadow`, `highlight`, `amount` |
 
-Lengths are in dp. `amount` goes from `0`, the plain backdrop, to `1`, and suits an animation that fades the material in.
+Lengths are in dp. `amount` goes from `0`, the plain backdrop, to `1`, and suits an animation that fades the texture in.
 
 > **`Mosaic` is not a security feature.** Text under a mosaic can be recovered. Do not put anything on the screen that its viewer may not see: show a placeholder instead.
 
-A material draws on Android 10 and above, iOS, macOS, desktop and the web. Where it cannot draw, the panel shows the `fallback` color, which is an opaque `scrim` unless you set another one. That is the case on Android 6 to 9, except for `Duotone`, which also draws there. On Android 10 to 12L it lasts a few frames, when the panel appears or changes its size.
+`Mosaic` blurs the backdrop before it draws the cells, which keeps their colors steady while the backdrop scrolls. On an Android 14 emulator that takes about half as much GPU time again; no real device has been measured. It costs nothing while the backdrop stands still. Make the cells larger than a line of the text behind them: smaller cells still change their color a lot while the text scrolls fast.
 
-Each material is a single filter, so you can also use it in a pipeline of your own with `mirage(sky) { filter(CloudyShaders.Reeded) }`. That shows the plain backdrop where the material cannot draw, unless you pass a `fallback`. It also shows the backdrop through the transparent parts of the sky, for example when a parent of the `Modifier.sky` paints the background. For `Mosaic`, use `skyMaterial`, which covers both, or paint an opaque background inside the `Modifier.sky`. Stacking it with other effects needs Android 13 or above, iOS, macOS, desktop or the web.
+The textures draw on Android 10 and above, iOS, macOS, desktop and the web, and `Duotone` also on Android 6 to 9. Elsewhere the panel shows its `fallback` color, which is an opaque `tint` unless you set another one, and opaque black without a tint. That color also lies under a texture where the sky is transparent, for example when a parent of the `Modifier.sky` paints the background. Set `fallback` to the color of that background.
+
+Each texture is a single filter, so you can also use it in a pipeline of your own with `mirage(sky) { filter(CloudyTextures.Reeded) }`. That does not cover the backdrop by itself, so do not use it for `Mosaic`. Stacking a texture with other effects needs Android 13 or above, iOS, macOS, desktop or the web.
 
 ### Clock
 
@@ -606,7 +631,7 @@ Modifier.mirage {
 | Android 23–28 | ColorMatrix | Filters with a color matrix |
 | iOS / macOS / Desktop (JVM) / WASM | Skia RuntimeEffect (SKSL) | Full effect |
 
-A stage that cannot render is skipped, and the content passes through unchanged. To draw something else when no stage renders, pass a `fallback`:
+A stage that cannot render is skipped, and the content passes through unchanged. On Android, Cloudy logs a warning with the tag `Mirage` once for each shader that a drawn pipeline skips. When a `fallback` replaces the whole pipeline, a skipped shader may not be logged. To draw something else when no stage renders, pass a `fallback`:
 
 - `MirageFallback.Content(modifier)` applies another modifier in place of the pipeline on a device that renders none of its stages.
 - `MirageFallback.Solid(color)` fills the node with a color. With `Modifier.mirage(sky = …)` it also shows while the effect is not ready, for example until the first result on Android 10 to 12L. Use it with an opaque color for an effect that has to hide the backdrop:
@@ -681,7 +706,7 @@ The `specular` parameter tunes the highlight with two values: `intensity` (brigh
 
 *Extends: [Mirage](#mirage)*
 
-Write the shader in Kotlin. The body runs once, when the shader is built, and records a shader that every platform runs. The parameters are the properties of a `ShaderUniforms` class, so a change of a value never recompiles the shader:
+Write the shader in Kotlin. The body runs once, when the shader is built, and records the shader. [Some Android versions](#platform-support-mirage) run only a part of the shaders, or none. The parameters are the properties of a `ShaderUniforms` class, so a change of a value never recompiles the shader:
 
 ```kotlin
 class VignetteUniforms : ShaderUniforms() {
@@ -690,9 +715,9 @@ class VignetteUniforms : ShaderUniforms() {
 
 val Vignette = MirageShader.imageFilter("vignette", ::VignetteUniforms) { content, xy ->
   val src = content.eval(xy)
-  val fromCenter = length(xy / mirageResolution - float2(0.5f, 0.5f))
+  val fromCenter = length(xy / mirageResolution - 0.5f)
   val shade = 1f - strength * smoothstep(0.3f, 0.75f, fromCenter)
-  half4(src.rgb * half(shade), src.a)
+  half4(src.rgb * shade, src.a)
 }
 ```
 
@@ -720,7 +745,27 @@ The matrix works on colors that are not multiplied by alpha. To match it on tran
 
 `content` exists only in an `imageFilter` body, so a color filter or an overlay that reads the content does not compile. Positions are in pixels. A body can also read `mirageResolution` and `mirageTime`.
 
-Colors are premultiplied by alpha. To make a pixel more transparent, scale all of it: `src * half(0.5f)`. To change only a part, make a new color with `copy`: `src.copy(rgb = src.rgb * tint.rgb)`. It does not multiply `rgb` by a new `a`.
+A body that reads a few points out of a large area, such as a mosaic, hits and misses the strokes of a text, and its colors jump while the content scrolls. Pass `contentBlur` to blur the content first, so that each point stands for the area around it. The block returns a radius in dp on the same scale as `cloudy(radius)`, up to 920 px. It does not know the density of the screen, so keep the size that it depends on in dp too:
+
+```kotlin
+class CellUniforms : ShaderUniforms() {
+  val cell by uniform(24f) // in dp
+}
+
+val Cells = MirageShader.imageFilter(
+  name = "cells",
+  uniformsFactory = ::CellUniforms,
+  contentBlur = { (cell.value / 2).dp },
+) { content, xy ->
+  val size = cell * mirageDensity
+  val middle = (floor(xy / size) + 0.5f) * size
+  content.eval(clamp(middle, float2(0.5f), mirageResolution - 0.5f))
+}
+```
+
+The blur costs GPU time in every frame that draws the filter again.
+
+Colors are premultiplied by alpha. To make a pixel more transparent, scale all of it: `src * 0.5f`. To change only a part, make a new color with `copy`: `src.copy(rgb = src.rgb * tint.rgb)`. It does not multiply `rgb` by a new `a`.
 
 Use `val … by shaderFunction(…)` for a function that the shader calls in more than one place. List the parameter types, and then the result type:
 
@@ -735,9 +780,12 @@ The body cannot use a Kotlin `if` on a shader value, because the value is known 
 | Choose between two values | `select(xy.x lessThan 10f, a, b)`, or `branch(…) { a } Else { b }` when a value is expensive |
 | Choose between more values | `When { … then { a }; otherwise { b } }` |
 | Run statements only for some pixels | `If(…) { … } Else { … }`, which change variables declared with `var c by local(…)` |
-| Repeat statements | `loop(count, maxIterations) { i -> … }`. The index also reads an array uniform: `weights[i]` |
+| Repeat statements a fixed number of times | A Kotlin `for`. An ordinary `var` can add up its results, unless the `for` is in a block of `If`, `branch`, `When` or `loop` |
+| Repeat statements as often as a shader value says | `loop(count, maxIterations) { i -> … }`. The index also reads an array uniform: `weights[i]` |
 
-For the same reason, compare with `equalTo` instead of `==`, and use a uniform itself instead of its `value`. The library throws a `MirageShaderException` for both mistakes, except that `==` goes unnoticed after the body has put shader values in a set or a map.
+For the same reason, compare with `equalTo` instead of `==` (`equalTo(a, b)` and `lessThan(a, b)` work too), and use a uniform itself instead of its `value`. The library throws a `MirageShaderException` for both mistakes, except that `==` goes unnoticed after the body has put shader values in a set or a map.
+
+An `If` or a `loop` has to change a `local` from outside of it, or have a `guard`, and throws otherwise. An assignment to an ordinary Kotlin variable runs once, while the shader is recorded, whatever the condition is. It goes unnoticed in a block that also changes a `local` or has a `guard`, and in a `branch` or a `When`.
 
 ### Shader source text
 
@@ -763,7 +811,7 @@ half4 main(float2 xy) {
 half4 color = content.eval(clamp(p, float2(0.5), mirageResolution - 0.5));
 ```
 
-In a Kotlin shader body, write `content.eval(clamp(p, float2(0.5f, 0.5f), mirageResolution - 0.5f))`.
+In a Kotlin shader body, write `content.eval(clamp(p, float2(0.5f), mirageResolution - 0.5f))`.
 
 A `colorFilter` source defines `half4 kernel(float2 p, half4 src)` instead of `main`. `MirageShader.raw` uses your source without any change, so you also declare the uniforms in it. The compiler declares the standard uniforms (`mirageResolution`, `mirageTime`, `mirageDensity`) only when the source uses them. It rejects derivative functions, preprocessor directives and `sk_FragCoord`, because no runtime shader has them.
 
@@ -806,6 +854,8 @@ If you upgrade from 0.7.x, also apply these renames, which first shipped in `1.0
 | `ColorizeOptic`, `CompositeOptic`, `GenerateOptic` | `ColorFilterShader`, `ImageFilterShader`, `GeneratorShader` |
 | `optic` argument of `filter` and `overlay` | `shader` |
 
+A body that you pass in a variable now needs its name. `MirageShader.imageFilter("name", ::Uniforms, body)` does not compile anymore, because `contentBlur` comes before the body: write `body = body`. A body in braces after the call stays as it is.
+
 These changes in a shader body are not caught by the compiler:
 
 - **A value keeps the color it was read with.** After `val old = pixel`, a later `pixel = …` no longer changes `old`. A shader that relied on the change draws another picture.
@@ -839,13 +889,25 @@ A helper that reads the content takes it as an argument:
 fun shifted(content: ContentScope, xy: Float2): Half4 = content.eval(xy + float2(4f, 0f))
 ```
 
-A mistake that the library detects in a shader throws a `MirageShaderException`, which is still an `IllegalArgumentException`. Its `code` tells what is wrong, and its `hint` how to fix it. A mistake in a Kotlin body throws where you create the shader. A source that uses a forbidden token, or `content` where there is none, throws later, when the shader is compiled for drawing. A syntax error in a source is reported by the platform, with its own exception.
+A mistake that the library detects in a shader throws a `MirageShaderException`, which is still an `IllegalArgumentException`. Its `code` tells what is wrong, and its `hint` how to fix it. Such a mistake in a Kotlin body throws where you create the shader. A source that uses a forbidden token, or `content` where there is none, throws later, when the shader is compiled for drawing. A syntax error in a source is reported by the platform, with its own exception. Android 12L and older skip the shader instead.
 
 These mistakes in a shader body now throw it too: `==` between two shader values, the `value` of a uniform, a number that is NaN or infinite, a `loop` with fewer than 1 or more than 99,999 iterations, and a `guard` in a shader function that does not return a `Half4`.
+
+A shader body also throws for mistakes that used to draw a wrong picture, or that failed only when the shader was drawn:
+
+- **Uniforms of another object.** A body reads only the uniforms of its receiver. Those of another `ShaderUniforms` object, even one of the same class, were read as whichever uniform has the same position.
+- **A division by the number 0**, in any component, such as `xy / float2(1f, 0f)`. Arithmetic on numbers counts too. Another divisor that turns out to be zero, such as `max(0f, 0f)`, is not checked.
+- **`==` between two int uniforms.** It compared the Kotlin objects. Use `equalTo` on their `toFloat1()`.
+- **Names that the shader languages cannot read:** a uniform or a `shaderFunction` with letters other than A to Z, a name in backticks with a space, `sk_FragCoord`, or two uniforms with one name. A private property of a superclass counts as well.
+- **The names `_mirageContentSize` and `_mirageReadContent`,** which Cloudy uses on Android 13 and 14.
+
+An array uniform now needs at least one element. An index outside of an array still throws an `IllegalArgumentException`, which is now a `MirageShaderException`.
 
 In a shader body, `clamp` of a `Half1` now returns a `Half1` instead of a `Float1`. Write `float1(clamp(v, 0f, 1f))` where a `Float1` is needed.
 
 On Android 10 to 14, `content.eval` used to repeat the color of the edge outside the content. It now reads transparent, as on Android 15 and the other platforms. A shader that moves or spreads the content can look different along the edges there. To keep the old picture, limit the coordinates as [shown above](#shader-source-text).
+
+`MirageScope` is now a sealed interface. An app that implements it no longer compiles; call `Modifier.mirage` and use the scope of its block instead.
 
 `UniformInt1` retains the scalar suffix and represents a signed integer. Read it in a body with `toFloat1()`. `Bool` represents a shader expression; the `Uniform` prefix is reserved for uniform handles. `lensCenter` and `lensSize` retain their names.
 
@@ -929,7 +991,7 @@ Calls that use the 0.7.x argument names still compile, with a deprecation warnin
 
 A library compiled against 0.7.x that calls `liquidGlass` keeps working without a rebuild. One that calls `sky` or `cloudy` must be rebuilt, because these functions are no longer `@Composable`.
 
-`LiquidGlassShaderSource` is deprecated, because it is the source that the library runs and not an API. It keeps its text and its uniform names (`refraction`, `curve`, `specStrength`, `specPower`). To change the glass, copy the source into your own project.
+`LiquidGlassShaderSource` is deprecated, because it is the source that the library runs and not an API. Its text can change, but it keeps its uniform names (`refraction`, `curve`, `specStrength`, `specPower`). To change the glass, copy the source into your own project.
 
 ## Blur effect with network images
 

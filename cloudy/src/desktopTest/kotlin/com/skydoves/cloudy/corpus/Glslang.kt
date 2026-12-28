@@ -29,13 +29,16 @@ internal object Glslang {
   /** Whether to run the tests that need it. On CI they always run, and fail when it is missing. */
   val isUsable: Boolean = executable != null || System.getenv("CI") != null
 
-  /** The first error of compiling [source] as a fragment shader, or `null` when it compiles. */
-  fun errorOf(source: String): String? {
+  /** The first error of compiling [sources] as fragment shaders, or `null` when all of them compile. */
+  fun errorOf(vararg sources: String): String? {
     val glslang = checkNotNull(executable) { "install glslang-tools" }
-    val file = Files.createTempFile("shader", ".frag").toFile()
+    val directory = Files.createTempDirectory("shaders").toFile()
     try {
-      file.writeText(source)
-      val process = ProcessBuilder(glslang.path, file.path).redirectErrorStream(true).start()
+      val files = sources.mapIndexed { i, source ->
+        File(directory, "$i.frag").apply { writeText(source) }
+      }
+      val command = listOf(glslang.path) + files.map { it.path }
+      val process = ProcessBuilder(command).redirectErrorStream(true).start()
       val output = process.inputStream.bufferedReader().readText()
       return if (process.waitFor() == 0) {
         null
@@ -43,7 +46,7 @@ internal object Glslang {
         output.lineSequence().firstOrNull { it.startsWith("ERROR") } ?: output
       }
     } finally {
-      file.delete()
+      directory.deleteRecursively()
     }
   }
 }

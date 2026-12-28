@@ -67,6 +67,7 @@ import com.skydoves.cloudy.edsl.plus
 import com.skydoves.cloudy.edsl.pow
 import com.skydoves.cloudy.edsl.r
 import com.skydoves.cloudy.edsl.rgb
+import com.skydoves.cloudy.edsl.sdRoundedBox
 import com.skydoves.cloudy.edsl.select
 import com.skydoves.cloudy.edsl.shaderFunction
 import com.skydoves.cloudy.edsl.times
@@ -74,6 +75,7 @@ import com.skydoves.cloudy.edsl.toFloat1
 import com.skydoves.cloudy.edsl.unroll
 import com.skydoves.cloudy.edsl.w
 import com.skydoves.cloudy.edsl.x
+import com.skydoves.cloudy.edsl.xy
 import com.skydoves.cloudy.edsl.xyz
 import com.skydoves.cloudy.edsl.y
 import com.skydoves.cloudy.edsl.yx
@@ -104,8 +106,12 @@ private fun traced(
   vararg known: KnownDefect,
   expected: (x: Int, y: Int) -> Rgb,
   body: TracedUniforms.(content: ContentScope, xy: Float2) -> Half4,
-) =
-  ShaderCase(name, MirageShader.imageFilter(name, ::TracedUniforms, body), known.toSet(), expected)
+) = ShaderCase(
+  name,
+  MirageShader.imageFilter(name, ::TracedUniforms, body = body),
+  known.toSet(),
+  expected,
+)
 
 /** Shaders built from a Kotlin body, one per feature of the DSL. */
 internal val tracedCases: List<ShaderCase> = listOf(
@@ -159,6 +165,27 @@ internal val tracedCases: List<ShaderCase> = listOf(
     }
     half4(c, half(1f))
   },
+  traced("When with 32 cases", expected = { x, y ->
+    Rgb(x / 32f, if (y >= 16) x / 32f else 0f, 0f)
+  }) { _, xy ->
+    var before by local(float1(0f))
+    val column = When {
+      for (i in 0 until 31) (xy.x lessThan i + 1f) then { float1(i / 32f) }
+      otherwise { float1(31 / 32f) }
+    }
+    // The first case that is true wins, and only its block runs.
+    val row = When {
+      (xy.y lessThan 16f) then { float1(0f) }
+      for (i in 0 until 31) {
+        (xy.x lessThan i + 1f) then {
+          before = before + 1f
+          column * before
+        }
+      }
+      otherwise { column }
+    }
+    half4(half3(float3(column, row, float1(0f))), half(1f))
+  },
   traced("guard", expected = { x, _ -> if (x >= 16) BLUE else RED }) { _, xy ->
     guard(xy.x greaterThan 16f) { blue }
     red
@@ -182,6 +209,63 @@ internal val tracedCases: List<ShaderCase> = listOf(
   }) { content, xy ->
     val mirrored by shaderFunction(Float2, Half4) { p -> content.eval(float2(32f - p.x, p.y)) }
     mirrored(xy)
+  },
+  traced("shaderFunction in its own argument", expected = { _, _ ->
+    Rgb(0.6f, 0.55f, 0f)
+  }) { _, xy ->
+    val tone by shaderFunction(Float1, Float1, Float1) { a, b ->
+      val part = branch(a greaterThan 0.6f) { b } Else { b * 0.5f }
+      a * 0.5f + part * 0.25f
+    }
+    val small = xy.x * 0f + 0.2f
+    val inSum = tone(float1(1f), tone(small, float1(0.4f)) + 0.25f)
+    val inSelect = tone(float1(1f), select(xy.x greaterThan 0f, tone(small, float1(0.8f)), small))
+    half4(half3(float3(inSum, inSelect, float1(0f))), half(1f))
+  },
+  traced("shaderFunction in its own second argument", expected = { _, _ ->
+    Rgb(0.55f, 0f, 0f)
+  }) { _, xy ->
+    val tone by shaderFunction(Float1, Float1, Float1, Float1) { a, b, c ->
+      val part = branch(a greaterThan 0.6f) { b } Else { b * 0.5f }
+      a * 0.5f + part * 0.25f + c
+    }
+    val small = xy.x * 0f + 0.2f
+    val nested = tone(float1(1f), tone(small, float1(0.8f), small * 0f), float1(0f))
+    half4(half3(float3(nested, float1(0f), float1(0f))), half(1f))
+  },
+  traced("When in the otherwise of a When", expected = { x, _ -> Rgb(x / 32f, 0f, 0f) }) { _, xy ->
+    fun column(from: Int): Float1 = When {
+      for (i in from until from + 4) (xy.x lessThan i + 1f) then { float1(i / 32f) }
+      otherwise { if (from == 28) float1(0f) else column(from + 4) }
+    }
+    half4(half3(float3(column(0), float1(0f), float1(0f))), half(1f))
+  },
+  traced("local written with its own components in another place", expected = { x, y ->
+    Rgb(1f, (x + 0.5f) / 32f, if (x >= 16) (x + 0.5f) / 32f else 0.5f)
+  }) { _, xy ->
+    var p by local(xy / 32f)
+    p = float2(1f, p.x)
+    var turned by local(float3(xy.x / 32f, 0.5f, 0.25f))
+    loop(count = float1(2f), maxIterations = 2) { turned = float3(turned.z, turned.xy) }
+    // Now (0.5, 0.25, xy.x / 32).
+    var color by local(half4(half(turned.y), half(turned.z), half(0f), half(1f)))
+    color = half4(color.g, color.r, color.b, color.a)
+    half4(p.x, p.y, select(xy.x greaterThan 16f, float1(color.r), turned.x), 1f)
+  },
+  traced("local written with a shaderFunction of itself", expected = { x, y ->
+    Rgb((y + 0.5f) / 32f, (x + 0.5f) / 32f, 0f)
+  }) { _, xy ->
+    val swap by shaderFunction(Float2, Float2) { p -> float2(p.y, p.x) }
+    var p by local(xy / 32f)
+    p = swap(p)
+    half4(p.x, p.y, 0f, 1f)
+  },
+  traced("sdRoundedBox in its own argument", expected = { _, _ -> Rgb(0.5f, 0f, 0f) }) { _, xy ->
+    val center = xy * 0f
+    // 3 px inside of the edge, so the radius is 2.
+    val radius = sdRoundedBox(center, float2(3f, 4f), float1(1f)) + 5f
+    val distance = sdRoundedBox(center + float2(10f, 0f), float2(4f, 4f), radius)
+    half4(half3(float3(distance / 12f, float1(0f), float1(0f))), half(1f))
   },
   traced("copy with another channel", expected = { x, y ->
     corpusContent(x, y) * 0.5f

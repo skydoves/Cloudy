@@ -17,10 +17,16 @@
 
 package com.skydoves.cloudy.internal
 
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.toRect
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.GraphicsContext
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.isSpecified
@@ -43,6 +49,7 @@ import androidx.compose.ui.unit.IntSize
 import com.skydoves.cloudy.CloudyState
 import com.skydoves.cloudy.ExperimentalMirage
 import com.skydoves.cloudy.MirageClock
+import com.skydoves.cloudy.ShaderUniforms
 import com.skydoves.cloudy.Sky
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.isActive
@@ -124,8 +131,18 @@ internal class EffectNode(
   // Stable re-blur invalidator (a field, not a fresh lambda) so the frame driver can identity-match it.
   private val reblur: () -> Unit = { if (isAttached) invalidateDraw() }
 
-  private val captureScale: () -> Int? = {
-    if (isAttached && enabled && stages.isNotEmpty()) this.effect.captureScale(this) else null
+  /** Whether nothing of the sky ever shows here, so it needs no capture. */
+  private val showsOnlyCover: Boolean
+    get() = postProcess.cover.isSpecified && !pipelineRendersOverSky(stages)
+
+  private val captureOverlay = object : SkySnapshotCache.Overlay {
+    private val draws get() = isAttached && enabled && stages.isNotEmpty() && !showsOnlyCover
+
+    override val nextScale: Int?
+      get() = if (draws) this@EffectNode.effect.captureScale(this@EffectNode) else null
+
+    override val samplesCaptures: Boolean
+      get() = draws && this@EffectNode.effect.samplesCaptures(this@EffectNode)
   }
 
   // Last state relayed to onStateChanged, so a steady-state frame does not re-notify the same state.
@@ -217,9 +234,13 @@ internal class EffectNode(
     }
     pipelineUsesTime = usesTime
     startNanos = -1L
+    if (enabled) {
+      val overSky = sky != null
+      skippedStages(stages, overSky).forEach { warnSkippedStage(it, overSky) }
+    }
 
     frameLoopJob?.cancel()
-    frameLoopJob = if (clock is MirageClock.Auto && usesTime) {
+    frameLoopJob = if (enabled && clock is MirageClock.Auto && usesTime) {
       coroutineScope.launch {
         while (isActive) {
           withFrameNanos { now ->
@@ -234,7 +255,55 @@ internal class EffectNode(
     }
   }
 
+  /** The snapshot states that the last [draw] read. */
+  private val drawnStates = mutableSetOf<Any>()
+
   override fun ContentDrawScope.draw() {
+    if (drawContext.canvas.isComparing) return compareDrawing()
+    // The last drawing of a sky that is capturing stays on the screen, with what it read.
+    if (sky?.isCapturing != true) drawnStates.clear()
+    Snapshot.observe(readObserver = { drawnStates += it }) { drawNode() }
+  }
+
+  /**
+   * Stands in for [draw] while the sky around this node is compared. The layer around it unsubscribes from
+   * every state that this run does not read, so it reads what [draw] did.
+   */
+  private fun ContentDrawScope.compareDrawing() {
+    // A glass is no part of its own backdrop.
+    if (sky?.isCapturing == true) {
+      return drawContext.canvas.withoutComparing { drawnStates.stateValues() }
+    }
+    drawContext.canvas.compare(drawnStates.stateValues())
+    drawContext.canvas.compare(timeSeconds)
+    drawContext.canvas.compare(stages.filterIsInstance<Stage.PlatformFilter>().map { it.radius })
+    if (enabled) {
+      val skipped = skippedStages(stages, overSky = sky != null)
+      for (stage in stages) if (stage is Stage.Program && stage !in skipped) compareStage(stage)
+    }
+    drawContent()
+  }
+
+  /** A recomposition can put other values into the blocks of a stage without a state that they read. */
+  private fun DrawScope.compareStage(stage: Stage.Program) {
+    val canvas = drawContext.canvas
+    canvas.compare(stage.shader)
+    resetToDefaults(stage.uniforms, UniformSchema(stage.uniforms.schemaEntries))
+    stage.uniformsBlock?.invoke(stage.uniforms)
+    for (value in uniformValues(stage.uniforms)) {
+      if (value is Pair<*, *>) {
+        canvas.compare(value.first)
+        canvas.compare(value.second)
+      } else {
+        canvas.compare(value)
+      }
+    }
+    // These are no part of the hash of the shader.
+    canvas.compare(colorMatrixOf(stage)?.values?.toList())
+    if (stage is Stage.ProgramFilter) canvas.compare(stage.contentBlur(density))
+  }
+
+  private fun ContentDrawScope.drawNode() {
     // #112: sample nothing while this sky is recording. Must be the first statement.
     val sky = sky
     if (sky != null && sky.isCapturing) {
@@ -242,8 +311,16 @@ internal class EffectNode(
       if (sky.recorder != null && drawContext.canvas !== sky.captureCanvas) {
         // A layer sits between the sky and this node, and the screen shows the recording made here, so
         // drawing nothing would erase the overlay. Draw it as a layer the capture can hide, and
-        // refresh that layer when the capture is over.
-        drawLayer(overlayLayer(sky))
+        // refresh that layer when the capture is over. Below two layers the refresh misses this frame, see
+        // [Sky.finishRedraws], so a new layer starts with the cover.
+        val isNew = overlayLayer == null
+        val overlay = overlayLayer(sky)
+        if (isNew && enabled &&
+          postProcess.cover.isSpecified
+        ) {
+          recordOverlay(overlay) { drawCover() }
+        }
+        drawLayer(overlay)
         if (reblur !in sky.redrawAfterCapture) sky.redrawAfterCapture += reblur
       }
       return
@@ -252,16 +329,23 @@ internal class EffectNode(
     val placement = sky?.placementOf(this@EffectNode, drawContext.canvas)
     if (sky != null && placement == OverlayPlacement.Layered) {
       val overlay = overlayLayer(sky)
-      // While recording, this scope's density is the scope itself, so reading it would never return.
-      val drawDensity = Density(density, fontScale)
-      overlay.record {
-        this@draw.drawContext.density = drawDensity
-        this@draw.drawEffect()
-      }
+      recordOverlay(overlay) { drawEffect() }
       drawLayer(overlay)
     } else {
       releaseOverlayLayer()
       drawEffect()
+    }
+  }
+
+  private fun ContentDrawScope.recordOverlay(
+    overlay: GraphicsLayer,
+    block: ContentDrawScope.() -> Unit,
+  ) {
+    // While recording, this scope's density is the scope itself, so reading it would never return.
+    val drawDensity = Density(density, fontScale)
+    overlay.record {
+      this@recordOverlay.drawContext.density = drawDensity
+      this@recordOverlay.block()
     }
   }
 
@@ -295,13 +379,15 @@ internal class EffectNode(
       return
     }
 
+    val intSize = IntSize(width.toInt(), height.toInt())
+
     val recordSource: DrawScope.() -> Unit
     if (sky == null) {
       recordSource = { this@drawEffect.drawContent() }
     } else {
       val backgroundLayer = sky.backgroundLayer
-      if (backgroundLayer == null) {
-        // No captured backdrop yet: draw this node's own content and relay any state.
+      if (backgroundLayer == null || showsOnlyCover) {
+        // No captured backdrop yet, or none that shows: draw this node's own content and relay any state.
         drawCover()
         drawContent()
         relayState()
@@ -345,8 +431,7 @@ internal class EffectNode(
       // never resolved on skiko: prepareGlesBlit returns null there), backdrop-only, and mirage-only
       // (blur is never a Blit); every other band falls through to the generic path below.
       val covers = postProcess.cover.isSpecified
-      val placeholder: DrawScope.() -> Unit = if (covers) ({ drawCover() }) else recordSource
-      if (drawBackdropGles(sky, backgroundLayer, backdropOffset, width, height, placeholder)) {
+      if (drawBackdropGles(sky, backgroundLayer, backdropOffset, intSize, recordSource)) {
         drawContent()
         relayState()
         return
@@ -358,8 +443,6 @@ internal class EffectNode(
         return
       }
     }
-
-    val intSize = IntSize(width.toInt(), height.toInt())
 
     // Scrim tier (API < 31 scrim): draw the scrim over the backdrop region, then this node's content
     // behind, without running the effect. The scrim carries the tint itself (no PostProcess tint or
@@ -378,7 +461,7 @@ internal class EffectNode(
     // over siblings); the content-source blur is deliberately unclipped so its bloom bleeds like the
     // pre-pipeline graphicsLayer render effect did. See [clipToShape].
     applyPostProcess(postProcess, intSize, postProcessCache, clipRectangle = sky != null) {
-      with(effect) { draw(this@EffectNode, recordSource) }
+      drawOverCover { with(effect) { draw(this@EffectNode, recordSource) } }
     }
 
     // A content-source pipeline's filters replace the content, so the chain already drew it. A backdrop
@@ -395,17 +478,17 @@ internal class EffectNode(
    *
    * The blit INPUT is captured off-screen from a live `drawLayer` and released within the runner, never
    * reachable from the on-screen tree, so it does not cycle under PixelCopy — and staying live keeps the
-   * version-keyed blit from caching a not-yet-ready snapshot. The on-screen placeholder ([recordRaw]) is
-   * the acyclic snapshot or the [PostProcess.cover].
+   * version-keyed blit from caching a not-yet-ready snapshot. The on-screen placeholder is the acyclic
+   * snapshot ([recordRaw]) or the [PostProcess.cover].
    */
   private fun ContentDrawScope.drawBackdropGles(
     sky: com.skydoves.cloudy.Sky,
     backgroundLayer: androidx.compose.ui.graphics.layer.GraphicsLayer,
     offset: Offset,
-    width: Float,
-    height: Float,
+    area: IntSize,
     recordRaw: DrawScope.() -> Unit,
   ): Boolean {
+    val (width, height) = size
     val density = density()
     val time = resolveTime()
 
@@ -432,6 +515,7 @@ internal class EffectNode(
       height,
       density,
       time,
+      contentBlur = { blitStage.contentBlur(density) },
     ) ?: return false
 
     val recordInput: DrawScope.() -> Unit = {
@@ -440,33 +524,60 @@ internal class EffectNode(
       drawLayer(backgroundLayer)
       drawContext.canvas.restore()
     }
-    with(glesBackdrop) {
-      draw(
-        context = graphicsContext(),
-        scope = coroutineScope,
-        blit = glesBlit,
-        key = GlesBackdropKey(
-          contentVersion = sky.contentVersion,
-          size = IntSize(
-            width.roundToInt().coerceAtLeast(1),
-            height.roundToInt().coerceAtLeast(1),
-          ),
-          offset = offset,
-          density = density,
-          program = blitProgram.backend,
-          uniforms = uniformValues(blitStage.uniforms),
-        ),
-        recordRaw = recordRaw,
-        recordInput = recordInput,
-        captureInput = { sky.snapshots.withoutLayeredOverlays { it.toImageBitmap() } },
-        invalidate = { if (isAttached) invalidateDraw() },
-      )
+    val placeholder: DrawScope.() -> Unit = when {
+      postProcess.coverLiesUnder -> ({})
+      postProcess.cover.isSpecified -> ({ drawRect(postProcess.cover) })
+      else -> recordRaw
+    }
+    applyPostProcess(postProcess, area, postProcessCache, clipRectangle = false) {
+      drawOverCover {
+        with(glesBackdrop) {
+          draw(
+            context = graphicsContext(),
+            scope = coroutineScope,
+            blit = glesBlit,
+            key = GlesBackdropKey(
+              contentVersion = sky.contentVersion,
+              size = IntSize(
+                width.roundToInt().coerceAtLeast(1),
+                height.roundToInt().coerceAtLeast(1),
+              ),
+              offset = offset,
+              density = density,
+              program = blitProgram.backend,
+              uniforms = uniformValues(blitStage.uniforms),
+              contentBlur = blitStage.contentBlur(density),
+            ),
+            recordRaw = placeholder,
+            recordInput = recordInput,
+            captureInput = { sky.snapshots.withoutLayeredOverlays { it.toImageBitmap() } },
+            invalidate = { if (isAttached) invalidateDraw() },
+          )
+        }
+      }
     }
     return true
   }
 
-  private fun DrawScope.drawCover() {
-    if (postProcess.cover.isSpecified) drawRect(postProcess.cover)
+  /** Draws [effect], over the cover if that [lies under it][PostProcess.coverLiesUnder]. */
+  private inline fun ContentDrawScope.drawOverCover(effect: ContentDrawScope.() -> Unit) {
+    if (!postProcess.coverLiesUnder) return effect()
+    // At the edge of a clip each drawing blends on its own, so the cover would show there as a line around
+    // the effect. A layer blends once.
+    val blendsAtEdge = postProcess.shape !== RectangleShape
+    if (blendsAtEdge) drawContext.canvas.saveLayer(size.toRect(), Paint())
+    drawRect(postProcess.cover)
+    effect()
+    if (blendsAtEdge) drawContext.canvas.restore()
+  }
+
+  private fun ContentDrawScope.drawCover() {
+    if (postProcess.cover.isUnspecified) return
+    val area = IntSize(size.width.toInt(), size.height.toInt())
+    clipToShape(postProcess.shape, area, postProcessCache, clipRectangle = false) {
+      drawRect(postProcess.cover)
+      if (postProcess.tint != Color.Transparent) drawRect(postProcess.tint)
+    }
   }
 
   /** Draws the region of the sky at [offset] from [snapshot]. */
@@ -484,7 +595,7 @@ internal class EffectNode(
 
   private fun joinSky(sky: Sky) {
     sky.frameDriver.addOverlay(reblur)
-    sky.snapshots.addOverlay(captureScale)
+    sky.snapshots.addOverlay(captureOverlay)
   }
 
   /** Unregisters from [sky], freeing its captures when this was the last overlay sampling it. */
@@ -492,7 +603,7 @@ internal class EffectNode(
     sky.redrawAfterCapture.remove(reblur)
     releaseOverlayLayer()
     sky.frameDriver.removeOverlay(reblur)
-    sky.snapshots.removeOverlay(captureScale)
+    sky.snapshots.removeOverlay(captureOverlay)
     if (!sky.frameDriver.hasOverlays) sky.snapshots.clear()
   }
 
@@ -547,4 +658,15 @@ internal class EffectNode(
 
   /** Identifies [EffectNode]s to a [contentProbe] below them. */
   object TraverseKey
+}
+
+/** The matrix that draws [stage] where its shader does not run, from its current uniform values. */
+@OptIn(ExperimentalMirage::class)
+private fun colorMatrixOf(stage: Stage.Program): ColorMatrix? {
+  val shader = (stage as? Stage.ProgramFilter)?.shader ?: return null
+
+  // The uniforms came from this shader's own factory, see [MiragePipelineBuilder].
+  @Suppress("UNCHECKED_CAST")
+  val matrix = shader.colorMatrix as (ShaderUniforms.() -> ColorMatrix)?
+  return matrix?.invoke(stage.uniforms)
 }

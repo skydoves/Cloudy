@@ -21,6 +21,7 @@ import com.skydoves.cloudy.ColorFilterShader
 import com.skydoves.cloudy.ExperimentalMirage
 import com.skydoves.cloudy.ImageFilterShader
 import com.skydoves.cloudy.MirageShader
+import com.skydoves.cloudy.edsl.Float1
 import com.skydoves.cloudy.edsl.a
 import com.skydoves.cloudy.edsl.abs
 import com.skydoves.cloudy.edsl.clamp
@@ -55,7 +56,7 @@ import com.skydoves.cloudy.edsl.x
 import com.skydoves.cloudy.edsl.y
 import kotlin.math.sqrt
 
-/** How often a material that spreads the backdrop reads it for one pixel. */
+/** How often a texture that spreads the backdrop reads it for one pixel. */
 private const val TAPS = 8
 
 /** Rows and columns of the points that make up the color of a mosaic cell. */
@@ -64,21 +65,31 @@ private const val GRID = 3
 /** The size of a mosaic cell in dp, unless the caller sets one. */
 internal const val DEFAULT_CELL = 24f
 
+/** [amount] in `0..1`. Comparing with NaN is false, so that counts as `1`: it must not uncover the backdrop. */
+private fun limited(amount: Float1): Float1 =
+  select(amount lessThan 1f, max(amount, 0f), float1(1f))
+
 /** The turn between two points of a spiral that leaves no direction empty, in radians. */
 private const val GOLDEN_ANGLE = 2.3999632f
 
 /**
- * Materials for panels that lie over a photo, a video or any other moving backdrop.
- *
- * Each one is a single filter without time or textures, so it draws the backdrop of a
- * [Sky][com.skydoves.cloudy.Sky] on Android 10 and above, iOS, macOS, desktop and the web.
- * [Duotone] also does on Android 6 to 9. Lengths are in dp.
+ * Textures for panels that lie over a photo, a video or any other moving backdrop. Pass one to
+ * [Modifier.cloudy][com.skydoves.cloudy.cloudy], and call it to set its parameters. Lengths are in dp.
  * ```kotlin
- * Modifier.skyMaterial(sky, CloudyShaders.Reeded, RoundedCornerShape(24.dp)) { ribWidth(24.dp) }
+ * Modifier.cloudy(
+ *   sky = sky,
+ *   texture = CloudyTextures.Reeded { ribWidth(24.dp) },
+ *   tint = Color.Black.copy(alpha = 0.4f),
+ *   shape = RoundedCornerShape(24.dp),
+ * )
  * ```
+ *
+ * Each one is a single filter that reads neither the time nor an image, so it draws the backdrop of a
+ * [Sky][com.skydoves.cloudy.Sky] on Android 10 and above, iOS, macOS, desktop and the web. [Duotone] also does
+ * on Android 6 to 9.
  */
 @ExperimentalMirage
-public object CloudyShaders {
+public object CloudyTextures {
 
   /**
    * Reeded glass, also called fluted or ribbed glass: a row of glass ribs that split the backdrop into
@@ -125,7 +136,7 @@ public object CloudyShaders {
     MirageShader.imageFilter("frosted", ::FrostedUniforms) { content, xy ->
       val first = float2(0.5f, 0.5f)
       val last = mirageResolution - 0.5f
-      val reach = softness * mirageDensity * amount
+      val reach = softness * mirageDensity * limited(amount)
 
       // Points on a spiral cover the disk evenly. Turning it by another angle at each pixel turns the
       // gaps between the points into grain.
@@ -147,22 +158,26 @@ public object CloudyShaders {
    * A mosaic of flat cells, which tells that there is something behind the panel without showing it. See
    * [MosaicUniforms] for its parameters.
    *
-   * Use it with [skyMaterial], which keeps the backdrop covered. In a [mirage][com.skydoves.cloudy.mirage] of
-   * your own, paint an opaque background inside the `Modifier.sky`: where the sky is transparent the mosaic is
-   * too, and the backdrop on the screen shows through it. Pass an opaque
-   * [Solid][com.skydoves.cloudy.MirageFallback.Solid] fallback as well.
+   * Use it with [Modifier.cloudy][com.skydoves.cloudy.cloudy] and an opaque `fallback`, which is the default.
+   * That keeps the backdrop covered in every frame. A [mirage][com.skydoves.cloudy.mirage] of your own does
+   * not: the backdrop shows where the sky is transparent, and until the first result is ready.
+   *
+   * The backdrop is blurred before the cells are drawn, which keeps their colors steady while it scrolls. On an
+   * Android 14 emulator that takes about half as much GPU time again. It costs nothing while the backdrop
+   * stands still.
    */
   public val Mosaic: ImageFilterShader<MosaicUniforms> =
-    MirageShader.imageFilter("mosaic", ::MosaicUniforms) { content, xy ->
+    MirageShader.imageFilter("mosaic", ::MosaicUniforms, MosaicUniforms::blur) { content, xy ->
       // Values that make no sense must not uncover the backdrop. Comparing with NaN is false.
-      val strength = select(amount lessThan 1f, max(amount, 0f), float1(1f))
+      val strength = limited(amount)
       val cell = select(cellSize greaterThan 0f, cellSize, float1(DEFAULT_CELL)) * mirageDensity
       val size = clamp(cell, 2f, max(mirageResolution.x, mirageResolution.y))
       val first = float2(0.5f, 0.5f)
       val last = mirageResolution - 0.5f
       val corner = floor(xy / size) * size
 
-      // The mean of a grid of points. One point would make the cells flicker while the backdrop scrolls.
+      // The mean of the cell: a grid of points, each of which stands for a blurred area. Without the blur
+      // the points hit and miss the strokes of a text, and the cells flicker while it scrolls.
       var sum by local(half4(0f))
       unroll(GRID * GRID) { i ->
         val inCell = float2((i % GRID + 0.5f) / GRID, (i / GRID + 0.5f) / GRID)
@@ -185,6 +200,6 @@ public object CloudyShaders {
     ) { src ->
       // The colors of src are multiplied by its alpha, so the shadow has to be too.
       val tone = shadow.rgb * src.a + (highlight.rgb - shadow.rgb) * luma(src.rgb)
-      half4(mix(src.rgb, tone, clamp(amount, 0f, 1f)), src.a)
+      half4(mix(src.rgb, tone, limited(amount)), src.a)
     }
 }

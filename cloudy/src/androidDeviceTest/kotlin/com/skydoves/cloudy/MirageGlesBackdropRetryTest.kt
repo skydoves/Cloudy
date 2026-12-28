@@ -84,6 +84,7 @@ internal class MirageGlesBackdropRetryTest {
                 density = 1f,
                 program = program,
                 uniforms = listOf(uniform),
+                contentBlur = 0f,
               ),
               recordRaw = { placeholders++ },
               recordInput = {},

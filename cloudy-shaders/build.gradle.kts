@@ -38,7 +38,7 @@ mavenPublishing {
 
   pom {
     name.set(artifactId)
-    description.set("Materials for panels over moving backdrops, drawn with Cloudy's shader API.")
+    description.set("Textures for panels over moving backdrops, drawn with Cloudy's shader API.")
   }
 }
 

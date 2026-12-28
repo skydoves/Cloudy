@@ -21,11 +21,19 @@ import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.captureToImage
 
 /**
- * [captureToImage] with a second attempt. It waits a fixed 2 s for a frame, but the first frame of a
- * shader can take longer on the software GPU in CI. A screen that stays stuck still fails.
+ * [captureToImage] with more attempts. It waits a fixed 2 s for a frame, but the first frame of a shader can
+ * take longer on the software GPU in CI. Right after an activity appears, there may be no frame to copy
+ * yet. A screen that stays stuck still fails.
  */
-internal fun SemanticsNodeInteraction.captureFrame(): ImageBitmap = try {
-  captureToImage()
-} catch (_: ComposeTimeoutException) {
-  captureToImage()
+internal fun SemanticsNodeInteraction.captureFrame(): ImageBitmap {
+  repeat(3) {
+    try {
+      return captureToImage()
+    } catch (_: ComposeTimeoutException) {
+      // It waited already.
+    } catch (_: AssertionError) {
+      Thread.sleep(200)
+    }
+  }
+  return captureToImage()
 }

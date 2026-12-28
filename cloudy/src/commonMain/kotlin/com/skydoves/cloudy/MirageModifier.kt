@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import com.skydoves.cloudy.internal.MiragePipelineBuilder
 import com.skydoves.cloudy.internal.mirageElement
+import com.skydoves.cloudy.internal.mirageOnly
 import com.skydoves.cloudy.internal.pipelineRenders
 import com.skydoves.cloudy.internal.pipelineRendersOverSky
 
@@ -61,9 +62,11 @@ public sealed interface MirageClock {
  *
  * This scope *declares* the shaders of a pipeline; it does not write uniforms — a stage's uniforms are
  * bound each draw from its `uniforms` block against the shader's [ShaderUniforms].
+ *
+ * Only Cloudy implements it, so that a later version can add functions to it.
  */
 @ExperimentalMirage
-public interface MirageScope {
+public sealed interface MirageScope {
   /**
    * Declares a content-transforming stage (a [ColorFilterShader] / [ImageFilterShader] / raw filter). The
    * content pixels feed the shader and its output replaces them. Declared filters apply in the order
@@ -90,9 +93,13 @@ public interface MirageScope {
   )
 }
 
+/** The part of [MirageScope] that other packages of the library can implement. */
+@ExperimentalMirage
+internal interface MirageScopeImplementation : MirageScope
+
 /**
  * What to draw when a mirage pipeline cannot render on the current device — e.g. a lens shader on
- * Android below API 33, where no runtime shader is available. The library never invents a degraded look
+ * Android 9 and older, or without a [Sky] on Android 10 to 12L. The library never invents a degraded look
  * for a lens shader (a tint would be a different effect, not the one authored); instead the caller decides.
  *
  * A pipeline is considered unrenderable only when **no** stage produces any output on this platform. A
@@ -203,8 +210,8 @@ internal fun Modifier.mirageOrFallback(
  * result. The modified node's own content is drawn on top, so this is typically applied to an otherwise
  * empty surface.
  *
- * Backdrop capture requires a `Modifier.sky(sky)` ancestor to record the background. While that
- * backdrop scrolls, the effect refreshes automatically.
+ * Backdrop capture requires a `Modifier.sky(sky)` ancestor to record the background. The effect
+ * follows that backdrop by itself, see [Sky.invalidate] for the exceptions and `Modifier.sky` for the cost.
  *
  * ## Platform support
  * - **Android 13 and later, iOS, macOS, Desktop and Web** run every stage.
@@ -246,5 +253,5 @@ public fun Modifier.mirage(
     return this.then(fallback.modifier)
   }
   val cover = (fallback as? MirageFallback.Solid)?.color ?: Color.Unspecified
-  return this.then(mirageElement(sky, clock, enabled, stages, cover))
+  return this.then(mirageElement(sky, clock, enabled, stages, mirageOnly.copy(cover = cover)))
 }
