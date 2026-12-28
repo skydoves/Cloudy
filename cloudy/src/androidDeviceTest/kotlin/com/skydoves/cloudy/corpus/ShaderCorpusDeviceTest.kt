@@ -24,6 +24,7 @@ import android.hardware.HardwareBuffer
 import android.media.ImageReader
 import android.os.Build
 import androidx.annotation.RequiresApi
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.test.filters.SdkSuppress
@@ -108,7 +109,9 @@ private fun renderWithAgsl(case: ShaderCase): Bitmap? {
   )
   val filtered = RenderNode("filtered").apply {
     setPosition(0, 0, CORPUS_SIZE, CORPUS_SIZE)
-    setRenderEffect(program.asContentRenderEffect(contentBlur = 0f).asAndroidRenderEffect())
+    setRenderEffect(
+      program.asContentRenderEffect(contentBlur = 0f, Size(size, size)).asAndroidRenderEffect(),
+    )
     beginRecording().drawBitmap(content, 0f, 0f, null)
     endRecording()
   }

@@ -21,6 +21,7 @@ import android.graphics.Shader
 import android.os.Build
 import android.util.Log
 import androidx.annotation.RequiresApi
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.RenderEffect
@@ -172,24 +173,26 @@ internal actual fun MirageBackendProgram.uniformSink(): UniformSink = when (val 
  * API 31+, unavailable in their bands — so [filterApplication] steers the chain past this for them and
  * a call here is a wiring bug.
  */
-internal actual fun MirageBackendProgram.asContentRenderEffect(contentBlur: Float): RenderEffect =
-  when (val b = backend) {
-    is AndroidBackend.Agsl -> {
-      val shader = AndroidRenderEffect.createRuntimeShaderEffect(b.shader, "content")
-      // The framework takes a radius and turns it into a standard deviation of 0.57735 * radius + 0.5.
-      val radius = (contentBlur - 0.5f) / 0.57735f
-      val effect = if (radius > 0f) {
-        val blur = AndroidRenderEffect.createBlurEffect(radius, radius, Shader.TileMode.CLAMP)
-        AndroidRenderEffect.createChainEffect(shader, blur)
-      } else {
-        shader
-      }
-      effect.asComposeRenderEffect()
+internal actual fun MirageBackendProgram.asContentRenderEffect(
+  contentBlur: Float,
+  size: Size,
+): RenderEffect = when (val b = backend) {
+  is AndroidBackend.Agsl -> {
+    val shader = AndroidRenderEffect.createRuntimeShaderEffect(b.shader, "content")
+    // The framework takes a radius and turns it into a standard deviation of 0.57735 * radius + 0.5.
+    val radius = (contentBlur - 0.5f) / 0.57735f
+    val effect = if (radius > 0f) {
+      val blur = AndroidRenderEffect.createBlurEffect(radius, radius, Shader.TileMode.CLAMP)
+      AndroidRenderEffect.createChainEffect(shader, blur)
+    } else {
+      shader
     }
-
-    is AndroidBackend.Gles ->
-      error("only the Agsl backend applies via RenderEffect; others use FilterApplication.Blit")
+    effect.asComposeRenderEffect()
   }
+
+  is AndroidBackend.Gles ->
+    error("only the Agsl backend applies via RenderEffect; others use FilterApplication.Blit")
+}
 
 internal actual val contentRenderEffectNeedsClip: Boolean = true
 
@@ -201,11 +204,13 @@ internal actual val contentRenderEffectNeedsClip: Boolean = true
  *   self-lit content node has no async capture path for it, so it treats this marker as unsupported
  *   (GLES is backdrop-only; see the node and pipelineRenders).
  */
-internal actual fun MirageBackendProgram.filterApplication(contentBlur: Float): FilterApplication =
-  when (val b = backend) {
-    is AndroidBackend.Agsl -> FilterApplication.Effect(asContentRenderEffect(contentBlur))
-    is AndroidBackend.Gles -> FilterApplication.Blit { it }
-  }
+internal actual fun MirageBackendProgram.filterApplication(
+  contentBlur: Float,
+  size: Size,
+): FilterApplication = when (val b = backend) {
+  is AndroidBackend.Agsl -> FilterApplication.Effect(asContentRenderEffect(contentBlur, size))
+  is AndroidBackend.Gles -> FilterApplication.Blit { it }
+}
 
 internal actual val MirageBackendProgram.isBlit: Boolean get() = backend is AndroidBackend.Gles
 

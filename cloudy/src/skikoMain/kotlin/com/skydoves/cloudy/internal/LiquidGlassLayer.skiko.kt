@@ -22,7 +22,6 @@ import androidx.compose.ui.unit.Density
 import com.skydoves.cloudy.LiquidGlassParams
 import com.skydoves.cloudy.LiquidGlassSource
 import com.skydoves.cloudy.writeUniforms
-import org.jetbrains.skia.ImageFilter
 import org.jetbrains.skia.RuntimeEffect
 import org.jetbrains.skia.RuntimeShaderBuilder
 
@@ -55,11 +54,8 @@ internal actual fun liquidGlassRenderEffect(
     float2 = { name, x, y -> builder.uniform(name, x, y) },
     float4 = { name, x, y, z, w -> builder.uniform(name, x, y, z, w) },
   )
-  // "content" binds to the underlying content (null input = source content).
   // A fresh ImageFilter per draw is inherent to skiko's RenderEffect model: the layer's renderEffect
   // setter neither reuses nor closes the prior filter, so we cannot close ours. skiko reclaims the
   // orphaned native filter via its phantom-reference cleaner thread.
-  return ImageFilter
-    .makeRuntimeShader(runtimeShaderBuilder = builder, shaderName = "content", input = null)
-    .asComposeRenderEffect()
+  return builder.contentFilter(size).asComposeRenderEffect()
 }
