@@ -40,9 +40,11 @@ On Android 10-12L, `mirage(sky)` and `cloudy(sky, texture)` cannot run overlays,
 
 `mirage` throws nothing when it skips a stage: the content or the backdrop shows unchanged. When no stage can run, its argument
 `fallback` draws something else: `MirageFallback.Content(modifier)`, or `MirageFallback.Solid(color)`, which lies under the
-composable's own content. Over a `sky`, only `Solid` also covers the frames before the first result. To always hide the
-backdrop, use `cloudy(sky, texture)`, which has an opaque `fallback` by default. That `fallback` is only a color, and the
-`tint` is drawn over it too, so do not mix the tint into it.
+composable's own content. Over a `sky`, only `Solid` also covers the frames before the first result.
+
+The `fallback` of `cloudy(sky, texture)` is a color, opaque by default. It covers the backdrop in every frame that cannot draw
+the texture, and lies under a texture that is transparent. The `tint` is drawn over it too, so do not mix the tint into it. A
+texture with an `amount` below 1 still shows the backdrop.
 
 Tell the user when the app's `minSdk` includes a version that does not draw what they asked for.
 
