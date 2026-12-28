@@ -24,6 +24,7 @@ import com.skydoves.cloudy.ExperimentalMirage
 import com.skydoves.cloudy.FilterShader
 import com.skydoves.cloudy.GeneratorShader
 import com.skydoves.cloudy.MirageScope
+import com.skydoves.cloudy.MirageScopeImplementation
 import com.skydoves.cloudy.MirageShader
 import com.skydoves.cloudy.ShaderUniforms
 import com.skydoves.cloudy.UniformTexture
@@ -124,7 +125,7 @@ private fun Stage.Program.resolveProgramInPlace(): CachedProgram? =
  * the per-draw block; the built [stages] are what the node draws through.
  */
 @OptIn(ExperimentalMirage::class)
-internal class MiragePipelineBuilder : MirageScope {
+internal class MiragePipelineBuilder : MirageScopeImplementation {
 
   val stages: MutableList<Stage> = mutableListOf()
 
@@ -169,27 +170,29 @@ internal fun mirageElement(
 ): EffectElement =
   mirageElement(sky, clock, enabled, MiragePipelineBuilder().apply(pipeline).stages)
 
-/** The [EffectElement] over already-built [stages]. See [PostProcess.cover] for [cover]. */
+/** The [EffectElement] over already-built [stages], which [postProcess] clips and tints. */
 @OptIn(ExperimentalMirage::class)
 internal fun mirageElement(
   sky: com.skydoves.cloudy.Sky?,
   clock: com.skydoves.cloudy.MirageClock,
   enabled: Boolean,
   stages: List<Stage>,
-  cover: androidx.compose.ui.graphics.Color = androidx.compose.ui.graphics.Color.Unspecified,
+  postProcess: PostProcess = mirageOnly,
 ): EffectElement = EffectElement(
   effectFactory = MirageEffect,
   sky = sky,
   clock = clock,
   enabled = enabled,
   stages = stages,
-  postProcess = PostProcess(
-    androidx.compose.ui.graphics.RectangleShape,
-    androidx.compose.ui.graphics.Color.Transparent,
-    null,
-    cover,
-  ),
+  postProcess = postProcess,
   onStateChanged = null,
+)
+
+/** The [PostProcess] of a pipeline that nothing is drawn around. */
+internal val mirageOnly = PostProcess(
+  shape = androidx.compose.ui.graphics.RectangleShape,
+  tint = androidx.compose.ui.graphics.Color.Transparent,
+  light = null,
 )
 
 /**

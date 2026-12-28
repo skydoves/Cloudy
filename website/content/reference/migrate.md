@@ -174,7 +174,7 @@ A helper that reads the content takes it as an argument:
 fun shifted(content: ContentScope, xy: Float2): Half4 = content.eval(xy + float2(4f, 0f))
 ```
 
-A mistake that the library detects in a shader throws a `MirageShaderException`, which is still an `IllegalArgumentException`. Its `code` tells what is wrong, and its `hint` how to fix it. A mistake in a Kotlin body throws where you create the shader. A source that uses a forbidden token, or `content` where there is none, throws later, when the shader is compiled for drawing. A syntax error in a source is reported by the platform, with its own exception.
+A mistake that the library detects in a shader throws a `MirageShaderException`, which is still an `IllegalArgumentException`. Its `code` tells what is wrong, and its `hint` how to fix it. Such a mistake in a Kotlin body throws where you create the shader. A source that uses a forbidden token, or `content` where there is none, throws later, when the shader is compiled for drawing. A syntax error in a source is reported by the platform, with its own exception. Android 12L and older skip the shader instead.
 
 These mistakes in a shader body now throw it too: `==` between two shader values, the `value` of a uniform, a number that is NaN or infinite, a `loop` whose `maxIterations` is not from 1 to 99,999, and a `guard` in a shader function that does not return a `Half4`.
 
@@ -191,5 +191,7 @@ An array uniform now needs at least one element. An index outside of an array st
 In a shader body, `clamp` of a `Half1` now returns a `Half1` instead of a `Float1`. Write `float1(clamp(v, 0f, 1f))` where a `Float1` is needed.
 
 On Android 10 to 14, `content.eval` used to repeat the color of the edge outside the content. It now reads transparent, as on Android 15 and the other platforms. A shader that moves or spreads the content can look different along the edges there. To keep the old picture, limit the coordinates as shown in [Outside the content](../shaders/first-shader.md#outside-the-content).
+
+`MirageScope` is now a sealed interface. An app that implements it no longer compiles; call `Modifier.mirage` and use the scope of its block instead.
 
 `UniformInt1` retains the scalar suffix and represents a signed integer. Read it in a body with `toFloat1()`. `Bool` represents a shader expression; the `Uniform` prefix is reserved for uniform handles. `lensCenter` and `lensSize` retain their names.

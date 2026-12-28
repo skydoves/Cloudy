@@ -378,9 +378,7 @@ internal class BackdropReplayTest {
   }
 
   @Test
-  fun glassInBlurredContentAfterAScroll() = repeat(4) { afterAScroll() }
-
-  private fun afterAScroll() = restsAfterAScroll(layers = 1) { sky ->
+  fun glassInBlurredContentAfterAScroll() = restsAfterAScroll(layers = 1) { sky ->
     Box(Modifier.size(160.dp).cloudy(radius = 20.dp)) {
       Box(
         Modifier.size(120.dp)

@@ -465,7 +465,7 @@ public sealed interface ContentScope {
    *
    * Reads transparent more than half a pixel outside the content, and possibly in the parts that a parent
    * clips away. To repeat the color of the edge instead, limit the coordinates to the centers of the outermost pixels:
-   * `content.eval(clamp(p, float2(0.5f, 0.5f), mirageResolution - 0.5f))`.
+   * `content.eval(clamp(p, float2(0.5f), mirageResolution - 0.5f))`.
    */
   public fun eval(coord: Float2): Half4
 }

@@ -18,3 +18,4 @@ package snippets.effects
 import androidx.compose.ui.graphics.Color
 
 val tint: Color get() = TODO()
+val selected: Boolean get() = TODO()
