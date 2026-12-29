@@ -6,9 +6,11 @@ license: Apache-2.0
 
 # Cloudy
 
-Read the installed Cloudy version from the build files before you write code. This skill describes the version after
-`1.0.0-alpha01`. Older versions use other names and units for the same things: [references/migration.md](references/migration.md)
-lists them. Keep to those of the installed version unless the task is to upgrade.
+Read existing evidence for each target before editing. Do not run project code for diagnosis.
+Verify the artifact origin and API even if the coordinate looks familiar. Leave dependencies untouched unless asked to upgrade.
+If it is unclear, use [Gradle version checks](references/version.md) first. For older versions or an upgrade,
+choose a [migration route](references/migration.md) before using the examples below. They target the API
+after `1.0.0-alpha01` and require a matching build. Public alpha01 takes integer blur radii and has no `cloudy-shaders`.
 
 ## When to use it
 
@@ -59,7 +61,7 @@ Check that a version after `1.0.0-alpha01` is published before you add Cloudy to
 `1.0.0-alpha01` with the old names, and do not invent a version.
 
 Add `com.github.skydoves:cloudy` to `commonMain` (or to the Android module). `CloudyTextures` needs
-`com.github.skydoves:cloudy-shaders` too, in the same version; `1.0.0-alpha01` and earlier do not have it.
+`com.github.skydoves:cloudy-shaders` too, in the same version; `1.0.0-alpha01` and earlier public releases do not have it.
 Cloudy needs Kotlin 2.4.0, Compose Multiplatform 1.11.1, `minSdk` 23 and `compileSdk` 35 or later.
 
 Frosted glass:

@@ -1,7 +1,56 @@
 # Names by version
 
-Find the version the project had and the version it has now. "Current" is the version after `1.0.0-alpha01`. In a project
-that stays on an older version, use that version's column.
+## Choose a route before editing
+
+Start with [existing reports and configuration](version.md). For each affected target verify the artifact origin
+and API. These version columns refer to public releases, except Current. A local build may reuse the same
+coordinate. If evidence is missing or conflicting, report the affected targets and stop before choosing a column.
+Keep the installed version unless an upgrade was requested. If either end of a requested upgrade is unknown,
+ask which build to use and leave dependencies and code alone. A request for the latest release means a
+published artifact, never an unreleased checkout.
+
+Here **Current** means the post-alpha01 API shown in this skill. Check the
+[core versions](https://repo.maven.apache.org/maven2/com/github/skydoves/cloudy/maven-metadata.xml)
+and, for textures, the matching shaders artifact. While alpha01 is the newest publication, treat Current as
+a preview. Use it only with an explicitly selected source build. Do not put `VERSION` or a guessed alpha
+number into Gradle. For a later release, confirm the signatures in that release first.
+
+| Requested change | What to inspect |
+|---|---|
+| Stay on 0.7.x or alpha01 | Use the installed column. Keep integer blur radii, pixel lens sizes and bundled shaders in core. |
+| 0.7.x to alpha01 | Compare only the first two Mirage columns. For example, `MirageOptics.Duotone` becomes `MirageShaders.Duotone`. Keep pixel lengths. |
+| 0.7.x to Current | Compare the first and last columns directly. Skip the alpha01 DSL conversion. |
+| alpha01 to Current | Use the shared blur and glass tables and the middle-to-last Mirage changes. Check Kotlin shader bodies only if present. |
+| Already on the target | Check for leftover old calls and defaults. If none need edits, report the checks and stop. |
+
+Change only affected modules and calls. Update the version at its owner once. Check other users of a shared
+catalog key before editing it. Add the matching shaders dependency only where a moved preset needs it.
+Leave custom shaders in core. Never convert a length already in dp a second time.
+
+### Preserve the blur across densities
+
+Before (0.7.x or alpha01), inside a composable with a recorded Sky:
+
+```text
+Modifier.cloudy(sky = sky, radius = 24, cpuBlurEnabled = true)
+```
+
+After (Current), preserve the 24 physical pixels and the CPU fallback:
+
+```kotlin
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import com.skydoves.cloudy.BlurFallback
+import com.skydoves.cloudy.Sky
+import com.skydoves.cloudy.cloudy
+
+@Composable
+fun migratedBar(sky: Sky): Modifier {
+  val radius = with(LocalDensity.current) { 24.toDp() }
+  return Modifier.cloudy(sky = sky, radius = radius, fallback = BlurFallback.CpuBlur)
+}
+```
 
 ## Blur
 
@@ -121,5 +170,16 @@ aliases, and a `when` over a `CloudyState` needs an `else` branch.
 
 ## When you are done
 
+Only in a trusted project with permission to run the build, verify the migration as follows.
+Otherwise request existing build and rendering results.
+
+For Current, rebuild shared libraries calling `sky`, `cloudy`, `Modifier.mirage` or the old
+`CloudyState.Nothing` and `Success.Scrim` entries. Obtain compatible binaries for third-party callers.
+A 0.7.x library calling only `liquidGlass` remains binary compatible. Build the consuming app against the
+rebuilt libraries. Discover tasks with `./gradlew :shared:tasks --all` and use the project's actual targets,
+for example `./gradlew :shared:compileKotlinDesktop :app:assembleDebug`. Recheck the resolved versions.
+
+Compare the same screen at two densities, including omitted lengths and a zero rim. Check CPU fallback on
+Android 11 or earlier and shader output on a supported target. Report which targets you could not run.
 Compile all targets and look for deprecation warnings from Cloudy. Then render the changed composables before and after
 the upgrade, as in [check.md](check.md), or tell the user which screens to look at.
