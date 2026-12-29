@@ -35,7 +35,7 @@ import com.skydoves.cloudy.internal.pipelineRendersOverSky
 public sealed interface MirageClock {
   /**
    * Default. Spins a frame loop only if some stage's compiled kernel references `mirageTime`
-   * (statically detected by the compiler via [CompiledProgram.usesTime]
+   * (statically detected by the compiler via [CompiledProgram.frameUniforms]
    * [com.skydoves.cloudy.internal.CompiledProgram]). The value fed to the shader is seconds since the
    * node attached, wrapped at 3600s so a long-running session never grows the argument large enough
    * to decay float32 `sin()` precision.

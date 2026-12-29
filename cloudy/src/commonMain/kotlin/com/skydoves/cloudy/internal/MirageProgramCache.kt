@@ -30,7 +30,7 @@ import kotlin.concurrent.atomics.ExperimentalAtomicApi
  * The [backend] is **shared per source** (see [MirageProgramCache]); [compiled] is **per call**. Two
  * shaders that lower to the same kernel share one GPU program but each keeps its own [compiled], so its
  * own [UniformSchema] defaults reach the binder. Only [CompiledProgram.schema]'s per-entry defaults
- * differ between such shaders — the `uses*` flags, category, and source are functions of the source
+ * differ between such shaders — the standard uniforms, category, and source are functions of the source
  * text and are therefore identical.
  */
 internal class CachedProgram(val compiled: CompiledProgram, val backend: MirageBackendProgram)
@@ -134,17 +134,17 @@ internal fun pipelineRendersOverSky(stages: List<Stage>): Boolean =
   stages.any { it is Stage.Program && (it.rendersInPlace || it.program != null) }
 
 /**
- * The stages of [stages] that a node skips when it draws. Over a sky, a node runs a single
- * [FilterApplication.Blit] stage and nothing else, see [EffectNode].
+ * The stage that a node over a sky runs through [MirageGlesBackdrop], if there is one: the first filter whose
+ * program cannot draw in place. The node then draws nothing else of the pipeline.
  */
+internal fun blitStageOf(stages: List<Stage>): Stage.ProgramFilter? =
+  stages.firstNotNullOfOrNull { stage ->
+    (stage as? Stage.ProgramFilter)?.takeIf { it.program != null && it.programInPlace == null }
+  }
+
+/** The stages of [stages] that a node skips when it draws, see [blitStageOf]. */
 internal fun skippedStages(stages: List<Stage>, overSky: Boolean): List<Stage.Program> {
   val programs = stages.filterIsInstance<Stage.Program>()
-  val blit = if (overSky) {
-    programs.firstOrNull {
-      it is Stage.ProgramFilter && it.program != null && it.programInPlace == null
-    }
-  } else {
-    null
-  }
+  val blit = if (overSky) blitStageOf(stages) else null
   return if (blit != null) programs - blit else programs.filterNot { it.rendersInPlace }
 }

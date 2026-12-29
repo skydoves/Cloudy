@@ -59,6 +59,7 @@ import com.skydoves.cloudy.edsl.shaderFunction
 import com.skydoves.cloudy.edsl.times
 import com.skydoves.cloudy.edsl.x
 import com.skydoves.cloudy.internal.Dialect
+import com.skydoves.cloudy.internal.MirageCompiler
 import com.skydoves.cloudy.internal.MiragePipelineBuilder
 import com.skydoves.cloudy.internal.MirageProgramCache
 import com.skydoves.cloudy.internal.Stage
@@ -70,6 +71,10 @@ import io.kotest.matchers.ints.shouldBeLessThan
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
+import io.kotest.matchers.string.shouldContain
+import io.kotest.matchers.string.shouldNotContain
+import java.io.ByteArrayOutputStream
+import java.io.PrintStream
 import java.util.concurrent.Callable
 import java.util.concurrent.Executors
 import kotlin.random.Random
@@ -297,6 +302,61 @@ internal class ShaderScopeTest :
       }
     }
 
+    test("an unrolled blur stays below the uniforms that each Android device allows") {
+      for (taps in listOf(9, 55, 81, 220)) {
+        withClue("$taps taps") {
+          blur(taps, spread = 1f).vectors() shouldBe 1
+          blur(taps, spread = 2f).vectors() shouldBeLessThan 224
+        }
+      }
+    }
+
+    test("a blur whose numbers change is compiled twice") {
+      blur(taps = 30, spread = 1f)
+      val written = KernelCache.written
+      for (step in 2..40) blur(taps = 30, spread = step * 0.37f)
+      KernelCache.written shouldBe written + 1
+    }
+
+    test("a body with more uniforms than each device allows logs it") {
+      val printed = ByteArrayOutputStream()
+      val console = System.out
+      System.setOut(PrintStream(printed))
+      try {
+        blur(taps = 230, spread = 1f)
+        blur(taps = 230, spread = 2f)
+        for (size in listOf(221, 222)) {
+          MirageShader.imageFilter {
+            val weights = uniformArray(size) { FloatArray(size) }
+            content(xy) * (weights[0] + weights[size - 1])
+          }
+        }
+      } finally {
+        System.setOut(console)
+      }
+      printed.toString().let {
+        it shouldContain "needs 230 uniform vectors"
+        it shouldNotContain "needs 221 uniform vectors"
+        it shouldContain "needs 222 uniform vectors"
+      }
+    }
+
+    test("Skia does not get to know a divisor whose reciprocal is too small for a GPU") {
+      // Bodies of one shape share what they learned about a number, so each one is another shape.
+      fun divided(by: Float, shape: Int) = MirageShader.imageFilter {
+        var x = xy.x
+        repeat(shape) { x = abs(x) }
+        content(xy) * (1f + x / by)
+      }
+      divided(by = 8.6e37f, shape = 11).vectors() shouldBe 1
+      divided(by = Float.MAX_VALUE, shape = 12).vectors() shouldBe 1
+      divided(by = -1e38f, shape = 13).vectors() shouldBe 1
+      divided(by = 1e6f, shape = 14).vectors() shouldBe 0
+      MirageShader.imageFilter { content(xy) * (float1(3e-38f) * 0.2f) }.vectors() shouldBe 1
+      MirageShader.imageFilter { content(xy) * exp(float1(-88f)) }.vectors() shouldBe 1
+      MirageShader.imageFilter { content(xy) * exp(-xy.x) * 0.2f }.vectors() shouldBe 0
+    }
+
     test("a sum of zeros is found without following each path") {
       MirageShader.imageFilter {
         var v = float2(0f, 0f)
@@ -404,6 +464,24 @@ internal class ShaderScopeTest :
   })
 
 private class ClockUniforms : ShaderUniforms()
+
+/** Ends in a division by a variable, like most blurs. */
+private fun blur(taps: Int, spread: Float) = MirageShader.imageFilter {
+  var sum by local(half4(0f))
+  var weights by local(float1(0f))
+  for (i in 0 until taps) {
+    val weight = 1f / (1f + i * spread)
+    sum += content(xy + float2(i * 0.3f * spread, i * 0.2f * spread)) * weight
+    weights += weight
+  }
+  sum / weights
+}
+
+/** How many vectors the uniforms of this shader take in OpenGL ES, which gives one to each element of an array. */
+private fun MirageFilter.vectors(): Int =
+  MirageCompiler.compile(shader, Dialect.Sksl).schema.entries.sumOf {
+    it.glslType.substringAfter('[', "1").removeSuffix("]").toInt()
+  }
 
 private data class Holder(var value: Float)
 

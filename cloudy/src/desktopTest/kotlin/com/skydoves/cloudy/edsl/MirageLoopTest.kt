@@ -21,7 +21,6 @@ import com.skydoves.cloudy.ExperimentalMirage
 import com.skydoves.cloudy.MirageShader
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.doubles.shouldBeLessThanOrEqual
-import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.string.shouldContain
 import org.jetbrains.skia.RuntimeEffect
 import org.jetbrains.skia.RuntimeShaderBuilder
@@ -104,18 +103,9 @@ private fun handRolledUnrollShader(): Shader = bind(
 private fun bind(mainBody: String): Shader {
   val source = "uniform shader content;\n$mainBody"
   val builder = RuntimeShaderBuilder(RuntimeEffect.makeForShader(source))
-  builder.child("content", contentShader())
+  builder.child("content", contentShader(RASTER))
   return builder.makeShader()
 }
-
-private fun contentShader(): Shader = RuntimeEffect.makeForShader(
-  """
-  half4 main(float2 xy) {
-    float2 uv = xy / float2($RASTER.0, $RASTER.0);
-    return half4(half(uv.x), half(uv.y), half(1.0 - uv.x), 1.0);
-  }
-  """.trimIndent(),
-).let { RuntimeShaderBuilder(it).makeShader() }
 
 private infix fun Int.shouldBeExactly(expected: Int) {
   if (this != expected) throw AssertionError("expected $expected but was $this")

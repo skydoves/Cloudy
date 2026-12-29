@@ -52,7 +52,7 @@ internal class MirageEdslThinFilmTest :
 
     test("the eDSL-traced thin-film tint actually changes the content, not a no-op") {
       val thinFilm = rasterize(buildEdslThinFilmShader(), RASTER)
-      val baseline = rasterize(contentShader(), RASTER)
+      val baseline = rasterize(contentShader(RASTER), RASTER)
       meanAbsDiff(thinFilm, baseline).shouldBeGreaterThan(1.0)
     }
   })
@@ -172,15 +172,6 @@ private fun bindThinFilmUniforms(builder: RuntimeShaderBuilder): Shader {
   builder.uniform("thinFilmModulate", 1f)
   builder.uniform("thinFilmRimBoost", 0f)
   builder.uniform("thinFilmPoolFrac", 0.7f)
-  builder.child("content", contentShader())
+  builder.child("content", contentShader(RASTER))
   return builder.makeShader()
 }
-
-private fun contentShader(): Shader = RuntimeEffect.makeForShader(
-  """
-  half4 main(float2 xy) {
-    float2 uv = xy / float2($RASTER.0, $RASTER.0);
-    return half4(half(uv.x), half(uv.y), half(1.0 - uv.x), 1.0);
-  }
-  """.trimIndent(),
-).let { RuntimeShaderBuilder(it).makeShader() }

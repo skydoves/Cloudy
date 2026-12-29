@@ -24,6 +24,7 @@ import com.skydoves.cloudy.MirageShader
 import com.skydoves.cloudy.ShaderUniforms
 import com.skydoves.cloudy.edsl.MirageDiagnosticCode
 import com.skydoves.cloudy.edsl.MirageShaderException
+import com.skydoves.cloudy.edsl.typeToken
 
 /**
  * Lowers an authored [MirageShader] into a per-dialect [CompiledProgram]. Pure and side-effect-free: it
@@ -62,22 +63,12 @@ internal object MirageCompiler {
     val category = categoryOf(shader)
     val kernel = kernelOf(shader, dialect)
 
-    // Every reference/token scan runs against comment-stripped code, never the raw text: a token that
-    // only appears in a comment (e.g. a "// ...fwidth..." note, or a "#" in prose) must not trip lint
-    // or force a spurious standard-uniform declaration. The emitted source keeps the original kernel
-    // (comments intact) - only the analysis is comment-blind.
-    val code = stripComments(kernel)
+    val tokens = tokensOf(kernel)
 
-    // Standard-uniform references are static scans over comment-stripped code in every path (raw
-    // included). Each gates two things in lockstep: whether the uniform is declared in the emitted
-    // source, and whether the node binds it. Android's RuntimeShader rejects a write to an undeclared
-    // uniform, so these must agree exactly. (usesTime additionally drives redraw scheduling, so a false
-    // positive here is not just a spurious declaration — it leaves an unwanted per-frame invalidation
-    // loop running. A whole-identifier match, not a substring one, is what keeps an unrelated name like
-    // `mirageTimeScale` from tripping it.)
-    val usesResolution = referencesIdentifier(code, STD_RESOLUTION)
-    val usesTime = referencesIdentifier(code, STD_TIME)
-    val usesDensity = referencesIdentifier(code, STD_DENSITY)
+    // Naming a standard uniform declares it, and the node writes exactly the declared ones: Android refuses a write
+    // to a uniform that is not declared. Naming the time also makes the node draw in every frame.
+    val names = tokens.filter { it.kind == AgslToken.Kind.Name }.map { it.text }.toSet()
+    val frameUniforms = FrameUniform.entries.filter { it.uniformName in names }
 
     // A raw shader owns its full source (uniform declarations included) and is treated as ImageFilter,
     // so it always samples content. Emit it verbatim: no preamble, no generated declarations, no wrap.
@@ -87,35 +78,23 @@ internal object MirageCompiler {
         source = kernel,
         schema = schema,
         usesContent = true,
-        usesResolution = usesResolution,
-        usesTime = usesTime,
-        usesDensity = usesDensity,
+        frameUniforms = frameUniforms,
         category = ShaderCategory.ImageFilter,
         isRaw = true,
       )
     }
 
-    lintCode(code, category)
+    lint(tokens, category)
 
     val usesContent = category != ShaderCategory.Generate
-    val declarations = declarationsOf(
-      schema,
-      category,
-      dialect,
-      usesResolution,
-      usesTime,
-      usesDensity,
-      usesContent,
-    )
+    val declarations = declarationsOf(schema, category, frameUniforms, usesContent)
 
     return CompiledProgram(
       name = shader.name,
       source = declarations + bodyOf(kernel, category),
       schema = schema,
       usesContent = usesContent,
-      usesResolution = usesResolution,
-      usesTime = usesTime,
-      usesDensity = usesDensity,
+      frameUniforms = frameUniforms,
       category = category,
       linesBeforeKernel = declarations.count { it == '\n' },
     )
@@ -130,37 +109,39 @@ internal object MirageCompiler {
    * its `src` argument, and a Generate overlay must not reach content at all - a `content` token in
    * either means the author actually wanted a ImageFilter.
    *
-   * Comments are stripped before the scan so a forbidden token that only appears in a comment (a
-   * "no fwidth here" note, a "#" in prose) is not a false positive.
+   * A comment may contain any of them.
    */
   fun lint(kernelSource: String, category: ShaderCategory): Unit =
-    lintCode(stripComments(kernelSource), category)
+    lint(tokensOf(kernelSource), category)
 
-  private fun lintCode(code: String, category: ShaderCategory) {
-    // Preprocessor markers ('#version', '#') are not identifier characters, so a plain substring check
-    // cannot false-positive on an unrelated name; the derivative/frag-coord builtins are identifiers and
-    // go through the same whole-token match `referencesIdentifier` uses for the standard uniforms.
-    for (token in FORBIDDEN_PREPROCESSOR_TOKENS) {
-      if (code.contains(token)) throw forbiddenTokenException(token)
+  private fun lint(tokens: List<AgslToken>, category: ShaderCategory) {
+    val directive = tokens.indexOfFirst { it.text == "#" }
+    if (directive >= 0) {
+      val isVersion = tokens[directive + 1].let {
+        it.text == "version" &&
+          it.start == tokens[directive].end
+      }
+      throw forbiddenTokenException(if (isVersion) "#version" else "#")
     }
-    for (token in FORBIDDEN_IDENTIFIER_TOKENS) {
-      if (referencesIdentifier(code, token)) throw forbiddenTokenException(token)
-    }
+    val names = tokens.map { it.text }.toSet()
+    FORBIDDEN_IDENTIFIER_TOKENS.firstOrNull {
+      it in names
+    }?.let { throw forbiddenTokenException(it) }
     when (category) {
       ShaderCategory.ColorFilter ->
-        if (CONTENT_EVAL_CALL.containsMatchIn(code)) {
+        if (samplesContent(tokens)) {
           throw MirageShaderException(
             MirageDiagnosticCode.CONTENT_NOT_AVAILABLE,
-            "a color filter samples '$CONTENT_TOKEN', but it only receives the color of its own pixel",
+            "a color filter samples '$CONTENT_NAME', but it only receives the color of its own pixel",
             "use imageFilter to sample the content",
           )
         }
 
       ShaderCategory.Generate ->
-        if (CONTENT_EVAL_CALL.containsMatchIn(code)) {
+        if (samplesContent(tokens)) {
           throw MirageShaderException(
             MirageDiagnosticCode.CONTENT_NOT_AVAILABLE,
-            "an overlay samples '$CONTENT_TOKEN', but it has no content",
+            "an overlay samples '$CONTENT_NAME', but it has no content",
             "use imageFilter to sample the content",
           )
         }
@@ -175,86 +156,40 @@ internal object MirageCompiler {
     "no derivatives (fwidth/dFdx/dFdy), preprocessor (#), or raw frag-coord (sk_FragCoord) are available",
   )
 
-  /**
-   * True if [code] uses the GLSL identifier [name] as a whole token, not merely as a substring of some
-   * other identifier (`mirageTime` must not match inside `mirageTimeScale`). GLSL identifier characters
-   * are `[A-Za-z0-9_]`, so a real reference has a non-identifier character (or a string boundary) on
-   * both sides.
-   */
-  private fun referencesIdentifier(code: String, name: String): Boolean {
-    var from = 0
-    while (true) {
-      val at = code.indexOf(name, from)
-      if (at == -1) return false
-      val before = at - 1
-      val after = at + name.length
-      val boundaryBefore = before < 0 || !code[before].isIdentifierChar()
-      val boundaryAfter = after >= code.length || !code[after].isIdentifierChar()
-      if (boundaryBefore && boundaryAfter) return true
-      from = at + 1
-    }
+  /** The tokens of [source]. A comment without an end reaches to the end of the source, as it does in Skia. */
+  private fun tokensOf(source: String): List<AgslToken> = try {
+    tokenizeAgsl(source)
+  } catch (_: UnsupportedAgslException) {
+    tokenizeAgsl("$source*/")
   }
 
-  private fun Char.isIdentifierChar(): Boolean = this == '_' || isLetterOrDigit()
-
-  /**
-   * Strips `//` line comments and `/* */` block comments from shader source so the analysis scans
-   * only live code. A minimal single-pass state machine - shader source has no string literals, so
-   * there is no in-string false comment to guard against.
-   */
-  private fun stripComments(source: String): String = buildString(source.length) {
-    var i = 0
-    while (i < source.length) {
-      val c = source[i]
-      val next = if (i + 1 < source.length) source[i + 1] else '\u0000'
-      when {
-        c == '/' && next == '/' -> {
-          i += 2
-          while (i < source.length && source[i] != '\n') i++
-        }
-
-        c == '/' && next == '*' -> {
-          i += 2
-          while (i + 1 < source.length && !(source[i] == '*' && source[i + 1] == '/')) i++
-          i += 2 // skip the closing */
-        }
-
-        else -> {
-          append(c)
-          i++
-        }
-      }
-    }
-  }
+  /** Whether `content.eval(` occurs. A uniform may be called `contentOpacity`, so the name alone says nothing. */
+  private fun samplesContent(tokens: List<AgslToken>): Boolean =
+    tokens.map { it.text }.windowed(CONTENT_EVAL_CALL.size).any { it == CONTENT_EVAL_CALL }
 
   /** Everything that the source needs before the kernel. It ends with a line break. */
   private fun declarationsOf(
     schema: UniformSchema,
     category: ShaderCategory,
-    dialect: Dialect,
-    usesResolution: Boolean,
-    usesTime: Boolean,
-    usesDensity: Boolean,
+    frameUniforms: List<FrameUniform>,
     usesContent: Boolean,
   ): String = buildString {
     // ColorFilter is point-wise and does not read the lens field, so it gets no preamble.
     if (category != ShaderCategory.ColorFilter) {
-      append(miragePreambleHelpers(dialect))
+      append(MIRAGE_PREAMBLE)
       append('\n')
     }
 
-    // Standard uniforms are referenced-only, and the same flags gate the node's binds, so declaration
-    // and binding stay in lockstep (Android rejects a write to an undeclared uniform).
-    if (usesResolution) appendLine("uniform float2 $STD_RESOLUTION;")
-    if (usesTime) appendLine("uniform float $STD_TIME;")
-    if (usesDensity) appendLine("uniform float $STD_DENSITY;")
+    for (uniform in frameUniforms) {
+      appendLine("uniform ${typeToken(uniform.type)} ${uniform.uniformName};")
+    }
 
     // Schema uniforms, one per entry, in declaration (= bind) order.
     for (entry in schema.entries) {
       appendLine(declarationOf(entry))
     }
 
-    if (usesContent) appendLine("uniform shader content;")
+    if (usesContent) appendLine("uniform shader $CONTENT_NAME;")
 
     append('\n')
   }
@@ -290,31 +225,15 @@ internal object MirageCompiler {
 
   private fun isRaw(shader: MirageShader<*>): Boolean = shader is FilterShader<*> && shader.skipLint
 
-  /** The content child sampler name (both the generated declaration and the wrapper reference it). */
-  private const val CONTENT_TOKEN = "content"
-
-  /**
-   * The exact call form a content read takes in every kernel body (hand-written or eDSL-emitted, see
-   * [com.skydoves.cloudy.edsl.ContentScope]) — matched literally rather than a bare
-   * [CONTENT_TOKEN] substring so an unrelated uniform name like `contentOpacity` does not trip the
-   * ColorFilter/Generate content-access lint.
-   */
-  private val CONTENT_EVAL_CALL = Regex("""\bcontent\s*\.\s*eval\s*\(""")
+  private val CONTENT_EVAL_CALL = listOf(CONTENT_NAME, ".", "eval", "(")
 
   /** ColorFilter wrapper: sample content once at the fragment coord and hand the pixel to the kernel. */
   private const val COLOR_FILTER_MAIN_WRAPPER =
     "half4 main(float2 xy) { return kernel(xy, content.eval(xy)); }"
-
-  /** Preprocessor directives a runtime shader rejects — not identifiers, so a substring match is exact. */
-  private val FORBIDDEN_PREPROCESSOR_TOKENS = listOf(
-    "#version",
-    "#",
-  )
 }
 
 /**
- * Builtins/functions a runtime shader lacks. Identifiers, so they are matched whole-token rather than by
- * substring — otherwise a kernel name like `dFdxScale` would be rejected for a function it never calls.
+ * Built-in names that a runtime shader lacks.
  */
 internal val FORBIDDEN_IDENTIFIER_TOKENS: List<String> = listOf(
   "fwidth",

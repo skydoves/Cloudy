@@ -128,6 +128,17 @@ internal val scopedCases: List<ShaderCase> = listOf(
     // Only the pixels left of the picture would use it.
     half4(content(xy).rgb * select(xy.x lessThan 0f, undefined, float1(1f)), 1f)
   },
+  // Skia calculates the outer weights, and a GPU refuses numbers as small as those.
+  scoped("scope: weights of a blur that are almost zero", { x, y -> corpusContent(x, y) }) {
+    var sum by local(half4(0f))
+    var weights by local(float1(0f))
+    for (i in -8..8) {
+      val weight = exp(float1(-i * i / 0.72f))
+      sum += content(xy) * weight
+      weights += weight
+    }
+    half4((sum / weights).rgb, 1f)
+  },
   scoped("scope: the shared value in another shader", { x, y -> corpusContent(y, x) * 0.5f }) {
     half4(content(xy.yx).rgb * sharedHalf, 1f)
   },

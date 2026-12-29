@@ -18,8 +18,9 @@ package com.skydoves.cloudy.edsl
 import com.skydoves.cloudy.internal.warn
 import kotlin.concurrent.atomics.AtomicReference
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
+import kotlin.math.abs
 
-/** The source of a recorded body of [shape]. It reads the [lifted] numbers from an array uniform. */
+/** The source of a recorded body of [shape]. It reads the [lifted] numbers from `float4` uniforms, four from each. */
 internal class Kernel(val source: String, val lifted: List<Float>, val shape: Shape)
 
 /**
@@ -33,8 +34,16 @@ internal class Kernel(val source: String, val lifted: List<Float>, val shape: Sh
 internal object KernelCache {
   private const val CAPACITY = 256
 
-  /** The first [numbers] of a recording, the places of the [lifted] ones, and the source that reads those. */
-  private class Entry(val numbers: List<Float>, val lifted: List<Int>, val source: String)
+  /**
+   * The first [numbers] of a recording, the places of the [lifted] ones, and the source that reads those. If the
+   * source [readsZero], a zero comes after them.
+   */
+  private class Entry(
+    val numbers: List<Float>,
+    val lifted: List<Int>,
+    val readsZero: Boolean,
+    val source: String,
+  )
 
   private val entries = AtomicReference<Map<Shape, Entry>>(emptyMap())
 
@@ -43,14 +52,14 @@ internal object KernelCache {
     private set
 
   /**
-   * The kernel of what [context] recorded with [result]. [write] prints a module, given how many numbers it
-   * reads from an array uniform, which comes after those of [context].
+   * The kernel of what [context] recorded with [result]. [write] prints a module, given how many `float4`
+   * uniforms it reads after those of [context].
    */
   fun kernelOf(
     kind: String,
     context: TraceContext,
     result: Expression,
-    write: (ShaderModule, lifted: Int) -> String,
+    write: (ShaderModule, vectors: Int) -> String,
   ): Kernel {
     val recording = Recording(kind, context, result)
     val numbers = recording.literals.map { it.value }
@@ -65,12 +74,12 @@ internal object KernelCache {
       if (entry != null && changed.isEmpty()) return entry.kernelFor(recording, numbers)
 
       val lifted = before + changed
-      val module = module(context, result, lifted.map { recording.literals[it] })
-      val source = write(module, lifted.size)
+      val (module, readsZero) = module(context, result, lifted.map { recording.literals[it] })
+      val source = write(module, vectors(lifted.size + if (readsZero) 1 else 0))
       written++
       val isFull = entry == null && known.size >= CAPACITY
       val others = if (isFull) known - known.keys.first() else known
-      val new = Entry(entry?.numbers ?: numbers, lifted, source)
+      val new = Entry(entry?.numbers ?: numbers, lifted, readsZero, source)
       if (!entries.compareAndSet(known, others + (recording.shape to new))) continue
       if (entry != null && before.isEmpty()) {
         warnChangedNumber(entry.numbers[changed.first()], numbers[changed.first()])
@@ -79,24 +88,103 @@ internal object KernelCache {
     }
   }
 
-  private fun Entry.kernelFor(recording: Recording, numbers: List<Float>) =
-    Kernel(source, lifted.map { numbers[it] }, recording.shape)
+  private fun Entry.kernelFor(recording: Recording, numbers: List<Float>): Kernel {
+    val read = lifted.map { numbers[it] } + if (readsZero) listOf(0f) else emptyList()
+    val padding = List(vectors(read.size) * 4 - read.size) { 0f }
+    return Kernel(source, read + padding, recording.shape)
+  }
+
+  private fun vectors(numbers: Int): Int = (numbers + 3) / 4
 
   /**
-   * The finished shader, which reads the [lifted] numbers from the uniform. The nodes of the body stay as they
-   * are, because a value outside of the body can be in several shaders.
+   * The finished shader, which reads the [lifted] numbers from uniforms, and whether it also reads a zero. The
+   * nodes of the body stay as they are, because a value outside of the body can be in several shaders.
+   *
+   * Skia calculates with the numbers in a source, on a GPU also through variables and functions. It refuses a
+   * divisor that turns out to be zero, and a GPU can refuse a result that is too small for a normal float. Which
+   * results Skia gets to see depends on what it can simplify. It does not know the value of a uniform, so where
+   * this could happen, a uniform that is always zero is added: to a divisor, to a factor of a tiny product, and
+   * to an argument of a built-in function that gets nothing but numbers.
    */
   private fun module(
     context: TraceContext,
     result: Expression,
     lifted: List<Literal>,
-  ): ShaderModule {
-    val module = context.finish(result)
-    if (lifted.isEmpty()) return module
-    val slot = context.uniforms.schemaEntries.size
+  ): Pair<ShaderModule, Boolean> {
+    val firstSlot = context.uniforms.schemaEntries.size
     val places = lifted.withIndex().associate { (index, literal) -> Identity(literal) to index }
-    return module.replacing { node -> places[Identity(node)]?.let { UniformIndexRef(slot, it) } }
+    val functions = context.helpers.map { it.name }.toSet()
+    val parameters = context.helpers.flatMap { helper -> helper.params.map { it.first } }.toSet()
+    val known = HashMap<Identity, Boolean>()
+
+    /** Whether Skia could know the value of [node], or a part of it. */
+    fun hasNumber(node: Expression): Boolean = known.getOrPut(Identity(node)) {
+      when (node) {
+        is Literal, is VarRef -> true
+        is Argument -> node.name in parameters
+        is Call -> node.functionName in functions || children(node).any(::hasNumber)
+        else -> children(node).any(::hasNumber)
+      }
+    }
+
+    fun read(place: Int) = Swizzle(
+      UniformRef(firstSlot + place / 4, ShaderType.Float4),
+      "xyzw"[place % 4].toString(),
+      ShaderType.Float1,
+    )
+
+    var readsZero = false
+    fun plusZero(node: Expression): Expression {
+      readsZero = true
+      return Binary("+", node, read(lifted.size), node.type)
+    }
+
+    val module = context.finish(result).replacing(
+      after = { node ->
+        when {
+          node is Binary && node.operator == "/" && hasNumber(node.right) &&
+            !node.right.isSafeDivisor() ->
+            node.copy(right = plusZero(node.right))
+
+          node is Binary && node.isTooSmall() -> node.copy(right = plusZero(node.right))
+
+          node is Call && node.functionName !in functions && node.isNumber() ->
+            node.copy(args = listOf(plusZero(node.args.first())) + node.args.drop(1))
+
+          else -> node
+        }
+      },
+    ) { node -> places[Identity(node)]?.let(::read) }
+    return module to readsZero
   }
+
+  /**
+   * Whether this is nothing but numbers that Skia can divide by. It multiplies by the reciprocal instead, and a
+   * GPU can refuse the one of a huge number, which is too small for a normal float.
+   */
+  private fun Expression.isSafeDivisor(): Boolean =
+    numbers?.all { it != null && abs(it) in 1e-37f..1e37f } == true
+
+  /** Whether Skia, which calculates with doubles, could get a number here that is too small for a normal float. */
+  private fun Binary.isTooSmall(): Boolean {
+    val by = right.numbers.orEmpty().filterNotNull().map { it.toDouble() }
+    return left.numbers.orEmpty().filterNotNull().any { from ->
+      by.any {
+        val result = when (operator) {
+          "*" -> from * it
+          "/" -> from / it
+          "+" -> from + it
+          "-" -> from - it
+          else -> 0.0
+        }
+        result != 0.0 && abs(result) < SMALLEST_LITERAL
+      }
+    }
+  }
+
+  /** Whether Skia knows all arguments of this built-in function, and so its value. A constructor calculates nothing. */
+  private fun Call.isNumber(): Boolean = functionName != typeToken(type) && args.isNotEmpty() &&
+    args.all { arg -> arg.numbers?.all { it != null } == true }
 
   private fun warnChangedNumber(from: Float, to: Float) = warn(
     "Two shaders differ only in a number, $from and $to. If it changes while the app runs, pass " +
@@ -132,14 +220,11 @@ private class Recording(
 ) {
   private val parts = ArrayList<Any>(128)
   private val places = HashMap<Identity, Int>()
-  private val lifted = HashSet<Identity>()
-  private val functions = context.helpers.map { it.name }.toSet()
-  private var dividesByVariable = false
   private var needsCheck = false
 
   val literals = mutableListOf<Literal>()
 
-  /** The literals that a source must not have: NaN, infinity, and those that [liftDivisor] finds. */
+  /** The literals that a source cannot have: NaN and infinity. */
   val unwritable = mutableSetOf<Int>()
 
   init {
@@ -156,7 +241,6 @@ private class Recording(
     add(context.statements)
     add(result)
     if (needsCheck) context.finish(result)
-    if (dividesByVariable) liftVariables()
   }
 
   val shape = Shape(parts)
@@ -223,7 +307,7 @@ private class Recording(
 
       is UniformLoopIndexRef -> add("element at", node).also { add(node.index) }
 
-      is StandardUniform -> parts += node.name
+      is StandardUniform -> parts += node.uniform.uniformName
 
       is Argument -> {
         add("argument", node.name)
@@ -234,7 +318,6 @@ private class Recording(
         parts += node.operator
         add(node.left)
         add(node.right)
-        if (node.operator == "/") liftDivisor(node.right)
       }
 
       is Unary -> add("unary", node.operator).also { add(node.operand) }
@@ -283,76 +366,5 @@ private class Recording(
     parts += kind
     parts += node.slot
     needsCheck = needsCheck || (node.owner != null && node.owner !== context.uniforms)
-  }
-
-  /**
-   * Skia calculates with the numbers in a source, also through functions, and refuses a divisor that turns out
-   * to be zero. Which ones do depends on what Skia can simplify. So a divisor keeps no numbers at all, unless it
-   * is nothing but numbers other than zero.
-   */
-  private fun liftDivisor(divisor: Expression) {
-    val numbers = divisor.numbers
-    if (numbers != null && numbers.none { it == null || it == 0f }) return
-    lift(divisor)
-  }
-
-  /** Marks the numbers in [node] as unwritable. */
-  private fun lift(node: Expression) {
-    if (!lifted.add(Identity(node))) return
-    if (node is Literal) unwritable += literals.indexOfFirst { it === node }
-    dividesByVariable = dividesByVariable || isVariable(node)
-    children(node).forEach(::lift)
-  }
-
-  /** Whether the value of [node] comes from another statement or function. */
-  private fun isVariable(node: Expression): Boolean = when (node) {
-    is VariableRead, is VarRef -> true
-    is Argument -> node.function !== context.function
-    is Call -> node.functionName in functions
-    else -> false
-  }
-
-  /**
-   * On a GPU, Skia also puts the value of a variable, an argument or a function in the place where it is used.
-   * So when a divisor uses one, none of them keeps a number, whichever of them the divisor can reach.
-   */
-  private fun liftVariables() {
-    val seen = HashSet<Identity>()
-    fun liftArguments(node: Expression) {
-      if (!seen.add(Identity(node))) return
-      if (node is Call && node.functionName in functions) node.args.forEach(::lift)
-      children(node).forEach(::liftArguments)
-    }
-
-    fun visit(statements: List<Statement>, isFunction: Boolean) {
-      for (statement in statements) {
-        when (statement) {
-          is Assign -> lift(statement.value)
-
-          is Reassign -> lift(statement.value)
-
-          is EarlyReturn -> {
-            visit(statement.body, isFunction)
-            if (isFunction) lift(statement.value)
-          }
-
-          is IfBlock -> {
-            visit(statement.body, isFunction)
-            visit(statement.elseBody, isFunction)
-          }
-
-          is LoopStatement -> visit(statement.body, isFunction)
-
-          is DeclareLocal, is ReadMark -> Unit
-        }
-      }
-    }
-    for (helper in context.helpers) {
-      visit(helper.body, isFunction = true)
-      lift(helper.returnExpr)
-      expressionRoots(helper.body, helper.returnExpr).forEach(::liftArguments)
-    }
-    visit(context.statements, isFunction = false)
-    expressionRoots(context.statements, result).forEach(::liftArguments)
   }
 }

@@ -16,7 +16,10 @@
 package com.skydoves.cloudy.edsl
 
 import com.skydoves.cloudy.internal.CONTENT_EDGE_NAMES
+import com.skydoves.cloudy.internal.CONTENT_NAME
 import com.skydoves.cloudy.internal.FORBIDDEN_IDENTIFIER_TOKENS
+import com.skydoves.cloudy.internal.FRAME_UNIFORM_NAMES
+import com.skydoves.cloudy.internal.PREAMBLE_CONSTANT_NAMES
 import com.skydoves.cloudy.internal.PREAMBLE_HELPER_NAMES
 
 /**
@@ -81,9 +84,11 @@ internal object MirageReservedNames {
    * sampler, the standard uniforms and the preamble constants.
    */
   private val EMITTED_NAMES: Set<String> = setOf(
-    "xy", "p", "src", "p0", "p1", "p2", "p3", "p4", "content",
-    "mirageTime", "mirageResolution", "mirageDensity", "SMOOTH_EDGE_PX", "SEAM_BLEND_PX",
-  ) + CONTENT_EDGE_NAMES
+    MAIN_POSITION,
+    KERNEL_POSITION,
+    KERNEL_COLOR,
+    CONTENT_NAME,
+  ) + HELPER_PARAMETERS + FRAME_UNIFORM_NAMES + PREAMBLE_CONSTANT_NAMES + CONTENT_EDGE_NAMES
 
   private val IDENTIFIER = Regex("[A-Za-z_][A-Za-z0-9_]*")
 

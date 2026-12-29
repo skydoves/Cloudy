@@ -51,16 +51,7 @@ internal class ContentEdgeTest :
         val compiled = MirageCompiler.compile(case.shader, Dialect.Agsl)
         val source = withTransparentOutside(compiled.source) ?: compiled.source
         val uniforms = case.shader.uniformsFactory()
-        val changed = CompiledProgram(
-          compiled.name,
-          source,
-          compiled.schema,
-          compiled.usesContent,
-          compiled.usesResolution,
-          compiled.usesTime,
-          compiled.usesDensity,
-          compiled.category,
-        )
+        val changed = compiled.withSource(source)
         val program = checkNotNull(createBackendProgram(changed))
         val size = CORPUS_SIZE.toFloat()
         bindUniforms(CachedProgram(changed, program), uniforms, null, size, size, 1f, 0f)

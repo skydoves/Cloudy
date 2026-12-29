@@ -18,11 +18,13 @@
 package com.skydoves.cloudy
 
 import androidx.compose.ui.graphics.Color
+import com.skydoves.cloudy.edsl.MirageDiagnosticCode
 import com.skydoves.cloudy.edsl.MirageShaderException
 import com.skydoves.cloudy.internal.DUOTONE_KERNEL_AGSL
 import com.skydoves.cloudy.internal.DUOTONE_KERNEL_SKSL
 import com.skydoves.cloudy.internal.Dialect
 import com.skydoves.cloudy.internal.FOIL_KERNEL_AGSL
+import com.skydoves.cloudy.internal.FrameUniform
 import com.skydoves.cloudy.internal.MirageCompiler
 import com.skydoves.cloudy.internal.ShaderCategory
 import com.skydoves.cloudy.internal.THIN_FILM_KERNEL_AGSL
@@ -155,7 +157,7 @@ internal class MirageCompilerTest :
     }
 
     context("standard uniforms are referenced-only") {
-      test("mirageTime is declared only when the kernel names it, and drives usesTime") {
+      test("mirageTime is declared only when the kernel names it, and is in frameUniforms") {
         val withTime = """
           half4 main(float2 xy) { return half4(half(sin(mirageTime)), 0.0, 0.0, 1.0); }
         """.trimIndent()
@@ -172,10 +174,10 @@ internal class MirageCompilerTest :
           Dialect.Agsl,
         )
 
-        timed.usesTime.shouldBe(true)
+        (FrameUniform.Time in timed.frameUniforms).shouldBe(true)
         timed.source.shouldContain("uniform float mirageTime;")
 
-        untimed.usesTime.shouldBe(false)
+        (FrameUniform.Time in untimed.frameUniforms).shouldBe(false)
         untimed.source.shouldNotContain("uniform float mirageTime;")
       }
 
@@ -193,12 +195,12 @@ internal class MirageCompilerTest :
 
         program.source.shouldContain("uniform float2 mirageResolution;")
         program.source.shouldNotContain("uniform float mirageDensity;")
-        program.usesResolution.shouldBe(true)
-        program.usesDensity.shouldBe(false)
+        (FrameUniform.Resolution in program.frameUniforms).shouldBe(true)
+        (FrameUniform.Density in program.frameUniforms).shouldBe(false)
       }
 
       // Regression: `code.contains("mirageTime")` used to match inside an unrelated identifier like
-      // `mirageTimeScale`, wrongly declaring the uniform and — since usesTime also drives redraw
+      // `mirageTimeScale`, wrongly declaring the uniform and — since the time also drives redraw
       // scheduling — leaving an unwanted per-frame invalidation loop running for a kernel that never
       // reads the clock.
       test("a uniform name that merely contains a standard uniform's name does not trigger it") {
@@ -211,14 +213,93 @@ internal class MirageCompilerTest :
           Dialect.Agsl,
         )
 
-        program.usesTime.shouldBe(false)
+        (FrameUniform.Time in program.frameUniforms).shouldBe(false)
         program.source.shouldNotContain("uniform float mirageTime;")
       }
 
+      // A comment used to join the words around it for these checks.
+      test("a comment separates two words, like a space") {
+        fun color(statements: String) = MirageShader.colorFilter(
+          name = "comment",
+          uniformsFactory = ::EmptyUniforms,
+          agsl = "half4 kernel(float2 p, half4 src) { $statements }",
+        )
+        for (gap in listOf(" ", "/**/")) {
+          shouldThrow<MirageShaderException> {
+            MirageCompiler.compile(color("return${gap}content.eval(p);"), Dialect.Agsl)
+          }.code.shouldBe(MirageDiagnosticCode.CONTENT_NOT_AVAILABLE)
+
+          shouldThrow<MirageShaderException> {
+            MirageCompiler.compile(color("float${gap}fwidth = 1.0; return src;"), Dialect.Agsl)
+          }.code.shouldBe(MirageDiagnosticCode.FORBIDDEN_TOKEN)
+
+          for (statements in listOf(
+            "return${gap}mirageTime > 1.0 ? src : half4(0.0);",
+            "float${gap}mirageTime = 1.0; return src;",
+          )) {
+            MirageCompiler.compile(color(statements), Dialect.Agsl).frameUniforms
+              .shouldBe(listOf(FrameUniform.Time))
+          }
+        }
+      }
+
+      for (gap in listOf(" ", "/**/")) {
+        for ((uniform, type, value) in listOf(
+          Triple(FrameUniform.Density, "float", "1.0"),
+          Triple(FrameUniform.Resolution, "float2", "float2(1.0)"),
+        )) {
+          val name = uniform.uniformName
+          test("declare and bind $type${gap}$name") {
+            val declaration = "$type${gap}$name"
+            val source = "uniform $declaration; half4 main(float2 p) { return half4(1.0); }"
+            val raw = MirageShader.raw("raw", ::EmptyUniforms, source, source)
+            val program = MirageCompiler.compile(raw, Dialect.Agsl)
+            program.source.shouldBe(source)
+            program.frameUniforms.shouldBe(listOf(uniform))
+
+            for (body in listOf(
+              "return${gap}$name == $value ? half4(1.0) : half4(0.0);",
+              "$declaration = $value; return half4(1.0);",
+            )) {
+              val kernel = "half4 main(float2 p) { $body }"
+              val shader = MirageShader.generate("comment", ::EmptyUniforms, kernel)
+              val compiled = MirageCompiler.compile(shader, Dialect.Agsl)
+              compiled.source.shouldContain("uniform $type $name;")
+              compiled.frameUniforms.shouldBe(listOf(uniform))
+            }
+          }
+        }
+
+        for (name in listOf("dFdx", "dFdy", "sk_FragCoord")) {
+          test("only raw shaders bypass lint for float${gap}$name") {
+            val body = "float${gap}$name = 1.0; return half4(0.0);"
+            val kernel = "half4 main(float2 p) { $body }"
+            val shader = MirageShader.generate("comment", ::EmptyUniforms, kernel)
+            shouldThrow<MirageShaderException> {
+              MirageCompiler.compile(shader, Dialect.Agsl)
+            }.code.shouldBe(MirageDiagnosticCode.FORBIDDEN_TOKEN)
+
+            val raw = MirageShader.raw("raw", ::EmptyUniforms, kernel, kernel)
+            MirageCompiler.compile(raw, Dialect.Agsl).source.shouldBe(kernel)
+          }
+        }
+
+        test("return${gap}content.eval is rejected in generators and allowed in image filters") {
+          val kernel = "half4 main(float2 p) { return${gap}content.eval(p); }"
+          val generator = MirageShader.generate("comment", ::EmptyUniforms, kernel)
+          shouldThrow<MirageShaderException> {
+            MirageCompiler.compile(generator, Dialect.Agsl)
+          }.code.shouldBe(MirageDiagnosticCode.CONTENT_NOT_AVAILABLE)
+
+          val filter = MirageShader.imageFilter("comment", ::EmptyUniforms, kernel)
+          MirageCompiler.compile(filter, Dialect.Agsl).usesContent.shouldBe(true)
+        }
+      }
+
       // Android's RuntimeShader throws IllegalArgumentException if the node binds a standard uniform
-      // the shader never declared, so a kernel that names no standard uniform must report every uses*
-      // flag false and the node must bind none.
-      test("a kernel that names no standard uniform reports every uses* flag false") {
+      // the shader never declared, so a kernel that names no standard uniform must report
+      // none and the node must bind none.
+      test("a kernel that names no standard uniform reports none") {
         val shader = MirageShader.colorFilter(
           name = "duotone",
           uniformsFactory = ::CompilerDuotoneUniforms,
@@ -228,9 +309,9 @@ internal class MirageCompilerTest :
 
         val program = MirageCompiler.compile(shader, Dialect.Agsl)
 
-        program.usesResolution.shouldBe(false)
-        program.usesTime.shouldBe(false)
-        program.usesDensity.shouldBe(false)
+        (FrameUniform.Resolution in program.frameUniforms).shouldBe(false)
+        (FrameUniform.Time in program.frameUniforms).shouldBe(false)
+        (FrameUniform.Density in program.frameUniforms).shouldBe(false)
         program.source.shouldNotContain("uniform float2 mirageResolution;")
         program.source.shouldNotContain("uniform float mirageTime;")
         program.source.shouldNotContain("uniform float mirageDensity;")
@@ -255,10 +336,10 @@ internal class MirageCompilerTest :
         // The source is exactly what the author wrote — codegen added nothing.
         program.source.shouldBe(fullSource)
         program.source.shouldNotContain("float sdRoundedBox(")
-        // raw is always image filter and samples content; usesTime is still text-scanned.
+        // raw is always image filter and samples content; the time is still found in the text.
         program.category.shouldBe(ShaderCategory.ImageFilter)
         program.usesContent.shouldBe(true)
-        program.usesTime.shouldBe(true)
+        (FrameUniform.Time in program.frameUniforms).shouldBe(true)
       }
 
       test("a forbidden token in a raw source is NOT linted (the author owns the whole shader)") {

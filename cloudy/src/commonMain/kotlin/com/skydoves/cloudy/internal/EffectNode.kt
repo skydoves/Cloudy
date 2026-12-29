@@ -293,14 +293,15 @@ internal class EffectNode(
   }
 
   /**
-   * Resolve every program stage (so usesTime is known and the draw loop enters with programs ready),
+   * Resolve every program stage (so it is known whether one reads the time, and the draw loop enters with programs ready),
    * then start the frame loop when the clock is Auto and some stage is time-driven. The time starts from 0,
    * unless the pipeline [continuesClock].
    */
   private fun warmAndSchedule(continuesClock: Boolean = false) {
     var usesTime = false
     for (stage in stages) {
-      if (stage is Stage.Program && stage.program?.compiled?.usesTime == true) usesTime = true
+      if (stage !is Stage.Program) continue
+      if (FrameUniform.Time in stage.program?.compiled?.frameUniforms.orEmpty()) usesTime = true
     }
     pipelineUsesTime = usesTime
     if (!continuesClock) startNanos = -1L
@@ -567,20 +568,8 @@ internal class EffectNode(
     val density = density()
     val time = resolveTime()
 
-    // First applicable filter that reports a Blit (the async GLES FBO path); single-stage on this band.
-    var stage: Stage.ProgramFilter? = null
-    var cached: CachedProgram? = null
-    for (candidate in stages) {
-      if (candidate !is Stage.ProgramFilter) continue
-      val program = candidate.program ?: continue
-      if (program.backend.isBlit) {
-        stage = candidate
-        cached = program
-        break
-      }
-    }
-    val blitStage = stage ?: return false
-    val blitProgram = cached ?: return false
+    val blitStage = blitStageOf(stages) ?: return false
+    val blitProgram = blitStage.program ?: return false
 
     val glesBlit = blitProgram.backend.prepareGlesBlit(
       blitProgram,

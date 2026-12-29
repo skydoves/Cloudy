@@ -87,7 +87,9 @@ internal data class TextureWithUniforms<P : ShaderUniforms>(
  *   also lies under the texture where that is transparent. By default it is [tint] made opaque, which is
  *   black without a tint. Keep it opaque for a texture that has to hide the backdrop, because a translucent
  *   color lets the backdrop show through. [Color.Unspecified] is the same as the default.
- * @param shape the shape that the backdrop is clipped to. The node's own content is not clipped.
+ * @param shape the shape that the backdrop is clipped to. The node's own content is not clipped. Use it for
+ *   round corners: a `Modifier.clip` smooths the edges of the texture and of [fallback] one after the other, so
+ *   a thin line of [fallback] can show there.
  */
 @ExperimentalMirage
 public fun Modifier.cloudy(
