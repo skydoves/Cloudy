@@ -19,6 +19,8 @@ package com.skydoves.cloudy.internal
 
 import com.skydoves.cloudy.ExperimentalMirage
 import com.skydoves.cloudy.FilterShader
+import com.skydoves.cloudy.MirageShader
+import com.skydoves.cloudy.ShaderUniforms
 import com.skydoves.cloudy.TestShaders
 import com.skydoves.cloudy.corpus.CORPUS_SIZE
 import com.skydoves.cloudy.corpus.Glslang
@@ -60,6 +62,21 @@ internal class AgslTranslatorTest :
     test("Skia draws the translated corpus like the expected pictures") {
       checkCorpus(corpus, setOf(KnownDefect.DrawsWrong)) { draw(it.shader, translate = true) }
         .shouldBeEmpty()
+    }
+
+    for (gap in listOf(" ", "/**/")) {
+      test("bind density and resolution after '$gap' when drawing") {
+        val kernel = """
+          float density() { return${gap}mirageDensity; }
+          float2 size() { return${gap}mirageResolution; }
+          half4 main(float2 p) {
+            return density() == 1.0 && size() == float2($CORPUS_SIZE.0) ? half4(1.0) : half4(0.0);
+          }
+        """.trimIndent()
+        val shader = MirageShader.imageFilter("comment", { object : ShaderUniforms() {} }, kernel)
+        draw(shader)(0, 0) shouldBe 0xFFFFFFFF.toInt()
+        draw(shader, translate = true)(0, 0) shouldBe 0xFFFFFFFF.toInt()
+      }
     }
 
     test("the presets keep their picture").config(enabled = Glslang.isUsable) {

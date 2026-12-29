@@ -243,6 +243,59 @@ internal class MirageCompilerTest :
         }
       }
 
+      for (gap in listOf(" ", "/**/")) {
+        for ((uniform, type, value) in listOf(
+          Triple(FrameUniform.Density, "float", "1.0"),
+          Triple(FrameUniform.Resolution, "float2", "float2(1.0)"),
+        )) {
+          val name = uniform.uniformName
+          test("declare and bind $type${gap}$name") {
+            val declaration = "$type${gap}$name"
+            val source = "uniform $declaration; half4 main(float2 p) { return half4(1.0); }"
+            val raw = MirageShader.raw("raw", ::EmptyUniforms, source, source)
+            val program = MirageCompiler.compile(raw, Dialect.Agsl)
+            program.source.shouldBe(source)
+            program.frameUniforms.shouldBe(listOf(uniform))
+
+            for (body in listOf(
+              "return${gap}$name == $value ? half4(1.0) : half4(0.0);",
+              "$declaration = $value; return half4(1.0);",
+            )) {
+              val kernel = "half4 main(float2 p) { $body }"
+              val shader = MirageShader.generate("comment", ::EmptyUniforms, kernel)
+              val compiled = MirageCompiler.compile(shader, Dialect.Agsl)
+              compiled.source.shouldContain("uniform $type $name;")
+              compiled.frameUniforms.shouldBe(listOf(uniform))
+            }
+          }
+        }
+
+        for (name in listOf("dFdx", "dFdy", "sk_FragCoord")) {
+          test("only raw shaders bypass lint for float${gap}$name") {
+            val body = "float${gap}$name = 1.0; return half4(0.0);"
+            val kernel = "half4 main(float2 p) { $body }"
+            val shader = MirageShader.generate("comment", ::EmptyUniforms, kernel)
+            shouldThrow<MirageShaderException> {
+              MirageCompiler.compile(shader, Dialect.Agsl)
+            }.code.shouldBe(MirageDiagnosticCode.FORBIDDEN_TOKEN)
+
+            val raw = MirageShader.raw("raw", ::EmptyUniforms, kernel, kernel)
+            MirageCompiler.compile(raw, Dialect.Agsl).source.shouldBe(kernel)
+          }
+        }
+
+        test("return${gap}content.eval is rejected in generators and allowed in image filters") {
+          val kernel = "half4 main(float2 p) { return${gap}content.eval(p); }"
+          val generator = MirageShader.generate("comment", ::EmptyUniforms, kernel)
+          shouldThrow<MirageShaderException> {
+            MirageCompiler.compile(generator, Dialect.Agsl)
+          }.code.shouldBe(MirageDiagnosticCode.CONTENT_NOT_AVAILABLE)
+
+          val filter = MirageShader.imageFilter("comment", ::EmptyUniforms, kernel)
+          MirageCompiler.compile(filter, Dialect.Agsl).usesContent.shouldBe(true)
+        }
+      }
+
       // Android's RuntimeShader throws IllegalArgumentException if the node binds a standard uniform
       // the shader never declared, so a kernel that names no standard uniform must report
       // none and the node must bind none.
