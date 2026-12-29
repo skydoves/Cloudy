@@ -146,7 +146,7 @@ both are the same text.
 | 1.0.0-alpha01 | Current |
 |---|---|
 | `{ xy -> sampleContent(xy) }` | `{ content, xy -> content.eval(xy) }` |
-| `color.rgb = x`, `color.a = x` | `color = color.copy(rgb = x)`, `color.copy(a = x)` |
+| `color.rgb = x`, `color.a = x` | `color = color.copy(rgb = x)`, `color = color.copy(a = x)` |
 | `Float1Type`, `Half4Type`, ... | `Float1`, `Half4`, ... |
 | `LocalFloat1`, `LocalHalf4`, ... | `ShaderLocal` |
 | `UBool` | `Bool` |
