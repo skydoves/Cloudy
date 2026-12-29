@@ -39,7 +39,6 @@ import demo.stage.rememberStage
 import demo.theme.LocalLettering
 import demo.theme.Palette
 import demo.theme.rememberLettering
-import demo.tilt.TiltScene
 import demo.world.World
 import demo.world.WorldScene
 import demo.world.rememberArtwork
@@ -60,7 +59,6 @@ fun CloudyDemoApp(
       val artwork = rememberArtwork() ?: return@Box
       val stage = rememberStage()
       val destination = (backStack.last() as? Route.Inside)?.world
-      val tilting = backStack.last() == Route.TiltLight
       val onBack: () -> Unit = { if (backStack.size > 1) backStack.removeAt(backStack.lastIndex) }
       BackHandler(enabled = backStack.size > 1, onBack = onBack)
 
@@ -81,7 +79,7 @@ fun CloudyDemoApp(
       }
 
       Box(Modifier.fillMaxSize()) {
-        if (reveal.value < 1f && !tilting) {
+        if (reveal.value < 1f) {
           Shelf(
             artwork = artwork,
             stage = stage,
@@ -89,7 +87,6 @@ fun CloudyDemoApp(
             opening = { opening.value },
             enabled = destination == null && inside == null,
             onEnter = { backStack.add(Route.Inside(it)) },
-            onTiltLight = { backStack.add(Route.TiltLight) },
           )
         }
         inside?.takeIf { opening.value >= 1f }?.let { world ->
@@ -97,7 +94,6 @@ fun CloudyDemoApp(
             WorldScene(world, artwork, stage, onBack)
           }
         }
-        if (tilting) TiltScene(artwork.worlds.getValue(World.Castle), onBack)
       }
     }
   }

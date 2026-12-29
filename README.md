@@ -100,6 +100,14 @@ Kotlin 2.4.0+ and Compose Multiplatform 1.11.1+. Android apps also need `minSdk`
 
 > **Not released yet:** the examples on this page are for the next version. In `1.0.0-alpha01`, `radius` is an `Int` in pixels, such as `Modifier.cloudy(radius = 15)`, and some other names are different. For that version, read the [`1.0.0-alpha01` README](https://github.com/skydoves/Cloudy/blob/1.0.0-alpha01/README.md), but in its Mirage examples write `MirageShaders` for `MirageOptics` and `MirageShader` for `Optic`.
 
+### AI coding agents
+
+An [agent skill](skills/cloudy) teaches Claude Code, Codex, Cursor and other agents the current API, the limits of each Android version, and the migration from older versions. Add it to your project:
+
+```bash
+npx skills add skydoves/cloudy
+```
+
 # Part I — Effects
 
 ## Self blur

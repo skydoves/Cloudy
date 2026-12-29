@@ -19,10 +19,12 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.unit.Density
 import demo.stage.chance
 import demo.world.World
+import demo.world.platePoint
 import org.jetbrains.skia.Bitmap
 import org.jetbrains.skia.EncodedImageFormat
 import org.jetbrains.skia.Image
@@ -60,36 +62,6 @@ class ShowcaseTest {
     tap(Offset(38f, 38f))
     assertEquals(listOf<Route>(Route.Shelf), backStack.toList())
   }
-
-  @Test
-  fun theSunOpensTheTiltLightAndBackReturns() = play(null) {
-    tap(Offset(496f, 38f))
-    advance(0.4f)
-    capture("tilt_light")
-    assertEquals(Route.TiltLight, backStack.last())
-    tap(Offset(38f, 38f))
-    assertEquals(listOf<Route>(Route.Shelf), backStack.toList())
-  }
-
-  @Test
-  fun theLandscapeRecipeLeavesTheTiltedDiscAndItsButtonFree() =
-    play(null, width = 1080, height = 486) {
-      tap(Offset(1036f, 38f))
-      advance(0.4f)
-      assertEquals(Route.TiltLight, backStack.last())
-      val closed = capture("tilt_landscape_closed").samples()
-      tap(Offset(1036f, 38f))
-      advance(1.2f)
-      val open = capture("tilt_landscape_open").samples()
-      val changed = closed.indices.filter { abs(open[it] - closed[it]) > 0.02f }
-      assertTrue(changed.isNotEmpty(), "The recipe did not open")
-      assertTrue(changed.all { it % 60 >= 24 }, "The recipe card covers the disc")
-      tap(Offset(1036f, 38f))
-      advance(1.6f)
-      val closedAgain = capture("tilt_landscape_closed_again").samples()
-      val left = closed.indices.count { abs(closedAgain[it] - closed[it]) > 0.02f }
-      assertEquals(0, left, "The recipe did not close")
-    }
 
   @Test
   fun fireworksLightTheCastle() = compare(World.Castle, "castle_burst", atLeast = 0.01f) {
@@ -136,6 +108,21 @@ class ShowcaseTest {
       drag(Offset(419f, 769f), Offset(150f, 769f), steps = 8)
       advance(0.3f)
     }
+
+  @Test
+  fun pushingTheSunHomeJoinsTheShadows() = play(World.City) {
+    advance(5f) // The opening has to end.
+    drag(Offset(330f, 700f), Offset(212f, 700f), steps = 14)
+    advance(1.2f)
+    val home = differenceFromJoinedCity(capture("city_home"))
+    assertTrue(home < 0.045f, "The shadows differ from the painting of the shelf by $home")
+
+    // Beyond the city it is still night, so only the shadows can differ.
+    drag(Offset(330f, 700f), Offset(230f, 700f), steps = 14)
+    advance(1.2f)
+    val beyond = differenceFromJoinedCity(capture("city_beyond"))
+    assertTrue(beyond > 0.05f, "The shadows stay joined beyond the city: $beyond")
+  }
 
   @Test
   fun theRecipeCardOpens() = compare(World.Reef, "recipe", atLeast = 0.02f) {
@@ -227,36 +214,31 @@ class ShowcaseTest {
     throw e.targetException
   }
 
-  private fun play(
-    world: World?,
-    touching: Boolean = true,
-    width: Int = 540,
-    height: Int = 1080,
-    script: Player.() -> Unit,
-  ) = onUiThread {
-    chance = Random(7)
-    val backStack = mutableStateListOf<Route>(Route.Shelf)
-    if (world != null) backStack += Route.Inside(world)
-    val scene =
-      ImageComposeScene(
-        (width * SCALE).toInt(),
-        (height * SCALE).toInt(),
-        Density(1.35f * SCALE),
-      ) {
-        CloudyDemoApp(backStack)
+  private fun play(world: World?, touching: Boolean = true, script: Player.() -> Unit) =
+    onUiThread {
+      chance = Random(7)
+      val backStack = mutableStateListOf<Route>(Route.Shelf)
+      if (world != null) backStack += Route.Inside(world)
+      val scene =
+        ImageComposeScene(
+          (540 * SCALE).toInt(),
+          (1080 * SCALE).toInt(),
+          Density(1.35f * SCALE),
+        ) {
+          CloudyDemoApp(backStack)
+        }
+      try {
+        Player(scene, backStack, touching).apply {
+          awaitArtwork()
+          chance = Random(7)
+          advance(if (world == null) 0.4f else 2.2f)
+          script()
+        }
+      } finally {
+        scene.close()
+        chance = Random.Default
       }
-    try {
-      Player(scene, backStack, touching).apply {
-        awaitArtwork()
-        chance = Random(7)
-        advance(if (world == null) 0.4f else 2.2f)
-        script()
-      }
-    } finally {
-      scene.close()
-      chance = Random.Default
     }
-  }
 
   private class Player(
     val scene: ImageComposeScene,
@@ -331,7 +313,7 @@ class ShowcaseTest {
   }
 
   private companion object {
-    /** Scripts use a 540 x 1080 stage unless they say otherwise; frames rasterize on the CPU, so tests shrink it. */
+    /** Scripts use a 540 x 1080 stage; frames rasterize on the CPU, so tests shrink it. */
     val SCALE = System.getenv("SHOWCASE_SCALE")?.toFloat() ?: 0.2f
     const val FRAME_NANOS = 50_000_000L
     const val ARTWORK_TIMEOUT_NANOS = 60_000_000_000L
@@ -343,6 +325,31 @@ class ShowcaseTest {
         val color = bitmap.getColor((index % 60) * width / 60, row * height / 120)
         ((color shr 16 and 0xFF) + (color shr 8 and 0xFF) + (color and 0xFF)) / 765f
       }
+    }
+
+    /** Compares the sand in front of the ruins with the painting that the shelf shows. */
+    fun differenceFromJoinedCity(image: Image): Float {
+      val painting = Bitmap.makeFromImage(
+        Image.makeFromEncoded(
+          File("src/commonMain/composeResources/files/art/city.webp").readBytes(),
+        ),
+      )
+      val screen = Bitmap.makeFromImage(image)
+      val size = Size(screen.width.toFloat(), screen.height.toFloat())
+      var sum = 0f
+      for (row in 0 until 30) {
+        for (column in 0 until 40) {
+          val at = Offset(0.27f + 0.46f * column / 39, 0.62f + 0.13f * row / 29)
+          val point = platePoint(at, size)
+          val seen = screen.getColor(point.x.toInt(), point.y.toInt())
+          val painted =
+            painting.getColor((at.x * painting.width).toInt(), (at.y * painting.height).toInt())
+          for (shift in listOf(0, 8, 16)) {
+            sum += abs((seen shr shift and 0xFF) - (painted shr shift and 0xFF)) / 255f
+          }
+        }
+      }
+      return sum / (30 * 40 * 3)
     }
 
     fun Image.brightness(): Float = samples().average().toFloat()

@@ -18,11 +18,13 @@ import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import demo.CloudyDemoApp
+import demo.stage.reducesMotion
 
 /**
  * Desktop application entry point for the Cloudy Demo.
  */
 fun main() {
+  reducesMotion()
   application {
     Window(
       onCloseRequest = ::exitApplication,

@@ -19,6 +19,9 @@ package com.skydoves.cloudy
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorMatrix
+import com.skydoves.cloudy.edsl.contentShader
+import com.skydoves.cloudy.edsl.meanAbsDiff
+import com.skydoves.cloudy.edsl.rasterize
 import com.skydoves.cloudy.internal.Dialect
 import com.skydoves.cloudy.internal.MirageProgramCache
 import com.skydoves.cloudy.internal.mirageElement
@@ -28,16 +31,8 @@ import io.kotest.matchers.doubles.shouldBeGreaterThan
 import io.kotest.matchers.ints.shouldBeLessThan
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
-import org.jetbrains.skia.Bitmap
-import org.jetbrains.skia.Canvas
-import org.jetbrains.skia.ColorAlphaType
-import org.jetbrains.skia.ColorType
-import org.jetbrains.skia.ImageInfo
-import org.jetbrains.skia.Paint
 import org.jetbrains.skia.RuntimeEffect
 import org.jetbrains.skia.RuntimeShaderBuilder
-import org.jetbrains.skia.Shader
-import org.jetbrains.skia.Surface
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -123,18 +118,8 @@ private fun duotoneMatrixOf(uniforms: DuotoneTestUniforms): FloatArray =
 private fun duotoneCompiled() =
   MirageProgramCache.obtain(TestShaders.Duotone, Dialect.Sksl)!!.compiled
 
-/** Deterministic diagonal-gradient content, opaque — the same shape the thin-film raster test uses. */
-private fun contentShader(): Shader = RuntimeEffect.makeForShader(
-  """
-  half4 main(float2 xy) {
-    float2 uv = xy / float2($RASTER.0, $RASTER.0);
-    return half4(half(uv.x), half(uv.y), half(1.0 - uv.x), 1.0);
-  }
-  """.trimIndent(),
-).let { RuntimeShaderBuilder(it).makeShader() }
-
 /** The raw content bytes (RGBA_8888), the input both the kernel and the matrix transform. */
-private fun contentPixels(): ByteArray = rasterize(contentShader())
+private fun contentPixels(): ByteArray = rasterize(contentShader(RASTER), RASTER)
 
 /**
  * Rasterizes the compiled Duotone SKSL over the content binding [uniforms]'s current handle values
@@ -158,8 +143,8 @@ private fun renderDuotoneKernel(uniforms: ShaderUniforms): ByteArray {
       else -> error("unexpected Duotone handle: $handle")
     }
   }
-  builder.child("content", contentShader())
-  return rasterize(builder.makeShader())
+  builder.child("content", contentShader(RASTER))
+  return rasterize(builder.makeShader(), RASTER)
 }
 
 /**
@@ -185,16 +170,6 @@ private fun applyMatrix(m: FloatArray, src: ByteArray): ByteArray {
   return out
 }
 
-private fun rasterize(shader: Shader): ByteArray {
-  val info = ImageInfo(RASTER, RASTER, ColorType.RGBA_8888, ColorAlphaType.PREMUL)
-  val surface = Surface.makeRaster(info)
-  val canvas: Canvas = surface.canvas
-  canvas.drawPaint(Paint().apply { this.shader = shader })
-  val bitmap = Bitmap().apply { allocPixels(info) }
-  surface.readPixels(bitmap, 0, 0)
-  return bitmap.readPixels() ?: error("readPixels returned null")
-}
-
 private fun maxAbsDiff(a: ByteArray, b: ByteArray): Int {
   require(a.size == b.size)
   var max = 0
@@ -203,11 +178,4 @@ private fun maxAbsDiff(a: ByteArray, b: ByteArray): Int {
     if (d > max) max = d
   }
   return max
-}
-
-private fun meanAbsDiff(a: ByteArray, b: ByteArray): Double {
-  require(a.size == b.size)
-  var sum = 0L
-  for (i in a.indices) sum += abs((a[i].toInt() and 0xFF) - (b[i].toInt() and 0xFF))
-  return sum.toDouble() / a.size
 }

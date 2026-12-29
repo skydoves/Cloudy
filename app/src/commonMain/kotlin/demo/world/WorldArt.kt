@@ -27,6 +27,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.unit.IntSize
 import com.skydoves.cloudydemo.resources.Res
+import demo.stage.paintsShaders
 import org.jetbrains.compose.resources.decodeToImageBitmap
 import kotlin.math.max
 
@@ -41,6 +42,10 @@ class Artwork(
   /** The same picture at halving sizes, largest first. */
   val lantern: List<ImageBitmap>,
   val frost: ImageBitmap,
+  /** The lost city in plain light for the shader, or by day where no shader runs. */
+  val city: ImageBitmap,
+  /** The shadows that the ruins of the lost city throw. */
+  val cityShadows: ImageBitmap,
 )
 
 /** Decodes all artwork once, or returns null while it is still loading. */
@@ -54,6 +59,8 @@ fun rememberArtwork(): Artwork? {
       globeBase = load("globe_base.webp"),
       lantern = load("lantern.webp").halvings(),
       frost = load("frost.webp"),
+      city = load(if (paintsShaders) "city_plain.webp" else "city_day.webp"),
+      cityShadows = load("city_shadows.webp"),
     )
   }
   return artwork

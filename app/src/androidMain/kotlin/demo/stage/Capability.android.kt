@@ -15,7 +15,11 @@
  */
 package demo.stage
 
+import android.animation.ValueAnimator
 import android.os.Build
 
 internal actual val paintsShaders: Boolean =
   Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+
+internal actual fun reducesMotion(): Boolean =
+  Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !ValueAnimator.areAnimatorsEnabled()

@@ -23,6 +23,4 @@ sealed interface Route {
   data object Shelf : Route
 
   data class Inside(val world: World) : Route
-
-  data object TiltLight : Route
 }
