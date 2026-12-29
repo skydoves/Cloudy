@@ -89,6 +89,7 @@ internal class Sun(arrives: Boolean) {
   var joined by mutableStateOf(arrives)
     private set
   private var held = false
+  private var direction = 0f
   private var sensed = 0f
   private var pushed = 0f
   private var followsSensor = false
@@ -118,7 +119,7 @@ internal class Sun(arrives: Boolean) {
   fun moveTo(position: Float) {
     if (arrival < 1f) stayHere()
     placed = position.coerceIn(-REACH, REACH)
-    placedFrom = sensed
+    placedFrom = direction
   }
 
   private fun stayHere() {
@@ -129,8 +130,11 @@ internal class Sun(arrives: Boolean) {
   /** [up] is the direction of the light on the screen, y down. */
   fun advance(delta: Float, up: Offset) {
     sense(up)
-    if (abs(sensed - placedFrom) > REACH / 4f) placed = null
-    placed?.let { pushed = it - sensed }
+    placed?.let {
+      val distance = abs(direction - placedFrom)
+      val arc = minOf(distance, 2f * PI.toFloat() - distance)
+      if (arc * SENSOR_SHARE > REACH / 4f) placed = null else pushed = it - sensed
+    }
     if (followsSensor && !held && placed == null) pushed *= exp(-delta * 1.6f)
     arrival = (arrival + delta / ARRIVAL_SECONDS).coerceAtMost(1f)
     val leaving = ((arrival - 0.45f) / 0.55f).coerceIn(0f, 1f)
@@ -143,7 +147,8 @@ internal class Sun(arrives: Boolean) {
   }
 
   private fun sense(up: Offset) {
-    var angle = atan2(up.x, -up.y)
+    direction = atan2(up.x, -up.y)
+    var angle = direction
     // With the light straight below, both sides are as near. Stay on the one the sun is on.
     if (abs(angle) > ALMOST_BELOW && angle * sensed < 0f) angle = -angle
     if (angle != 0f) followsSensor = true

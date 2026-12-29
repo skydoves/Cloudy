@@ -129,6 +129,28 @@ class SunTest {
     assertTrue(sun.turn > 0.5f)
   }
 
+  @Test
+  fun aTurnBeyondTheLimitReleasesThePlacement() {
+    val sun = Sun(arrives = false)
+    sun.run(1f, upWhenTurned(-60f))
+    sun.moveTo(0.2f)
+    sun.run(3f, upWhenTurned(-71f))
+    assertEquals(0.2f, sun.turn, 0.01f)
+    sun.run(5f, upWhenTurned(-72f))
+    assertEquals(Sun.REACH, sun.turn, 0.01f)
+  }
+
+  @Test
+  fun crossingStraightBelowCountsOnlyTheShortArc() {
+    val sun = Sun(arrives = false)
+    sun.run(1f, upWhenTurned(179f))
+    sun.moveTo(0.2f)
+    sun.run(3f, upWhenTurned(-179f))
+    assertEquals(0.2f, sun.turn, 0.01f)
+    sun.run(5f, upWhenTurned(-169f))
+    assertEquals(-Sun.REACH, sun.turn, 0.01f)
+  }
+
   private fun Sun.run(seconds: Float, up: Offset = Offset(0f, -1f)) =
     repeat((seconds * 60).toInt()) { advance(1f / 60f, up) }
 
