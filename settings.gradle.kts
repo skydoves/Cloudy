@@ -28,3 +28,4 @@ include(":docs")
 include(":docs-examples")
 
 include(":cloudy-shaders")
+include(":skills-check")
