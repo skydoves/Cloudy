@@ -49,13 +49,13 @@ export async function index(): Promise<string> {
   return `${[
     '# Cloudy',
     '> Blur, liquid glass and shader effects for Compose Multiplatform.',
+    notice,
     [
       `- Dependency: \`com.github.skydoves:cloudy:${version}\`. Package: \`com.skydoves.cloudy\`.`,
       "- `Modifier.cloudy(radius)` blurs a composable's own content. `Modifier.cloudy(sky)` blurs what is behind it.",
       '- Radii and lens sizes are in `Dp`. `lensCenter` is in pixels.',
       `- All pages in one file: ${address('llms-full.txt')}`,
     ].join('\n'),
-    notice,
     ...lists,
   ]
     .filter(Boolean)
