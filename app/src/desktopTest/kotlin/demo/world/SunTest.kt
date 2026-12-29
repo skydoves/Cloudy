@@ -151,6 +151,21 @@ class SunTest {
     assertEquals(-Sun.REACH, sun.turn, 0.01f)
   }
 
+  @Test
+  fun theNightPaintingStaysJoinedBeyondTheCity() {
+    val sun = Sun(arrives = false)
+    sun.moveTo(-Sun.REACH)
+    sun.run(3f)
+    assertEquals("Night. The shadows join into a city", sun.description(shaders = false))
+    assertEquals("Night. The shadows lie apart", sun.description(shaders = true))
+    sun.moveTo(-0.15f)
+    sun.run(3f)
+    assertEquals("Sunset", sun.description(shaders = false))
+    sun.moveTo(0f)
+    sun.run(3f)
+    assertEquals("Day. The shadows lie apart", sun.description(shaders = false))
+  }
+
   private fun Sun.run(seconds: Float, up: Offset = Offset(0f, -1f)) =
     repeat((seconds * 60).toInt()) { advance(1f / 60f, up) }
 

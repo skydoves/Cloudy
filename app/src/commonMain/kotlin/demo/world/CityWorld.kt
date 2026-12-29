@@ -241,6 +241,7 @@ internal fun CityWorld(artwork: Artwork, sun: Sun, stage: Stage, publish: (Recip
     )
   }
   LaunchedEffect(sun) {
+    if (!paintsShaders) return@LaunchedEffect
     // The first value is the opening, which nobody found.
     snapshotFlow { sun.joined }.drop(1).filter { it }.collect {
       haptics.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -293,25 +294,33 @@ internal fun CityWorld(artwork: Artwork, sun: Sun, stage: Stage, publish: (Recip
 private fun Modifier.describesSun(sun: Sun): Modifier {
   // In steps, so that a screen reader is not told about every frame.
   val position by remember(sun) { derivedStateOf { round(sun.turn * 20f) / 20f } }
-  val hour by remember(sun) {
-    derivedStateOf {
-      when {
-        sun.night < 0.25f -> "Day"
-        sun.night < 0.75f -> "Sunset"
-        else -> "Night"
-      }
-    }
-  }
+  val description by remember(sun) { derivedStateOf { sun.description(paintsShaders) } }
   return progressSemantics(position, -Sun.REACH..Sun.REACH).semantics {
     contentDescription = "The sun"
-    stateDescription =
-      if (sun.joined) "$hour. The shadows join into a city" else "$hour. The shadows lie apart"
+    stateDescription = description
     setProgress {
       sun.moveTo(it)
       true
     }
   }
 }
+
+internal fun Sun.description(shaders: Boolean): String {
+  val hour = when {
+    night < 0.25f -> "Day"
+    night < 0.75f -> "Sunset"
+    else -> "Night"
+  }
+  val together = when {
+    shaders -> joined
+    nightOpacity == 0f -> false
+    nightOpacity == 1f -> true
+    else -> return hour
+  }
+  return if (together) "$hour. The shadows join into a city" else "$hour. The shadows lie apart"
+}
+
+private val Sun.nightOpacity: Float get() = ((night - 0.45f) / 0.55f).coerceIn(0f, 1f)
 
 /** Where the shaders cannot run, the painting of the day turns warm and gives way to the night. */
 @Composable
@@ -332,6 +341,6 @@ private fun PaintedCity(day: ImageBitmap, night: ImageBitmap, sun: Sun) {
   }
   Plate(
     night,
-    Modifier.graphicsLayer { alpha = ((sun.night - 0.45f) / 0.55f).coerceAtLeast(0f) },
+    Modifier.graphicsLayer { alpha = sun.nightOpacity },
   )
 }
