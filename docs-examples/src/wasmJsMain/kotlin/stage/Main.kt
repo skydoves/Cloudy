@@ -41,10 +41,10 @@ fun main() {
   configureWebResources { resourcePathMapping { path -> filesFolder() + path } }
   expose(
     mount = { id, name ->
-      val example = if (name == "Bands") {
-        { props -> Bands(props) }
-      } else {
-        requireNotNull(exampleList[name]) { "There is no example '$name'" }
+      val example: @Composable (Props) -> Unit = when (name) {
+        "Bands" -> { props -> Bands(props) }
+        "Landscape" -> { props -> Landscape(props) }
+        else -> requireNotNull(exampleList[name]) { "There is no example '$name'" }
       }
       val props = stages.getOrPut(id, ::Props)
       ComposeViewport(viewportContainerId = id) {
