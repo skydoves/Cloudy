@@ -25,7 +25,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import com.skydoves.cloudy.MirageClock
+import com.skydoves.cloudy.MirageClock.Paused
 import com.skydoves.cloudy.ShaderScope
 import com.skydoves.cloudy.edsl.Float1
 import com.skydoves.cloudy.edsl.Float2
@@ -40,10 +40,11 @@ import landscape.turned
 
 @Composable
 fun NightBusWindow(scene: Scene) =
-  Box(Modifier.fillMaxSize().nightBusWindow(scene.clock) { scene.finger })
+  Box(Modifier.fillMaxSize().nightBusWindow({ scene.seconds }) { scene.finger })
 
-fun Modifier.nightBusWindow(clock: MirageClock, finger: () -> Offset) = mirage(clock) {
+fun Modifier.nightBusWindow(seconds: () -> Float, finger: () -> Offset) = mirage(Paused) {
   overlay {
+    val time = uniform(seconds)
     val p = xy / resolution.y
     val wide = resolution.x / resolution.y
     val pixel = 1f / resolution.y
@@ -90,7 +91,7 @@ fun Modifier.nightBusWindow(clock: MirageClock, finger: () -> Offset) = mirage(c
       val q = float2(from.x + from.y * slant, from.y - from.x * turn) / size + i * 23f
       val lane = floor(q.x)
       val pace = hash(float2(lane + 5f, i * 9f + 1f))
-      val stop = mirageTime * (0.05f + pace * 0.30f)
+      val stop = time * (0.05f + pace * 0.30f)
       val run = if (i < 2) stop + sin(stop * 5f) * 0.12f + pace * 7f else pace * 7f
       val r = float2(q.x, q.y - run)
       val cell = floor(r)
@@ -140,8 +141,8 @@ fun Modifier.nightBusWindow(clock: MirageClock, finger: () -> Offset) = mirage(c
     val clear = max(max(1f - mist, trail * 0.9f), drop)
 
     // Behind the glass everything is out of focus. The mist spreads the light even more
-    val behindGlass = city(p, 1f)
-    val spread = lights(p)
+    val behindGlass = city(time, p, 1f)
+    val spread = lights(time, p)
     val fine = turned(p * 310f, 0.8f, 0.6f)
     val beads =
       0.86f + 0.20f * fine.x + 0.12f * turned(p * 127f, 0.28f, 0.96f).x + 0.10f * rough(p * 19f)
@@ -153,8 +154,9 @@ fun Modifier.nightBusWindow(clock: MirageClock, finger: () -> Offset) = mirage(c
     // The lights in it run together, bright below and dark above
     val upside = float2(seen.x, 1.02f - seen.y)
     val small =
-      city(upside, 1f) * 0.75f * (1f - rimShade) +
-        lights(float2(seen.x * 1.4f, 0.9f)) * (0.30f + 1.1f * smoothstep(-0.02f, 0.03f, bend.y)) *
+      city(time, upside, 1f) * 0.75f * (1f - rimShade) +
+        lights(time, float2(seen.x * 1.4f, 0.9f)) *
+        (0.30f + 1.1f * smoothstep(-0.02f, 0.03f, bend.y)) *
         (0.45f + 0.55f * bulky)
     val body =
       small * (1f - rimShade * rimShade * 0.88f) +
@@ -193,7 +195,7 @@ fun Modifier.nightBusWindow(clock: MirageClock, finger: () -> Offset) = mirage(c
     color = mix(color, mix(rubber, panel, smoothstep(0.026f, 0.029f, frame)), seal)
 
     val corner = length(p - float2(wide * 0.5f, 0.5f))
-    val grain = (hash(floor(xy) + floor(mirageTime * 15f) * 7f) - 0.5f) * 0.024f
+    val grain = (hash(floor(xy) + floor(time * 15f) * 7f) - 0.5f) * 0.024f
     half4(half3(film(color * (1.5f - corner * corner * 0.5f)) + grain), 1f)
   }
 }
@@ -209,7 +211,7 @@ private fun ShaderScope.hue(seed: Float1): Float3 {
 }
 
 /** The city as it passes. With [blur] at 1 every light is a wide disk, as in a camera that looks at the glass. */
-private fun ShaderScope.city(p: Float2, blur: Float): Float3 {
+private fun ShaderScope.city(time: Float1, p: Float2, blur: Float): Float3 {
   val sky =
     mix(
       float3(0.010f, 0.013f, 0.030f),
@@ -217,17 +219,17 @@ private fun ShaderScope.city(p: Float2, blur: Float): Float3 {
       smoothstep(0.05f, 0.60f, p.y),
     )
   // Houses, darker than the sky, and the wet street with the light of the lamps on it
-  val block = noise(float2(p.x * 2.3f + mirageTime * 0.05f, 2f)) * 0.26f + 0.12f
+  val block = noise(float2(p.x * 2.3f + time * 0.05f, 2f)) * 0.26f + 0.12f
   var color =
     mix(sky, float3(0.010f, 0.010f, 0.016f), smoothstep(-0.05f, 0.05f, p.y - block) * 0.7f)
   color =
     color +
     float3(0.085f, 0.048f, 0.022f) * smoothstep(0.55f, 0.95f, p.y) *
-    (0.4f + noise(float2(p.x * 5f + mirageTime * 0.5f, p.y * 1.5f)))
+    (0.4f + noise(float2(p.x * 5f + time * 0.5f, p.y * 1.5f)))
   for (i in 0..3) {
     val scale = listOf(13f, 7.4f, 4.6f, 3.1f)[i]
     val speed = listOf(0.045f, 0.085f, 0.15f, 0.27f)[i]
-    val q = float2(p.x + mirageTime * speed, p.y) * scale + i * 31f
+    val q = float2(p.x + time * speed, p.y) * scale + i * 31f
     val cell = floor(q)
     val a = hash(cell + 13f)
     val b = hash(cell + 47f)
@@ -249,8 +251,8 @@ private fun ShaderScope.city(p: Float2, blur: Float): Float3 {
 }
 
 /** The light of the whole city around a place, for what is too soft to show single lamps. */
-private fun ShaderScope.lights(p: Float2): Float3 {
-  val q = float2(p.x + mirageTime * 0.10f, p.y) * 2.4f
+private fun ShaderScope.lights(time: Float1, p: Float2): Float3 {
+  val q = float2(p.x + time * 0.10f, p.y) * 2.4f
   val warm = noise(q + 3f)
   val cold = noise(q * 0.9f + 40f)
   val red = noise(q * 1.2f + 80f)

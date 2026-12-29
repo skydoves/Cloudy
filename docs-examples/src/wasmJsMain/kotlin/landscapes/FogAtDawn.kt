@@ -25,7 +25,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import com.skydoves.cloudy.MirageClock
+import com.skydoves.cloudy.MirageClock.Paused
 import com.skydoves.cloudy.ShaderScope
 import com.skydoves.cloudy.edsl.Float1
 import com.skydoves.cloudy.edsl.Float2
@@ -40,10 +40,12 @@ import landscape.noise
 import landscape.rough
 
 @Composable
-fun FogAtDawn(scene: Scene) = Box(Modifier.fillMaxSize().fogAtDawn(scene.clock) { scene.finger })
+fun FogAtDawn(scene: Scene) =
+  Box(Modifier.fillMaxSize().fogAtDawn({ scene.seconds }) { scene.finger })
 
-fun Modifier.fogAtDawn(clock: MirageClock, sun: () -> Offset) = mirage(clock) {
+fun Modifier.fogAtDawn(seconds: () -> Float, sun: () -> Offset) = mirage(Paused) {
   overlay {
+    val time = uniform(seconds)
     val p = xy / resolution.y
     val wide = resolution.x / resolution.y
     val pixel = 1f / resolution.y
@@ -56,7 +58,7 @@ fun Modifier.fogAtDawn(clock: MirageClock, sun: () -> Offset) = mirage(clock) {
     var color =
       mix(float3(0.95f, 0.50f, 0.30f), float3(0.09f, 0.19f, 0.42f), smoothstep(0.38f, 1.0f, high))
     val veil =
-      rough(float2(p.x * 1.7f + p.y * 2.4f + mirageTime * 0.006f, p.y * 9f)) *
+      rough(float2(p.x * 1.7f + p.y * 2.4f + time * 0.006f, p.y * 9f)) *
         smoothstep(0.45f, 0.9f, high)
     color =
       color + float3(0.55f, 0.36f, 0.27f) * smoothstep(0.42f, 0.85f, veil) * (0.35f + glow * 2f)
@@ -72,7 +74,7 @@ fun Modifier.fogAtDawn(clock: MirageClock, sun: () -> Offset) = mirage(clock) {
     // The lines of the ridges, from the farthest to the nearest
     val lines = List(7) { i ->
       val near = i / 6f
-      val x = p.x * (0.9f + i * 0.33f) + i * 11.3f + mirageTime * 0.0016f * (i + 1f)
+      val x = p.x * (0.9f + i * 0.33f) + i * 11.3f + time * 0.0016f * (i + 1f)
       0.385f + i * 0.083f + (0.5f - ridge(x * 1.5f, i * 3f + 1f)) * (0.33f - near * 0.13f)
     }
     var shown by local(color)
@@ -84,7 +86,7 @@ fun Modifier.fogAtDawn(clock: MirageClock, sun: () -> Offset) = mirage(clock) {
       val below = if (i == 6) p.y lessThan 2f else p.y lessThan (lines[i + 1] + 0.014f)
       If(above and below) {
         val zoom = 0.9f + i * 0.33f
-        val x = p.x * zoom + i * 11.3f + mirageTime * 0.0016f * (i + 1f)
+        val x = p.x * zoom + i * 11.3f + time * 0.0016f * (i + 1f)
         // The tops of trees that are too far to draw
         val fuzz =
           (noise(float2(x * 130f, i + 70f)) - 0.5f) * 0.0045f +
@@ -102,8 +104,8 @@ fun Modifier.fogAtDawn(clock: MirageClock, sun: () -> Offset) = mirage(clock) {
         // Fog fills the valley below the ridge. Its top is a slow swell, and thicker parts are lighter
         val swell = rough(
           float2(
-            p.x * 2.1f * zoom + i * 4.1f - mirageTime * (0.010f + near * 0.012f),
-            p.y * 6.5f * zoom + i * 9f + mirageTime * 0.006f,
+            p.x * 2.1f * zoom + i * 4.1f - time * (0.010f + near * 0.012f),
+            p.y * 6.5f * zoom + i * 9f + time * 0.006f,
           ),
         )
         val bank =
@@ -120,7 +122,7 @@ fun Modifier.fogAtDawn(clock: MirageClock, sun: () -> Offset) = mirage(clock) {
     // Light that spreads in the air in front of everything, and in the lens
     color = color + float3(0.9f, 0.42f, 0.16f) * glow * 0.2f
     val corner = length(p - float2(wide * 0.5f, 0.5f))
-    val grain = (hash(floor(xy) + floor(mirageTime * 12f) * 7f) - 0.5f) * 0.012f
+    val grain = (hash(floor(xy) + floor(time * 12f) * 7f) - 0.5f) * 0.012f
     half4(half3(film(color * (0.70f - corner * corner * 0.2f)) + grain), 1f)
   }
 }

@@ -23,7 +23,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.geometry.Offset
-import com.skydoves.cloudy.MirageClock
 import landscape.Scene
 import landscapes.FarThunderstorm
 import landscapes.FogAtDawn
@@ -37,16 +36,17 @@ import kotlin.math.sin
 @Composable
 internal fun Landscape(props: Props) {
   val moving = LocalMoving.current && props.flag("expanded", false)
-  var seconds by remember { mutableFloatStateOf(0f) }
+  val time = remember { LandscapeTime() }
+  var elapsed by remember { mutableFloatStateOf(0f) }
   LaunchedEffect(moving) {
     if (moving) {
-      val start = withFrameNanos { it }
-      while (true) withFrameNanos { seconds = (it - start) / 1e9f }
+      withFrameNanos { time.resume(it) }
+      while (true) withFrameNanos { elapsed = time.advance(it) }
     }
   }
-  val scene = remember(moving) {
+  val scene = remember {
     object : Scene {
-      override val clock = if (moving) MirageClock.Auto else MirageClock.Paused
+      override val seconds get() = elapsed
       override val finger get() = Offset(
         0.58f + 0.10f * sin(seconds * 0.35f),
         0.42f - 0.10f * cos(seconds * 0.27f),

@@ -25,7 +25,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import com.skydoves.cloudy.MirageClock
+import com.skydoves.cloudy.MirageClock.Paused
 import com.skydoves.cloudy.ShaderScope
 import com.skydoves.cloudy.edsl.Float1
 import com.skydoves.cloudy.edsl.Float2
@@ -40,10 +40,11 @@ import landscape.rough
 
 @Composable
 fun WheatAtSunset(scene: Scene) =
-  Box(Modifier.fillMaxSize().wheatAtSunset(scene.clock) { scene.finger })
+  Box(Modifier.fillMaxSize().wheatAtSunset({ scene.seconds }) { scene.finger })
 
-fun Modifier.wheatAtSunset(clock: MirageClock, sun: () -> Offset) = mirage(clock) {
+fun Modifier.wheatAtSunset(seconds: () -> Float, sun: () -> Offset) = mirage(Paused) {
   overlay {
+    val time = uniform(seconds)
     val p = xy / resolution.y
     val wide = resolution.x / resolution.y
     val pixel = 1f / resolution.y
@@ -60,7 +61,7 @@ fun Modifier.wheatAtSunset(clock: MirageClock, sun: () -> Offset) = mirage(clock
         float3(0.85f, 0.40f, 0.19f),
         smoothstep(-0.15f, horizon, p.y),
       )
-    val veil = rough(float2(p.x * 1.6f - mirageTime * 0.008f, p.y * 11f + p.x * 0.9f))
+    val veil = rough(float2(p.x * 1.6f - time * 0.008f, p.y * 11f + p.x * 0.9f))
     val thin = smoothstep(0.46f, 0.80f, veil) * (1f - smoothstep(0.18f, horizon, p.y))
     color =
       color + mix(float3(0.20f, 0.10f, 0.12f), float3(1.5f, 0.62f, 0.25f), glow) * thin * 0.75f
@@ -99,7 +100,8 @@ fun Modifier.wheatAtSunset(clock: MirageClock, sun: () -> Offset) = mirage(clock
     val depth = 0.055f / max(p.y - horizon + 0.004f, 0.004f)
     val spot = float2((p.x - at.x * 0.3f) * depth * 7f, depth * 7f)
     // So far away the waves are too flat to see
-    val gust = mix(float1(0.42f), wave(spot), smoothstep(horizon + 0.02f, horizon + 0.10f, p.y))
+    val gust =
+      mix(float1(0.42f), wave(time, spot), smoothstep(horizon + 0.02f, horizon + 0.10f, p.y))
     val tips = bumps(float2(p.x * 260f + gust * 4f, (p.y - horizon) * 120f))
     val rows = noise(float2(p.x * 330f, p.y * 95f + gust * 3f))
     val path = exp(-abs(p.x - at.x) * 2.1f)
@@ -131,7 +133,9 @@ fun Modifier.wheatAtSunset(clock: MirageClock, sun: () -> Offset) = mirage(clock
           (if (i > 8) (i - 8) * 0.025f else 0f)
       val space = size * (if (i > 8) 0.80f else 0.42f)
       val shift = i * 13.71f
-      val blow = wave(float2(p.x * (2.4f - near * 1.3f) + i * 0.37f, (10 - i) * 0.6f)) * 2f - 0.75f
+      val blow =
+        wave(time, float2(p.x * (2.4f - near * 1.3f) + i * 0.37f, (10 - i) * 0.6f)) * 2f -
+          0.75f
       val soft = pixel / size * 1.4f + (if (i > 8) (i - 8) * 0.060f else 0f)
       val light =
         (0.07f + path * 0.50f + glow * 0.75f) * (0.42f + clamp(blow + 0.75f, 0f, 2f) * 0.42f)
@@ -140,6 +144,7 @@ fun Modifier.wheatAtSunset(clock: MirageClock, sun: () -> Offset) = mirage(clock
       for (half in 0..1) {
         val e =
           ears(
+            time,
             p,
             p.x / space + shift + half * 0.5f,
             line - half * size * 0.2f,
@@ -162,14 +167,14 @@ fun Modifier.wheatAtSunset(clock: MirageClock, sun: () -> Offset) = mirage(clock
     // Light spreads in the lens
     color = color + warm * float3(1f, 0.85f, 0.6f) * (glow * 0.12f + exp(-away * 6f) * 0.2f)
     val corner = length(p - float2(wide * 0.5f, 0.5f))
-    val grain = (hash(floor(xy) + floor(mirageTime * 15f) * 7f) - 0.5f) * 0.014f
+    val grain = (hash(floor(xy) + floor(time * 15f) * 7f) - 0.5f) * 0.014f
     half4(half3(film(color * (0.80f - corner * corner * 0.38f)) + grain), 1f)
   }
 }
 
 /** The wind on the field, from 0 to 1. Its waves are wide, run to the right and break up as they go. */
-private fun ShaderScope.wave(at: Float2): Float1 {
-  val run = float2(at.x * 0.62f - mirageTime * 0.85f, at.y * 0.9f + mirageTime * 0.12f)
+private fun ShaderScope.wave(time: Float1, at: Float2): Float1 {
+  val run = float2(at.x * 0.62f - time * 0.85f, at.y * 0.9f + time * 0.12f)
   return smoothstep(0.12f, 0.85f, noise(run) * 0.68f + noise(run * 2.7f + 5f) * 0.32f)
 }
 
@@ -178,6 +183,7 @@ private fun ShaderScope.wave(at: Float2): Float1 {
  * `z`. An ear can lean over its neighbor, so the two nearest ones are drawn.
  */
 private fun ShaderScope.ears(
+  time: Float1,
   p: Float2,
   place: Float1,
   line: Float,
@@ -193,13 +199,14 @@ private fun ShaderScope.ears(
   var all = float3(0f, 0f, 0f)
   for (n in 0..1) {
     val cell = floor(at - 0.5f) + n * 1f
-    val one = ear(p, (at - cell - 0.5f) * space / size, cell, line, size, seed, soft)
+    val one = ear(time, p, (at - cell - 0.5f) * space / size, cell, line, size, seed, soft)
     all = mix(all, one, one.x)
   }
   return all
 }
 
 private fun ShaderScope.ear(
+  time: Float1,
   p: Float2,
   from: Float1,
   cell: Float1,
@@ -212,7 +219,7 @@ private fun ShaderScope.ear(
   val b = hash(float2(cell + 41f, seed + 7f))
   val v = (p.y - line) / size + a * 0.8f - 0.2f
   val up = clamp(1f - v / 4.5f, 0f, 1.4f)
-  val lean = ((b - 0.5f) * 0.42f + sin(mirageTime * (1.7f + a) + a * 40f) * 0.030f) * up * up
+  val lean = ((b - 0.5f) * 0.42f + sin(time * (1.7f + a) + a * 40f) * 0.030f) * up * up
   // The ear nods a little to one side
   val u =
     from - lean - (b - 0.5f) * 0.22f * (1f - smoothstep(-0.1f, 0.9f, v)) -

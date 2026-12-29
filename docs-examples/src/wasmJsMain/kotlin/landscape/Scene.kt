@@ -16,7 +16,6 @@
 package landscape
 
 import androidx.compose.ui.geometry.Offset
-import com.skydoves.cloudy.MirageClock
 import com.skydoves.cloudy.ShaderScope
 import com.skydoves.cloudy.edsl.Float1
 import com.skydoves.cloudy.edsl.Float2
@@ -29,7 +28,7 @@ interface Scene {
   val finger: Offset
 
   /** The time of the picture. The page stops it for a reader who wants less motion, and in a list. */
-  val clock: MirageClock
+  val seconds: Float
 }
 
 /**

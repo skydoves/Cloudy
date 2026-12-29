@@ -25,7 +25,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import com.skydoves.cloudy.MirageClock
+import com.skydoves.cloudy.MirageClock.Paused
 import com.skydoves.cloudy.ShaderScope
 import com.skydoves.cloudy.edsl.Float1
 import com.skydoves.cloudy.edsl.Float2
@@ -40,7 +40,7 @@ import landscape.rough
 
 @Composable
 fun SnowUnderALamp(scene: Scene) =
-  Box(Modifier.fillMaxSize().snowUnderALamp(scene.clock) { scene.finger })
+  Box(Modifier.fillMaxSize().snowUnderALamp({ scene.seconds }) { scene.finger })
 
 /** The lamp stands at this place of the street, in meters: right, up and ahead of the camera. */
 private val LAMP = Triple(1.25f, 3.75f, 8.6f)
@@ -49,8 +49,9 @@ private val LAMP = Triple(1.25f, 3.75f, 8.6f)
  * A street in three dimensions. Each pixel follows a ray until it hits something, in steps as long as the distance to
  * the nearest thing: Hart, "Sphere tracing".
  */
-fun Modifier.snowUnderALamp(clock: MirageClock, wind: () -> Offset) = mirage(clock) {
+fun Modifier.snowUnderALamp(seconds: () -> Float, wind: () -> Offset) = mirage(Paused) {
   overlay {
+    val time = uniform(seconds)
     val p = xy / resolution.y
     val wide = resolution.x / resolution.y
     val blow = (uniform(wind).x - 0.5f) * 0.8f
@@ -293,7 +294,7 @@ fun Modifier.snowUnderALamp(clock: MirageClock, wind: () -> Offset) = mirage(clo
       0.72f +
         0.56f *
         rough(
-          float2(p.x * 5f - mirageTime * 0.10f * (0.4f + blow), p.y * 5f - mirageTime * 0.12f),
+          float2(p.x * 5f - time * 0.10f * (0.4f + blow), p.y * 5f - time * 0.12f),
         )
     color = color + lampColor * scatter * 0.050f * swirl
 
@@ -317,7 +318,7 @@ fun Modifier.snowUnderALamp(clock: MirageClock, wind: () -> Offset) = mirage(clo
     for (i in 1..8) {
       val scale = 62f / (i * 1.25f + 0.4f)
       val speed = 0.05f + i * 0.030f
-      val drift = (p - way * mirageTime * speed) * scale + i * 17f
+      val drift = (p - way * time * speed) * scale + i * 17f
       // Every column falls from another height, so that no rows show
       val fall = float2(drift.x, drift.y + hash(float2(floor(drift.x) + 9f, i * 5f)) * 19f)
       val cell = floor(fall)
@@ -325,7 +326,7 @@ fun Modifier.snowUnderALamp(clock: MirageClock, wind: () -> Offset) = mirage(clo
       val seedY = hash(cell + 71f)
       val at =
         fall - cell - 0.3f - float2(seedX, seedY) * 0.4f -
-          float2(sin(mirageTime * (0.7f + seedX) + seedY * 30f) * 0.08f, 0f)
+          float2(sin(time * (0.7f + seedX) + seedY * 30f) * 0.08f, 0f)
       val turnedAt = float2(dot(at, float2(way.y, -way.x)), dot(at, way))
       // The fourth row is in focus. The others get larger and thinner the farther they are from it
       val miss = (if (i < 4) 4f - i else (i - 4f) * 0.8f) / 4f
@@ -347,7 +348,7 @@ fun Modifier.snowUnderALamp(clock: MirageClock, wind: () -> Offset) = mirage(clo
     }
 
     val corner = length((p - float2(wide * 0.5f, 0.5f)) * float2(0.85f, 1f))
-    val grain = (hash(floor(xy) + floor(mirageTime * 24f) * 7f) - 0.5f) * 0.026f
+    val grain = (hash(floor(xy) + floor(time * 24f) * 7f) - 0.5f) * 0.026f
     half4(half3(film(color * (1.55f - corner * corner * 0.9f)) + grain), 1f)
   }
 }

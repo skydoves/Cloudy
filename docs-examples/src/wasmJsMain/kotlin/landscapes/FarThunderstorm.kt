@@ -25,7 +25,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import com.skydoves.cloudy.MirageClock
+import com.skydoves.cloudy.MirageClock.Paused
 import com.skydoves.cloudy.ShaderScope
 import com.skydoves.cloudy.edsl.Float1
 import com.skydoves.cloudy.edsl.Float2
@@ -40,13 +40,14 @@ import landscape.rough
 
 @Composable
 fun FarThunderstorm(scene: Scene) =
-  Box(Modifier.fillMaxSize().farThunderstorm(scene.clock) { scene.finger })
+  Box(Modifier.fillMaxSize().farThunderstorm({ scene.seconds }) { scene.finger })
 
 /** The seconds from one lightning to the next. Each has two flashes, so no place flashes three times in a second. */
 private const val PAUSE = 3.4f
 
-fun Modifier.farThunderstorm(clock: MirageClock, finger: () -> Offset) = mirage(clock) {
+fun Modifier.farThunderstorm(seconds: () -> Float, finger: () -> Offset) = mirage(Paused) {
   overlay {
+    val time = uniform(seconds)
     val p = xy / resolution.y
     val wide = resolution.x / resolution.y
     val pixel = 1f / resolution.y
@@ -60,15 +61,15 @@ fun Modifier.farThunderstorm(clock: MirageClock, finger: () -> Offset) = mirage(
     color =
       color + float3(1.05f, 0.42f, 0.16f) * west * smoothstep(0.35f, 0.80f, p.y) * 0.62f +
       float3(0.20f, 0.08f, 0.07f) * smoothstep(0.5f, 0.8f, p.y)
-    val veil = rough(float2(p.x * 1.4f + 3f, p.y * 8f) + mirageTime * 0.004f)
+    val veil = rough(float2(p.x * 1.4f + 3f, p.y * 8f) + time * 0.004f)
     color =
       color +
       float3(0.24f, 0.13f, 0.12f) * smoothstep(0.5f, 0.85f, veil) * (0.3f + west) *
       (1f - smoothstep(0.3f, 0.75f, p.y))
 
     // The time since the lightning, and how bright it is: a flash and a weaker second one
-    val beat = floor(mirageTime / PAUSE)
-    val since = mirageTime - beat * PAUSE - 0.5f
+    val beat = floor(time / PAUSE)
+    val since = time - beat * PAUSE - 0.5f
     val again = 0.30f + hash(float2(beat, 4f)) * 0.12f
     val shine =
       step(0f, since) * exp(-max(since, 0f) * 6.5f) +
@@ -83,10 +84,10 @@ fun Modifier.farThunderstorm(clock: MirageClock, finger: () -> Offset) = mirage(
     )
 
     // The cloud, and how much of it is between this place and the light of the evening
-    val here = cloud(p, middle)
+    val here = cloud(time, p, middle)
     val toLight = float2(-0.86f, -0.5f)
-    val near = cloud(p + toLight * 0.012f, middle)
-    val next = cloud(p + toLight * 0.045f, middle)
+    val near = cloud(time, p + toLight * 0.012f, middle)
+    val next = cloud(time, p + toLight * 0.045f, middle)
     val thick = smoothstep(-0.02f, 0.16f, here)
     val relief = clamp(0.40f + (here - near) * 1.5f + (here - next) * 0.95f, 0f, 1.3f)
     val height = (1f - smoothstep(0.12f, 0.66f, p.y))
@@ -114,8 +115,8 @@ fun Modifier.farThunderstorm(clock: MirageClock, finger: () -> Offset) = mirage(
       smoothstep(0.60f, 0.67f, p.y) *
         (1f - smoothstep(0.10f, 0.44f, abs(p.x - middle + 0.02f + (p.y - 0.65f) * 0.35f)))
     val threads =
-      0.62f + 0.38f * noise(float2((p.x + p.y * 0.3f) * 34f, p.y * 1.4f - mirageTime * 0.035f)) +
-        0.2f * (noise(float2((p.x + p.y * 0.3f) * 110f, p.y * 2.6f - mirageTime * 0.06f)) - 0.5f)
+      0.62f + 0.38f * noise(float2((p.x + p.y * 0.3f) * 34f, p.y * 1.4f - time * 0.035f)) +
+        0.2f * (noise(float2((p.x + p.y * 0.3f) * 110f, p.y * 2.6f - time * 0.06f)) - 0.5f)
     color =
       mix(
         color,
@@ -144,7 +145,7 @@ fun Modifier.farThunderstorm(clock: MirageClock, finger: () -> Offset) = mirage(
         noise(float2(p.x * 90f, 5f)) * 0.0025f
     val depth = 0.05f / max(p.y - horizon + 0.012f, 0.004f)
     val spot = float2((p.x - wide * 0.5f) * depth * 6f, depth * 6f)
-    val gust = rough(spot * float2(0.35f, 0.5f) + float2(-mirageTime * 0.5f, mirageTime * 0.1f))
+    val gust = rough(spot * float2(0.35f, 0.5f) + float2(-time * 0.5f, time * 0.1f))
     val blades =
       mix(
         float3(0.5f, 0f, 0f),
@@ -208,14 +209,14 @@ fun Modifier.farThunderstorm(clock: MirageClock, finger: () -> Offset) = mirage(
         )
 
     val corner = length(p - float2(wide * 0.5f, 0.5f))
-    val grain = (hash(floor(xy) + floor(mirageTime * 15f) * 7f) - 0.5f) * 0.018f
+    val grain = (hash(floor(xy) + floor(time * 15f) * 7f) - 0.5f) * 0.018f
     half4(half3(film(color * (1.35f - corner * corner * 0.55f)) + grain), 1f)
   }
 }
 
 /** How deep a place is in the cloud, below 0 outside: a tower on a flat base, with an anvil of ice on top. */
-private fun ShaderScope.cloud(p: Float2, middle: Float1): Float1 {
-  val boil = mirageTime * 0.006f
+private fun ShaderScope.cloud(time: Float1, p: Float2, middle: Float1): Float1 {
+  val boil = time * 0.006f
   val anvil = (1f - smoothstep(0.13f, 0.30f, p.y))
   val waist =
     0.52f - 0.23f * (1f - smoothstep(0.36f, 0.66f, p.y)) +
