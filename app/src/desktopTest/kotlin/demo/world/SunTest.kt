@@ -17,6 +17,7 @@ package demo.world
 
 import androidx.compose.ui.geometry.Offset
 import demo.shader.CITY_HOME
+import demo.stage.desktopReducesMotion
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
@@ -164,6 +165,16 @@ class SunTest {
     sun.moveTo(0f)
     sun.run(3f)
     assertEquals("Day. The shadows lie apart", sun.description(shaders = false))
+  }
+
+  @Test
+  fun desktopHonorsReducedMotionWhenAvailable() {
+    assertTrue(desktopReducesMotion("Mac OS X") { "1" })
+    assertTrue(desktopReducesMotion("Linux") { "false" })
+    assertTrue(desktopReducesMotion("Windows 11") { "False" })
+    assertEquals(false, desktopReducesMotion("Linux") { "true" })
+    assertEquals(false, desktopReducesMotion("Mac OS X") { null })
+    assertEquals(false, desktopReducesMotion("Unknown") { error("Unexpected query") })
   }
 
   private fun Sun.run(seconds: Float, up: Offset = Offset(0f, -1f)) =
