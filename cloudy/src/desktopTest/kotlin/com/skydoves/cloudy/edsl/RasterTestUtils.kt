@@ -16,11 +16,12 @@
 package com.skydoves.cloudy.edsl
 
 import org.jetbrains.skia.Bitmap
-import org.jetbrains.skia.Canvas
 import org.jetbrains.skia.ColorAlphaType
 import org.jetbrains.skia.ColorType
 import org.jetbrains.skia.ImageInfo
 import org.jetbrains.skia.Paint
+import org.jetbrains.skia.RuntimeEffect
+import org.jetbrains.skia.RuntimeShaderBuilder
 import org.jetbrains.skia.Shader
 import org.jetbrains.skia.Surface
 import kotlin.math.abs
@@ -48,3 +49,13 @@ internal fun meanAbsDiff(a: ByteArray, b: ByteArray): Double {
   for (i in a.indices) sum += abs((a[i].toInt() and 0xFF) - (b[i].toInt() and 0xFF))
   return sum.toDouble() / a.size
 }
+
+/** An opaque gradient over a [size]x[size] raster, for a shader that reads its content. */
+internal fun contentShader(size: Int): Shader = RuntimeEffect.makeForShader(
+  """
+  half4 main(float2 xy) {
+    float2 uv = xy / float2($size.0, $size.0);
+    return half4(half(uv.x), half(uv.y), half(1.0 - uv.x), 1.0);
+  }
+  """.trimIndent(),
+).let { RuntimeShaderBuilder(it).makeShader() }

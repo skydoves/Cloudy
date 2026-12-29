@@ -18,6 +18,7 @@
 package com.skydoves.cloudy
 
 import androidx.compose.ui.graphics.Color
+import com.skydoves.cloudy.edsl.MirageDiagnosticCode
 import com.skydoves.cloudy.edsl.MirageShaderException
 import com.skydoves.cloudy.internal.DUOTONE_KERNEL_AGSL
 import com.skydoves.cloudy.internal.DUOTONE_KERNEL_SKSL
@@ -214,6 +215,85 @@ internal class MirageCompilerTest :
 
         (FrameUniform.Time in program.frameUniforms).shouldBe(false)
         program.source.shouldNotContain("uniform float mirageTime;")
+      }
+
+      // A comment used to join the words around it for these checks.
+      test("a comment separates two words, like a space") {
+        fun color(statements: String) = MirageShader.colorFilter(
+          name = "comment",
+          uniformsFactory = ::EmptyUniforms,
+          agsl = "half4 kernel(float2 p, half4 src) { $statements }",
+        )
+        for (gap in listOf(" ", "/**/")) {
+          shouldThrow<MirageShaderException> {
+            MirageCompiler.compile(color("return${gap}content.eval(p);"), Dialect.Agsl)
+          }.code.shouldBe(MirageDiagnosticCode.CONTENT_NOT_AVAILABLE)
+
+          shouldThrow<MirageShaderException> {
+            MirageCompiler.compile(color("float${gap}fwidth = 1.0; return src;"), Dialect.Agsl)
+          }.code.shouldBe(MirageDiagnosticCode.FORBIDDEN_TOKEN)
+
+          for (statements in listOf(
+            "return${gap}mirageTime > 1.0 ? src : half4(0.0);",
+            "float${gap}mirageTime = 1.0; return src;",
+          )) {
+            MirageCompiler.compile(color(statements), Dialect.Agsl).frameUniforms
+              .shouldBe(listOf(FrameUniform.Time))
+          }
+        }
+      }
+
+      for (gap in listOf(" ", "/**/")) {
+        for ((uniform, type, value) in listOf(
+          Triple(FrameUniform.Density, "float", "1.0"),
+          Triple(FrameUniform.Resolution, "float2", "float2(1.0)"),
+        )) {
+          val name = uniform.uniformName
+          test("declare and bind $type${gap}$name") {
+            val declaration = "$type${gap}$name"
+            val source = "uniform $declaration; half4 main(float2 p) { return half4(1.0); }"
+            val raw = MirageShader.raw("raw", ::EmptyUniforms, source, source)
+            val program = MirageCompiler.compile(raw, Dialect.Agsl)
+            program.source.shouldBe(source)
+            program.frameUniforms.shouldBe(listOf(uniform))
+
+            for (body in listOf(
+              "return${gap}$name == $value ? half4(1.0) : half4(0.0);",
+              "$declaration = $value; return half4(1.0);",
+            )) {
+              val kernel = "half4 main(float2 p) { $body }"
+              val shader = MirageShader.generate("comment", ::EmptyUniforms, kernel)
+              val compiled = MirageCompiler.compile(shader, Dialect.Agsl)
+              compiled.source.shouldContain("uniform $type $name;")
+              compiled.frameUniforms.shouldBe(listOf(uniform))
+            }
+          }
+        }
+
+        for (name in listOf("dFdx", "dFdy", "sk_FragCoord")) {
+          test("only raw shaders bypass lint for float${gap}$name") {
+            val body = "float${gap}$name = 1.0; return half4(0.0);"
+            val kernel = "half4 main(float2 p) { $body }"
+            val shader = MirageShader.generate("comment", ::EmptyUniforms, kernel)
+            shouldThrow<MirageShaderException> {
+              MirageCompiler.compile(shader, Dialect.Agsl)
+            }.code.shouldBe(MirageDiagnosticCode.FORBIDDEN_TOKEN)
+
+            val raw = MirageShader.raw("raw", ::EmptyUniforms, kernel, kernel)
+            MirageCompiler.compile(raw, Dialect.Agsl).source.shouldBe(kernel)
+          }
+        }
+
+        test("return${gap}content.eval is rejected in generators and allowed in image filters") {
+          val kernel = "half4 main(float2 p) { return${gap}content.eval(p); }"
+          val generator = MirageShader.generate("comment", ::EmptyUniforms, kernel)
+          shouldThrow<MirageShaderException> {
+            MirageCompiler.compile(generator, Dialect.Agsl)
+          }.code.shouldBe(MirageDiagnosticCode.CONTENT_NOT_AVAILABLE)
+
+          val filter = MirageShader.imageFilter("comment", ::EmptyUniforms, kernel)
+          MirageCompiler.compile(filter, Dialect.Agsl).usesContent.shouldBe(true)
+        }
       }
 
       // Android's RuntimeShader throws IllegalArgumentException if the node binds a standard uniform
