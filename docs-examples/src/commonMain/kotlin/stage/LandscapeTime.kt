@@ -15,18 +15,30 @@
  */
 package stage
 
-/** Each run starts on its first frame, so time spent paused never enters the picture. */
 internal class LandscapeTime {
   private var elapsedNanos = 0L
-  private var lastFrame = 0L
+  private var lastSample = 0L
+  private var hidden = false
 
-  fun resume(frameNanos: Long) {
-    lastFrame = frameNanos
+  fun resume(now: Long, hidden: Boolean = false) {
+    lastSample = now
+    this.hidden = hidden
   }
 
-  fun advance(frameNanos: Long): Float {
-    elapsedNanos += frameNanos - lastFrame
-    lastFrame = frameNanos
-    return (elapsedNanos / 1_000_000_000.0).toFloat()
+  fun visibilityChanged(now: Long, hidden: Boolean) {
+    advance(now)
+    this.hidden = hidden
+  }
+
+  fun advance(now: Long): Double {
+    if (!hidden) elapsedNanos += now - lastSample
+    lastSample = now
+    return elapsedNanos / 1_000_000_000.0
   }
 }
+
+internal fun phase(seconds: Double, rate: Double, period: Double = 289.0): Float =
+  ((seconds * rate) % period).toFloat()
+
+internal fun grainOffset(seconds: Double, rate: Int): Float =
+  (kotlin.math.floor(seconds * rate) % 289 * 7).toFloat()

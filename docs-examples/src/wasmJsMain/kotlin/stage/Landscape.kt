@@ -18,18 +18,21 @@ package stage
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.geometry.Offset
-import landscape.Scene
+import kotlinx.browser.document
+import kotlinx.browser.window
+import landscape.TimedScene
 import landscapes.FarThunderstorm
 import landscapes.FogAtDawn
 import landscapes.NightBusWindow
 import landscapes.NoonAtTheShore
 import landscapes.SnowUnderALamp
 import landscapes.WheatAtSunset
+import org.w3c.dom.events.Event
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -37,19 +40,25 @@ import kotlin.math.sin
 internal fun Landscape(props: Props) {
   val moving = LocalMoving.current && props.flag("expanded", false)
   val time = remember { LandscapeTime() }
-  var elapsed by remember { mutableFloatStateOf(0f) }
+  var elapsed by remember { mutableDoubleStateOf(0.0) }
   LaunchedEffect(moving) {
-    if (moving) {
-      withFrameNanos { time.resume(it) }
-      while (true) withFrameNanos { elapsed = time.advance(it) }
+    if (!moving) return@LaunchedEffect
+    withFrameNanos { time.resume(nowNanos(), isHidden()) }
+    val visibility: (Event) -> Unit = { time.visibilityChanged(nowNanos(), isHidden()) }
+    document.addEventListener("visibilitychange", visibility)
+    try {
+      while (true) withFrameNanos { elapsed = time.advance(nowNanos()) }
+    } finally {
+      document.removeEventListener("visibilitychange", visibility)
     }
   }
   val scene = remember {
-    object : Scene {
-      override val seconds get() = elapsed
+    object : TimedScene {
+      override val preciseSeconds get() = elapsed
+      override val seconds get() = elapsed.toFloat()
       override val finger get() = Offset(
-        0.58f + 0.10f * sin(seconds * 0.35f),
-        0.42f - 0.10f * cos(seconds * 0.27f),
+        0.58f + 0.10f * sin(elapsed * 0.35).toFloat(),
+        0.42f - 0.10f * cos(elapsed * 0.27).toFloat(),
       )
     }
   }
@@ -62,3 +71,8 @@ internal fun Landscape(props: Props) {
     "WheatAtSunset" -> WheatAtSunset(scene)
   }
 }
+
+@OptIn(ExperimentalWasmJsInterop::class)
+private fun isHidden(): Boolean = js("document.hidden")
+
+private fun nowNanos(): Long = (window.performance.now() * 1_000_000).toLong()

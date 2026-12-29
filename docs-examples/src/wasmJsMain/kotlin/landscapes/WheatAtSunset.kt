@@ -31,7 +31,9 @@ import com.skydoves.cloudy.edsl.Float1
 import com.skydoves.cloudy.edsl.Float2
 import com.skydoves.cloudy.edsl.Float3
 import com.skydoves.cloudy.mirage
+import landscape.Motion
 import landscape.Scene
+import landscape.SceneSeconds
 import landscape.bumps
 import landscape.film
 import landscape.hash
@@ -40,11 +42,12 @@ import landscape.rough
 
 @Composable
 fun WheatAtSunset(scene: Scene) =
-  Box(Modifier.fillMaxSize().wheatAtSunset({ scene.seconds }) { scene.finger })
+  Box(Modifier.fillMaxSize().wheatAtSunset(SceneSeconds(scene)) { scene.finger })
 
 fun Modifier.wheatAtSunset(seconds: () -> Float, sun: () -> Offset) = mirage(Paused) {
   overlay {
-    val time = uniform(seconds)
+    val time = Motion(this, seconds)
+    val nod = earMotion(time)
     val p = xy / resolution.y
     val wide = resolution.x / resolution.y
     val pixel = 1f / resolution.y
@@ -61,7 +64,7 @@ fun Modifier.wheatAtSunset(seconds: () -> Float, sun: () -> Offset) = mirage(Pau
         float3(0.85f, 0.40f, 0.19f),
         smoothstep(-0.15f, horizon, p.y),
       )
-    val veil = rough(float2(p.x * 1.6f - time * 0.008f, p.y * 11f + p.x * 0.9f))
+    val veil = time.roughAt(float2(p.x * 1.6f, p.y * 11f + p.x * 0.9f), -0.008, 0.0)
     val thin = smoothstep(0.46f, 0.80f, veil) * (1f - smoothstep(0.18f, horizon, p.y))
     color =
       color + mix(float3(0.20f, 0.10f, 0.12f), float3(1.5f, 0.62f, 0.25f), glow) * thin * 0.75f
@@ -144,7 +147,7 @@ fun Modifier.wheatAtSunset(seconds: () -> Float, sun: () -> Offset) = mirage(Pau
       for (half in 0..1) {
         val e =
           ears(
-            time,
+            nod,
             p,
             p.x / space + shift + half * 0.5f,
             line - half * size * 0.2f,
@@ -167,14 +170,14 @@ fun Modifier.wheatAtSunset(seconds: () -> Float, sun: () -> Offset) = mirage(Pau
     // Light spreads in the lens
     color = color + warm * float3(1f, 0.85f, 0.6f) * (glow * 0.12f + exp(-away * 6f) * 0.2f)
     val corner = length(p - float2(wide * 0.5f, 0.5f))
-    val grain = (hash(floor(xy) + floor(time * 15f) * 7f) - 0.5f) * 0.014f
+    val grain = (hash(floor(xy) + time.grain(15)) - 0.5f) * 0.014f
     half4(half3(film(color * (0.80f - corner * corner * 0.38f)) + grain), 1f)
   }
 }
 
 /** The wind on the field, from 0 to 1. Its waves are wide, run to the right and break up as they go. */
-private fun ShaderScope.wave(time: Float1, at: Float2): Float1 {
-  val run = float2(at.x * 0.62f - time * 0.85f, at.y * 0.9f + time * 0.12f)
+private fun ShaderScope.wave(time: Motion, at: Float2): Float1 {
+  val run = float2(at.x * 0.62f - time.shift(0.85, 2890.0), at.y * 0.9f + time.shift(0.12, 2890.0))
   return smoothstep(0.12f, 0.85f, noise(run) * 0.68f + noise(run * 2.7f + 5f) * 0.32f)
 }
 
@@ -183,7 +186,7 @@ private fun ShaderScope.wave(time: Float1, at: Float2): Float1 {
  * `z`. An ear can lean over its neighbor, so the two nearest ones are drawn.
  */
 private fun ShaderScope.ears(
-  time: Float1,
+  nod: (Float1) -> Float1,
   p: Float2,
   place: Float1,
   line: Float,
@@ -199,14 +202,14 @@ private fun ShaderScope.ears(
   var all = float3(0f, 0f, 0f)
   for (n in 0..1) {
     val cell = floor(at - 0.5f) + n * 1f
-    val one = ear(time, p, (at - cell - 0.5f) * space / size, cell, line, size, seed, soft)
+    val one = ear(nod, p, (at - cell - 0.5f) * space / size, cell, line, size, seed, soft)
     all = mix(all, one, one.x)
   }
   return all
 }
 
 private fun ShaderScope.ear(
-  time: Float1,
+  nod: (Float1) -> Float1,
   p: Float2,
   from: Float1,
   cell: Float1,
@@ -219,7 +222,7 @@ private fun ShaderScope.ear(
   val b = hash(float2(cell + 41f, seed + 7f))
   val v = (p.y - line) / size + a * 0.8f - 0.2f
   val up = clamp(1f - v / 4.5f, 0f, 1.4f)
-  val lean = ((b - 0.5f) * 0.42f + sin(time * (1.7f + a) + a * 40f) * 0.030f) * up * up
+  val lean = ((b - 0.5f) * 0.42f + sin(nod(a) + a * 40f) * 0.030f) * up * up
   // The ear nods a little to one side
   val u =
     from - lean - (b - 0.5f) * 0.22f * (1f - smoothstep(-0.1f, 0.9f, v)) -
@@ -280,4 +283,20 @@ private fun ShaderScope.ear(
     body * (husk * 0.95f + 0.06f) + hair * (1f - body) * 1.6f + stalk * (1f - body) * 0.50f +
       leaf * 0.42f
   return float3(cover, body * round * 1.35f + stalk * 0.5f + leaf * 0.4f, through)
+}
+
+// Rows have fractional hash inputs. Each base-64 digit multiplies whole turns,
+// while the remainder retains the original speed between adjacent digits.
+private fun ShaderScope.earMotion(time: Motion): (Float1) -> Float1 {
+  val base = time.shift(1.7, 2 * kotlin.math.PI)
+  val high = time.shift(1.0 / 64, 2 * kotlin.math.PI)
+  val middle = time.shift(1.0 / 4096, 2 * kotlin.math.PI)
+  val low = time.shift(1.0 / 262144, 2 * kotlin.math.PI)
+  val tail = time.value { (it / 262144).toFloat() }
+  return { seed ->
+    val a = seed * 64f
+    val b = fract(a) * 64f
+    val c = fract(b) * 64f
+    base + high * floor(a) + middle * floor(b) + low * floor(c) + tail * fract(c)
+  }
 }

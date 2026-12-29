@@ -32,7 +32,9 @@ import com.skydoves.cloudy.edsl.Float2
 import com.skydoves.cloudy.edsl.Float3
 import com.skydoves.cloudy.edsl.Float4
 import com.skydoves.cloudy.mirage
+import landscape.Motion
 import landscape.Scene
+import landscape.SceneSeconds
 import landscape.bumps
 import landscape.film
 import landscape.hash
@@ -41,11 +43,11 @@ import landscape.rough
 
 @Composable
 fun FogAtDawn(scene: Scene) =
-  Box(Modifier.fillMaxSize().fogAtDawn({ scene.seconds }) { scene.finger })
+  Box(Modifier.fillMaxSize().fogAtDawn(SceneSeconds(scene)) { scene.finger })
 
 fun Modifier.fogAtDawn(seconds: () -> Float, sun: () -> Offset) = mirage(Paused) {
   overlay {
-    val time = uniform(seconds)
+    val time = Motion(this, seconds)
     val p = xy / resolution.y
     val wide = resolution.x / resolution.y
     val pixel = 1f / resolution.y
@@ -58,7 +60,7 @@ fun Modifier.fogAtDawn(seconds: () -> Float, sun: () -> Offset) = mirage(Paused)
     var color =
       mix(float3(0.95f, 0.50f, 0.30f), float3(0.09f, 0.19f, 0.42f), smoothstep(0.38f, 1.0f, high))
     val veil =
-      rough(float2(p.x * 1.7f + p.y * 2.4f + time * 0.006f, p.y * 9f)) *
+      time.roughAt(float2(p.x * 1.7f + p.y * 2.4f, p.y * 9f), 0.006, 0.0) *
         smoothstep(0.45f, 0.9f, high)
     color =
       color + float3(0.55f, 0.36f, 0.27f) * smoothstep(0.42f, 0.85f, veil) * (0.35f + glow * 2f)
@@ -74,8 +76,10 @@ fun Modifier.fogAtDawn(seconds: () -> Float, sun: () -> Offset) = mirage(Paused)
     // The lines of the ridges, from the farthest to the nearest
     val lines = List(7) { i ->
       val near = i / 6f
-      val x = p.x * (0.9f + i * 0.33f) + i * 11.3f + time * 0.0016f * (i + 1f)
-      0.385f + i * 0.083f + (0.5f - ridge(x * 1.5f, i * 3f + 1f)) * (0.33f - near * 0.13f)
+      val x = p.x * (0.9f + i * 0.33f) + i * 11.3f
+      0.385f + i * 0.083f +
+        (0.5f - ridge((x + time.shift(0.0016 * (i + 1), 5780.0)) * 1.5f, i * 3f + 1f)) *
+        (0.33f - near * 0.13f)
     }
     var shown by local(color)
     for (i in 0..6) {
@@ -86,11 +90,13 @@ fun Modifier.fogAtDawn(seconds: () -> Float, sun: () -> Offset) = mirage(Paused)
       val below = if (i == 6) p.y lessThan 2f else p.y lessThan (lines[i + 1] + 0.014f)
       If(above and below) {
         val zoom = 0.9f + i * 0.33f
-        val x = p.x * zoom + i * 11.3f + time * 0.0016f * (i + 1f)
+        val speed = 0.0016 * (i + 1)
+        val base = p.x * zoom + i * 11.3f
+        val x = base + time.shift(speed, 2890.0)
         // The tops of trees that are too far to draw
         val fuzz =
-          (noise(float2(x * 130f, i + 70f)) - 0.5f) * 0.0045f +
-            (noise(float2(x * 290f, i + 80f)) - 0.5f) * 0.0035f
+          (noise(float2(base * 130f + time.shift(speed * 130), i + 70f)) - 0.5f) * 0.0045f +
+            (noise(float2(base * 290f + time.shift(speed * 290), i + 80f)) - 0.5f) * 0.0035f
         val crest = lines[i] + fuzz
         val down = p.y - crest
         // Far ridges are mostly air
@@ -98,15 +104,33 @@ fun Modifier.fogAtDawn(seconds: () -> Float, sun: () -> Offset) = mirage(Paused)
         val drawn = if (i < 2) {
           bareRidge(x, float2(x, p.y * zoom), down, side, warm, air, clear, near, i)
         } else {
-          forest(x, x / zoom, p.y, crest, down, side, warm, air, clear, near, i, size, pixel)
+          forest(
+            x,
+            base / zoom,
+            time,
+            speed / zoom,
+            p.y,
+            crest,
+            down,
+            side,
+            warm,
+            air,
+            clear,
+            near,
+            i,
+            size,
+            pixel,
+          )
         }
 
         // Fog fills the valley below the ridge. Its top is a slow swell, and thicker parts are lighter
-        val swell = rough(
+        val swell = time.roughAt(
           float2(
-            p.x * 2.1f * zoom + i * 4.1f - time * (0.010f + near * 0.012f),
-            p.y * 6.5f * zoom + i * 9f + time * 0.006f,
+            p.x * 2.1f * zoom + i * 4.1f,
+            p.y * 6.5f * zoom + i * 9f,
           ),
+          -(0.010 + near * 0.012),
+          0.006,
         )
         val bank =
           smoothstep(0f, 0.035f, p.y - lines[i]) *
@@ -122,7 +146,7 @@ fun Modifier.fogAtDawn(seconds: () -> Float, sun: () -> Offset) = mirage(Paused)
     // Light that spreads in the air in front of everything, and in the lens
     color = color + float3(0.9f, 0.42f, 0.16f) * glow * 0.2f
     val corner = length(p - float2(wide * 0.5f, 0.5f))
-    val grain = (hash(floor(xy) + floor(time * 12f) * 7f) - 0.5f) * 0.012f
+    val grain = (hash(floor(xy) + time.grain(12)) - 0.5f) * 0.012f
     half4(half3(film(color * (0.70f - corner * corner * 0.2f)) + grain), 1f)
   }
 }
@@ -169,6 +193,8 @@ private fun ShaderScope.bareRidge(
 private fun ShaderScope.forest(
   x: Float1,
   across: Float1,
+  time: Motion,
+  velocity: Double,
   y: Float1,
   crest: Float1,
   down: Float1,
@@ -195,14 +221,21 @@ private fun ShaderScope.forest(
   var cover = float1(0f)
   val between = size * 0.36f
   val first = max(ceil(down / between - 0.02f), 0f)
+  val speed = velocity / size * 1.35
+  val travel = time.shift(speed)
+  val stretch = time.shift(speed * 0.31)
+  val groupOffset = time.value {
+    ((kotlin.math.floor(it * speed / 289) % 100) * 289 * 0.17 % 289).toFloat()
+  }
   for (r in -1..4) {
     val row = max(first + r * 1f, 0f)
     // Rows follow the ground, so they are not parallel
     val foot =
       crest + row * between +
         (noise(float2(x * 9f, row * 0.45f + i * 11f)) - 0.5f) * size * 1.5f * min(row, 1f)
-    val place = float2(across / size * 1.35f + row * 3.71f + i * 5f, (foot - y) / size)
-    val tree = fir(place, row + i * 40f, pixel / size)
+    val base = across / size * 1.35f + row * 3.71f + i * 5f
+    val place = float2(base + travel, (foot - y) / size)
+    val tree = fir(place, base * 0.31f + stretch, groupOffset, row + i * 40f, pixel / size)
     // The side to the sun is lighter, the feet of the trees are in the shade of the next ones
     val tint = 0.55f + 0.9f * hash(float2(floor(place.x) + 5f, row + i * 9f))
     val top = smoothstep(-0.1f, 0.9f, place.y)
@@ -230,14 +263,20 @@ private fun ShaderScope.ridge(x: Float1, seed: Float): Float1 {
  * A row of trees: how much it covers in `x`, and how far a place is from the middle of its tree in `y`. Most are firs,
  * some are round, and they stand in groups of different height.
  */
-private fun ShaderScope.fir(at: Float2, row: Float1, soft: Float1): Float2 {
+private fun ShaderScope.fir(
+  at: Float2,
+  stretched: Float1,
+  groupOffset: Float1,
+  row: Float1,
+  soft: Float1,
+): Float2 {
   // Stretched ground: here the trees are close together, there they have room
-  val along = at.x + (noise(float2(at.x * 0.31f, row * 2f)) - 0.5f) * 2.3f
+  val along = at.x + (noise(float2(stretched, row * 2f)) - 0.5f) * 2.3f
   val tree = floor(along)
   val seed = hash(float2(tree + 11f, row * 3f + 3f))
   val other = hash(float2(tree + 57f, row * 5f + 9f))
   val kind = hash(float2(tree + 23f, row * 7f + 1f))
-  val group = noise(float2(tree * 0.17f, row * 0.9f + 4f))
+  val group = noise(float2(tree * 0.17f + groupOffset, row * 0.9f + 4f))
   val tall = (0.30f + seed * seed * 0.75f) * (0.55f + group * 0.95f)
   val rooted = at.y + (other - 0.5f) * 0.22f
   val t = rooted / tall

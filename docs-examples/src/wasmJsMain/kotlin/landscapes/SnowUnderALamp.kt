@@ -31,7 +31,9 @@ import com.skydoves.cloudy.edsl.Float1
 import com.skydoves.cloudy.edsl.Float2
 import com.skydoves.cloudy.edsl.Float3
 import com.skydoves.cloudy.mirage
+import landscape.Motion
 import landscape.Scene
+import landscape.SceneSeconds
 import landscape.bumps
 import landscape.film
 import landscape.hash
@@ -40,7 +42,7 @@ import landscape.rough
 
 @Composable
 fun SnowUnderALamp(scene: Scene) =
-  Box(Modifier.fillMaxSize().snowUnderALamp({ scene.seconds }) { scene.finger })
+  Box(Modifier.fillMaxSize().snowUnderALamp(SceneSeconds(scene)) { scene.finger })
 
 /** The lamp stands at this place of the street, in meters: right, up and ahead of the camera. */
 private val LAMP = Triple(1.25f, 3.75f, 8.6f)
@@ -51,7 +53,7 @@ private val LAMP = Triple(1.25f, 3.75f, 8.6f)
  */
 fun Modifier.snowUnderALamp(seconds: () -> Float, wind: () -> Offset) = mirage(Paused) {
   overlay {
-    val time = uniform(seconds)
+    val time = Motion(this, seconds)
     val p = xy / resolution.y
     val wide = resolution.x / resolution.y
     val blow = (uniform(wind).x - 0.5f) * 0.8f
@@ -290,12 +292,20 @@ fun Modifier.snowUnderALamp(seconds: () -> Float, wind: () -> Offset) = mirage(P
     val middle = dot(ray, base)
     val off = sqrt(max(dot(base, base) - middle * middle, 0.0004f))
     val scatter = (atan((min(far, 60f) + middle) / off) - atan(middle / off)) / off
+    val breeze = time.value { t -> (0.08 * (1 - kotlin.math.cos(0.35 * t)) / 0.35).toFloat() }
     val swirl =
       0.72f +
         0.56f *
-        rough(
-          float2(p.x * 5f - time * 0.10f * (0.4f + blow), p.y * 5f - time * 0.12f),
-        )
+        if (time.automatic) {
+          time.roughAt(float2(p.x * 5f - breeze * 0.1f, p.y * 5f), -0.0464, -0.12)
+        } else {
+          rough(
+            float2(
+              p.x * 5f - uniform(seconds) * 0.10f * (0.4f + blow),
+              p.y * 5f - uniform(seconds) * 0.12f,
+            ),
+          )
+        }
     color = color + lampColor * scatter * 0.050f * swirl
 
     // The flame is too bright for the camera and bleeds over its glass
@@ -318,7 +328,13 @@ fun Modifier.snowUnderALamp(seconds: () -> Float, wind: () -> Offset) = mirage(P
     for (i in 1..8) {
       val scale = 62f / (i * 1.25f + 0.4f)
       val speed = 0.05f + i * 0.030f
-      val drift = (p - way * time * speed) * scale + i * 17f
+      val rate = speed.toDouble() * scale
+      val travel = if (time.automatic) {
+        float2(time.shift(rate * 0.0852) + breeze * (0.55f * speed * scale), time.shift(rate))
+      } else {
+        way * uniform(seconds) * speed * scale
+      }
+      val drift = p * scale - travel + i * 17f
       // Every column falls from another height, so that no rows show
       val fall = float2(drift.x, drift.y + hash(float2(floor(drift.x) + 9f, i * 5f)) * 19f)
       val cell = floor(fall)
@@ -326,7 +342,7 @@ fun Modifier.snowUnderALamp(seconds: () -> Float, wind: () -> Offset) = mirage(P
       val seedY = hash(cell + 71f)
       val at =
         fall - cell - 0.3f - float2(seedX, seedY) * 0.4f -
-          float2(sin(time * (0.7f + seedX) + seedY * 30f) * 0.08f, 0f)
+          float2(sin(time.angle(0.7, seedX) + seedY * 30f) * 0.08f, 0f)
       val turnedAt = float2(dot(at, float2(way.y, -way.x)), dot(at, way))
       // The fourth row is in focus. The others get larger and thinner the farther they are from it
       val miss = (if (i < 4) 4f - i else (i - 4f) * 0.8f) / 4f
@@ -348,7 +364,7 @@ fun Modifier.snowUnderALamp(seconds: () -> Float, wind: () -> Offset) = mirage(P
     }
 
     val corner = length((p - float2(wide * 0.5f, 0.5f)) * float2(0.85f, 1f))
-    val grain = (hash(floor(xy) + floor(time * 24f) * 7f) - 0.5f) * 0.026f
+    val grain = (hash(floor(xy) + time.grain(24)) - 0.5f) * 0.026f
     half4(half3(film(color * (1.55f - corner * corner * 0.9f)) + grain), 1f)
   }
 }

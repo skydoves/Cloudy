@@ -21,6 +21,9 @@ import com.skydoves.cloudy.edsl.Float1
 import com.skydoves.cloudy.edsl.Float2
 import com.skydoves.cloudy.edsl.Float3
 import com.skydoves.cloudy.edsl.Half3
+import stage.grainOffset
+import stage.phase
+import kotlin.math.PI
 
 /** What a landscape can follow. */
 interface Scene {
@@ -117,4 +120,44 @@ fun ShaderScope.rough(p: Float2): Float1 {
     part *= 0.5f
   }
   return sum * 1.03f
+}
+
+internal interface TimedScene : Scene {
+  val preciseSeconds: Double
+}
+
+internal class SceneSeconds(val scene: Scene) : () -> Float {
+  override fun invoke() = scene.seconds
+}
+
+internal class Motion(private val scope: ShaderScope, private val seconds: () -> Float) {
+  private val timed = (seconds as? SceneSeconds)?.scene as? TimedScene
+  val automatic get() = timed != null
+  private val now get() = timed?.preciseSeconds ?: seconds().toDouble()
+
+  fun value(block: (Double) -> Float): Float1 = scope.uniform(value = fun(): Float = block(now))
+  fun shift(rate: Double, period: Double = 289.0) = value { phase(it, rate, period) }
+  fun grain(rate: Int) = value { grainOffset(it, rate) }
+
+  // Only for integer cell coordinates, where the hash is an integer divided by 289.
+  fun angle(rate: Double, seed: Float1, multiplier: Double = 1.0): Float1 = with(scope) {
+    shift(rate, 2 * PI) + shift(multiplier, 289 * 2 * PI) * seed
+  }
+
+  fun roughAt(p: Float2, vx: Double, vy: Double): Float1 = with(scope) {
+    var at = p
+    var x = vx
+    var y = vy
+    var sum = float1(0f)
+    var weight = 0.5f
+    repeat(5) {
+      sum = sum + noise(at + float2(shift(x), shift(y))) * weight
+      at = float2(at.x * 1.6f + at.y * 1.2f, at.y * 1.6f - at.x * 1.2f) + 7.3f
+      val next = 1.6 * x + 1.2 * y
+      y = 1.6 * y - 1.2 * x
+      x = next
+      weight *= 0.5f
+    }
+    sum * 1.03f
+  }
 }

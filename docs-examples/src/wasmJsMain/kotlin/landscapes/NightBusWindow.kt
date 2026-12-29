@@ -31,7 +31,9 @@ import com.skydoves.cloudy.edsl.Float1
 import com.skydoves.cloudy.edsl.Float2
 import com.skydoves.cloudy.edsl.Float3
 import com.skydoves.cloudy.mirage
+import landscape.Motion
 import landscape.Scene
+import landscape.SceneSeconds
 import landscape.film
 import landscape.hash
 import landscape.noise
@@ -40,11 +42,11 @@ import landscape.turned
 
 @Composable
 fun NightBusWindow(scene: Scene) =
-  Box(Modifier.fillMaxSize().nightBusWindow({ scene.seconds }) { scene.finger })
+  Box(Modifier.fillMaxSize().nightBusWindow(SceneSeconds(scene)) { scene.finger })
 
 fun Modifier.nightBusWindow(seconds: () -> Float, finger: () -> Offset) = mirage(Paused) {
   overlay {
-    val time = uniform(seconds)
+    val time = Motion(this, seconds)
     val p = xy / resolution.y
     val wide = resolution.x / resolution.y
     val pixel = 1f / resolution.y
@@ -91,8 +93,16 @@ fun Modifier.nightBusWindow(seconds: () -> Float, finger: () -> Offset) = mirage
       val q = float2(from.x + from.y * slant, from.y - from.x * turn) / size + i * 23f
       val lane = floor(q.x)
       val pace = hash(float2(lane + 5f, i * 9f + 1f))
-      val stop = time * (0.05f + pace * 0.30f)
-      val run = if (i < 2) stop + sin(stop * 5f) * 0.12f + pace * 7f else pace * 7f
+      val index = floor(pace * 289f + 0.5f)
+      val whole = time.value { (kotlin.math.floor(it * 0.30 / 289) % 289).toFloat() }
+      val stop = time.shift(0.05) + mod(whole * index, 289f) + pace * time.shift(0.30)
+      val run = if (i <
+        2
+      ) {
+        stop + sin(time.angle(0.25, pace, 1.5)) * 0.12f + pace * 7f
+      } else {
+        pace * 7f
+      }
       val r = float2(q.x, q.y - run)
       val cell = floor(r)
       val a = hash(cell + 7f)
@@ -195,7 +205,7 @@ fun Modifier.nightBusWindow(seconds: () -> Float, finger: () -> Offset) = mirage
     color = mix(color, mix(rubber, panel, smoothstep(0.026f, 0.029f, frame)), seal)
 
     val corner = length(p - float2(wide * 0.5f, 0.5f))
-    val grain = (hash(floor(xy) + floor(time * 15f) * 7f) - 0.5f) * 0.024f
+    val grain = (hash(floor(xy) + time.grain(15)) - 0.5f) * 0.024f
     half4(half3(film(color * (1.5f - corner * corner * 0.5f)) + grain), 1f)
   }
 }
@@ -211,7 +221,7 @@ private fun ShaderScope.hue(seed: Float1): Float3 {
 }
 
 /** The city as it passes. With [blur] at 1 every light is a wide disk, as in a camera that looks at the glass. */
-private fun ShaderScope.city(time: Float1, p: Float2, blur: Float): Float3 {
+private fun ShaderScope.city(time: Motion, p: Float2, blur: Float): Float3 {
   val sky =
     mix(
       float3(0.010f, 0.013f, 0.030f),
@@ -219,17 +229,17 @@ private fun ShaderScope.city(time: Float1, p: Float2, blur: Float): Float3 {
       smoothstep(0.05f, 0.60f, p.y),
     )
   // Houses, darker than the sky, and the wet street with the light of the lamps on it
-  val block = noise(float2(p.x * 2.3f + time * 0.05f, 2f)) * 0.26f + 0.12f
+  val block = noise(float2(p.x * 2.3f + time.shift(0.05), 2f)) * 0.26f + 0.12f
   var color =
     mix(sky, float3(0.010f, 0.010f, 0.016f), smoothstep(-0.05f, 0.05f, p.y - block) * 0.7f)
   color =
     color +
     float3(0.085f, 0.048f, 0.022f) * smoothstep(0.55f, 0.95f, p.y) *
-    (0.4f + noise(float2(p.x * 5f + time * 0.5f, p.y * 1.5f)))
+    (0.4f + noise(float2(p.x * 5f + time.shift(0.5), p.y * 1.5f)))
   for (i in 0..3) {
     val scale = listOf(13f, 7.4f, 4.6f, 3.1f)[i]
     val speed = listOf(0.045f, 0.085f, 0.15f, 0.27f)[i]
-    val q = float2(p.x + time * speed, p.y) * scale + i * 31f
+    val q = p * scale + float2(time.shift(speed.toDouble() * scale), 0f) + i * 31f
     val cell = floor(q)
     val a = hash(cell + 13f)
     val b = hash(cell + 47f)
@@ -251,11 +261,11 @@ private fun ShaderScope.city(time: Float1, p: Float2, blur: Float): Float3 {
 }
 
 /** The light of the whole city around a place, for what is too soft to show single lamps. */
-private fun ShaderScope.lights(time: Float1, p: Float2): Float3 {
-  val q = float2(p.x + time * 0.10f, p.y) * 2.4f
-  val warm = noise(q + 3f)
-  val cold = noise(q * 0.9f + 40f)
-  val red = noise(q * 1.2f + 80f)
+private fun ShaderScope.lights(time: Motion, p: Float2): Float3 {
+  val q = p * 2.4f
+  val warm = noise(q + 3f + float2(time.shift(0.24), 0f))
+  val cold = noise(q * 0.9f + 40f + float2(time.shift(0.216), 0f))
+  val red = noise(q * 1.2f + 80f + float2(time.shift(0.288), 0f))
   return (
     float3(0.52f, 0.25f, 0.085f) * warm * warm + float3(0.035f, 0.085f, 0.16f) * cold * cold +
       float3(0.24f, 0.030f, 0.030f) * red * red * red

@@ -30,7 +30,9 @@ import com.skydoves.cloudy.ShaderScope
 import com.skydoves.cloudy.edsl.Float1
 import com.skydoves.cloudy.edsl.Float2
 import com.skydoves.cloudy.mirage
+import landscape.Motion
 import landscape.Scene
+import landscape.SceneSeconds
 import landscape.bumps
 import landscape.cells
 import landscape.film
@@ -40,14 +42,14 @@ import landscape.rough
 
 @Composable
 fun FarThunderstorm(scene: Scene) =
-  Box(Modifier.fillMaxSize().farThunderstorm({ scene.seconds }) { scene.finger })
+  Box(Modifier.fillMaxSize().farThunderstorm(SceneSeconds(scene)) { scene.finger })
 
 /** The seconds from one lightning to the next. Each has two flashes, so no place flashes three times in a second. */
-private const val PAUSE = 3.4f
+private const val PAUSE = 3.4
 
 fun Modifier.farThunderstorm(seconds: () -> Float, finger: () -> Offset) = mirage(Paused) {
   overlay {
-    val time = uniform(seconds)
+    val time = Motion(this, seconds)
     val p = xy / resolution.y
     val wide = resolution.x / resolution.y
     val pixel = 1f / resolution.y
@@ -61,15 +63,15 @@ fun Modifier.farThunderstorm(seconds: () -> Float, finger: () -> Offset) = mirag
     color =
       color + float3(1.05f, 0.42f, 0.16f) * west * smoothstep(0.35f, 0.80f, p.y) * 0.62f +
       float3(0.20f, 0.08f, 0.07f) * smoothstep(0.5f, 0.8f, p.y)
-    val veil = rough(float2(p.x * 1.4f + 3f, p.y * 8f) + time * 0.004f)
+    val veil = time.roughAt(float2(p.x * 1.4f + 3f, p.y * 8f), 0.004, 0.004)
     color =
       color +
       float3(0.24f, 0.13f, 0.12f) * smoothstep(0.5f, 0.85f, veil) * (0.3f + west) *
       (1f - smoothstep(0.3f, 0.75f, p.y))
 
     // The time since the lightning, and how bright it is: a flash and a weaker second one
-    val beat = floor(time / PAUSE)
-    val since = time - beat * PAUSE - 0.5f
+    val beat = time.value { (kotlin.math.floor(it / PAUSE) % 289).toFloat() }
+    val since = time.shift(1.0, PAUSE) - 0.5f
     val again = 0.30f + hash(float2(beat, 4f)) * 0.12f
     val shine =
       step(0f, since) * exp(-max(since, 0f) * 6.5f) +
@@ -115,8 +117,8 @@ fun Modifier.farThunderstorm(seconds: () -> Float, finger: () -> Offset) = mirag
       smoothstep(0.60f, 0.67f, p.y) *
         (1f - smoothstep(0.10f, 0.44f, abs(p.x - middle + 0.02f + (p.y - 0.65f) * 0.35f)))
     val threads =
-      0.62f + 0.38f * noise(float2((p.x + p.y * 0.3f) * 34f, p.y * 1.4f - time * 0.035f)) +
-        0.2f * (noise(float2((p.x + p.y * 0.3f) * 110f, p.y * 2.6f - time * 0.06f)) - 0.5f)
+      0.62f + 0.38f * noise(float2((p.x + p.y * 0.3f) * 34f, p.y * 1.4f - time.shift(0.035))) +
+        0.2f * (noise(float2((p.x + p.y * 0.3f) * 110f, p.y * 2.6f - time.shift(0.06))) - 0.5f)
     color =
       mix(
         color,
@@ -145,7 +147,7 @@ fun Modifier.farThunderstorm(seconds: () -> Float, finger: () -> Offset) = mirag
         noise(float2(p.x * 90f, 5f)) * 0.0025f
     val depth = 0.05f / max(p.y - horizon + 0.012f, 0.004f)
     val spot = float2((p.x - wide * 0.5f) * depth * 6f, depth * 6f)
-    val gust = rough(spot * float2(0.35f, 0.5f) + float2(-time * 0.5f, time * 0.1f))
+    val gust = time.roughAt(spot * float2(0.35f, 0.5f), -0.5, 0.1)
     val blades =
       mix(
         float3(0.5f, 0f, 0f),
@@ -209,14 +211,14 @@ fun Modifier.farThunderstorm(seconds: () -> Float, finger: () -> Offset) = mirag
         )
 
     val corner = length(p - float2(wide * 0.5f, 0.5f))
-    val grain = (hash(floor(xy) + floor(time * 15f) * 7f) - 0.5f) * 0.018f
+    val grain = (hash(floor(xy) + time.grain(15)) - 0.5f) * 0.018f
     half4(half3(film(color * (1.35f - corner * corner * 0.55f)) + grain), 1f)
   }
 }
 
 /** How deep a place is in the cloud, below 0 outside: a tower on a flat base, with an anvil of ice on top. */
-private fun ShaderScope.cloud(time: Float1, p: Float2, middle: Float1): Float1 {
-  val boil = time * 0.006f
+private fun ShaderScope.cloud(time: Motion, p: Float2, middle: Float1): Float1 {
+  fun rise(scale: Double) = float2(0f, time.shift(0.006 * scale))
   val anvil = (1f - smoothstep(0.13f, 0.30f, p.y))
   val waist =
     0.52f - 0.23f * (1f - smoothstep(0.36f, 0.66f, p.y)) +
@@ -232,17 +234,18 @@ private fun ShaderScope.cloud(time: Float1, p: Float2, middle: Float1): Float1 {
       ) *
       16f,
   )
-  val q = p + float2(0f, boil)
+  val q = p
   // Bubbles of three sizes, bent so that they do not look like balls, and torn at the edge
   val bend =
-    float2(noise(q * 8f), noise(q * 8f + 30f)) * 0.050f +
-      float2(noise(q * 26f + 7f), noise(q * 26f + 60f)) * 0.012f
+    float2(noise(q * 8f + rise(8.0)), noise(q * 8f + rise(8.0) + 30f)) * 0.050f +
+      float2(noise(q * 26f + rise(26.0) + 7f), noise(q * 26f + rise(26.0) + 60f)) * 0.012f
   val r = q + bend
   val puffs =
-    (1f - cells(r * 4.6f + 3f)) * 0.40f + (1f - cells(r * 10.5f + 9f)) * 0.29f +
-      (1f - cells(r * 23f)) * 0.17f +
-      rough(r * 33f) * 0.22f
-  val ice = rough(float2(p.x * 4f - boil * 2f, p.y * 24f + p.x * 1.5f))
+    (1f - cells(r * 4.6f + rise(4.6) + 3f)) * 0.40f +
+      (1f - cells(r * 10.5f + rise(10.5) + 9f)) * 0.29f +
+      (1f - cells(r * 23f + rise(23.0))) * 0.17f +
+      time.roughAt(r * 33f, 0.0, 0.198) * 0.22f
+  val ice = time.roughAt(float2(p.x * 4f, p.y * 24f + p.x * 1.5f), -0.012, 0.0)
   val calm =
     0.45f +
       0.55f *

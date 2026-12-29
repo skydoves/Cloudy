@@ -31,7 +31,9 @@ import com.skydoves.cloudy.edsl.Float1
 import com.skydoves.cloudy.edsl.Float2
 import com.skydoves.cloudy.edsl.Float3
 import com.skydoves.cloudy.mirage
+import landscape.Motion
 import landscape.Scene
+import landscape.SceneSeconds
 import landscape.bumps
 import landscape.cells
 import landscape.film
@@ -42,12 +44,12 @@ import landscape.web
 
 @Composable
 fun NoonAtTheShore(scene: Scene) =
-  Box(Modifier.fillMaxSize().noonAtTheShore({ scene.seconds }) { scene.finger })
+  Box(Modifier.fillMaxSize().noonAtTheShore(SceneSeconds(scene)) { scene.finger })
 
 /** One unit is the height of the picture, about 8 meters. Colors are amounts of light until [film]. */
 fun Modifier.noonAtTheShore(seconds: () -> Float, tide: () -> Offset) = mirage(Paused) {
   overlay {
-    val time = uniform(seconds)
+    val time = Motion(this, seconds)
     val p = xy / resolution.y
     val wide = resolution.x / resolution.y
     val sun = float3(-0.5f, -0.46f, 0.73f)
@@ -62,14 +64,14 @@ fun Modifier.noonAtTheShore(seconds: () -> Float, tide: () -> Offset) = mirage(P
         0.07f * sin(along * 2.6f + 0.8f) + rough * 0.06f
 
     // A wave runs up fast and flows back slowly, each time in other tongues
-    val beat = time / 6.5f
+    val beat = time.shift(1.0 / 6.5)
     val turn = fract(beat)
     val tongues =
       mix(tongues(along, floor(beat) - 1f), tongues(along, floor(beat)), smoothstep(0f, 0.3f, turn))
     val run = smoothstep(0f, 0.34f, turn) * (1f - smoothstep(0.34f, 1f, turn))
     val reach = 0.06f + tongues * 0.12f
     val deep =
-      out - 0.03f + run * reach + (noise(float2(along * 38f, time * 0.5f)) - 0.5f) * 0.006f
+      out - 0.03f + run * reach + (noise(float2(along * 38f, time.shift(0.5))) - 0.5f) * 0.006f
     val water = smoothstep(0f, 0.004f, deep)
     val meters = max(deep, 0f) * (2.3f + rough) + 0.012f
 
@@ -129,14 +131,14 @@ fun Modifier.noonAtTheShore(seconds: () -> Float, tide: () -> Offset) = mirage(P
     var ground = mix(sand, soaked, wet) * (direct * facing + ambient) + skylight * film * 0.16f
 
     // Waves bend the view of the ground
-    val swell = bumps(p * 5f + float2(time * 0.22f, time * 0.3f))
-    val chop = bumps(p * 14f + float2(time * 0.5f, -time * 0.22f) + swell.x)
-    val glitter = bumps(p * 44f + float2(-time * 0.7f, time * 0.9f) + chop.x * 1.4f)
+    val swell = bumps(p * 5f + float2(time.shift(0.22), time.shift(0.3)))
+    val chop = bumps(p * 14f + float2(time.shift(0.5), -time.shift(0.22)) + swell.x)
+    val glitter = bumps(p * 44f + float2(-time.shift(0.7), time.shift(0.9)) + chop.x * 1.4f)
     val tilt =
       float2(swell.y, swell.z) * 0.10f + float2(chop.y, chop.z) * 0.10f +
         float2(glitter.y, glitter.z) * 0.085f
-    val tiny = bumps(p * 118f + float2(time * 1.6f, time * 1.1f) + glitter.x * 2f)
-    val spark = bumps(p * 235f + float2(-time * 2f, time * 2.4f))
+    val tiny = bumps(p * 118f + float2(time.shift(1.6), time.shift(1.1)) + glitter.x * 2f)
+    val spark = bumps(p * 235f + float2(-time.shift(2.0), time.shift(2.4)))
     val skin =
       tilt + (float2(tiny.y, tiny.z) * 0.1f + float2(spark.y, spark.z) * 0.13f) * (0.4f + swell.x)
     val seen = p + tilt * min(meters, 1.2f) * 0.055f
@@ -148,11 +150,11 @@ fun Modifier.noonAtTheShore(seconds: () -> Float, tide: () -> Offset) = mirage(P
           )
     val focus = smoothstep(0.05f, 0.6f, meters) * (1f - smoothstep(0.9f, 2.4f, meters) * 0.85f)
     val drift =
-      float2(noise(seen * 5f + time * 0.15f), noise(seen * 5f + 20f - time * 0.13f)) *
+      float2(noise(seen * 5f + time.shift(0.15)), noise(seen * 5f + 20f - time.shift(0.13))) *
         1.1f
     val net =
-      pow(cells(seen * 11f + drift, time * 1.1f), 5f) * 1.5f +
-        pow(cells(seen * 19f - drift + 7f, time * 1.4f), 5f) * 0.8f
+      pow(cells(seen * 11f + drift, time.shift(1.1, 2 * kotlin.math.PI)), 5f) * 1.5f +
+        pow(cells(seen * 19f - drift + 7f, time.shift(1.4, 2 * kotlin.math.PI)), 5f) * 0.8f
     val lit = sunlight * (0.62f + (min(net, 1.6f) * 1.3f - 0.3f) * focus) * 0.74f + skylight * 0.8f
     // Water takes red light first, then green
     val through = exp(-meters * float3(1.6f, 0.36f, 0.19f) * 1.35f)
@@ -161,10 +163,10 @@ fun Modifier.noonAtTheShore(seconds: () -> Float, tide: () -> Offset) = mirage(P
 
     // Two or three breakers on their way in, steep at the front
     val front =
-      out * 2.5f + time * 0.075f + (noise(float2(along * 2.2f, 8f)) - 0.5f) * 0.75f +
-        (noise(float2(along * 7f, time * 0.12f)) - 0.5f) * 0.2f +
-        (noise(float2(along * 31f, time * 0.4f)) - 0.5f) * 0.07f +
-        (noise(p * 60f + time * 0.5f) - 0.5f) * 0.018f
+      out * 2.5f + time.shift(0.075) + (noise(float2(along * 2.2f, 8f)) - 0.5f) * 0.75f +
+        (noise(float2(along * 7f, time.shift(0.12))) - 0.5f) * 0.2f +
+        (noise(float2(along * 31f, time.shift(0.4))) - 0.5f) * 0.07f +
+        (noise(p * 60f + time.shift(0.5)) - 0.5f) * 0.018f
     val behind = fract(front)
     val strong =
       smoothstep(0.03f, 0.14f, out) * (1f - smoothstep(0.5f, 0.85f, out)) *
@@ -202,8 +204,8 @@ fun Modifier.noonAtTheShore(seconds: () -> Float, tide: () -> Offset) = mirage(P
             0.975f,
             1.035f,
             behind +
-              0.05f * noise(float2(along * 26f, time * 0.5f)) *
-              noise(float2(along * 71f, time * 0.8f + 9f)) *
+              0.05f * noise(float2(along * 26f, time.shift(0.5))) *
+              noise(float2(along * 71f, time.shift(0.8) + 9f)) *
               1.6f,
           ) *
             0.75f *
@@ -211,12 +213,12 @@ fun Modifier.noonAtTheShore(seconds: () -> Float, tide: () -> Offset) = mirage(P
         )
     val old =
       0.36f * smoothstep(0.02f, 0.1f, out) * (1f - smoothstep(0.2f, 0.62f, out)) *
-        smoothstep(0.35f, 0.7f, noise(p * 4f - time * 0.03f))
+        smoothstep(0.35f, 0.7f, noise(p * 4f - time.shift(0.03)))
     val amount = clamp(max(max(lace * 1.1f, sheet), max(max(crash, thrown), old)), 0f, 1f)
     val warp =
       p +
         (
-          float2(noise(p * 13f + time * 0.12f), noise(p * 13f + 40f - time * 0.1f)) -
+          float2(noise(p * 13f + time.shift(0.12)), noise(p * 13f + 40f - time.shift(0.1))) -
             0.5f
           ) *
         0.05f +
