@@ -1,98 +1,186 @@
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="screenshots/logo_dark.svg" />
-    <img src="screenshots/logo_light.svg" width="360" alt="Cloudy logo" />
-  </picture>
-</p>
-<h1 align="center">Cloudy</h1></br>
+# Cloudy
+
+Cloudy is a Kotlin library for Jetpack Compose and Compose Multiplatform. Choose Cloudy when you need both content and backdrop blur, or want to combine a frosted surface with liquid glass, textures or custom shaders. A card can blur the photo behind it while its text stays sharp. Cloudy runs on Android, iOS, macOS, desktop JVM and the web (Wasm).
 
 <p align="center">
-  <a href="https://opensource.org/licenses/Apache-2.0"><img alt="License" src="https://img.shields.io/badge/License-Apache%202.0-blue.svg"/></a>
-  <a href="https://android-arsenal.com/api?level=23"><img alt="API" src="https://img.shields.io/badge/API-23%2B-brightgreen.svg?style=flat"/></a>
-  <a href="https://github.com/skydoves/cloudy/actions/workflows/android.yml"><img alt="Build Status" 
-  src="https://github.com/skydoves/cloudy/actions/workflows/android.yml/badge.svg"/></a>
-  <a href="https://androidweekly.net/issues/issue-545"><img alt="Android Weekly" src="https://skydoves.github.io/badges/android-weekly.svg"/></a>
-  <a href="https://github.com/skydoves"><img alt="Profile" src="https://skydoves.github.io/badges/skydoves.svg"/></a>
-</p><br>
-
-<p align="center">
-Blur, liquid glass and shader effects for Compose Multiplatform.<br>
-Android, iOS, macOS, desktop and web.
+  <a href="preview/cloudy.mp4">
+    <picture>
+      <source media="(prefers-reduced-motion: reduce)" srcset="preview/cloudy.jpg">
+      <img src="preview/cloudy.gif" width="648" alt="A swipe clears frost to reveal a palace. Focus shifts between lanterns and the harbor. A glass bubble bends the temple arches as it moves.">
+    </picture>
+  </a>
 </p>
 
-<p align="center">
-  <a href="https://skydoves.github.io/Cloudy/"><b>Documentation and live examples</b></a>
-</p><br>
+[Watch the Android sample in motion (8 seconds, silent MP4)](preview/cloudy.mp4) · [View the still image](preview/cloudy.jpg)
 
-<p align="center">
-<img src="preview/gif0.gif" width="200" alt="Blur changing over a grid of posters"/>
-<img src="preview/img1.png" width="200" alt="A grid of blurred posters"/>
-<img src="preview/img2.png" width="200" alt="A blurred poster with its description"/>
-</p>
+[Install Cloudy](#download) · [Build a frosted card](#backdrop-blur) · [Check platform support](#requirements) · [Explore liquid glass](#liquid-glass)
 
-<p align="center">
-<img src="screenshots/liquidglass.gif" width="608" alt="The liquid glass demo on iOS and Android"/>
-</p>
+<a name="download"></a>
 
-## Download
+## Install Cloudy with Gradle
 
-[![Maven Central](https://img.shields.io/maven-central/v/com.github.skydoves/cloudy.svg?label=Maven%20Central)](https://search.maven.org/search?q=g:%22com.github.skydoves%22%20AND%20a:%22cloudy%22)
+> **Release preview.** The code below targets the planned 1.0.0 API. The 1.0.0 artifacts are not on Maven Central yet. To build an app today, use the [stable 0.7.1 instructions](https://github.com/skydoves/Cloudy/blob/0.7.1/README.md).
 
-Add Cloudy to `commonMain` of a Kotlin Multiplatform module, or to `dependencies` of an Android module:
+After release, enable Maven Central in your Compose project and add this line to `commonMain.dependencies` for multiplatform or `dependencies` for Android in `build.gradle.kts`:
 
 ```kotlin
-implementation("com.github.skydoves:cloudy:1.0.0-alpha02")
+implementation("com.github.skydoves:cloudy:1.0.0")
 ```
 
-The ready-made [textures](https://skydoves.github.io/Cloudy/effects/texture-gallery/) are in a package of their own, `com.github.skydoves:cloudy-shaders`. Use the same version of both.
+The examples use Compose Foundation, Kotlin 2.4.0 and Compose Multiplatform 1.11.1. Check the [Kotlin, Compose and platform requirements](website/content/start/quick-start.md#requirements) before upgrading. [Check published versions on Maven Central](https://repo.maven.apache.org/maven2/com/github/skydoves/cloudy/).
 
-<a name="requirements"></a>Cloudy needs Kotlin 2.4.0 and Compose Multiplatform 1.11.1 or newer. See [Requirements](https://skydoves.github.io/Cloudy/start/quick-start/#requirements) for each platform.
+<a name="self-blur"></a>
+<a name="observing-blurring-status"></a>
+<a name="blur-effect-with-network-images"></a>
 
-## First example
+## Which blur should I use?
 
-A frosted card over a picture. Mark the background with `Modifier.sky(sky)`, and give the same `sky` to the card:
+- **Content blur** softens the composable itself. Put `Modifier.cloudy(radius = 10.dp)` on an image to obscure it. On a container it also blurs the children.
+- **Backdrop blur** softens what shows through a card or toolbar. Mark the background with `Modifier.sky(sky)` and pass the same `sky` to the overlay. Keep its fill translucent so the blur shows through.
+
+<a name="backdrop-blur"></a>
+
+<a name="first-example"></a>
+
+## Blur the background behind a card
+
+Paste this into a Kotlin file and call `FrostedCard()` from a composable. The boundary between orange and blue should soften only under the label. The text stays sharp.
 
 ```kotlin
-val sky = rememberSky()
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import com.skydoves.cloudy.BlurFallback
+import com.skydoves.cloudy.cloudy
+import com.skydoves.cloudy.rememberSky
+import com.skydoves.cloudy.sky
 
-Box {
-  Image(
-    painter = painterResource(Res.drawable.background),
-    contentDescription = null,
-    modifier = Modifier
-      .fillMaxSize()
-      .sky(sky),
-  )
-
-  Card(
-    modifier = Modifier
-      .align(Alignment.Center)
-      .cloudy(sky = sky, radius = 10.dp),
-    // An opaque card would hide the blur, which is behind its content
-    colors = CardDefaults.cardColors(containerColor = Color.Transparent),
-  ) {
-    Text("Frosted card")
-  }
+@Composable
+fun FrostedCard() {
+    val sky = rememberSky()
+    Box(contentAlignment = Alignment.Center) {
+        Box(
+            Modifier.size(260.dp, 140.dp)
+                .sky(sky)
+                .background(Color(0xFF83CBFF))
+        ) {
+            Box(
+                Modifier.size(130.dp, 140.dp)
+                    .background(Color(0xFFFF977A))
+            )
+        }
+        BasicText(
+            text = "Frosted card",
+            modifier = Modifier.cloudy(
+                sky = sky,
+                radius = 10.dp,
+                shape = RoundedCornerShape(16.dp),
+                tint = Color.White.copy(alpha = 0.45f),
+                fallback = BlurFallback.CpuBlur,
+            ).padding(20.dp),
+        )
+    }
 }
 ```
 
-## Documentation
+<a name="requirements"></a>
+<a name="platform-support-self-blur"></a>
+<a name="platform-behavior-background-blur"></a>
+<a name="platform-support-liquid-glass"></a>
+<a name="platform-support-mirage"></a>
 
-| Effect | What it does |
-| --- | --- |
-| <a name="self-blur"></a><a name="observing-blurring-status"></a><a name="platform-support-self-blur"></a><a name="blur-effect-with-network-images"></a>[Content blur](https://skydoves.github.io/Cloudy/effects/content-blur/) | Blur what a composable draws, with `Modifier.cloudy(radius = …)` |
-| <a name="backdrop-blur"></a><a name="progressive-gradient-blur"></a><a name="refreshing-the-blur"></a><a name="platform-behavior-background-blur"></a>[Backdrop blur](https://skydoves.github.io/Cloudy/effects/backdrop-blur/) | Blur what is behind a composable, with `Modifier.cloudy(sky = …)` |
-| <a name="liquid-glass"></a><a name="platform-support-liquid-glass"></a><a name="motion-driven-light-sources"></a>[Liquid glass](https://skydoves.github.io/Cloudy/effects/liquid-glass/) | Bend what a composable draws through a glass lens, with `Modifier.liquidGlass(…)` |
-| <a name="textures"></a><a name="cloudy-shaders"></a>[Textures](https://skydoves.github.io/Cloudy/effects/texture/) | Draw what is behind a composable as reeded glass, a mosaic or a look of your own, with `Modifier.cloudy(sky, texture = …)`. The [texture gallery](https://skydoves.github.io/Cloudy/effects/texture-gallery/) shows the ready-made ones |
-| <a name="mirage"></a><a name="platform-support-mirage"></a><a name="authoring-your-own-mirage-shader"></a><a name="shader-source-text"></a>[Shaders](https://skydoves.github.io/Cloudy/shaders/mirage/) | Draw a composable, or what is behind it, with shaders that you write in Kotlin, with `Modifier.mirage { }` |
+## Platform support in 1.0.0
 
-- [Quick start](https://skydoves.github.io/Cloudy/start/quick-start/) and [Which effect?](https://skydoves.github.io/Cloudy/start/choose/)
-- [Platform support](https://skydoves.github.io/Cloudy/reference/platforms/): what older Android versions draw
-- <a name="migrating-to-10"></a><a name="mirage-naming-migration"></a><a name="moving-from-mirageshaders"></a>Migrate from [0.7.x](https://skydoves.github.io/Cloudy/reference/migrate/) or from [1.0.0-alpha01](https://skydoves.github.io/Cloudy/reference/migrate-alpha01/)
+- **Android 6–11 (API 23–30)** uses CPU blur for content. Backdrop blur draws a color overlay by default. The example opts into CPU blur with `fallback = BlurFallback.CpuBlur`, which costs more processing time.
+- **Android 12 and later (API 31+)** uses GPU blur. Progressive backdrop blur works on the GPU and on the optional CPU blur path. A color overlay ignores the gradient.
+- **Liquid glass on Android** refracts content from API 33. On API 23–32 the lens keeps its zoom, tint and rim without refraction.
+- **iOS 15+ and macOS 12+ (arm64), desktop JVM 11+ and web (Wasm GC)** use Skia for blur and glass effects.
 
-For an earlier version, read the README of its [tag](https://github.com/skydoves/Cloudy/tags). The one of `1.0.0-alpha01` still says `MirageOptics` and `Optic` for `MirageShaders` and `MirageShader`.
+<a name="liquid-glass"></a>
+<a name="motion-driven-light-sources"></a>
+
+## Add a liquid glass lens
+
+Pass `glassLens()` as the modifier of an image. The lens center is 120 pixels from the left and 80 pixels from the top of the image.
+
+```kotlin
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import com.skydoves.cloudy.liquidGlass
+
+fun glassLens(): Modifier =
+    Modifier.liquidGlass(lensCenter = Offset(120f, 80f))
+```
+
+[Watch the liquid glass demo on iOS and Android (animated GIF, 1.45 MB)](screenshots/liquidglass.gif)
+
+<a name="textures"></a>
+<a name="cloudy-shaders"></a>
+
+## Add a reeded glass texture
+
+For the experimental [texture gallery](website/content/effects/texture-gallery.md), add the matching package alongside Cloudy. The blur and lens examples only need the core library.
+
+```kotlin
+implementation("com.github.skydoves:cloudy-shaders:1.0.0")
+```
+
+In `FrostedCard`, replace the `Modifier.cloudy(...)` call with `reededGlass(sky)` and keep the padding. Put this helper in a separate file. On Android 6–9 it draws a white panel. On Android 10–12L the panel can appear white for a few frames before the texture loads.
+
+```kotlin
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import com.skydoves.cloudy.ExperimentalMirage
+import com.skydoves.cloudy.Sky
+import com.skydoves.cloudy.cloudy
+import com.skydoves.cloudy.shaders.CloudyTextures
+
+@OptIn(ExperimentalMirage::class)
+fun reededGlass(sky: Sky): Modifier = Modifier.cloudy(
+    sky = sky,
+    texture = CloudyTextures.Reeded { ribWidth(24.dp) },
+    shape = RoundedCornerShape(16.dp),
+    fallback = Color.White,
+)
+```
+
+<a name="mirage"></a>
+<a name="authoring-your-own-mirage-shader"></a>
+<a name="shader-source-text"></a>
+<a name="progressive-gradient-blur"></a>
+<a name="refreshing-the-blur"></a>
+
+<a name="documentation"></a>
+
+## Blur, glass and shader API guides
+
+- [Content blur and state callbacks](website/content/effects/content-blur.md) · [Backdrop shapes, gradients and refresh](website/content/effects/backdrop-blur.md)
+- [Liquid glass parameters](website/content/effects/liquid-glass.md) · [Custom shaders with Mirage](website/content/shaders/mirage.md) · [Platform limits](website/content/reference/platforms.md)
+
+<a name="migrating-to-10"></a>
+<a name="mirage-naming-migration"></a>
+<a name="moving-from-mirageshaders"></a>
+
+## Migrate from 0.7.x or 1.0.0-alpha01
+
+- Use `Dp` for blur radii and lens dimensions. The old integer blur radius was in pixels. To preserve a pixel radius, use `with(LocalDensity.current) { 24f.toDp() }` in a composable. The lens center still uses pixels.
+- For backdrop blur on Android 11 and earlier, replace `cpuBlurEnabled = true` with `fallback = BlurFallback.CpuBlur`. The default is `BlurFallback.ColorOverlay()`.
+- The preset object was `MirageOptics` in 0.7.x and `MirageShaders` in alpha01. It is gone in 1.0.0. Only `Duotone` moved to `CloudyTextures`.
+- Rebuild libraries that call `sky`, `cloudy` or `mirage`. Check the [migration guide](website/content/reference/migrate.md) for state changes, shader replacements and compatibility details.
 
 ## Acknowledgements
+
+[Cloudy contributors](https://github.com/skydoves/Cloudy/graphs/contributors) · [Jaewoong Eum (skydoves)](https://github.com/skydoves)
 
 The liquid glass shader was inspired by [FletchMcKee/liquid](https://github.com/FletchMcKee/liquid).
 
