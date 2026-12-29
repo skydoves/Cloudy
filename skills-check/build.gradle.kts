@@ -22,7 +22,8 @@ plugins {
 // Compiles every Kotlin block in skills/ against the library, so that an API change that makes a skill wrong
 // fails the build. Deprecated calls fail too.
 val skillSnippets = tasks.register("extractSkillSnippets") {
-  val skills = rootProject.layout.projectDirectory.dir("skills").asFileTree.matching { include("**/*.md") }
+  val skillsDir = rootProject.layout.projectDirectory.dir("skills")
+  val skills = skillsDir.asFileTree.matching { include("**/*.md") }
   val output = layout.buildDirectory.dir("generated/skillSnippets")
   inputs.files(skills).withPathSensitivity(PathSensitivity.RELATIVE)
   outputs.dir(output)
@@ -30,14 +31,38 @@ val skillSnippets = tasks.register("extractSkillSnippets") {
     val folder = output.get().asFile
     folder.deleteRecursively()
     folder.mkdirs()
-    val fence = Regex("(?ms)^```kotlin\\n(.*?)^```$")
+    val opening = Regex("""^( {0,3})(`{3,}|~{3,})(.*)$""")
+    val nestedKotlin = Regex("""(?i)^\s*(?:(?:>|[-+*]|\d+[.)])\s*)*(?:`{3,}|~{3,})[ \t]*kotlin(?:\s|$)""")
     val fileAnnotation = Regex("^@file:.*\\n+")
-    skills.files.sorted().forEach { page ->
-      fence.findAll(page.readText().replace("\r\n", "\n")).forEachIndexed { index, match ->
-        val code = match.groupValues[1]
+    // Distinct filenames also keep Kotlin from emitting duplicate JVM file classes.
+    val pages = skills.files.sortedBy { it.relativeTo(skillsDir.asFile).invariantSeparatorsPath }
+    pages.forEachIndexed { pageIndex, page ->
+      val lines = page.readLines()
+      var index = 0
+      var next = 0
+      while (next < lines.size) {
+        val line = lines[next++]
+        val match = opening.matchEntire(line)
+        if (match == null) {
+          check(!nestedKotlin.containsMatchIn(line)) { "Unsupported Kotlin fence in $page at line $next" }
+          continue
+        }
+        val (indent, marker, info) = match.destructured
+        if (marker.first() == '`' && '`' in info) continue
+        val closing = Regex(""" {0,3}${marker.first()}{${marker.length},}[ \t]*""")
+        val start = next
+        while (next < lines.size && !closing.matches(lines[next])) next++
+        check(next < lines.size) { "Unclosed fence in $page at line $start" }
+        val end = next++
+        if (!info.trim().takeWhile { !it.isWhitespace() }.equals("kotlin", ignoreCase = true)) continue
+        val code = lines.subList(start, end).joinToString("\n", postfix = "\n") {
+          it.drop(it.take(indent.length).takeWhile { c -> c == ' ' }.length)
+        }
         val annotation = fileAnnotation.find(code)?.value.orEmpty()
-        folder.resolve("${page.nameWithoutExtension.replace('-', '_')}_${index + 1}.kt")
-          .writeText("${annotation}package snippets\n\n${code.removePrefix(annotation)}")
+        index++
+        val snippet = folder.resolve("${page.nameWithoutExtension.replace('-', '_')}_${pageIndex}_$index.kt")
+        check(snippet.createNewFile()) { "Duplicate snippet output for $page at line $start" }
+        snippet.writeText("${annotation}package snippets\n\n${code.removePrefix(annotation)}")
       }
     }
   }
