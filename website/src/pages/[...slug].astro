@@ -1,6 +1,7 @@
 ---
 import { render } from 'astro:content';
 import BandLine from '../components/BandLine.astro';
+import Landscapes from '../components/Landscapes.astro';
 import Notice from '../components/Notice.astro';
 import Page from '../layouts/Page.astro';
 import { bandOf, bands } from '../lib/bands';
@@ -58,5 +59,6 @@ const parts = headings.filter(({ depth }) => depth === 2);
       </div>
     </header>
     <Content />
+    {doc.id === 'shaders/landscapes' && <Landscapes />}
   </main>
 </Page>

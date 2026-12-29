@@ -1,0 +1,55 @@
+---
+import Notice from './Notice.astro';
+import { landscapes } from '../lib/landscapes.mjs';
+---
+
+<div class="landscapes">
+  {landscapes.map(({ name, title, about, query }) => (
+    <div data-landscape={name}>
+      <div class="picture" data-stage="Landscape">
+        <div class="host" id={name} data-values={JSON.stringify({ landscape: name })} inert></div>
+        <Notice />
+      </div>
+      <a href={query}>{title}</a>
+      <p>{about}</p>
+    </div>
+  ))}
+</div>
+<script>
+  import { landscapeSize } from '../lib/landscapeSize.mjs';
+  import { set } from '../scripts/stage';
+
+  const selected = new URLSearchParams(location.search).get('landscape');
+  const cards = document.querySelectorAll<HTMLElement>('[data-landscape]');
+  const current = Array.from(cards).find(card => card.dataset.landscape === selected);
+  if (current) {
+    for (const card of cards) card.hidden = card !== current;
+    current.classList.add('expanded');
+    const link = current.querySelector('a')!;
+    link.href = location.pathname;
+    link.before(Object.assign(document.createElement('strong'), { textContent: link.textContent }));
+    link.textContent = 'All landscapes';
+    const frame = current.querySelector<HTMLElement>('.picture')!;
+    const host = frame.querySelector<HTMLElement>('.host')!;
+    set(host.id, 'expanded', 'true');
+    const fit = ({ width, height }: DOMRectReadOnly) => {
+      const size = landscapeSize(host.id, true, width, height);
+      if (!size) return;
+      host.style.width = `${size.width}px`;
+      host.style.height = `${size.height}px`;
+      host.style.transform = `scale(${size.scaleX}, ${size.scaleY})`;
+    };
+    fit(frame.getBoundingClientRect());
+    new ResizeObserver(([entry]) => fit(entry.contentRect)).observe(frame);
+  }
+</script>
+<style>
+  .landscapes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem 1rem; }
+  [data-landscape] { position: relative; }
+  [data-landscape]:not(.expanded) a::after { content: ""; position: absolute; inset: 0; }
+  .expanded { grid-column: 1 / -1; }
+  .expanded a { margin-left: 1rem; }
+  .picture { position: relative; aspect-ratio: 3 / 2; overflow: hidden; margin-bottom: 0.5rem; }
+  .host { transform-origin: top left; }
+  p { margin: 0.3rem 0 0; font-size: 0.95rem; }
+</style>

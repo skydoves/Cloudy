@@ -1,4 +1,5 @@
 import { getCollection, type CollectionEntry } from 'astro:content';
+import { landscapes } from './landscapes.mjs';
 import { linkPages } from './markdown.mjs';
 import { notice, version } from './version.mjs';
 
@@ -31,7 +32,12 @@ export function markdown(doc: Doc): string {
     status && `Status: ${status}`,
     `Page: ${address(`${doc.id}/`)}`,
   ];
-  const body = linkPages(doc.body!, doc.id, (id, hash) => address(`${id}.md${hash}`), address);
+  let body = linkPages(doc.body!, doc.id, (id, hash) => address(`${id}.md${hash}`), address);
+  if (doc.id === 'shaders/landscapes') {
+    body += '\n\n' + landscapes.map(({ title, query, about }) =>
+      `- [${title}](${address(`${doc.id}/${query}`)}) — ${about}`
+    ).join('\n');
+  }
   return `${[`# ${title}`, `> ${summary}`, facts.filter(Boolean).join('  \n'), notice, body]
     .filter(Boolean)
     .join('\n\n')}\n`;
