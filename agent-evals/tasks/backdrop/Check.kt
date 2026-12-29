@@ -66,5 +66,29 @@ class Check {
   }
 
   @Test
-  fun blursOnOldAndroid() = assertTrue(Regex("fallback\\s*=\\s*BlurFallback\\.CpuBlur") in source, "the CPU blur is not chosen")
+  fun blursOnOldAndroid() {
+    // The Int overload forwards cpuBlurEnabled = true to BlurFallback.CpuBlur.
+    val cpu = Regex("""\s*(?:fallback\s*=\s*BlurFallback\s*\.\s*CpuBlur|cpuBlurEnabled\s*=\s*true)\s*""")
+    // grade.py strips comments but keeps quoted text. Only inspect direct arguments of cloudy.
+    val quoted = Regex("\"\"\"[\\s\\S]*?\"\"\"|\"(?:\\\\.|[^\"\\\\])*\"|'(?:\\\\.|[^'\\\\])'|`[^`]*`")
+    val code = quoted.replace(source, "_")
+    val chosen = Regex("""\bcloudy\s*\(""").findAll(code).any { call ->
+      var start = call.range.last + 1
+      var depth = 0
+      for (i in start until code.length) {
+        val c = code[i]
+        if (depth == 0 && (c == ',' || c == ')')) {
+          if (cpu.matches(code.substring(start, i))) return@any true
+          if (c == ')') break
+          start = i + 1
+        } else if (c in "([{") {
+          depth++
+        } else if (c in ")]}") {
+          depth--
+        }
+      }
+      false
+    }
+    assertTrue(chosen, "the CPU blur is not chosen")
+  }
 }

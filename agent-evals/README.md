@@ -30,7 +30,9 @@ python3 agent-evals/grade.py $runs/today $runs/m2
 ## Limits
 
 - The pictures are drawn on desktop only. What Android 12L and below show is checked in the source text: `backdrop` looks for
-  `fallback = BlurFallback.CpuBlur` as an argument, `oldblur` for `cpuBlurEnabled = true`, `migrate` for a `rimWidth` of 0,
+  `fallback = BlurFallback.CpuBlur` or
+  `cpuBlurEnabled = true` (the compatible pixel-radius overload) as a named argument of `cloudy`.
+  `oldblur` checks for `cpuBlurEnabled = true` on alpha01, `migrate` for a `rimWidth` of 0,
   `panel` for a dark gray `fallback`, and `android12` for a `mirage` or `cloudy` call that takes the recorded `Sky`. A
   submission that passes the value under another name fails, and one that passes it to an unused modifier is not noticed.
 - A draft cannot compile Kotlin or read the library, but Codex still has a shell for its file edits.
