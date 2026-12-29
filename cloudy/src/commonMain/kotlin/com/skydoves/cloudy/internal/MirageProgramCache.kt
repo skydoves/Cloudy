@@ -30,7 +30,7 @@ import kotlin.concurrent.atomics.ExperimentalAtomicApi
  * The [backend] is **shared per source** (see [MirageProgramCache]); [compiled] is **per call**. Two
  * shaders that lower to the same kernel share one GPU program but each keeps its own [compiled], so its
  * own [UniformSchema] defaults reach the binder. Only [CompiledProgram.schema]'s per-entry defaults
- * differ between such shaders — the `uses*` flags, category, and source are functions of the source
+ * differ between such shaders — the standard uniforms, category, and source are functions of the source
  * text and are therefore identical.
  */
 internal class CachedProgram(val compiled: CompiledProgram, val backend: MirageBackendProgram)

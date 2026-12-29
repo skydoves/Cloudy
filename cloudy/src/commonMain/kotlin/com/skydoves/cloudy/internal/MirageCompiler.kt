@@ -24,6 +24,7 @@ import com.skydoves.cloudy.MirageShader
 import com.skydoves.cloudy.ShaderUniforms
 import com.skydoves.cloudy.edsl.MirageDiagnosticCode
 import com.skydoves.cloudy.edsl.MirageShaderException
+import com.skydoves.cloudy.edsl.typeToken
 
 /**
  * Lowers an authored [MirageShader] into a per-dialect [CompiledProgram]. Pure and side-effect-free: it
@@ -71,13 +72,12 @@ internal object MirageCompiler {
     // Standard-uniform references are static scans over comment-stripped code in every path (raw
     // included). Each gates two things in lockstep: whether the uniform is declared in the emitted
     // source, and whether the node binds it. Android's RuntimeShader rejects a write to an undeclared
-    // uniform, so these must agree exactly. (usesTime additionally drives redraw scheduling, so a false
+    // uniform, so these must agree exactly. (The time additionally drives redraw scheduling, so a false
     // positive here is not just a spurious declaration — it leaves an unwanted per-frame invalidation
     // loop running. A whole-identifier match, not a substring one, is what keeps an unrelated name like
     // `mirageTimeScale` from tripping it.)
-    val usesResolution = referencesIdentifier(code, STD_RESOLUTION)
-    val usesTime = referencesIdentifier(code, STD_TIME)
-    val usesDensity = referencesIdentifier(code, STD_DENSITY)
+    val frameUniforms =
+      FrameUniform.entries.filter { referencesIdentifier(code, it.uniformName) }
 
     // A raw shader owns its full source (uniform declarations included) and is treated as ImageFilter,
     // so it always samples content. Emit it verbatim: no preamble, no generated declarations, no wrap.
@@ -87,9 +87,7 @@ internal object MirageCompiler {
         source = kernel,
         schema = schema,
         usesContent = true,
-        usesResolution = usesResolution,
-        usesTime = usesTime,
-        usesDensity = usesDensity,
+        frameUniforms = frameUniforms,
         category = ShaderCategory.ImageFilter,
         isRaw = true,
       )
@@ -98,24 +96,14 @@ internal object MirageCompiler {
     lintCode(code, category)
 
     val usesContent = category != ShaderCategory.Generate
-    val declarations = declarationsOf(
-      schema,
-      category,
-      dialect,
-      usesResolution,
-      usesTime,
-      usesDensity,
-      usesContent,
-    )
+    val declarations = declarationsOf(schema, category, frameUniforms, usesContent)
 
     return CompiledProgram(
       name = shader.name,
       source = declarations + bodyOf(kernel, category),
       schema = schema,
       usesContent = usesContent,
-      usesResolution = usesResolution,
-      usesTime = usesTime,
-      usesDensity = usesDensity,
+      frameUniforms = frameUniforms,
       category = category,
       linesBeforeKernel = declarations.count { it == '\n' },
     )
@@ -151,7 +139,7 @@ internal object MirageCompiler {
         if (CONTENT_EVAL_CALL.containsMatchIn(code)) {
           throw MirageShaderException(
             MirageDiagnosticCode.CONTENT_NOT_AVAILABLE,
-            "a color filter samples '$CONTENT_TOKEN', but it only receives the color of its own pixel",
+            "a color filter samples '$CONTENT_NAME', but it only receives the color of its own pixel",
             "use imageFilter to sample the content",
           )
         }
@@ -160,7 +148,7 @@ internal object MirageCompiler {
         if (CONTENT_EVAL_CALL.containsMatchIn(code)) {
           throw MirageShaderException(
             MirageDiagnosticCode.CONTENT_NOT_AVAILABLE,
-            "an overlay samples '$CONTENT_TOKEN', but it has no content",
+            "an overlay samples '$CONTENT_NAME', but it has no content",
             "use imageFilter to sample the content",
           )
         }
@@ -231,30 +219,25 @@ internal object MirageCompiler {
   private fun declarationsOf(
     schema: UniformSchema,
     category: ShaderCategory,
-    dialect: Dialect,
-    usesResolution: Boolean,
-    usesTime: Boolean,
-    usesDensity: Boolean,
+    frameUniforms: List<FrameUniform>,
     usesContent: Boolean,
   ): String = buildString {
     // ColorFilter is point-wise and does not read the lens field, so it gets no preamble.
     if (category != ShaderCategory.ColorFilter) {
-      append(miragePreambleHelpers(dialect))
+      append(MIRAGE_PREAMBLE)
       append('\n')
     }
 
-    // Standard uniforms are referenced-only, and the same flags gate the node's binds, so declaration
-    // and binding stay in lockstep (Android rejects a write to an undeclared uniform).
-    if (usesResolution) appendLine("uniform float2 $STD_RESOLUTION;")
-    if (usesTime) appendLine("uniform float $STD_TIME;")
-    if (usesDensity) appendLine("uniform float $STD_DENSITY;")
+    for (uniform in frameUniforms) {
+      appendLine("uniform ${typeToken(uniform.type)} ${uniform.uniformName};")
+    }
 
     // Schema uniforms, one per entry, in declaration (= bind) order.
     for (entry in schema.entries) {
       appendLine(declarationOf(entry))
     }
 
-    if (usesContent) appendLine("uniform shader content;")
+    if (usesContent) appendLine("uniform shader $CONTENT_NAME;")
 
     append('\n')
   }
@@ -290,13 +273,10 @@ internal object MirageCompiler {
 
   private fun isRaw(shader: MirageShader<*>): Boolean = shader is FilterShader<*> && shader.skipLint
 
-  /** The content child sampler name (both the generated declaration and the wrapper reference it). */
-  private const val CONTENT_TOKEN = "content"
-
   /**
    * The exact call form a content read takes in every kernel body (hand-written or eDSL-emitted, see
    * [com.skydoves.cloudy.edsl.ContentScope]) — matched literally rather than a bare
-   * [CONTENT_TOKEN] substring so an unrelated uniform name like `contentOpacity` does not trip the
+   * [CONTENT_NAME] substring so an unrelated uniform name like `contentOpacity` does not trip the
    * ColorFilter/Generate content-access lint.
    */
   private val CONTENT_EVAL_CALL = Regex("""\bcontent\s*\.\s*eval\s*\(""")

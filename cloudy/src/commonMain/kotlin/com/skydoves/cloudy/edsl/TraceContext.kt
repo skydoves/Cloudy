@@ -20,6 +20,7 @@ package com.skydoves.cloudy.edsl
 import com.skydoves.cloudy.ExperimentalMirage
 import com.skydoves.cloudy.ShaderUniforms
 import com.skydoves.cloudy.UniformFloatArray
+import com.skydoves.cloudy.internal.FrameUniform
 import kotlin.reflect.KProperty
 
 /**
@@ -292,28 +293,17 @@ internal fun activeTrace(): TraceContext = currentTrace ?: throw MirageShaderExc
   "call it only inside the body lambda of a shader",
 )
 
-/**
- * `mirageTime` — the standard, name-gated animation clock (MirageCompiler.kt's STD_TIME). A top-level
- * value, not a trace member: it only mints a [StandardUniform] node (referencing it is what makes the
- * compiler emit the declaration), so it needs no open trace.
- */
+/** The seconds of the animation clock. A shader that reads it draws again in each frame while the clock runs. */
 @ExperimentalMirage
-public val mirageTime: Float1 get() = Float1(StandardUniform("mirageTime", ShaderType.Float1))
+public val mirageTime: Float1 get() = Float1(StandardUniform(FrameUniform.Time))
 
-/**
- * `mirageResolution` — the standard, name-gated render resolution (MirageCompiler.kt's STD_RESOLUTION),
- * a `float2` of the target size in px. Like [mirageTime]: a top-level value that only mints a
- * [StandardUniform] node, so referencing it is what makes the compiler emit the `uniform float2`
- * declaration; needs no open trace.
- */
+/** The size of the target in px. */
 @ExperimentalMirage
-public val mirageResolution: Float2 get() =
-  Float2(StandardUniform("mirageResolution", ShaderType.Float2))
+public val mirageResolution: Float2 get() = Float2(StandardUniform(FrameUniform.Resolution))
 
 /** The screen density: multiply a length in dp by it to get px, the unit of every shader position. */
 @ExperimentalMirage
-public val mirageDensity: Float1 get() =
-  Float1(StandardUniform("mirageDensity", ShaderType.Float1))
+public val mirageDensity: Float1 get() = Float1(StandardUniform(FrameUniform.Density))
 
 /**
  * Ends the shader with the color [value] where [condition] is true. What [value] writes and samples runs

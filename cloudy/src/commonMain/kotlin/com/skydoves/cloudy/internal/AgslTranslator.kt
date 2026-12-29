@@ -189,23 +189,25 @@ private class AgslTranslator(private val source: String) {
     val type = type()
     val name = tokens[next].text
     when {
-      type == AgslType.Shader && name != CONTENT -> unsupported("the texture '$name'")
+      type == AgslType.Shader && name != CONTENT_NAME -> unsupported("the texture '$name'")
 
       type != AgslType.Shader && name in CALLED_BY_OUTPUT ->
         unsupported("a uniform called '$name'")
 
-      type != AgslType.Float2 && name == STD_RESOLUTION -> unsupported("the type of '$name'")
+      type != AgslType.Float2 && name == FrameUniform.Resolution.uniformName -> unsupported(
+        "the type of '$name'",
+      )
 
       // Both are declared together with the function that samples the content.
-      type == AgslType.Shader || name == STD_RESOLUTION -> {
-        declare(name, Variable(type, if (name == CONTENT) name else "_glesResolution"))
+      type == AgslType.Shader || name == FrameUniform.Resolution.uniformName -> {
+        declare(name, Variable(type, if (name == CONTENT_NAME) name else "_glesResolution"))
         next++
         expect(";")
         edits.remove(start until next)
       }
 
       else -> declarators(type) { later ->
-        if (later in CALLED_BY_OUTPUT || later == STD_RESOLUTION) {
+        if (later in CALLED_BY_OUTPUT || later == FrameUniform.Resolution.uniformName) {
           unsupported("a uniform called '$later' in a list")
         }
       }
@@ -691,10 +693,9 @@ private class AgslTranslator(private val source: String) {
 
   private companion object {
     const val MAX_DEPTH = 100
-    const val CONTENT = "content"
 
     /** Names the translation reads or calls anywhere, so that no variable may hide them. */
-    val CALLED_BY_OUTPUT = setOf(CONTENT, "clamp")
+    val CALLED_BY_OUTPUT = setOf(CONTENT_NAME, "clamp")
     const val XYZW = "xyzw"
     val ALL = listOf(0, 1, 2, 3)
     val SWIZZLE_SETS = listOf(XYZW, "rgba", "stpq", "LTRB")
