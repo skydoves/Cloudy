@@ -258,11 +258,22 @@ jobs:
         working-directory: .github/scripts
         run: python3 -m unittest
 
-      - name: Download the captures of this run
-        uses: actions/download-artifact@v4
+      # Each kind of artifact has its own folder, also when there is only one of them: without merge-multiple the
+      # action puts a single match straight into the path, and several into a folder each. A pattern that matches
+      # nothing is not an error. There is no screenshot-diff unless a screenshot changed.
+      - name: Download the device captures of this run
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with:
-          pattern: '{device-screenshots-api*,screenshot-diff}'
-          path: pull
+          pattern: device-screenshots-api*
+          path: pull/device-screenshots
+          merge-multiple: true
+
+      - name: Download the JVM screenshots that changed
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          pattern: screenshot-diff
+          path: pull/screenshot-diff
+          merge-multiple: true
 
       # The base commit itself may have no usable run: still running, failed, or expired.
       - name: Download the captures of main
