@@ -33,7 +33,9 @@ Both mistakes throw a `MirageShaderException`. The exception is `==` after the b
 Use `shaderFunction` for code that the shader calls in more than one place. List the types of the parameters, and then the type of the result:
 
 ```kotlin
-val ring by shaderFunction(Float2, Float1, Float1) { p, radius -> abs(length(p) - radius) }
+val ring by shaderFunction(Float2, Float1, Float1) { p, radius ->
+  abs(length(p) - radius)
+}
 ```
 
 A `shaderFunction` cannot use `xy` or a `local` of the shader. Pass the value as a parameter. Each shader records the body once, at the first call, so a Kotlin variable that it reads keeps the value of that moment. Pass a `uniform` or a number that differs between two calls as a parameter too.
@@ -51,6 +53,7 @@ In the body of a shader with a `ShaderUniforms` class, a function that reads the
 - **A value keeps the color it was read with.** After `val old = pixel`, a later `pixel = …` does not change `old`.
 - **`If` and `loop` need an effect.** A block must write to a `local` from outside it, or have a `guard`. Otherwise it throws. An ordinary Kotlin variable does not count. Its assignment runs once, while the shader is recorded, whatever the condition or the number of iterations is. It goes unnoticed in a block that also changes a `local` or has a `guard`, and in a `branch` or a `When`.
 - **A value stays in its block and function.**
+- **Add up many steps in a `local`.** A Kotlin `var` that a `for` changes again and again becomes one long expression. On a thread with a small stack, a few hundred operations in a row can throw a `StackOverflowError`. Declare it as `var v by local(…)`, and each step becomes a statement of its own.
 
 ## Built-in values
 

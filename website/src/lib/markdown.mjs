@@ -36,6 +36,6 @@ export function linkPages(source, id, href, file) {
     text.replace(/\]\((?![a-z]+:)(?:([^)#\s]+)\.md)?(#[^)\s]+)?\)/g, (_, path, hash = '') => {
       const target = path ? new URL(path, `file:///${id}`).pathname.slice(1) : id;
       return `](${href(target, hash)})`;
-    }).replace(/\]\((?:\.\.\/)+public\/([^)\s]+)\)/g, (_, path) => `](${file(path)})`),
+    }).replace(/\]\((?:\.\.\/)+public\/([^)\s]+)(\s+"[^"]*")?\)/g, (_, path, title = '') => `](${file(path)}${title})`),
   );
 }

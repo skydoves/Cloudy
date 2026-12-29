@@ -28,11 +28,7 @@ package com.skydoves.cloudy.internal
  * not read the lens field, so they receive no preamble at all — including it would only add dead
  * helpers.
  *
- * The helper text is a verbatim carry-over of the `PREAMBLE_HELPERS_*` consts (byte-for-byte, no
- * rewrite): the geometry/color formulas are a bit-exact clone of `LiquidGlassSource.kt`, and
- * the compiler pipeline must preserve them unchanged. AGSL and SKSL are byte-identical here (the two
- * languages share this surface), kept as two consts to leave room for a future divergence without a
- * code change.
+ * The formulas are the ones of `LiquidGlassSource.kt`. AGSL and SkSL share the text.
  */
 
 /**
@@ -43,8 +39,11 @@ package com.skydoves.cloudy.internal
 internal val PREAMBLE_HELPER_NAMES: Set<String> =
   setOf("sdRoundedBox", "lensNormalDirection", "toBrightness", "processColor")
 
-/** AGSL lens helpers + shared consts a ImageFilter / Generate kernel may call. */
-internal const val MIRAGE_PREAMBLE_HELPERS_AGSL: String = """
+/** The names of the constants that the preamble defines. */
+internal val PREAMBLE_CONSTANT_NAMES: Set<String> = setOf("SMOOTH_EDGE_PX", "SEAM_BLEND_PX")
+
+/** The lens helpers and constants that an image filter or an overlay may use, in every dialect. */
+internal const val MIRAGE_PREAMBLE: String = """
 const float SMOOTH_EDGE_PX = 1.5;
 const float SEAM_BLEND_PX = 24.0;  // diagonal-seam blend half-width (px); larger = softer interior crease
 
@@ -81,51 +80,3 @@ half3 processColor(half3 src, float vibrancy, float intensity, float4 overlay) {
     return mix(adjusted, half3(overlay.rgb), overlay.a);
 }
 """
-
-/** SKSL lens helpers — byte-identical to [MIRAGE_PREAMBLE_HELPERS_AGSL] (AGSL/SKSL parity). */
-internal const val MIRAGE_PREAMBLE_HELPERS_SKSL: String = """
-const float SMOOTH_EDGE_PX = 1.5;
-const float SEAM_BLEND_PX = 24.0;  // diagonal-seam blend half-width (px); larger = softer interior crease
-
-// Signed distance to a box with rounded corners
-// Negative = inside, Positive = outside, Zero = on boundary
-float sdRoundedBox(float2 p, float2 halfDim, float r) {
-    float2 d = abs(p) - halfDim + float2(r);
-    float exterior = length(max(d, 0.0));
-    float interior = min(max(d.x, d.y), 0.0);
-    return exterior + interior - r;
-}
-
-// Outward-facing direction vector from the lens surface
-float2 lensNormalDirection(float2 p, float2 halfDim, float r) {
-    float2 d = abs(p) - halfDim + float2(r);
-    float2 s = float2(p.x >= 0.0 ? 1.0 : -1.0, p.y >= 0.0 ? 1.0 : -1.0);
-
-    if (max(d.x, d.y) > 0.0) {
-        return s * normalize(max(d, 0.0));
-    }
-    return d.x > d.y ? float2(s.x, 0.0) : float2(0.0, s.y);
-}
-
-// Perceptual brightness (ITU-R BT.709 standard)
-float toBrightness(half3 c) {
-    return dot(c, half3(0.2126, 0.7152, 0.0722));
-}
-
-// Color processing: vibrancy, intensity adjustment, and color overlay
-half3 processColor(half3 src, float vibrancy, float intensity, float4 overlay) {
-    float mono = toBrightness(src);
-    half3 vibrant = half3(clamp(mix(half3(mono), src, vibrancy), 0.0, 1.0));
-    half3 adjusted = half3(clamp((vibrant - 0.5) * intensity + 0.5, 0.0, 1.0));
-    return mix(adjusted, half3(overlay.rgb), overlay.a);
-}
-"""
-
-/**
- * Returns the lens-helper preamble for [dialect]. [Dialect.GlslEs] uses the AGSL helper text as its
- * input: [glesSourceOf] translates the whole assembled source.
- */
-internal fun miragePreambleHelpers(dialect: Dialect): String = when (dialect) {
-  Dialect.Sksl -> MIRAGE_PREAMBLE_HELPERS_SKSL
-  Dialect.Agsl, Dialect.GlslEs -> MIRAGE_PREAMBLE_HELPERS_AGSL
-}

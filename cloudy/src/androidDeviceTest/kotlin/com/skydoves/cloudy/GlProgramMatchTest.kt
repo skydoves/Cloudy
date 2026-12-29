@@ -37,6 +37,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SdkSuppress
 import com.skydoves.cloudy.internal.CompiledProgram
 import com.skydoves.cloudy.internal.Dialect
+import com.skydoves.cloudy.internal.FrameUniform
 import com.skydoves.cloudy.internal.GlProgram
 import com.skydoves.cloudy.internal.MirageCompiler
 import com.skydoves.cloudy.internal.UniformSink
@@ -253,7 +254,7 @@ private fun gradientContent(w: Int, h: Int): Bitmap {
 
 @OptIn(ExperimentalMirage::class)
 private fun bindSchemaDefaults(sink: UniformSink, compiled: CompiledProgram) {
-  if (compiled.usesResolution) sink.float2("mirageResolution", 64f, 64f)
+  if (FrameUniform.Resolution in compiled.frameUniforms) sink.float2("mirageResolution", 64f, 64f)
   for (entry in compiled.schema.entries) {
     when (val d = entry.default) {
       is ComposeColor -> sink.color(entry.name, d)

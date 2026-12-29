@@ -83,4 +83,14 @@ enum class World(
     dust = Color(0xFFFFD27A),
     accent = Color(0xFFFFC04D),
   ),
+  City(
+    title = "The Lost City",
+    invitation = "Turn the sun. The shadows remember.",
+    asset = "city",
+    focus = Offset(0.5f, 0.49f),
+    span = 0.80f,
+    rise = -1f,
+    dust = Color(0xFFFFE9C4),
+    accent = Color(0xFFFF9A5C),
+  ),
 }

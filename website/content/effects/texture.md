@@ -39,7 +39,7 @@ fun RipplePanel(sky: Sky) {
 }
 ```
 
-The [Cloudy Textures](cloudy-textures.md) package has ready-made ones, such as ribbed glass and a mosaic. Every shader from `MirageShader.imageFilter`, `colorFilter` or `raw` is a texture. So is a [`MirageFilter`](../shaders/first-shader.md#a-shader-as-a-value), which brings its own values and takes no block. [Your first shader](../shaders/first-shader.md) shows how to write one.
+The [Cloudy Textures](texture-gallery.md) package has ready-made ones, such as ribbed glass and a mosaic. Every shader from `MirageShader.imageFilter`, `colorFilter` or `raw` is a texture. So is a [`MirageFilter`](../shaders/first-shader.md#a-shader-as-a-value), which brings its own values and takes no block. [Your first shader](../shaders/first-shader.md) shows how to write one.
 
 ## Set the values
 
@@ -87,6 +87,16 @@ Argument type mismatch: actual type is 'ImageBitmap',
 but 'CloudyTexture' was expected.
 ```
 
+## Round corners
+
+Pass the shape of the panel as `shape`, not as a `Modifier.clip` around it:
+
+```kotlin
+Modifier.cloudy(sky, texture = Ripple, shape = RoundedCornerShape(24.dp))
+```
+
+A `clip` smooths the edge of the texture and the edge of the `fallback` under it one after the other, so a thin line of the `fallback` can show around the panel. It can also show if the panel is rotated or scaled. `shape` smooths both at once.
+
 ## Together with a blur
 
 Two `cloudy(sky)` on one composable do not mix. Each draws the background anew, so the last one covers the other:
@@ -112,6 +122,24 @@ Modifier
 `fallback` is the color in place of the texture, under the `tint`. It shows where the device cannot run the shader, and in every frame without a result yet. It also lies under a texture that is transparent in places, such as one that reads [outside the content](../shaders/first-shader.md#outside-the-content). The default is an opaque `tint`, or black without a `tint`.
 
 Keep it opaque for a texture that has to hide the background. A translucent color lets the background show through.
+
+The color also shows for a moment when a texture appears:
+
+- **Android 10 to 12L**, until the first result is ready, also for an item that scrolls into a list.
+- **iOS, macOS, desktop and the web**, for two frames, if a layer lies between the texture and its `sky`, such as `Modifier.clip` or an item of a `LazyColumn`.
+
+A black panel that flashes is easy to notice. If the texture does not have to hide the background, let the background show instead:
+
+```kotlin
+Modifier.cloudy(
+  sky = sky,
+  texture = Ripple,
+  tint = Color.Black.copy(alpha = 0.55f),
+  fallback = Color.Transparent,
+)
+```
+
+The background then also shows, for good, where the device cannot run the shader. The `tint` keeps text readable there: with 55% black, white text has a contrast of at least 4.5:1 over any background. Do not use a transparent `fallback` for a texture that has to hide something, such as a mosaic.
 
 ## Texture or mirage
 

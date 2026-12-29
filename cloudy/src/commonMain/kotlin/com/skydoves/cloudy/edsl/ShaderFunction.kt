@@ -62,23 +62,11 @@ public fun <A, R> shaderFunction(
     ) -> R,
     >,
   > =
-  PropertyDelegateProvider { _, property ->
-    val name = reservedGuard(property.name)
-    val declaration = Any()
-    callable { a ->
-      val node = defineHelper(
-        name = name,
-        declaration = declaration,
-        params = listOf("p0" to param.shaderType),
-        returnType = returns.shaderType,
-        args = listOf(param.unwrap(a)),
-      ) {
-        val result = body(param.wrap(functionArgument("p0", param.shaderType)))
-        checkReturnType(name, returns.shaderType, returns.unwrap(result))
-      }
-      returns.wrap(node)
-    }
-  }
+  helperProperty(
+    returns,
+    listOf(param),
+    body = { (a) -> body(param.wrap(a)) },
+  ) { call -> { a -> call(listOf(param.unwrap(a))) } }
 
 @ExperimentalMirage
 public fun <A, B, R> shaderFunction(
@@ -86,27 +74,11 @@ public fun <A, B, R> shaderFunction(
   param1: ShaderValueType<B>,
   returns: ShaderValueType<R>,
   body: (A, B) -> R,
-): PropertyDelegateProvider<Any?, ReadOnlyProperty<Any?, (A, B) -> R>> =
-  PropertyDelegateProvider { _, property ->
-    val name = reservedGuard(property.name)
-    val declaration = Any()
-    callable { a, b ->
-      val node = defineHelper(
-        name = name,
-        declaration = declaration,
-        params = listOf("p0" to param0.shaderType, "p1" to param1.shaderType),
-        returnType = returns.shaderType,
-        args = listOf(param0.unwrap(a), param1.unwrap(b)),
-      ) {
-        val result = body(
-          param0.wrap(functionArgument("p0", param0.shaderType)),
-          param1.wrap(functionArgument("p1", param1.shaderType)),
-        )
-        checkReturnType(name, returns.shaderType, returns.unwrap(result))
-      }
-      returns.wrap(node)
-    }
-  }
+): PropertyDelegateProvider<Any?, ReadOnlyProperty<Any?, (A, B) -> R>> = helperProperty(
+  returns,
+  listOf(param0, param1),
+  body = { (a, b) -> body(param0.wrap(a), param1.wrap(b)) },
+) { call -> { a, b -> call(listOf(param0.unwrap(a), param1.unwrap(b))) } }
 
 @ExperimentalMirage
 public fun <A, B, C, R> shaderFunction(
@@ -115,34 +87,12 @@ public fun <A, B, C, R> shaderFunction(
   param2: ShaderValueType<C>,
   returns: ShaderValueType<R>,
   body: (A, B, C) -> R,
-): PropertyDelegateProvider<Any?, ReadOnlyProperty<Any?, (A, B, C) -> R>> =
-  PropertyDelegateProvider { _, property ->
-    val name = reservedGuard(property.name)
-    val declaration = Any()
-    callable { a, b, c ->
-      val node = defineHelper(
-        name = name,
-        declaration = declaration,
-        params = listOf(
-          "p0" to param0.shaderType,
-          "p1" to param1.shaderType,
-          "p2" to param2.shaderType,
-        ),
-        returnType = returns.shaderType,
-        args = listOf(param0.unwrap(a), param1.unwrap(b), param2.unwrap(c)),
-      ) {
-        val result = body(
-          param0.wrap(functionArgument("p0", param0.shaderType)),
-          param1.wrap(functionArgument("p1", param1.shaderType)),
-          param2.wrap(functionArgument("p2", param2.shaderType)),
-        )
-        checkReturnType(name, returns.shaderType, returns.unwrap(result))
-      }
-      returns.wrap(node)
-    }
-  }
+): PropertyDelegateProvider<Any?, ReadOnlyProperty<Any?, (A, B, C) -> R>> = helperProperty(
+  returns,
+  listOf(param0, param1, param2),
+  body = { (a, b, c) -> body(param0.wrap(a), param1.wrap(b), param2.wrap(c)) },
+) { call -> { a, b, c -> call(listOf(param0.unwrap(a), param1.unwrap(b), param2.unwrap(c))) } }
 
-/** The 4-parameter arity of the 1-param [shaderFunction] overload; same tracing contract. */
 @ExperimentalMirage
 public fun <A, B, C, D, R> shaderFunction(
   param0: ShaderValueType<A>,
@@ -151,39 +101,16 @@ public fun <A, B, C, D, R> shaderFunction(
   param3: ShaderValueType<D>,
   returns: ShaderValueType<R>,
   body: (A, B, C, D) -> R,
-): PropertyDelegateProvider<Any?, ReadOnlyProperty<Any?, (A, B, C, D) -> R>> =
-  PropertyDelegateProvider { _, property ->
-    val name = reservedGuard(property.name)
-    val declaration = Any()
-    callable { a, b, c, d ->
-      val node = defineHelper(
-        name = name,
-        declaration = declaration,
-        params = listOf(
-          "p0" to param0.shaderType,
-          "p1" to param1.shaderType,
-          "p2" to param2.shaderType,
-          "p3" to param3.shaderType,
-        ),
-        returnType = returns.shaderType,
-        args = listOf(param0.unwrap(a), param1.unwrap(b), param2.unwrap(c), param3.unwrap(d)),
-      ) {
-        val result = body(
-          param0.wrap(functionArgument("p0", param0.shaderType)),
-          param1.wrap(functionArgument("p1", param1.shaderType)),
-          param2.wrap(functionArgument("p2", param2.shaderType)),
-          param3.wrap(functionArgument("p3", param3.shaderType)),
-        )
-        checkReturnType(name, returns.shaderType, returns.unwrap(result))
-      }
-      returns.wrap(node)
-    }
+): PropertyDelegateProvider<Any?, ReadOnlyProperty<Any?, (A, B, C, D) -> R>> = helperProperty(
+  returns,
+  listOf(param0, param1, param2, param3),
+  body = { (a, b, c, d) -> body(param0.wrap(a), param1.wrap(b), param2.wrap(c), param3.wrap(d)) },
+) { call ->
+  { a, b, c, d ->
+    call(listOf(param0.unwrap(a), param1.unwrap(b), param2.unwrap(c), param3.unwrap(d)))
   }
+}
 
-/**
- * The 5-parameter arity of the 1-param [shaderFunction] overload; same tracing contract. The widest arity,
- * enough for a position, a time and three weights.
- */
 @ExperimentalMirage
 public fun <A, B, C, D, E, R> shaderFunction(
   param0: ShaderValueType<A>,
@@ -193,46 +120,59 @@ public fun <A, B, C, D, E, R> shaderFunction(
   param4: ShaderValueType<E>,
   returns: ShaderValueType<R>,
   body: (A, B, C, D, E) -> R,
-): PropertyDelegateProvider<Any?, ReadOnlyProperty<Any?, (A, B, C, D, E) -> R>> =
+): PropertyDelegateProvider<Any?, ReadOnlyProperty<Any?, (A, B, C, D, E) -> R>> = helperProperty(
+  returns,
+  listOf(param0, param1, param2, param3, param4),
+  body = { (a, b, c, d, e) ->
+    body(param0.wrap(a), param1.wrap(b), param2.wrap(c), param3.wrap(d), param4.wrap(e))
+  },
+) { call ->
+  { a, b, c, d, e ->
+    call(
+      listOf(
+        param0.unwrap(a),
+        param1.unwrap(b),
+        param2.unwrap(c),
+        param3.unwrap(d),
+        param4.unwrap(e),
+      ),
+    )
+  }
+}
+
+/** What the parameters of a shader function are called in the source. */
+internal val HELPER_PARAMETERS: List<String> = List(5) { "p$it" }
+
+/**
+ * A property that declares a shader function with its own name. [body] gets the parameters, and [function] makes
+ * the Kotlin function from one that takes the arguments as a list.
+ */
+private fun <R, F> helperProperty(
+  returns: ShaderValueType<R>,
+  params: List<ShaderValueType<*>>,
+  body: (List<Expression>) -> R,
+  function: (call: (List<Expression>) -> R) -> F,
+): PropertyDelegateProvider<Any?, ReadOnlyProperty<Any?, F>> =
   PropertyDelegateProvider { _, property ->
+    check(params.size <= HELPER_PARAMETERS.size) { "a parameter has no name" }
     val name = reservedGuard(property.name)
     val declaration = Any()
-    callable { a, b, c, d, e ->
+    val named = HELPER_PARAMETERS.zip(params) { parameter, type -> parameter to type.shaderType }
+    val callable = function { args ->
       val node = defineHelper(
         name = name,
         declaration = declaration,
-        params = listOf(
-          "p0" to param0.shaderType,
-          "p1" to param1.shaderType,
-          "p2" to param2.shaderType,
-          "p3" to param3.shaderType,
-          "p4" to param4.shaderType,
-        ),
+        params = named,
         returnType = returns.shaderType,
-        args = listOf(
-          param0.unwrap(a),
-          param1.unwrap(b),
-          param2.unwrap(c),
-          param3.unwrap(d),
-          param4.unwrap(e),
-        ),
+        args = args,
       ) {
-        val result = body(
-          param0.wrap(functionArgument("p0", param0.shaderType)),
-          param1.wrap(functionArgument("p1", param1.shaderType)),
-          param2.wrap(functionArgument("p2", param2.shaderType)),
-          param3.wrap(functionArgument("p3", param3.shaderType)),
-          param4.wrap(functionArgument("p4", param4.shaderType)),
-        )
+        val result = body(named.map { (parameter, type) -> functionArgument(parameter, type) })
         checkReturnType(name, returns.shaderType, returns.unwrap(result))
       }
       returns.wrap(node)
     }
+    ReadOnlyProperty { _, _ -> callable }
   }
-
-/** A property that reads as [function]. */
-private fun <F> callable(function: F): ReadOnlyProperty<Any?, F> =
-  ReadOnlyProperty { _, _ -> function }
 
 /** Fails with [MirageDiagnosticCode.RESERVED_IDENTIFIER] if a shader function cannot be called [name]. */
 private fun reservedGuard(name: String): String {

@@ -307,7 +307,7 @@ private class Recording(
 
       is UniformLoopIndexRef -> add("element at", node).also { add(node.index) }
 
-      is StandardUniform -> parts += node.name
+      is StandardUniform -> parts += node.uniform.uniformName
 
       is Argument -> {
         add("argument", node.name)

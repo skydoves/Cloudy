@@ -19,8 +19,12 @@ package com.skydoves.cloudy
 
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import com.skydoves.cloudy.edsl.contentShader
+import com.skydoves.cloudy.edsl.meanAbsDiff
+import com.skydoves.cloudy.edsl.rasterize
 import com.skydoves.cloudy.internal.CachedProgram
 import com.skydoves.cloudy.internal.Dialect
+import com.skydoves.cloudy.internal.FrameUniform
 import com.skydoves.cloudy.internal.MirageCompiler
 import com.skydoves.cloudy.internal.MirageProgramCache
 import com.skydoves.cloudy.internal.THIN_FILM_KERNEL_AGSL
@@ -29,16 +33,8 @@ import io.kotest.matchers.doubles.shouldBeGreaterThan
 import io.kotest.matchers.doubles.shouldBeLessThan
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
-import org.jetbrains.skia.Bitmap
-import org.jetbrains.skia.Canvas
-import org.jetbrains.skia.ColorAlphaType
-import org.jetbrains.skia.ColorType
-import org.jetbrains.skia.ImageInfo
-import org.jetbrains.skia.Paint
 import org.jetbrains.skia.RuntimeEffect
 import org.jetbrains.skia.RuntimeShaderBuilder
-import org.jetbrains.skia.Shader
-import org.jetbrains.skia.Surface
 import kotlin.math.abs
 import kotlin.math.hypot
 import com.skydoves.cloudy.internal.bindUniforms as bindLibraryUniforms
@@ -199,9 +195,9 @@ private fun <P : MirageLensUniforms> renderThinFilm(shader: ImageFilterShader<P>
 
   val builder = RuntimeShaderBuilder(RuntimeEffect.makeForShader(cached.compiled.source))
   bindUniforms(builder, uniforms, cached)
-  builder.child("content", contentShader())
+  builder.child("content", contentShader(RASTER))
 
-  return rasterize(builder.makeShader())
+  return rasterize(builder.makeShader(), RASTER)
 }
 
 /**
@@ -228,7 +224,7 @@ private fun renderThroughLibraryBinder(
     time = 0f,
   )
   val builder = cached.backend.builder
-  builder.child("content", contentShaderAt(size))
+  builder.child("content", contentShader(size))
   return rasterize(builder.makeShader(), size)
 }
 
@@ -266,7 +262,7 @@ private fun <P : MirageLensUniforms> renderRidgeProbe(
   val source = if (oldBoxBevel) boxBevelSource() else cached.compiled.source
   val builder = RuntimeShaderBuilder(RuntimeEffect.makeForShader(source))
   bindUniformsAt(builder, uniforms, cached, size)
-  builder.child("content", contentShaderAt(size))
+  builder.child("content", contentShader(size))
   return rasterize(builder.makeShader(), size)
 }
 
@@ -351,40 +347,7 @@ private fun diagonalRidgeExcess(argb: ByteArray, size: Int): Double {
 }
 
 /** Baseline: the un-filtered content itself, so a filtered look can be diffed against it. */
-private fun renderContent(): ByteArray = rasterize(contentShader())
-
-/** A deterministic diagonal gradient content shader, opaque, so the alpha-branch is the opaque path. */
-private fun contentShader(): Shader = contentShaderAt(RASTER)
-
-/** [contentShader] scaled to an arbitrary raster [size] so the seam test can use a larger canvas. */
-private fun contentShaderAt(size: Int): Shader = RuntimeEffect.makeForShader(
-  """
-  half4 main(float2 xy) {
-    float2 uv = xy / float2($size.0, $size.0);
-    return half4(half(uv.x), half(uv.y), half(1.0 - uv.x), 1.0);
-  }
-  """.trimIndent(),
-).let { RuntimeShaderBuilder(it).makeShader() }
-
-/** Draws [shader] over an opaque raster and returns its ARGB_8888 bytes. */
-private fun rasterize(shader: Shader, size: Int = RASTER): ByteArray {
-  val info = ImageInfo(size, size, ColorType.RGBA_8888, ColorAlphaType.PREMUL)
-  val surface = Surface.makeRaster(info)
-  val canvas: Canvas = surface.canvas
-  canvas.drawPaint(Paint().apply { this.shader = shader })
-
-  val bitmap = Bitmap().apply { allocPixels(info) }
-  surface.readPixels(bitmap, 0, 0)
-  return bitmap.readPixels() ?: error("readPixels returned null")
-}
-
-/** Mean absolute per-byte difference between two equally sized ARGB buffers (0..255 scale). */
-private fun meanAbsDiff(a: ByteArray, b: ByteArray): Double {
-  require(a.size == b.size) { "buffers differ in size: ${a.size} vs ${b.size}" }
-  var sum = 0L
-  for (i in a.indices) sum += abs((a[i].toInt() and 0xFF) - (b[i].toInt() and 0xFF))
-  return sum.toDouble() / a.size
-}
+private fun renderContent(): ByteArray = rasterize(contentShader(RASTER), RASTER)
 
 /**
  * Resets each handle to its schema-entry default, mirroring the node's per-draw reset so a raster
@@ -423,15 +386,15 @@ private fun bindUniformsAt(
   size: Int,
 ) {
   val compiled = cached.compiled
-  if (compiled.usesResolution) {
+  if (FrameUniform.Resolution in compiled.frameUniforms) {
     builder.uniform(
       "mirageResolution",
       size.toFloat(),
       size.toFloat(),
     )
   }
-  if (compiled.usesTime) builder.uniform("mirageTime", 0f)
-  if (compiled.usesDensity) builder.uniform("mirageDensity", 1f)
+  if (FrameUniform.Time in compiled.frameUniforms) builder.uniform("mirageTime", 0f)
+  if (FrameUniform.Density in compiled.frameUniforms) builder.uniform("mirageDensity", 1f)
 
   val entries = compiled.schema.entries
   for (handle in uniforms.handles) {

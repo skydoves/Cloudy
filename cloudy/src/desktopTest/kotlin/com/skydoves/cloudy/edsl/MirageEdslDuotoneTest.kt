@@ -31,7 +31,7 @@ import org.jetbrains.skia.Shader
 private const val RASTER = 32
 
 /**
- * MVP proof that [TestShaders.Duotone] — now traced through the eDSL (see [traceDuotone] /
+ * MVP proof that [TestShaders.Duotone] — now traced through the eDSL (see
  * [emitColorFilterKernel]) instead of authored as two hand-written AGSL/SkSL strings — still compiles
  * through the real skiko [RuntimeEffect] and rasterizes byte-for-byte identically to a build of the
  * old hand-written kernel text. A text diff would catch a wording change, but only a pixel diff proves
@@ -87,15 +87,6 @@ private fun bindDuotoneUniforms(builder: RuntimeShaderBuilder): Shader {
   builder.uniform("shadow", 0.106f, 0.106f, 0.227f, 1f)
   builder.uniform("highlight", 1f, 0.910f, 0.780f, 1f)
   builder.uniform("amount", 1f)
-  builder.child("content", contentShader())
+  builder.child("content", contentShader(RASTER))
   return builder.makeShader()
 }
-
-private fun contentShader(): Shader = RuntimeEffect.makeForShader(
-  """
-  half4 main(float2 xy) {
-    float2 uv = xy / float2($RASTER.0, $RASTER.0);
-    return half4(half(uv.x), half(uv.y), half(1.0 - uv.x), 1.0);
-  }
-  """.trimIndent(),
-).let { RuntimeShaderBuilder(it).makeShader() }

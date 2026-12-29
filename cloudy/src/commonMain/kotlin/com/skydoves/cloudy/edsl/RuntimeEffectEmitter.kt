@@ -16,54 +16,77 @@
 package com.skydoves.cloudy.edsl
 
 import com.skydoves.cloudy.internal.CONTENT_EDGE_NAMES
+import com.skydoves.cloudy.internal.CONTENT_NAME
+import com.skydoves.cloudy.internal.FRAME_UNIFORM_NAMES
+import com.skydoves.cloudy.internal.PREAMBLE_CONSTANT_NAMES
 import com.skydoves.cloudy.internal.PREAMBLE_HELPER_NAMES
 import kotlin.math.abs
 
 /**
- * Prints a [ShaderModule] to a ColorFilter `kernel(float2 p, half4 src)` body. One printer for both AGSL
- * and SkSL: AGSL is Skia's public (ES2-restricted) runtime-effect profile, so any expression this
- * emitter can produce compiles under both — there is no dialect branch to make here.
+ * Prints [module] as the `kernel(p, src)` of a color filter. AGSL is a part of SkSL that has everything that this
+ * file prints, so both get the same text.
  *
- * [uniformNames] maps a declaration slot to its uniform identifier, so [UniformRef] prints the same
- * name the hand-written kernels read (`shadow`, `highlight`, `amount`, ...).
+ * [uniformNames] has the name of the uniform in each slot.
  */
-internal fun emitColorFilterKernel(module: ShaderModule, uniformNames: List<String>): String =
-  shareAll(module).let { shared ->
-    checkNames(shared, uniformNames, args = setOf("p", "src"), globals = COLOR_FILTER_NAMES)
-    emitHelpers(shared.helpers, uniformNames) +
-      "half4 kernel(float2 p, half4 src) {\n" +
-      emitBody(shared, uniformNames, indent = "    ") +
-      "}"
-  }
+internal fun emitColorFilterKernel(module: ShaderModule, uniformNames: List<String>): String = emit(
+  module,
+  uniformNames,
+  signature = "kernel(float2 $KERNEL_POSITION, half4 $KERNEL_COLOR)",
+  args = setOf(KERNEL_POSITION, KERNEL_COLOR),
+  globals = COLOR_FILTER_NAMES,
+)
 
 /**
- * Prints a [ShaderModule] to a ImageFilter/Generate `main(float2 xy)` body — the shape both categories
- * splice into the preamble verbatim (MirageCompiler.kt's `assemble`), content sampling included in the
- * traced expressions rather than synthesized by a wrapper (unlike ColorFilter). The compiler declares
- * the `content` sampler for every image filter, sampled or not; [declaresContent] says so.
+ * Prints [module] as the `main(xy)` of an image filter or an overlay, like [emitColorFilterKernel]. The compiler
+ * declares the `content` sampler for every image filter, sampled or not; [declaresContent] says so.
  */
 internal fun emitMain(
   module: ShaderModule,
   uniformNames: List<String>,
   declaresContent: Boolean,
-): String = shareAll(module).let { shared ->
-  val globals = if (declaresContent) IMAGE_FILTER_NAMES else PREAMBLE_NAMES
-  checkNames(shared, uniformNames, args = setOf("xy"), globals = globals)
-  emitHelpers(shared.helpers, uniformNames) +
-    "half4 main(float2 xy) {\n" +
-    emitBody(shared, uniformNames, indent = "    ") +
-    "}"
+): String = emit(
+  module,
+  uniformNames,
+  signature = "main(float2 $MAIN_POSITION)",
+  args = setOf(MAIN_POSITION),
+  globals = if (declaresContent) IMAGE_FILTER_NAMES else PREAMBLE_NAMES,
+)
+
+/**
+ * What happens to a [module], whose reads [TraceContext.finish] has resolved: repeated values are shared, which
+ * makes new names, then all names are checked, and then it is printed.
+ */
+private fun emit(
+  module: ShaderModule,
+  uniformNames: List<String>,
+  signature: String,
+  args: Set<String>,
+  globals: Set<String>,
+): String {
+  val shared = shareAll(module)
+  checkNames(shared, uniformNames, args, globals)
+  return emitHelpers(shared.helpers, uniformNames) + "half4 $signature {\n" +
+    emitBody(shared, uniformNames, indent = "    ") + "}"
 }
 
+/** The argument of `main`. */
+internal const val MAIN_POSITION = "xy"
+
+/** The position that the `kernel` of a color filter gets. */
+internal const val KERNEL_POSITION = "p"
+
+/** The color that the `kernel` of a color filter gets. */
+internal const val KERNEL_COLOR = "src"
+
 /** What the compiler declares around a ColorFilter kernel, whose content-sampling `main` it appends. */
-private val COLOR_FILTER_NAMES: Set<String> = setOf("kernel", "content")
+private val COLOR_FILTER_NAMES: Set<String> = setOf("kernel", CONTENT_NAME)
 
 /** What the preamble declares ahead of a ImageFilter/Generate `main`; a ColorFilter kernel gets none of it. */
 private val PREAMBLE_NAMES: Set<String> =
-  PREAMBLE_HELPER_NAMES + setOf("SMOOTH_EDGE_PX", "SEAM_BLEND_PX")
+  PREAMBLE_HELPER_NAMES + PREAMBLE_CONSTANT_NAMES
 
 /** The names around the `main` of an image filter, with those that Android 13 and 14 need. */
-private val IMAGE_FILTER_NAMES: Set<String> = PREAMBLE_NAMES + "content" + CONTENT_EDGE_NAMES
+private val IMAGE_FILTER_NAMES: Set<String> = PREAMBLE_NAMES + CONTENT_NAME + CONTENT_EDGE_NAMES
 
 /**
  * Rejects a uniform whose name the emitted source declares as well. Redeclaring a global fails to
@@ -119,89 +142,61 @@ private class ScopeNames(
         is UniformRef -> read(uniformNames[node.slot])
         is UniformIndexRef -> read(uniformNames[node.slot])
         is UniformLoopIndexRef -> read(uniformNames[node.slot])
-        is StandardUniform -> globals += node.name
-        is SampleContent -> globals += "content"
+        is StandardUniform -> globals += node.uniform.uniformName
+        is SampleContent -> globals += CONTENT_NAME
         else -> Unit
       }
       children(node).forEach(::visit)
     }
-    fun declare(statements: List<Statement>) {
+    fun visit(statements: List<Statement>) {
       for (statement in statements) {
         when (statement) {
-          is Assign -> declared += statement.name
+          is Assign -> {
+            declared += statement.name
+            visit(statement.value)
+          }
 
           is DeclareLocal -> declared += statement.name
 
+          is Reassign -> visit(statement.value)
+
           is IfBlock -> {
-            declare(statement.body)
-            declare(statement.elseBody)
+            visit(statement.condition)
+            visit(statement.body)
+            visit(statement.elseBody)
           }
 
           is LoopStatement -> {
             declared += statement.indexName
             declared += loopCounter(statement.indexName)
-            declare(statement.body)
+            visit(statement.count)
+            visit(statement.body)
           }
 
-          is EarlyReturn -> declare(statement.body)
+          is EarlyReturn -> {
+            visit(statement.condition)
+            visit(statement.body)
+            visit(statement.value)
+          }
 
-          is Reassign, is ReadMark -> Unit
+          is ReadMark -> Unit
         }
       }
     }
-    declare(statements)
-    expressionRoots(statements, returnExpr).forEach(::visit)
+    visit(statements)
+    visit(returnExpr)
   }
 
   /** Naming a standard uniform is what makes the compiler declare it, so reading one's namesake does too. */
   private fun read(name: String) {
     reads += name
-    if (name in STANDARD_UNIFORM_NAMES) globals += name
+    if (name in FRAME_UNIFORM_NAMES) globals += name
   }
 }
-
-private val STANDARD_UNIFORM_NAMES = setOf("mirageTime", "mirageResolution", "mirageDensity")
 
 private fun emitBody(module: ShaderModule, uniformNames: List<String>, indent: String): String {
   val statements = module.statements.joinToString("") { emitStatement(it, uniformNames, indent) }
   return statements + "${indent}return ${emit(module.returnExpr, uniformNames)};\n"
-}
-
-/** Every top-level expression of a function: its return value, then each statement's, nested ones included. */
-internal fun expressionRoots(
-  statements: List<Statement>,
-  returnExpr: Expression,
-): List<Expression> = buildList {
-  add(returnExpr)
-  fun collect(nested: List<Statement>) {
-    for (s in nested) {
-      when (s) {
-        is Assign -> add(s.value)
-
-        is DeclareLocal, is ReadMark -> Unit
-
-        is Reassign -> add(s.value)
-
-        is EarlyReturn -> {
-          add(s.condition)
-          collect(s.body)
-          add(s.value)
-        }
-
-        is IfBlock -> {
-          add(s.condition)
-          collect(s.body)
-          collect(s.elseBody)
-        }
-
-        is LoopStatement -> {
-          add(s.count)
-          collect(s.body)
-        }
-      }
-    }
-  }
-  collect(statements)
 }
 
 internal fun children(node: Expression): List<Expression> = when (node) {
@@ -415,7 +410,7 @@ private fun emit(node: Expression, uniformNames: List<String>): String = when (n
   is UniformLoopIndexRef ->
     "${uniformNames[node.slot]}[${loopCounter((node.index as VarRef).name)}]"
 
-  is StandardUniform -> node.name
+  is StandardUniform -> node.uniform.uniformName
 
   is VarRef -> node.name
 

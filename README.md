@@ -558,6 +558,7 @@ Modifier.cloudy(
 `fallback` is the color that shows while the texture cannot be drawn. It is an opaque `tint` by default, or black without one, so the backdrop stays hidden.
 
 - **A texture is not an image.** `CloudyTexture` is the look of a surface. `UniformTexture`, declared with `texture()` in a `ShaderUniforms`, is an image that a shader reads. `cloudy(sky, texture = imageBitmap)` does not compile: `actual type is 'ImageBitmap', but 'CloudyTexture' was expected`.
+- **For round corners, pass `shape`.** With a `Modifier.clip` around it, a thin line of the `fallback` can show at the edge: use `Modifier.cloudy(sky, texture = Ripple, shape = RoundedCornerShape(24.dp))`.
 - **It does not mix with a blur of the same sky.** In `Modifier.cloudy(sky, 8.dp).cloudy(sky, texture = Ripple)` the texture covers the blur. To blur the result, use `Modifier.clip(shape).cloudy(radius = 6.dp).cloudy(sky, texture = Ripple)` on an empty `Box`. The blur spreads over the edge without the `clip`. On Android 11 and below, that `Box` must not be inside the `Modifier.sky(sky)`.
 - **In `mirage`, write `filter(Ripple) { … }`.** `mirage(sky) { Ripple { … } }` without `filter` compiles, but draws nothing.
 
@@ -911,7 +912,7 @@ On Android 10 to 14, `content.eval` used to repeat the color of the edge outside
 | `MirageShaders.Specular` | Removed: use `Modifier.liquidGlass` with a `LiquidGlassSpecular`. The picture is not the same |
 | `MirageShaders.Foil` | Removed, with no replacement |
 
-On translucent pixels `Duotone` is now a little darker, because the shadow color is scaled by the alpha. On opaque content, and over a `sky` whose content is opaque, it looks the same. On Android 6 to 9, a `shadow` or `highlight` that is not in sRGB now has the same color as everywhere else.
+On translucent pixels `Duotone` is now a little darker, because the shadow color is scaled by the alpha. Android 6 to 9 always did that. On opaque content, and over a `sky` whose content is opaque, it looks the same. On Android 6 to 9, a `shadow` or `highlight` that is not in sRGB now has the same color as everywhere else.
 
 To replace `Specular` over a backdrop, lay an empty glass panel over it. It needs no `sky`. On Android 12L and older a glass has no such highlight, only a fixed translucent rim:
 

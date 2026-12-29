@@ -18,6 +18,7 @@ package demo.world
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -33,6 +34,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.skydoves.cloudy.LiquidGlassLight
+import com.skydoves.cloudy.Sky
 import com.skydoves.cloudy.rememberGyroLightSource
 import com.skydoves.cloudy.rememberSky
 import com.skydoves.cloudy.sky
@@ -48,7 +51,8 @@ import demo.theme.LocalLettering
 @Composable
 fun WorldScene(world: World, artwork: Artwork, stage: Stage, onBack: () -> Unit) {
   val sky = rememberSky()
-  val light = rememberGyroLightSource()
+  val sun = rememberSun()
+  val light = if (world == World.City) rememberCityLight(sun) else rememberGyroLightSource()
   val recipe = remember(world) { mutableStateOf<Recipe?>(null) }
   val art = artwork.worlds.getValue(world)
 
@@ -62,13 +66,30 @@ fun WorldScene(world: World, artwork: Artwork, stage: Stage, onBack: () -> Unit)
         World.Lanterns -> LanternWorld(art, artwork.lantern, stage, publish)
         World.Reef -> ReefWorld(art, stage, publish)
         World.Treasure -> TreasureWorld(art, stage, publish)
+        World.City -> CityWorld(artwork, sun, stage, publish)
       }
     }
     if (world == World.Treasure) LoupeGlass(sky, Modifier.align(BiasAlignment(0.8f, 0.5f)))
     Caption(world)
-    recipe.value?.let { GlassChrome(sky, light, it, world.accent, onBack) }
+    recipe.value?.let {
+      if (world == World.City) {
+        CityChrome(sky, light, it, sun, onBack)
+      } else {
+        GlassChrome(sky, light, it, world.accent, onBack)
+      }
+    }
   }
 }
+
+/** Its own composable, so that a new hour does not recompose the scene. */
+@Composable
+private fun BoxScope.CityChrome(
+  sky: Sky,
+  light: LiquidGlassLight,
+  recipe: Recipe,
+  sun: Sun,
+  onBack: () -> Unit,
+) = GlassChrome(sky, light, recipe, World.City.accent, onBack, rememberCityGlass(sun))
 
 @Composable
 private fun Caption(world: World) {

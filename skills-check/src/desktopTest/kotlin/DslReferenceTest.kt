@@ -45,7 +45,7 @@ class DslReferenceTest {
 
   private fun operations(): String {
     val comment = Regex("(?s)/\\*.*?\\*/|//[^\n]*")
-    val source = listOf("ShaderValues.kt", "ShaderMath.kt", "TraceContext.kt").joinToString("\n") {
+    val source = listOf("ShaderValues.kt", "ShaderMath.kt", "ShaderBody.kt").joinToString("\n") {
       root.resolve("cloudy/src/commonMain/kotlin/com/skydoves/cloudy/edsl/$it").readText()
     }.replace(comment, "")
 

@@ -17,18 +17,13 @@ package com.skydoves.cloudy.edsl
 
 import com.skydoves.cloudy.ExperimentalMirage
 import com.skydoves.cloudy.ShaderUniforms
+import com.skydoves.cloudy.internal.FrameUniform
 import kotlin.math.abs
 import kotlin.math.max
 
 /**
- * A shader value's dialect-neutral type. Carries precision as an attribute (not a separate node kind)
- * so `RuntimeEffectEmitter` prints `half`/`float` while a future GLSL ES 3.0 emitter prints
- * `mediump`/`highp` from the same [Expression] tree.
- *
- * Public (though `@ExperimentalMirage`, so it stays out of the committed ABI dump) only because the
- * body-lambda value types ([Float1] etc.) expose their backing node via a public `.e: Expression`,
- * and that node's [type] must be reachable through it. Kotlin interface members cannot be `internal`,
- * so once `.e` is public its whole type graph is too — see [Float1]'s KDoc.
+ * The type of a shader value. It is public only because a value such as [Float1] has its node in a public `e`, and
+ * a member of an interface cannot be `internal`.
  */
 @ExperimentalMirage
 public enum class ShaderType(internal val components: Int, internal val isHalf: Boolean) {
@@ -149,15 +144,10 @@ internal data class UniformLoopIndexRef(
   override val type: ShaderType get() = ShaderType.Float1
 }
 
-/**
- * A reference to a standard, name-gated uniform the compiler declares on demand (`mirageTime` /
- * `mirageResolution` / `mirageDensity`) — see MirageCompiler.kt's STD_* constants. Not a [UniformRef]
- * because it has no [com.skydoves.cloudy.ShaderUniforms] slot; referencing this node is itself what
- * makes the compiler emit the declaration, exactly as it already does for the string kernels' textual
- * reference scan.
- */
-internal data class StandardUniform(val name: String, override val type: ShaderType) :
-  ExpressionNode()
+/** A read of [uniform]. The compiler finds its name in the source, and declares it then. */
+internal data class StandardUniform(val uniform: FrameUniform) : ExpressionNode() {
+  override val type: ShaderType get() = uniform.type
+}
 
 /**
  * A parameter of the function [function]: `xy` or `src` of a shader, or `p0` and so on of a helper.
@@ -270,13 +260,7 @@ internal data class Select(
   override val type: ShaderType,
 ) : ExpressionNode()
 
-/**
- * A `content.eval(coord)` sample. A dedicated node rather than a [Call] because it is the one construct
- * whose spelling actually differs across dialects — AGSL/SkSL both write `.eval()`, but a future GLSL
- * ES 3.0 emitter would lower this to a helper over a `sampler2D`/`texture()`. AGSL/
- * SkSL emit the same text either way, so [RuntimeEffectEmitter] does not yet need to branch on it — the
- * node exists so a GLSL emitter can, without touching callers.
- */
+/** A sample of the content, `content.eval(coord)`. */
 internal data class SampleContent(val coord: Expression) : ExpressionNode() {
   override val type: ShaderType get() = ShaderType.Half4
 }

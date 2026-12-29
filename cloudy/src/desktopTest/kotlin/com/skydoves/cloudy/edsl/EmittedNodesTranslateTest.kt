@@ -19,6 +19,7 @@ package com.skydoves.cloudy.edsl
 
 import com.skydoves.cloudy.ExperimentalMirage
 import com.skydoves.cloudy.corpus.Glslang
+import com.skydoves.cloudy.internal.FrameUniform
 import com.skydoves.cloudy.internal.translateAgsl
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
@@ -76,7 +77,7 @@ private val SAMPLES: List<Any> = listOf(
   ONE,
   UniformRef(0, ShaderType.Float1),
   UniformIndexRef(1, 2),
-  StandardUniform("mirageResolution", ShaderType.Float2),
+  StandardUniform(FrameUniform.Resolution),
   XY,
   X,
   IS_RIGHT,
