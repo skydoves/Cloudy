@@ -40,7 +40,11 @@ import androidx.compose.ui.unit.Dp
  *   Image(painter = backgroundPainter, modifier = Modifier.fillMaxSize())
  *
  *   // This child blurs the captured background
- *   Card(modifier = Modifier.cloudy(sky = sky, radius = 8.dp)) {
+ *   Card(
+ *     modifier = Modifier.cloudy(sky = sky, radius = 8.dp),
+ *     // An opaque card would hide the blur, which is behind its content
+ *     colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+ *   ) {
  *     Text("Glass Card")
  *   }
  * }
@@ -93,7 +97,8 @@ public expect fun Modifier.sky(sky: Sky): Modifier
  *   // Basic backdrop blur
  *   Card(
  *     modifier = Modifier
- *       .cloudy(sky = sky, radius = 8.dp)
+ *       .cloudy(sky = sky, radius = 8.dp),
+ *     colors = CardDefaults.cardColors(containerColor = Color.Transparent),
  *   ) {
  *     Text("Glass Card")
  *   }
