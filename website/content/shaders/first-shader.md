@@ -50,6 +50,8 @@ A value is a `Float`, `Int`, `Dp`, `Offset`, `Size` or `Color`. It belongs to th
 
 A number that the body uses without `uniform` works too. When it changes, Cloudy compiles one more shader and then treats the number like `uniform(value)`.
 
+An Android device may draw nothing when a shader has too many values. OpenGL ES guarantees room for 224, and Cloudy can use a few of them itself, so stay at 221 or less. Each `uniform` counts as one, and so does each element of a `uniformArray`. Above that, Cloudy logs a warning for a shader written as a lambda. Use a smaller array, or bring in the few values that the numbers come from with `uniform`, and calculate with those in the body. A shader with a `ShaderUniforms` class has the same limit, but no warning.
+
 The body runs whenever the modifier is made. That does not compile the shader again, because Cloudy recognizes a body that records the same. So a `remember` is not needed, and it would keep the values of the first composition.
 
 ## Colors
@@ -152,5 +154,7 @@ val Cells = MirageShader.imageFilter(
 A shader that is only a lambda has no `contentBlur`.
 
 The block gives a radius in `dp` on the same scale as `cloudy(radius)`, and runs for each draw. It does not know the density of the screen, so keep the size that it depends on in `dp`, and let the body turn it into pixels. About half the distance between two points is a good start. A radius that is not above `0` does not blur, and the largest is 920 px. The blur costs GPU time in every frame that draws the filter again.
+
+When you reuse a modifier, its nodes can share the same `ShaderUniforms` instance. For independent instances initialized from an array, pass `snapshotUniforms(weights, ::Kernel)` directly as `uniformsFactory`. Here `weights` is a nonempty `FloatArray` and `Kernel` is your `ShaderUniforms` class with a constructor that takes that array. The factory copies the defaults when created and gives each instance a fresh copy. Wrapping the factory in a lambda restores sharing. To change the array length, create a new factory and shader.
 
 Next, read [Shader language](language.md) for conditions, loops, functions and errors.

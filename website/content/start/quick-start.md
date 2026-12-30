@@ -44,11 +44,15 @@ cloudy = { module = "com.github.skydoves:cloudy", version.ref = "cloudy" }
 | Target | Needs |
 | --- | --- |
 | All | Kotlin 2.4.0 or newer, Compose Multiplatform 1.11.1 or newer |
-| Android | `minSdk` 23, `compileSdk` 35 or newer, Android Gradle Plugin 8.6.0 or newer |
+| Android | `minSdk` 23, `compileSdk` 35 or newer |
 | iOS | iOS 15 or newer, arm64 |
 | macOS | macOS 12 or newer, Apple silicon |
 | Desktop | JVM 11 or newer |
 | Web | A browser with WebAssembly garbage collection |
+
+For Android, we recommend Android Gradle Plugin (AGP) 9.1.0. If you use AGP 8.6.0, replace its bundled D8 and R8 with version 9.1.31 of both tools.
+
+Upgrading to 1.0.0? Follow the guide for [0.7.1](../reference/migrate.md) or [1.0.0-alpha01](../reference/migrate-alpha01.md) before rebuilding your app.
 
 ## Blur a composable
 

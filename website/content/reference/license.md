@@ -2,7 +2,7 @@
 title: License and credits
 summary: Cloudy is free to use under the Apache License 2.0.
 section: Reference
-order: 3
+order: 4
 ---
 
 ## Credits

@@ -75,7 +75,12 @@ const failed = (event: Event) => {
   // The browser rejects a page transition that it skips with a DOMException.
   if (event instanceof PromiseRejectionEvent && event.reason instanceof DOMException) return;
   if (!drawn) tell('The live examples did not start.');
-  else tell('This example did not start. Reload the page to try again.', false, [...started]);
+  else tellStarted();
+};
+// An error does not name its example, so the others get a moment to draw first.
+const tellStarted = () => {
+  const about = [...started];
+  setTimeout(() => tell('This example did not start. Reload the page to try again.', false, about), 3000);
 };
 
 let script: HTMLScriptElement | undefined;
@@ -95,7 +100,12 @@ function mount(stage: (typeof stages)[number]) {
   if (host.childElementCount || host.shadowRoot) return;
   started.add(stage);
   for (const [key, value] of values.get(host.id) ?? []) CloudyExamples!.set(host.id, key, value);
-  CloudyExamples!.mount(host.id, name);
+  try {
+    CloudyExamples!.mount(host.id, name);
+  } catch (error) {
+    // Reaches `failed`, and the next example still starts.
+    reportError(error);
+  }
 }
 
 if (stages.length) {
@@ -122,11 +132,17 @@ if (stages.length) {
   );
   for (const { frame, notice } of stages) {
     watch.observe(frame);
-    notice.querySelector('button')!.addEventListener('click', load);
+    // An element that an example has started in cannot start another one, so only a new page can try again.
+    notice.querySelector('button')!.addEventListener('click', () => (started.size ? location.reload() : load()));
     frame.addEventListener('example-ready', () => {
-      drawn = true;
       frame.classList.add('live');
       notice.hidden = true;
+      if (drawn) return;
+      drawn = true;
+      // The runtime works, so the error before this was about an example, but all of them show it.
+      if (stages.every((stage) => stage.notice.hidden)) return;
+      for (const stage of stages) stage.notice.hidden = true;
+      tellStarted();
     });
   }
   addEventListener('examples-loaded', () => {

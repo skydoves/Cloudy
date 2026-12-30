@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { linkPages, outsideCode } from '../src/lib/markdown.mjs';
-import { parseVersion } from '../src/lib/version.mjs';
+import { installation, parseVersion } from '../src/lib/version.mjs';
 
 const href = (id, hash) => `/${id}/${hash}`;
 
@@ -42,4 +42,12 @@ test('the version comes from the constants of the build', () => {
   assert.equal(parseVersion(source('')), '1.2.3');
   assert.equal(parseVersion(source('-alpha01').replaceAll('\n', '\r\n')), '1.2.3-alpha01');
   assert.throws(() => parseVersion('const val versionName = "1.2.3"'));
+});
+
+test('the preview never recommends alpha01 for Dp examples or cloudy-shaders', () => {
+  const preview = installation('1.0.0-alpha01');
+  assert.equal(preview.version, 'VERSION');
+  assert.match(preview.notice, /not on Maven Central/);
+  assert.match(preview.notice, /integer pixels/);
+  assert.deepEqual(installation('1.0.0'), { version: '1.0.0' });
 });

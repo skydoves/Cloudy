@@ -119,7 +119,7 @@ Modifier
 
 ## When a texture cannot be drawn
 
-`fallback` is the color in place of the texture, under the `tint`. It shows where the device cannot run the shader, and in every frame without a result yet. It also lies under a texture that is transparent in places, such as one that reads [outside the content](../shaders/first-shader.md#outside-the-content). The default is an opaque `tint`, or black without a `tint`.
+`fallback` is the color in place of the texture, under the `tint`. It shows where the device cannot run the shader, and in every frame without a result yet. It also lies under a texture that is transparent in places, such as one that reads [outside the content](../shaders/first-shader.md#outside-the-content), and where the `sky` itself is transparent. That happens when a parent of the `Modifier.sky` paints the background: set `fallback` to the color of that background. The default is an opaque `tint`, or black without a `tint`.
 
 Keep it opaque for a texture that has to hide the background. A translucent color lets the background show through.
 

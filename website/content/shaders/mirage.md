@@ -106,7 +106,9 @@ Modifier.mirage(clock = MirageClock.Fixed(seconds = 1.5f)) { /* ... */ }
 
 ## When a shader cannot run
 
-A shader that the device cannot run is skipped, and the content stays as it is. To draw something else when *no* shader can run, pass a modifier as `fallback`:
+A shader that the device cannot run is skipped, and the content stays as it is. On Android, Cloudy logs a warning with the tag `Mirage` once for each shader that a drawn effect skips. When a `fallback` replaces the whole effect, a skipped shader may not be logged.
+
+To draw something else when *no* shader can run, pass a modifier as `fallback`:
 
 ```kotlin
 Modifier.mirage(
