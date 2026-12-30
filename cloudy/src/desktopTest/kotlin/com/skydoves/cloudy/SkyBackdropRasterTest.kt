@@ -194,7 +194,7 @@ internal class SkyBackdropRasterTest :
       states.shouldContainExactly(CloudyState.Success.Applied)
     }
 
-    test("the state goes from Nothing to Applied once and does not repeat") {
+    test("a missing sky stays silent and the first backdrop reports Applied exactly once") {
       var recording by mutableStateOf(false)
       val states = mutableListOf<CloudyState>()
       val sky = Sky()
@@ -210,13 +210,13 @@ internal class SkyBackdropRasterTest :
         },
       ) {
         pump(2)
-        states.shouldContainExactly(CloudyState.Idle)
+        states shouldBe emptyList<CloudyState>()
         recording = true
         pump(2)
         sky.invalidate()
         pump(10)
       }
-      states.shouldContainExactly(CloudyState.Idle, CloudyState.Success.Applied)
+      states.shouldContainExactly(CloudyState.Success.Applied)
     }
   })
 

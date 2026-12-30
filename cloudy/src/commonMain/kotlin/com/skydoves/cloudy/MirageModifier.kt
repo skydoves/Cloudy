@@ -185,9 +185,9 @@ public sealed interface MirageFallback {
  * into a top-level `val` / `remember` is unnecessary for correctness (the node reconciles on the key),
  * though still cheap.
  *
- * Compiled GPU programs are shared through a process-wide cache keyed on the generated shader source,
- * so two pipelines that declare the same shader — or the same pipeline re-attached after [enabled]
- * toggles — reuse one program instead of recompiling.
+ * Compiled programs are shared through a process-wide cache keyed by source, shader category
+ * and raw status. Two pipelines using the same shader reuse one program. Each stage keeps its
+ * own bindings, and re-enabling a pipeline reuses the compiled program.
  *
  * ## Stage order
  * Filters chain in declared order (`content -> f1 -> f2 -> …`); overlays are then composited over the
@@ -265,7 +265,7 @@ internal fun Modifier.mirageOrFallback(
  * This is a distinct overload from the content [mirage] above: `mirage { … }` filters the content,
  * `mirage(sky = …) { … }` filters the backdrop. Otherwise it behaves identically — [pipeline] is evaluated
  * once to fix the stages, each stage's `uniforms` block is re-evaluated per draw (no recomposition), and
- * programs are shared through the same process-wide cache.
+ * the same backend-specific caching rules apply.
  *
  * @param sky the backdrop state holder captured by a `Modifier.sky` ancestor; the source of the pixels
  *   the pipeline grades. Identity-stable via `rememberSky`, so it participates in the node's key cheaply.

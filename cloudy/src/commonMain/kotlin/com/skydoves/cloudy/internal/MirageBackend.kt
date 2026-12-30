@@ -33,6 +33,8 @@ import androidx.compose.ui.graphics.ColorFilter as ComposeColorFilter
  */
 internal expect class MirageBackendProgram
 
+internal expect fun CachedProgram.forStage(): CachedProgram
+
 /**
  * Compiles [compiled]'s generated dialect source into a platform program.
  *
@@ -171,9 +173,11 @@ internal expect fun MirageBackendProgram.asContentRenderEffect(
 internal expect val contentRenderEffectNeedsClip: Boolean
 
 /**
- * Builds a [ShaderBrush] over this program with its current uniforms, for the **overlay** application
+ * Draws with a [ShaderBrush] over this program with its current uniforms, for the **overlay** application
  * path (a [Generate][ShaderCategory.Generate] shader drawn over the content). The node fills the draw
  * area with it under a caller-chosen blend mode. Call *after* the per-draw [uniformSink] writes:
  * skiko bakes uniforms at shader-build time, so this must observe the latest values.
  */
-internal expect fun MirageBackendProgram.asShaderBrush(): ShaderBrush
+internal expect fun MirageBackendProgram.withShaderBrush(draw: (ShaderBrush) -> Unit)
+
+internal expect fun warnMissingSky()

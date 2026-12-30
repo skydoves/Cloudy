@@ -20,16 +20,21 @@ import androidx.compose.ui.node.TraversableNode
 import androidx.compose.ui.node.traverseAncestors
 import com.skydoves.cloudy.Sky
 
-internal object SkyRecorderKey
-
 /** The node behind `Modifier.sky`, findable from the overlays below it. */
-internal interface SkyRecorderNode : TraversableNode {
+internal interface SkyRecorderNode :
+  TraversableNode,
+  PictureHolder {
   val recordedSky: Sky
+
+  /**
+   * Records the sky once more, for an overlay that found no capture of the last recording. Called while drawing.
+   */
+  fun requestCapture()
 
   /** The canvas this recorder last drew its own content into. */
   val contentCanvas: Canvas?
 
-  override val traverseKey: Any get() = SkyRecorderKey
+  override val traverseKey: Any get() = SkyTreeKey
 }
 
 /** Where an overlay sits relative to the sky it samples, as seen by its current draw. */
@@ -53,8 +58,8 @@ internal enum class OverlayPlacement {
 /** Whether [node] sits inside a sky other than this one. */
 internal fun Sky.isForeignTo(node: EffectNode): Boolean {
   var foreign = false
-  node.traverseAncestors(SkyRecorderKey) {
-    if ((it as SkyRecorderNode).recordedSky !== this) foreign = true
+  node.traverseAncestors(SkyTreeKey) {
+    if (it is SkyRecorderNode && it.recordedSky !== this) foreign = true
     !foreign
   }
   return foreign
@@ -68,8 +73,10 @@ internal fun Sky.placementOf(node: EffectNode, canvas: Canvas): OverlayPlacement
   val recorder = recorder as? SkyRecorderNode ?: return OverlayPlacement.Foreign
   var inOwnSky = false
   var inOtherSky = false
-  node.traverseAncestors(SkyRecorderKey) {
-    if ((it as SkyRecorderNode).recordedSky === this) inOwnSky = true else inOtherSky = true
+  node.traverseAncestors(SkyTreeKey) {
+    if (it is SkyRecorderNode) {
+      if (it.recordedSky === this) inOwnSky = true else inOtherSky = true
+    }
     true
   }
   return when {

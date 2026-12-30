@@ -19,35 +19,14 @@ package com.skydoves.cloudy
 
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asComposeImageBitmap
-import androidx.compose.ui.graphics.toPixelMap
-import kotlinx.cinterop.ByteVar
 import kotlinx.cinterop.ExperimentalForeignApi
-import kotlinx.cinterop.get
-import kotlinx.cinterop.reinterpret
-import kotlinx.cinterop.set
 import kotlinx.cinterop.useContents
-import org.jetbrains.skia.Bitmap
-import org.jetbrains.skia.ImageInfo
-import platform.CoreGraphics.CGBitmapContextCreate
-import platform.CoreGraphics.CGBitmapContextCreateImage
-import platform.CoreGraphics.CGColorSpaceCreateDeviceRGB
-import platform.CoreGraphics.CGColorSpaceRelease
-import platform.CoreGraphics.CGContextDrawImage
-import platform.CoreGraphics.CGContextRelease
-import platform.CoreGraphics.CGImageAlphaInfo
 import platform.CoreGraphics.CGImageGetHeight
 import platform.CoreGraphics.CGImageGetWidth
-import platform.CoreGraphics.CGImageRelease
-import platform.CoreGraphics.CGRectMake
-import platform.CoreGraphics.CGSizeMake
-import platform.CoreGraphics.kCGBitmapByteOrder32Big
 import platform.UIKit.UIGraphicsBeginImageContextWithOptions
 import platform.UIKit.UIGraphicsEndImageContext
 import platform.UIKit.UIGraphicsGetImageFromCurrentImageContext
 import platform.UIKit.UIImage
-import platform.posix.free
-import platform.posix.malloc
 import kotlin.math.roundToInt
 
 /**
@@ -79,12 +58,12 @@ public actual class PlatformBitmap(
  * @return A new `PlatformBitmap` instance compatible in size and scale with the original.
  */
 public actual fun PlatformBitmap.createCompatible(): PlatformBitmap {
-  val size = CGSizeMake(width.toDouble(), height.toDouble())
-  UIGraphicsBeginImageContextWithOptions(size, false, image.scale)
-  val newImage = UIGraphicsGetImageFromCurrentImageContext()
-  UIGraphicsEndImageContext()
-
-  return PlatformBitmap(newImage ?: image)
+  UIGraphicsBeginImageContextWithOptions(image.size, false, image.scale)
+  return try {
+    PlatformBitmap(UIGraphicsGetImageFromCurrentImageContext() ?: image)
+  } finally {
+    UIGraphicsEndImageContext()
+  }
 }
 
 /**
@@ -119,81 +98,10 @@ public fun PlatformBitmap.toUIImage(): UIImage = image
  *
  * @return A [UIImage] with the same content as the [ImageBitmap], or null if conversion fails.
  */
-public fun ImageBitmap.toUIImage(): UIImage? {
-  return try {
-    val width = this.width
-    val height = this.height
-
-    if (width <= 0 || height <= 0) return null
-
-    // Extract pixel data from the ImageBitmap
-    val pixelMap = this.toPixelMap()
-
-    // Create a bitmap context with RGBA format
-    val colorSpace = CGColorSpaceCreateDeviceRGB()
-    val bitmapInfo = CGImageAlphaInfo.kCGImageAlphaPremultipliedLast.value or
-      kCGBitmapByteOrder32Big
-
-    // Allocate memory for pixel data (4 bytes per pixel: RGBA)
-    val bytesPerPixel = 4
-    val bytesPerRow = width * bytesPerPixel
-    val totalBytes = height * bytesPerRow
-    val pixelData = malloc(totalBytes.toULong())
-
-    pixelData?.let { data ->
-      // Convert PixelMap to raw pixel data
-      val pixels = data.reinterpret<ByteVar>()
-
-      for (y in 0 until height) {
-        for (x in 0 until width) {
-          val pixel = pixelMap[x, y]
-          val offset = (y * width + x) * bytesPerPixel
-
-          // Convert from normalized (0.0-1.0) to byte values (0-255)
-          pixels[offset] = (pixel.red * 255).toInt().toByte()
-          pixels[offset + 1] = (pixel.green * 255).toInt().toByte()
-          pixels[offset + 2] = (pixel.blue * 255).toInt().toByte()
-          pixels[offset + 3] = (pixel.alpha * 255).toInt().toByte()
-        }
-      }
-
-      // Create CGContext with the pixel data
-      val context = CGBitmapContextCreate(
-        data = data,
-        width = width.toULong(),
-        height = height.toULong(),
-        bitsPerComponent = 8u,
-        bytesPerRow = bytesPerRow.toULong(),
-        space = colorSpace,
-        bitmapInfo = bitmapInfo,
-      )
-
-      context?.let { ctx ->
-        // Create CGImage from the context
-        val cgImage = CGBitmapContextCreateImage(ctx)
-        cgImage?.let {
-          // Create UIImage from CGImage
-          val uiImage = UIImage.imageWithCGImage(it)
-
-          // Clean up
-          CGContextRelease(ctx)
-          CGImageRelease(it)
-          free(data)
-          CGColorSpaceRelease(colorSpace)
-
-          return uiImage
-        }
-      }
-
-      // Clean up on failure
-      free(data)
-    }
-
-    CGColorSpaceRelease(colorSpace)
-    null
-  } catch (_: Exception) {
-    null
-  }
+public fun ImageBitmap.toUIImage(): UIImage? = try {
+  withCGImage { UIImage.imageWithCGImage(it) }
+} catch (_: Exception) {
+  null
 }
 
 /**
@@ -211,77 +119,7 @@ public fun UIImage.asImageBitmap(): ImageBitmap? {
     val width = CGImageGetWidth(cgImage).toInt()
     val height = CGImageGetHeight(cgImage).toInt()
 
-    if (width <= 0 || height <= 0) return null
-
-    // Get pixel data from CGImage
-    val colorSpace = CGColorSpaceCreateDeviceRGB()
-    val bytesPerPixel = 4
-    val bytesPerRow = width * bytesPerPixel
-    val totalBytes = height * bytesPerRow
-
-    // Allocate memory for pixel data
-    val pixelData = malloc(totalBytes.toULong())
-
-    pixelData?.let { data ->
-      // Create bitmap context to draw the CGImage
-      val bitmapInfo =
-        CGImageAlphaInfo.kCGImageAlphaPremultipliedLast.value or
-          kCGBitmapByteOrder32Big
-
-      val context = CGBitmapContextCreate(
-        data = data,
-        width = width.toULong(),
-        height = height.toULong(),
-        bitsPerComponent = 8u,
-        bytesPerRow = bytesPerRow.toULong(),
-        space = colorSpace,
-        bitmapInfo = bitmapInfo,
-      )
-
-      context?.let { ctx ->
-        // Draw the CGImage into our bitmap context
-        val rect = CGRectMake(0.0, 0.0, width.toDouble(), height.toDouble())
-        CGContextDrawImage(ctx, rect, cgImage)
-
-        // Create Skia bitmap
-        val imageInfo = ImageInfo.makeN32Premul(width, height)
-        val skiaBitmap = Bitmap()
-        skiaBitmap.allocPixels(imageInfo)
-
-        // Copy pixel data from CGContext to Skia bitmap
-        val pixels = data.reinterpret<ByteVar>()
-        val byteArray = ByteArray(totalBytes)
-
-        for (y in 0 until height) {
-          for (x in 0 until width) {
-            val srcOffset = (y * width + x) * bytesPerPixel
-            val dstOffset = (y * width + x) * bytesPerPixel
-
-            // Convert from RGBA to BGRA format for Skia on iOS
-            byteArray[dstOffset] = pixels[srcOffset + 2] // Blue
-            byteArray[dstOffset + 1] = pixels[srcOffset + 1] // Green
-            byteArray[dstOffset + 2] = pixels[srcOffset] // Red
-            byteArray[dstOffset + 3] = pixels[srcOffset + 3] // Alpha
-          }
-        }
-
-        // Install pixels in Skia bitmap
-        skiaBitmap.installPixels(imageInfo, byteArray, width * 4)
-
-        // Clean up
-        CGContextRelease(ctx)
-        free(data)
-        CGColorSpaceRelease(colorSpace)
-
-        return skiaBitmap.asComposeImageBitmap()
-      }
-
-      // Clean up on failure
-      free(data)
-    }
-
-    CGColorSpaceRelease(colorSpace)
-    null
+    cgImage.toComposeBitmap(width, height)
   } catch (_: Exception) {
     null
   }

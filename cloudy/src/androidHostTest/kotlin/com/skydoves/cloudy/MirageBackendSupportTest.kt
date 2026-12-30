@@ -20,6 +20,7 @@ package com.skydoves.cloudy
 import com.skydoves.cloudy.internal.Dialect
 import com.skydoves.cloudy.internal.MirageCompiler
 import com.skydoves.cloudy.internal.MiragePipelineBuilder
+import com.skydoves.cloudy.internal.MirageProgramCache
 import com.skydoves.cloudy.internal.createBackendProgram
 import com.skydoves.cloudy.internal.pipelineRenders
 import com.skydoves.cloudy.internal.skippedStages
@@ -39,6 +40,27 @@ import org.robolectric.shadows.ShadowLog
 @RunWith(RobolectricTestRunner::class)
 internal class MirageBackendSupportTest {
 
+  private class OverlayContent : ShaderUniforms() {
+    @Suppress("unused")
+    val content by texture()
+  }
+
+  @Test
+  @Config(sdk = [30])
+  fun `an overlay with a child named content cannot borrow an image filter backend`() {
+    val body = "half4 main(float2 p) { return half4(0.125, 0, 0, 1); }"
+    val filter = MirageShader.imageFilter("filter", { object : ShaderUniforms() {} }, body)
+    val overlay = MirageShader.generate("overlay", ::OverlayContent, body)
+    val generated = MirageCompiler.compile(filter, Dialect.GlslEs)
+    val other = MirageCompiler.compile(overlay, Dialect.GlslEs)
+    assertEquals(generated.source, other.source)
+    assertFalse(generated.isRaw)
+    assertFalse(other.isRaw)
+    assertNull(MirageProgramCache.obtain(overlay, Dialect.GlslEs))
+    assertNotNull(MirageProgramCache.obtain(filter, Dialect.GlslEs))
+    assertNull(MirageProgramCache.obtain(overlay, Dialect.GlslEs))
+  }
+
   private class MaskUniforms : ShaderUniforms() {
     @Suppress("unused")
     val mask by texture()
@@ -56,6 +78,21 @@ internal class MirageBackendSupportTest {
     val masked = "half4 kernel(float2 p, half4 src) { return src * mask.eval(p).a; }"
     assertNull(programOf(kernel(::MaskUniforms, masked)))
     assertNotNull(programOf(TestShaders.Duotone))
+  }
+
+  @Test
+  @Config(sdk = [30])
+  fun `a cached image filter cannot enable its raw copy on GLES`() {
+    val shader = MirageShader.imageFilter(
+      "original",
+      ::DuotoneTestUniforms,
+      "half4 main(float2 p) { return content.eval(p); }",
+    )
+    val source = MirageCompiler.compile(shader, Dialect.Agsl).source
+    val raw = MirageShader.raw("copy", ::DuotoneTestUniforms, source)
+    assertNull(MirageProgramCache.obtain(raw, Dialect.Agsl))
+    assertNotNull(MirageProgramCache.obtain(shader, Dialect.Agsl))
+    assertNull(MirageProgramCache.obtain(raw, Dialect.Agsl))
   }
 
   /** The matrix runs without a program, so another shader with the same kernel cannot pick it up. */

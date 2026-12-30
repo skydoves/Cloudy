@@ -37,6 +37,7 @@ import com.skydoves.cloudy.internal.GlProgram
 import com.skydoves.cloudy.internal.GlesBackdropKey
 import com.skydoves.cloudy.internal.MirageBackendProgram
 import com.skydoves.cloudy.internal.MirageGlesBackdrop
+import com.skydoves.cloudy.internal.Shown
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -89,6 +90,8 @@ internal class MirageGlesBackdropRetryTest {
                 contentBlur = 0f,
               ),
               hasInput = hasInput,
+              picture = null,
+              placeholder = Shown.Nothing,
               recordRaw = { placeholders++ },
               recordInput = {},
               captureInput = { capture() },

@@ -44,28 +44,31 @@ import com.skydoves.cloudy.internal.sameDefaults
  * breaking callers.
  *
  * ## Equality
- * Two shaders are equal when they run the same program (same name, kernel sources, and category) and
- * declare the same uniform defaults. The defaults are part of the look: two shaders can share one
- * kernel and differ only there, so a `MutableState` or a `remember` key that holds a shader has to
- * see them as different. [uniformsFactory] is a lambda and is not compared itself. The defaults it
- * declares are compared by value, so a shader rebuilt on each recomposition stays equal. The
+ * Equality compares the program (name, kernel sources and category), uniform defaults and
+ * whether the factory comes directly from [snapshotUniforms]. Switching to or from that factory
+ * changes how nodes share uniforms, so [equals] must notice the switch even when the program and
+ * defaults stay the same. Rebuilding a factory with the same behavior and defaults keeps a shader
+ * equal because the factory itself is not compared. The
  * `colorMatrix` of a [color filter][colorFilter] and the `contentBlur` of an [image filter][imageFilter] are
  * lambdas too, and shaders with different ones differ.
  *
- * GPU programs are shared by generated source, not by shader equality, so shaders that differ only in
- * their defaults still use one program. [runsSameProgram] is the comparison without the defaults, the
+ * All backends share compiled programs for the same source, category and raw status, even when
+ * defaults differ. [runsSameProgram] ignores the defaults, the
  * color matrix and the blur.
  *
  * @param P The [ShaderUniforms] subclass declaring this shader's uniforms.
  * @property name Stable identifier used in cache keys and diagnostics.
- * @property uniformsFactory Mints a fresh uniforms instance per node (one per draw target, reused across
- *   draws). Not compared by identity in [equals]; see above.
+ * @property uniformsFactory Creates uniforms for a stage. Reusing a modifier retains this object.
+ *   Pass [snapshotUniforms] directly to construct separate instances from a captured array.
+ *   Factory identity is ignored by [equals].
  */
 @ExperimentalMirage
 public sealed class MirageShader<P : ShaderUniforms> protected constructor(
   public val name: String,
   internal val uniformsFactory: () -> P,
 ) {
+  internal val usesSnapshot: Boolean get() = uniformsFactory is SnapshotFactory<*>
+
   /** Read only by [equals], which needs the declared defaults and never writes the handles. */
   private val declaredUniforms: P by lazy(uniformsFactory)
 
@@ -75,13 +78,14 @@ public sealed class MirageShader<P : ShaderUniforms> protected constructor(
   final override fun equals(other: Any?): Boolean = this === other ||
     (
       other is MirageShader<*> &&
+        usesSnapshot == other.usesSnapshot &&
         runsSameProgram(other) &&
         (this as? FilterShader<*>)?.colorMatrix == (other as? FilterShader<*>)?.colorMatrix &&
         (this as? FilterShader<*>)?.contentBlur == (other as? FilterShader<*>)?.contentBlur &&
         sameDefaults(declaredUniforms, other.declaredUniforms)
       )
 
-  /** Covers the program only, which is enough for equal shaders to share a hash. */
+  /** Hashing the program and reuse behavior does not invoke the uniforms factory. */
   abstract override fun hashCode(): Int
 
   /**
@@ -429,7 +433,7 @@ public sealed class FilterShader<P : ShaderUniforms> protected constructor(
     result = result * 31 + sksl.hashCode()
     result = result * 31 + category.hashCode()
     result = result * 31 + skipLint.hashCode()
-    return result
+    return result * 31 + usesSnapshot.hashCode()
   }
 
   final override fun toString(): String =
@@ -508,7 +512,7 @@ public class GeneratorShader<P : ShaderUniforms> internal constructor(
     var result = name.hashCode()
     result = result * 31 + agsl.hashCode()
     result = result * 31 + sksl.hashCode()
-    return result
+    return result * 31 + usesSnapshot.hashCode()
   }
 
   override fun toString(): String =

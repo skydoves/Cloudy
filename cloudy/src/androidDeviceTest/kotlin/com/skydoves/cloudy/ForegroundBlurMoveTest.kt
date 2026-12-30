@@ -43,6 +43,7 @@ import com.skydoves.cloudy.internal.EffectFactory
 import com.skydoves.cloudy.internal.EffectNode
 import com.skydoves.cloudy.internal.LegacyForegroundBlurrer
 import com.skydoves.cloudy.internal.PostProcess
+import com.skydoves.cloudy.internal.Shown
 import com.skydoves.cloudy.internal.Stage
 import com.skydoves.cloudy.internal.contentProbe
 import org.junit.After
@@ -72,6 +73,8 @@ internal class ForegroundBlurMoveTest {
   private val runs = CopyOnWriteArrayList<Run>()
   private var color by mutableStateOf(Color.Red)
   private var moved by mutableStateOf(false)
+  private val notifications = CopyOnWriteArrayList<CloudyState>()
+  private var firstFailure: Throwable? = null
   private var state: CloudyState = CloudyState.Idle
 
   @After
@@ -98,6 +101,31 @@ internal class ForegroundBlurMoveTest {
     }
     val shown = (state as CloudyState.Success.Captured).bitmap.bitmap.getPixel(0, 0)
     assertEquals(Integer.toHexString(Color.Blue.toArgb()), Integer.toHexString(shown))
+  }
+
+  @Test
+  fun oldFailureBeforeSuccess_doesNotSuppressTheNewResult() {
+    moveAndFail(IllegalStateException(), oldFirst = true)
+  }
+
+  @Test
+  fun oldLinkageErrorAfterSuccess_doesNotReplaceTheNewResult() {
+    moveAndFail(UnsatisfiedLinkError(), oldFirst = false)
+  }
+
+  private fun moveAndFail(cause: Throwable, oldFirst: Boolean) {
+    firstFailure = cause
+    setContent()
+    awaitRuns(1)
+    moved = true
+    awaitRuns(2)
+    end(if (oldFirst) 0 else 1)
+    end(if (oldFirst) 1 else 0)
+    settle()
+    assertEquals(2, runs.size)
+    assertEquals(0, notifications.count { it is CloudyState.Error })
+    assertEquals(1, notifications.count { it is CloudyState.Success.Captured })
+    assertTrue(state is CloudyState.Success.Captured)
   }
 
   private fun end(index: Int) {
@@ -131,19 +159,26 @@ internal class ForegroundBlurMoveTest {
     run.mayEnd.await(30, TimeUnit.SECONDS)
     output.eraseColor(run.color)
     run.ended = true
+    if (runs.first() === run) firstFailure?.let { throw it }
     return true
   }
 
   private fun setContent() {
     val blurrer = LegacyForegroundBlurrer { capture, output, _ -> blur(capture, output) }
     val effect = object : Effect {
-      override fun ContentDrawScope.draw(node: EffectNode, recordSource: DrawScope.() -> Unit) {
+      override fun ContentDrawScope.draw(
+        node: EffectNode,
+        recordSource: DrawScope.() -> Unit,
+      ): Shown? {
         with(blurrer) {
           draw(node, node.radiusPx(node.stages.single() as Stage.PlatformFilter), recordSource)
         }
+        return null
       }
 
       override fun onContentDrawn() = blurrer.onContentDrawn()
+
+      override fun contentShown(node: EffectNode) = blurrer.shown(node)
 
       override fun currentState(node: EffectNode): CloudyState = blurrer.lastState
 
@@ -158,7 +193,10 @@ internal class ForegroundBlurMoveTest {
       enabled = true,
       stages = listOf(Stage.PlatformFilter(10.dp, CloudyProgressive.None)),
       postProcess = PostProcess(RectangleShape, Color.Transparent, null),
-      onStateChanged = { state = it },
+      onStateChanged = {
+        state = it
+        notifications += it
+      },
     )
     rule.setContent {
       val content = remember {

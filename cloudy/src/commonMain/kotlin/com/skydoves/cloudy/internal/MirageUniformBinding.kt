@@ -137,7 +137,7 @@ internal fun bindUniformsInto(
 
       is UniformColor -> sink.color(name, handle.value)
 
-      // The program is shared and keeps its last child, so an unset texture has to replace it.
+      // The program keeps its last child, so an unset texture has to replace it.
       is UniformTexture -> sink.texture(name, handle.value ?: unsetTexture, handle.tileMode)
     }
   }

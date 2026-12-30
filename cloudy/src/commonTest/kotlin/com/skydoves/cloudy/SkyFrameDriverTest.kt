@@ -202,6 +202,45 @@ internal class SkyFrameDriverTest {
     assertFalse(clock.hasAwaiters)
   }
 
+  @Test
+  fun aSilentChangeAtTheEndOfAWindowSurvivesADroppedFrame() = runDriverTest {
+    var source = 1
+    var shown = 0
+    driver.addOverlay { shown = source }
+    driver.requestRefresh(17)
+    runCurrent()
+    frame()
+    runCurrent()
+    assertEquals(1, shown)
+    pass(1)
+    source = 2
+    pass(15)
+    frame()
+    runCurrent()
+    assertFalse(clock.hasAwaiters)
+    assertEquals(2, shown)
+    assertEquals(2, captures)
+  }
+
+  @Test
+  fun aWindowShorterThanAFrameCapturesItsEndOnce() = runDriverTest {
+    driver.requestRefresh(1)
+    runCurrent()
+    frame()
+    runCurrent()
+    pass(1)
+    frame()
+    runCurrent()
+    assertEquals(2, captures)
+    assertFalse(clock.hasAwaiters)
+  }
+
+  @Test
+  fun aLongRefreshWindowDoesNotOverflowOnItsFirstFrame() = runDriverTest {
+    driver.requestRefresh(Long.MAX_VALUE / 1_000_000L + 1)
+    assertRefreshes()
+  }
+
   private val first = {}
   private var recorderScope: CoroutineScope? = null
   private var recorderJob: Job? = null

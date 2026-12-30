@@ -34,6 +34,7 @@ import androidx.compose.ui.graphics.toArgb
 import com.skydoves.cloudy.ShaderUniforms
 import java.util.Collections
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicInteger
 import android.graphics.RenderEffect as AndroidRenderEffect
 
 /**
@@ -42,7 +43,57 @@ import android.graphics.RenderEffect as AndroidRenderEffect
  * branches over exhaustively. (Wrapping rather than making the expect itself sealed keeps the skiko
  * actual an ordinary class, untouched by the band ladder.)
  */
-internal actual class MirageBackendProgram(val backend: AndroidBackend)
+internal actual class MirageBackendProgram(val backend: AndroidBackend, stage: Boolean = false) {
+  val bindings = if (stage) StageBindings() else null
+}
+
+internal actual fun CachedProgram.forStage(): CachedProgram =
+  if (backend.backend is AndroidBackend.Agsl) {
+    CachedProgram(compiled, MirageBackendProgram(backend.backend, stage = true))
+  } else {
+    this
+  }
+
+/** Record outside the shared shader lock, including calls from user uniform blocks. */
+internal class StageBindings : UniformSink {
+  private val writes = ArrayList<UniformSink.() -> Unit>()
+
+  fun reset() = writes.clear()
+
+  fun applyTo(sink: UniformSink) {
+    for (i in writes.indices) writes[i](sink)
+  }
+
+  override fun contentSize(width: Float, height: Float) {
+    writes += { contentSize(width, height) }
+  }
+  override fun float(name: String, v: Float) {
+    writes += { float(name, v) }
+  }
+  override fun float2(name: String, x: Float, y: Float) {
+    writes += { float2(name, x, y) }
+  }
+  override fun int(name: String, v: Int) {
+    writes += { int(name, v) }
+  }
+  override fun floatArray(name: String, v: FloatArray) {
+    val copy = v.copyOf()
+    writes += { floatArray(name, copy) }
+  }
+  override fun color(name: String, c: Color) {
+    writes += { color(name, c) }
+  }
+  override fun texture(name: String, img: ImageBitmap?, tileMode: TileMode) {
+    writes += { texture(name, img, tileMode) }
+  }
+}
+
+@RequiresApi(33)
+private inline fun <T> MirageBackendProgram.consume(leaf: AndroidBackend.Agsl, draw: () -> T): T =
+  synchronized(leaf) {
+    bindings?.applyTo(AndroidUniformSink(leaf))
+    draw()
+  }
 
 /**
  * One backend leaf per [MirageBackendBand] that runs shaders:
@@ -161,7 +212,7 @@ internal actual fun warnSkippedStage(stage: Stage.Program, overSky: Boolean) {
 }
 
 internal actual fun MirageBackendProgram.uniformSink(): UniformSink = when (val b = backend) {
-  is AndroidBackend.Agsl -> AndroidUniformSink(b)
+  is AndroidBackend.Agsl -> bindings?.also { it.reset() } ?: AndroidUniformSink(b)
 
   // GLES binds through prepareGlesBlit (fresh per-draw list), not this generic sink.
   is AndroidBackend.Gles -> NoOpUniformSink
@@ -178,7 +229,7 @@ internal actual fun MirageBackendProgram.asContentRenderEffect(
   size: Size,
 ): RenderEffect = when (val b = backend) {
   is AndroidBackend.Agsl -> {
-    val shader = AndroidRenderEffect.createRuntimeShaderEffect(b.shader, "content")
+    val shader = consume(b) { AndroidRenderEffect.createRuntimeShaderEffect(b.shader, "content") }
     // The framework takes a radius and turns it into a standard deviation of 0.57735 * radius + 0.5.
     val radius = (contentBlur - 0.5f) / 0.57735f
     val effect = if (radius > 0f) {
@@ -238,14 +289,15 @@ internal actual fun MirageBackendProgram.prepareGlesBlit(
   }
 }
 
-internal actual fun MirageBackendProgram.asShaderBrush(): ShaderBrush = when (val b = backend) {
-  is AndroidBackend.Agsl -> ShaderBrush(b.shader)
+internal actual fun MirageBackendProgram.withShaderBrush(draw: (ShaderBrush) -> Unit): Unit =
+  when (val b = backend) {
+    is AndroidBackend.Agsl -> consume(b) { draw(ShaderBrush(b.shader)) }
 
-  // Overlays (Generate shaders) only ever build an Agsl program: a Generate kernel is not translatable
-  // to GLES, so that leaf never reaches an overlay brush.
-  is AndroidBackend.Gles ->
-    error("only the Agsl backend supports an overlay ShaderBrush")
-}
+    // Overlays (Generate shaders) only ever build an Agsl program: a Generate kernel is not translatable
+    // to GLES, so that leaf never reaches an overlay brush.
+    is AndroidBackend.Gles ->
+      error("only the Agsl backend supports an overlay ShaderBrush")
+  }
 
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
 private class AndroidUniformSink(private val leaf: AndroidBackend.Agsl) : UniformSink {
@@ -302,4 +354,15 @@ private fun TileMode.toAndroidTileMode(): Shader.TileMode = when (this) {
   TileMode.Mirror -> Shader.TileMode.MIRROR
   TileMode.Decal -> Shader.TileMode.DECAL
   else -> Shader.TileMode.CLAMP
+}
+
+// Older logcat versions can coalesce identical warnings from two glasses in the same frame.
+private val missingSkyWarnings = AtomicInteger()
+
+internal actual fun warnMissingSky() {
+  Log.w(
+    "Mirage",
+    "No element has Modifier.sky for this glass. Apply Modifier.sky(sky) with the same Sky " +
+      "to the background behind it. (warning #${missingSkyWarnings.incrementAndGet()})",
+  )
 }

@@ -46,6 +46,18 @@ internal class PlatformBitmapTest {
   }
 
   @Test
+  fun compatiblePreservesRetinaDimensions() {
+    for (scale in listOf(1.0, 2.0, 3.0)) {
+      val source = PlatformBitmap(createTestUIImage(5, 7, scale))
+      val copy = source.createCompatible()
+      assertTrue(source.image !== copy.image)
+      assertEquals(source.width, copy.width)
+      assertEquals(source.height, copy.height)
+      assertEquals(scale, copy.image.scale)
+    }
+  }
+
+  @Test
   fun disposeShouldNotThrowException() {
     val bitmap = createTestPlatformBitmap(100, 100)
     bitmap.dispose()

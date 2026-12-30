@@ -124,7 +124,8 @@ public expect fun Modifier.sky(sky: Sky): Modifier
  * @param tint Optional tint color to blend over the blurred background.
  *             Use semi-transparent colors for best results.
  *             Defaults to [Color.Transparent] (no tint).
- * @param light Optional experimental [LiquidGlassLight]; when non-null, a moving specular highlight is drawn over the blurred backdrop. Defaults to null (no highlight).
+ * @param light Optional [LiquidGlassLight] for a specular highlight over the blur. Only motion-driven
+ * light sources require experimental opt-in. Defaults to null (no highlight).
  * @param enabled If false, disables the blur effect and renders nothing (transparent).
  * @param fallback What to show on Android 30 and below, where the platform has no blur: a color, which
  *                 is the default, or a CPU blur that costs more. A color given to

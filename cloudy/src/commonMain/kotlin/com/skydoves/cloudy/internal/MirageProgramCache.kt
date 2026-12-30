@@ -27,53 +27,37 @@ import kotlin.concurrent.atomics.ExperimentalAtomicApi
  * draws through: [compiled] carries the schema the binder walks each draw, [backend] carries the live
  * GPU program the [UniformSink] writes into.
  *
- * The [backend] is **shared per source** (see [MirageProgramCache]); [compiled] is **per call**. Two
- * shaders that lower to the same kernel share one GPU program but each keeps its own [compiled], so its
- * own [UniformSchema] defaults reach the binder. Only [CompiledProgram.schema]'s per-entry defaults
- * differ between such shaders — the standard uniforms, category, and source are functions of the source
- * text and are therefore identical.
+ * The cache shares a backend for compatible sources. Each stage keeps its own live bindings
+ * and schema defaults.
  */
 internal class CachedProgram(val compiled: CompiledProgram, val backend: MirageBackendProgram)
 
 /**
- * Process-wide **backend** cache, keyed by the **generated source text** (not by [MirageShader] identity) so
- * that two shaders that lower to the same kernel — e.g. one preset at two sets of defaults, or a shader
- * hoisted into two different `val`s — share one GPU program instead of compiling twice.
+ * The process-wide cache shares a backend per (source, category, raw) key. A hit must preserve
+ * platform eligibility even when a raw shader or overlay has the same source as an image filter.
+ * Each [CachedProgram] keeps its own schema defaults. Skiko stages create independent builders from
+ * the cached effect. GLES records a fresh set of writes per draw. AGSL stages serialize replay and
+ * consumption of their recorded writes on the shared RuntimeShader.
  *
- * ## What is shared vs per-shader
- * Only the compiled GPU program (the expensive artifact) is shared. Each [obtain] returns a fresh
- * [CachedProgram] wrapping **this call's** [CompiledProgram], so the caller always sees its own
- * shader's [UniformSchema] defaults. Sharing the compiled schema instead would alias every same-source
- * shader to whichever compiled first, collapsing all thin-film looks to a single default set.
- *
- * ## Ownership
- * This is a process-wide singleton, deliberately **not** owned by any node's attach/detach lifecycle.
- * A per-node cache would recompile on every re-attach and could not be pre-warmed.
- *
- * ## Concurrency
- * The draw thread reads and fills this, and different draw targets can race on first compile, so the
- * map is an immutable snapshot swapped under a lock-free copy-on-write ([AtomicReference] +
- * compare-and-set). The insert loop re-checks after a lost CAS and returns the concurrent winner, so
- * a given source resolves to exactly one canonical [MirageBackendProgram] instance even under
- * contention — two racing threads may each *compile* once (a rare, harmless duplicate the loser
- * discards), but only one backend is ever stored and handed out.
- *
- * The map is unbounded: it holds one backend per distinct kernel source, with no eviction.
+ * Competing insertions may compile twice. After losing a CAS, an inserter adopts the winner for
+ * its key or retries with the newer map. The map has no eviction.
  */
 internal object MirageProgramCache {
 
-  private val backends = AtomicReference<Map<String, MirageBackendProgram>>(emptyMap())
+  private data class Key(val source: String, val category: ShaderCategory, val raw: Boolean)
+
+  private val backends = AtomicReference<Map<Key, MirageBackendProgram>>(emptyMap())
 
   /** How many programs there are, for tests. */
   val size: Int get() = backends.load().size
 
   /**
    * Returns the program for [shader] under [dialect], compiling and caching the backend on first use.
-   * Returns `null` when the platform cannot build the program right now (Android API < 33), which the
+   * Returns `null` when the platform cannot build the program for this shader, which the
    * caller treats as a draw-time no-op.
    *
    * The returned [CachedProgram] carries **this call's** [CompiledProgram] (so the defaults in [schema]
-   * reach the binder) over the source-shared backend. Every call lowers the shader source again, only
+   * reach the binder) over the cached backend. Every call lowers the shader source again, only
    * the backend is cached, so a draw path goes through [Stage.Program.program] instead.
    */
   fun obtain(
@@ -86,18 +70,12 @@ internal object MirageProgramCache {
     return CachedProgram(compiled, backend)
   }
 
-  /**
-   * Resolves the source-shared backend for [compiled], compiling it once per source. Returns `null`
-   * when the platform cannot build it right now (e.g. API < 33); nothing is cached and the caller
-   * no-ops.
-   */
+  /** A failed creation leaves the cache unchanged. */
   private fun obtainBackend(compiled: CompiledProgram): MirageBackendProgram? {
-    val key = compiled.source
+    val key = Key(compiled.source, compiled.category, compiled.isRaw)
 
     backends.load()[key]?.let { return it }
 
-    // Build the backend once for this source. Null means the platform cannot support it (e.g.
-    // API < 33); nothing to cache, the caller no-ops.
     val fresh = createBackendProgram(compiled) ?: return null
 
     // Copy-on-write insert. On a lost CAS, re-read: if a concurrent thread stored this key, adopt its

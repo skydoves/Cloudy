@@ -16,6 +16,7 @@
 package com.skydoves.cloudy.internal
 
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.GraphicsContext
 import androidx.compose.ui.graphics.ImageBitmap
@@ -60,11 +61,16 @@ import kotlin.math.floor
  */
 internal class SkySnapshotCache(
   private val invalidateOverlays: () -> Unit,
-  private val requestRefresh: () -> Unit,
+  private val requestCapture: () -> Unit,
 ) {
 
   /** A capture of the whole sky. [skySize] is the full-resolution size [bitmap] stands for. */
-  internal class Snapshot(val bitmap: ImageBitmap, val skySize: IntSize, val version: Long) {
+  internal class Snapshot(
+    val bitmap: ImageBitmap,
+    val skySize: IntSize,
+    val version: Long,
+    val picture: Picture?,
+  ) {
 
     /** Whether it still shows [layer] at [version]. A resize alone does not raise the version. */
     fun isCurrent(layer: GraphicsLayer, version: Long): Boolean =
@@ -96,6 +102,10 @@ internal class SkySnapshotCache(
   private var scope: CoroutineScope? = null
   private var graphicsContext: GraphicsContext? = null
 
+  /** See [capturesReplayDrawings]. */
+  var replaysDrawings: () -> Boolean = { false }
+    private set
+
   private val layeredOverlays = mutableSetOf<GraphicsLayer>()
 
   val hasLayeredOverlays: Boolean get() = layeredOverlays.isNotEmpty()
@@ -117,19 +127,37 @@ internal class SkySnapshotCache(
   }
 
   /**
-   * Runs [capture] with the layered overlays invisible, or each blur would sample its own last frame.
-   * Alpha is a render node property, so it takes effect without re-recording the layers in between.
+   * Runs [capture] with a way to rasterize [layer] without the layered overlays, or each blur would sample
+   * its own last frame.
+   *
+   * It makes them invisible. Alpha is a render node property, so it takes effect without re-recording the
+   * layers in between. Where the screen could show that, see [capturesReplayDrawings], it leaves them out of
+   * a [DrawingReplay].
    */
-  inline fun <T> withoutLayeredOverlays(capture: () -> T): T {
+  inline fun <T> withoutLayeredOverlays(
+    layer: GraphicsLayer,
+    capture: (rasterize: suspend (GraphicsLayer) -> ImageBitmap) -> T,
+  ): T {
+    if (hasLayeredOverlays && replaysDrawings() && (comparedReplay ?: canReplay(layer))) {
+      return capture { DrawingReplay.rasterize(it, this) }
+    }
     for (overlay in layeredOverlays) overlay.alpha = 0f
     isRasterizing = true
     try {
-      return capture()
+      return capture { it.toImageBitmap() }
     } finally {
       isRasterizing = false
       for (overlay in layeredOverlays) overlay.alpha = 1f
     }
   }
+
+  /** What the comparison right before a capture already found out, see [canReplay]. */
+  var comparedReplay: Boolean? = null
+
+  private var replayCheck: ReplayCheck? = null
+
+  fun canReplay(layer: GraphicsLayer): Boolean =
+    DrawingReplay.canRasterize(layer, this, replayCheck ?: ReplayCheck().also { replayCheck = it })
 
   /** An overlay of the sky, as far as captures go. */
   interface Overlay {
@@ -138,6 +166,15 @@ internal class SkySnapshotCache(
 
     /** Whether it shows captures, which do not follow the sky on their own. */
     val samplesCaptures: Boolean
+
+    /**
+     * Whether it last drew before the sky was recorded as [version], such as an overlay in the backdrop of a sky
+     * that draws earlier. Only once per version: one that its parent does not draw would be asked forever.
+     */
+    fun isBehind(version: Long): Boolean
+
+    /** Draws once more, see [isBehind]. */
+    fun catchUp(version: Long)
   }
 
   private val overlays = mutableListOf<Overlay>()
@@ -151,9 +188,24 @@ internal class SkySnapshotCache(
     overlays.removeAll { it === overlay }
   }
 
+  /** Reuse the same pixels when a frozen blur changes radius across a downsampling threshold. */
+  fun scaleOfCapture(version: Long): Int? =
+    slots.entries.firstOrNull { it.value.snapshot?.version == version }?.key
+
+  /** Whether an overlay missed the recording of the sky as [version]. */
+  fun hasOverlayBehind(version: Long): Boolean = overlays.any { it.isBehind(version) }
+
+  /** Redraws the overlays that missed it. */
+  fun catchUp(version: Long) {
+    for (overlay in overlays) if (overlay.isBehind(version)) overlay.catchUp(version)
+  }
+
   /** Whether any overlay shows captures. */
   val samplesCaptures: Boolean
     get() = hasLayeredOverlays || overlays.any { it.samplesCaptures }
+
+  /** What the sky shows since it was last recorded, see [Picture]. */
+  var picture: Picture? = null
 
   /** The last capture failure, cleared by the next success. */
   var error: Exception? = null
@@ -163,9 +215,15 @@ internal class SkySnapshotCache(
   internal val sampledLive: Boolean get() = slots.values.any { it.liveSource != null }
 
   /** Binds the cache to the sky recorder, which outlives every capture of its layer. */
-  fun attach(scope: CoroutineScope, graphicsContext: GraphicsContext) {
+  fun attach(
+    scope: CoroutineScope,
+    graphicsContext: GraphicsContext,
+    replaysDrawings: () -> Boolean = { false },
+  ) {
     if (this.scope === scope) return
     clear()
+    picture = null
+    this.replaysDrawings = replaysDrawings
     this.scope = scope
     this.graphicsContext = graphicsContext
   }
@@ -173,8 +231,10 @@ internal class SkySnapshotCache(
   fun detach(scope: CoroutineScope) {
     if (this.scope !== scope) return
     clear()
+    picture = null
     this.scope = null
     graphicsContext = null
+    replaysDrawings = { false }
   }
 
   /**
@@ -191,7 +251,7 @@ internal class SkySnapshotCache(
     // A failing capture must not keep the frames coming.
     val current = slot.snapshot?.isCurrent(layer, version) == true
     if (!current && slot.job?.isActive != true && error == null) {
-      requestRefresh()
+      requestCapture()
     }
     return slot.snapshot
   }
@@ -215,6 +275,27 @@ internal class SkySnapshotCache(
     }
   }
 
+  /**
+   * Captures [layer] at the scales in use although [version] is the same. Returns whether it has other pixels than
+   * the capture before, which stays otherwise.
+   */
+  fun DrawScope.captureAgain(layer: GraphicsLayer, version: Long): Boolean {
+    var changed = false
+    for ((scale, slot) in slots) {
+      val before = slot.snapshot ?: continue
+      slot.snapshot = null
+      val now = capture(slot, layer, version, scale)
+      if (now != null &&
+        !now.bitmap.hasPixelsOf(before.bitmap)
+      ) {
+        changed = true
+      } else {
+        slot.snapshot = before
+      }
+    }
+    return changed
+  }
+
   private fun DrawScope.capture(
     slot: Slot,
     layer: GraphicsLayer,
@@ -228,15 +309,17 @@ internal class SkySnapshotCache(
     if (skySize.width <= 0 || skySize.height <= 0) return current
 
     val source = if (scale > 1) downscale(slot, layer, skySize, scale) ?: return current else layer
+    // Not the one at the end of a capture that suspends.
+    val picture = picture
     var suspended = false
     // UNDISPATCHED runs the capture inline, so on a non-suspending platform it completes before launch
     // returns; on a suspending one the same coroutine finishes the job later.
     // Restoring the overlays right after launch is safe for a suspending capture too: it submits its
     // frame before it suspends and only waits for the result.
-    val job = withoutLayeredOverlays {
+    val job = withoutLayeredOverlays(source) { rasterize ->
       scope.launch(start = CoroutineStart.UNDISPATCHED) {
         try {
-          slot.snapshot = Snapshot(source.toImageBitmap(), skySize, version)
+          slot.snapshot = Snapshot(rasterize(source), skySize, version, picture)
           error = null
         } catch (e: CancellationException) {
           throw e
@@ -335,6 +418,8 @@ internal class SkySnapshotCache(
       }
     }
     slots.clear()
+    // It holds a bitmap of the size of the sky.
+    replayCheck = null
     error = null
   }
 }
@@ -361,13 +446,20 @@ internal class SkyRegion(
 internal fun SkySnapshotCache.Snapshot.regionFor(offset: Offset, size: Size): SkyRegion =
   skyRegion(IntSize(bitmap.width, bitmap.height), skySize, offset, size)
 
-internal fun skyRegion(bitmap: IntSize, sky: IntSize, offset: Offset, size: Size): SkyRegion {
+internal fun skyRegion(
+  bitmap: IntSize,
+  sky: IntSize,
+  offset: Offset,
+  size: Size,
+  extendEdges: Boolean = false,
+): SkyRegion {
   val upscaleX = sky.width.toFloat() / bitmap.width
   val upscaleY = sky.height.toFloat() / bitmap.height
-  val left = floor(offset.x / upscaleX).toInt().coerceIn(0, bitmap.width - 1)
-  val top = floor(offset.y / upscaleY).toInt().coerceIn(0, bitmap.height - 1)
-  val right = ceil((offset.x + size.width) / upscaleX).toInt().coerceIn(left + 1, bitmap.width)
-  val bottom = ceil((offset.y + size.height) / upscaleY).toInt().coerceIn(top + 1, bitmap.height)
+  fun Int.limit(min: Int, max: Int) = if (extendEdges) this else coerceIn(min, max)
+  val left = floor(offset.x / upscaleX).toInt().limit(0, bitmap.width - 1)
+  val top = floor(offset.y / upscaleY).toInt().limit(0, bitmap.height - 1)
+  val right = ceil((offset.x + size.width) / upscaleX).toInt().limit(left + 1, bitmap.width)
+  val bottom = ceil((offset.y + size.height) / upscaleY).toInt().limit(top + 1, bitmap.height)
   return SkyRegion(
     srcOffset = IntOffset(left, top),
     srcSize = IntSize(right - left, bottom - top),
@@ -394,3 +486,7 @@ internal fun DrawScope.placeRegion(region: SkyRegion, block: DrawScope.() -> Uni
     scale(region.upscaleX, region.upscaleY, pivot = Offset.Zero)
   }, block)
 }
+
+internal fun visibleSky(offset: Offset, sky: IntSize, size: Size) =
+  Rect(-offset.x, -offset.y, sky.width - offset.x, sky.height - offset.y)
+    .intersect(Rect(Offset.Zero, size))

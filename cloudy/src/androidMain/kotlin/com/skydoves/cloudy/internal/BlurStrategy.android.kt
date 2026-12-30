@@ -34,9 +34,6 @@ import com.skydoves.cloudy.Sky
 import com.skydoves.cloudy.overlayColor
 import androidx.compose.ui.graphics.RenderEffect as ComposeRenderEffect
 
-/** One object, because errors with different exceptions differ, and each draw would report a new state. */
-private val NoBackdrop = CloudyState.Error(RuntimeException("Background layer not available"))
-
 /**
  * Android blur strategy for both the content-source foreground and the backdrop. Resolves a [BlurTier]
  * each draw:
@@ -76,19 +73,19 @@ internal class BlurStrategy(private val fallback: BlurFallback, private val tint
     val stage = stageOf(node) ?: return null
     val sky = node.sky ?: return null
     val radius = node.radiusPx(stage)
-    if (radius <= 0) return captureScaleFor(0)
+    if (radius <= 0) return sky.blurCaptureScale(0)
     return when (BlurTier.resolve(Build.VERSION.SDK_INT >= Build.VERSION_CODES.S, fallback)) {
       // Samples the live layer unless another sky's capture can reach it or it is in another window, see
       // [canSampleLive].
       BlurTier.Gpu -> if (sky.isForeignTo(node) || sky.isInOtherWindowThan(node)) {
-        captureScaleFor(radius)
+        sky.blurCaptureScale(radius)
       } else {
         null
       }
 
       BlurTier.Cpu -> if (legacyBackdrop.needsCapture) CAPTURE_SCALE else null
 
-      BlurTier.Scrim -> captureScaleFor(0)
+      BlurTier.Scrim -> sky.blurCaptureScale(0)
     }
   }
 
@@ -96,20 +93,19 @@ internal class BlurStrategy(private val fallback: BlurFallback, private val tint
   override fun samplesCaptures(node: EffectNode): Boolean =
     captureScale(node) != null || (node.sky != null && !legacyBackdrop.needsCapture)
 
-  override fun ContentDrawScope.draw(node: EffectNode, recordSource: DrawScope.() -> Unit) {
-    val stage = stageOf(node) ?: return
+  override fun ContentDrawScope.draw(node: EffectNode, recordSource: DrawScope.() -> Unit): Shown? {
+    val stage = stageOf(node) ?: return Shown.Nothing
     val sky = node.sky
     if (sky != null && node.radiusPx(stage) <= 0) {
       // No blur to stand in for, so every tier draws the plain backdrop. Drop the CPU result: it would
       // flash back as stale content when the radius grows again.
       legacyBackdrop.dispose()
-      drawBackdropClear(node, sky, stage)
-      return
+      return drawBackdropClear(node, sky, stage)
     }
-    when (BlurTier.resolve(Build.VERSION.SDK_INT >= Build.VERSION_CODES.S, fallback)) {
+    return when (BlurTier.resolve(Build.VERSION.SDK_INT >= Build.VERSION_CODES.S, fallback)) {
       BlurTier.Gpu -> drawGpu(node, stage, recordSource)
       BlurTier.Cpu -> drawCpu(node, stage, recordSource)
-      BlurTier.Scrim -> Unit // handled by the node via shouldDrawContentBehind + drawScrim
+      BlurTier.Scrim -> Shown.Nothing // handled by the node via shouldDrawContentBehind + drawScrim
     }
   }
 
@@ -117,7 +113,7 @@ internal class BlurStrategy(private val fallback: BlurFallback, private val tint
     node: EffectNode,
     stage: Stage.PlatformFilter,
     recordSource: DrawScope.() -> Unit,
-  ) {
+  ): Shown? {
     // A BACKDROP samples the sky's captured layer. Drawing `drawLayer(sky.backgroundLayer)` (directly,
     // or under a blur RenderEffect) forms a cyclic RenderNode graph — this node's draw sits inside the
     // sky layer it references back — that crashes captureToImage/PixelCopy with an unbounded
@@ -127,15 +123,12 @@ internal class BlurStrategy(private val fallback: BlurFallback, private val tint
     // scrim over-draw) is the same back-edge and also crashes. The foreground content-source path samples
     // its OWN content (no sky layer, no cycle), so it keeps the direct inline / render-effect path below.
     val sky = node.sky
-    if (sky != null) {
-      drawBackdropClear(node, sky, stage)
-      return
-    }
+    if (sky != null) return drawBackdropClear(node, sky, stage)
 
     if (node.radiusPx(stage) <= 0) {
       recordSource()
       lastState = CloudyState.Success.Applied
-      return
+      return null
     }
 
     // createBlurEffect takes a radius in pixels (HWUI converts to sigma internally).
@@ -162,56 +155,75 @@ internal class BlurStrategy(private val fallback: BlurFallback, private val tint
     drawLayer(layer)
 
     lastState = CloudyState.Success.Applied
+    return null
   }
 
   private fun ContentDrawScope.drawBackdropClear(
     node: EffectNode,
     sky: Sky,
     stage: Stage.PlatformFilter,
-  ) {
+  ): Shown {
     val layer = sky.backgroundLayer
     if (layer == null) {
-      lastState = NoBackdrop
-      return
+      lastState = CloudyState.Idle
+      return Shown.Nothing
     }
-    with(backdropClear) { draw(node, sky, layer, node.radiusPx(stage), stage.progressive) }
+    val shown =
+      with(backdropClear) { draw(node, sky, layer, node.radiusPx(stage), stage.progressive) }
     lastState = backdropClear.lastState
+    return shown
   }
 
   private fun ContentDrawScope.drawCpu(
     node: EffectNode,
     stage: Stage.PlatformFilter,
     recordSource: DrawScope.() -> Unit,
-  ) {
+  ): Shown? {
     val sky = node.sky
     if (sky == null && node.isInspecting()) {
       recordSource()
-      return
+      return null
     }
+    var shown: Shown? = Shown.Nothing
     lastState = if (sky == null) {
       // Foreground content-source CPU blur: the blurrer self-captures the node's own content.
       with(legacyForeground) { draw(node, node.radiusPx(stage), recordSource) }
+      shown = null
       legacyForeground.lastState
     } else {
       val layer = sky.backgroundLayer
       if (layer == null) {
-        // Should not happen: the node returns before draw() when the backdrop layer is null. Kept as
-        // a defensive echo of the old node's Error state.
-        NoBackdrop
+        CloudyState.Loading
       } else {
-        with(legacyBackdrop) { draw(node, sky, layer, node.radiusPx(stage), stage.progressive) }
+        shown =
+          with(legacyBackdrop) { draw(node, sky, layer, node.radiusPx(stage), stage.progressive) }
         legacyBackdrop.lastState
       }
     }
+    return shown
   }
 
   override fun onContentDrawn() = legacyForeground.onContentDrawn()
+
+  private fun isCpu() =
+    BlurTier.resolve(Build.VERSION.SDK_INT >= Build.VERSION_CODES.S, fallback) == BlurTier.Cpu
+
+  override fun contentShown(node: EffectNode): Shown = legacyForeground.shown(node)
+
+  override fun holdsContent(node: EffectNode): Boolean = isCpu() && !node.isInspecting()
+
+  override val hidesContent: Boolean get() = legacyForeground.hidesContent
+
+  override fun onPictureInside(node: EffectNode) = legacyForeground.onPictureInside(node)
 
   override fun shouldDrawContentBehind(node: EffectNode): Boolean =
     BlurTier.resolve(Build.VERSION.SDK_INT >= Build.VERSION_CODES.S, fallback) ==
       BlurTier.Scrim && (stageOf(node)?.let(node::radiusPx) ?: 0) > 0
 
-  override fun ContentDrawScope.drawScrim(node: EffectNode, recordSource: DrawScope.() -> Unit) {
+  override fun ContentDrawScope.drawScrim(
+    node: EffectNode,
+    recordSource: DrawScope.() -> Unit,
+  ): Shown? {
     // The Scrim tier is backdrop-only.
     val scrim = checkNotNull(fallback.overlayColor(tint))
     // Draw the sampled backdrop region as a rasterized SNAPSHOT (drawImage), not `drawLayer(sky
@@ -220,7 +232,7 @@ internal class BlurStrategy(private val fallback: BlurFallback, private val tint
     // back to the direct recordSource only when the backdrop layer is unexpectedly missing.
     val sky = node.sky
     val layer = sky?.backgroundLayer
-    if (sky != null && layer != null) {
+    val shown = if (sky != null && layer != null) {
       with(backdropClear) {
         // radius 0 = passthrough draw of the snapshot region; the scrim is layered on top below.
         draw(
@@ -233,16 +245,18 @@ internal class BlurStrategy(private val fallback: BlurFallback, private val tint
       }
     } else {
       recordSource()
+      null
     }
     drawRect(color = scrim, blendMode = BlendMode.SrcOver)
     lastState = CloudyState.Success.ColorOverlay
+    return shown
   }
 
-  override fun currentState(node: EffectNode): CloudyState {
-    // The node returns before draw() when a backdrop's captured layer is not ready; echo the old
-    // node's cold-start Error state there, matching the former CloudyBackgroundModifierNode.
+  override fun currentState(node: EffectNode): CloudyState? {
     val sky = node.sky
-    if (sky != null && sky.backgroundLayer == null) return NoBackdrop
+    if (sky != null && sky.backgroundLayer == null) {
+      return if (isCpu()) CloudyState.Loading else null
+    }
     return lastState
   }
 

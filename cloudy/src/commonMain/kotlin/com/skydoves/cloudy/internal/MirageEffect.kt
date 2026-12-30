@@ -47,7 +47,7 @@ internal object MirageEffect : Effect, EffectFactory {
   override fun captureScale(node: EffectNode): Int? =
     if (backdropNeedsAcyclicSnapshot()) 1 else null
 
-  override fun ContentDrawScope.draw(node: EffectNode, recordSource: DrawScope.() -> Unit) {
+  override fun ContentDrawScope.draw(node: EffectNode, recordSource: DrawScope.() -> Unit): Shown? {
     val width = size.width
     val height = size.height
     val density = node.density()
@@ -87,8 +87,9 @@ internal object MirageEffect : Effect, EffectFactory {
     for (stage in overlays) {
       val cached = stage.program ?: continue
       bindUniforms(cached, stage.uniforms, stage.uniformsBlock, width, height, density, time)
-      drawRect(brush = cached.backend.asShaderBrush(), blendMode = stage.blendMode)
+      cached.backend.withShaderBrush { drawRect(brush = it, blendMode = stage.blendMode) }
     }
+    return null
   }
 }
 

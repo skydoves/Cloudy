@@ -53,7 +53,7 @@ jobs:
           distribution: 'zulu'
           java-version: 21
       - name: iOS simulator and macOS tests
-        run: ./gradlew :cloudy:iosSimulatorArm64Test :cloudy-shaders:iosSimulatorArm64Test :cloudy-shaders:macosArm64Test
+        run: ./gradlew :cloudy:iosSimulatorArm64Test :cloudy:macosArm64Test :cloudy-shaders:iosSimulatorArm64Test :cloudy-shaders:macosArm64Test
 
   build:
     runs-on: ubuntu-latest

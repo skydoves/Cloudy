@@ -39,9 +39,13 @@ internal fun createTestPlatformBitmap(width: Int, height: Int): PlatformBitmap =
  * @param height The height of the image in points.
  * @return A `UIImage` of the specified size, or an empty image if creation fails.
  */
-internal fun createTestUIImage(width: Int, height: Int): platform.UIKit.UIImage {
+internal fun createTestUIImage(
+  width: Int,
+  height: Int,
+  scale: Double = 1.0,
+): platform.UIKit.UIImage {
   val size = platform.CoreGraphics.CGSizeMake(width.toDouble(), height.toDouble())
-  platform.UIKit.UIGraphicsBeginImageContextWithOptions(size, false, 1.0)
+  platform.UIKit.UIGraphicsBeginImageContextWithOptions(size, false, scale)
   val image = platform.UIKit.UIGraphicsGetImageFromCurrentImageContext()
   platform.UIKit.UIGraphicsEndImageContext()
   return image ?: platform.UIKit.UIImage()

@@ -30,6 +30,15 @@ import com.skydoves.cloudy.corpus.checkCorpus
 import com.skydoves.cloudy.corpus.drawOverCorpusContent
 import com.skydoves.cloudy.corpus.edgeCases
 import com.skydoves.cloudy.corpus.tracedCases
+import com.skydoves.cloudy.edsl.EmptyUniforms
+import com.skydoves.cloudy.edsl.float1
+import com.skydoves.cloudy.edsl.float3
+import com.skydoves.cloudy.edsl.half
+import com.skydoves.cloudy.edsl.half3
+import com.skydoves.cloudy.edsl.half4
+import com.skydoves.cloudy.edsl.local
+import com.skydoves.cloudy.edsl.plus
+import com.skydoves.cloudy.edsl.times
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldBeEmpty
@@ -48,6 +57,32 @@ import kotlin.math.roundToInt
  */
 internal class AgslTranslatorTest :
   FunSpec({
+
+    test("two snapshots across repeated local writes agree with the arithmetic oracle") {
+      for (start in listOf(0f, 0.125f, 0.25f)) {
+        for (step in listOf(0.125f, 0.25f)) {
+          val shader = MirageShader.imageFilter("snapshots", ::EmptyUniforms) { _, _ ->
+            var v by local(float1(start))
+            val first = v * 0.5f
+            v = v + step
+            val second = v * 0.5f
+            v = v + step
+            half4(half3(float3(first, second, v)), half(1f))
+          }
+          val source = MirageCompiler.compile(shader, Dialect.Agsl).source
+          source shouldBe MirageCompiler.compile(shader, Dialect.GlslEs).source
+          if (Glslang.isUsable) glslError(source) shouldBe null
+          val channels = listOf(start / 2, (start + step) / 2, start + 2 * step)
+          for (translate in listOf(false, true)) {
+            val pixel = draw(shader, translate)(0, 0)
+            for ((i, expected) in channels.withIndex()) {
+              val actual = pixel shr (16 - 8 * i) and 255
+              abs(actual - (expected * 255).roundToInt()) shouldBeInRange 0..1
+            }
+          }
+        }
+      }
+    }
 
     val corpus = agslCases + edgeCases + tracedCases
     val presets = listOf(TestShaders.ThinFilm, TestShaders.Duotone)

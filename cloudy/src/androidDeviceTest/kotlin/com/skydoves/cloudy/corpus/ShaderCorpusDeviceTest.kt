@@ -31,6 +31,7 @@ import androidx.test.filters.SdkSuppress
 import com.skydoves.cloudy.corpus.KnownDefect.DrawsWrong
 import com.skydoves.cloudy.internal.CachedProgram
 import com.skydoves.cloudy.internal.Dialect
+import com.skydoves.cloudy.internal.MirageBackendProgram
 import com.skydoves.cloudy.internal.MirageCompiler
 import com.skydoves.cloudy.internal.asContentRenderEffect
 import com.skydoves.cloudy.internal.bindUniforms
@@ -107,6 +108,12 @@ private fun renderWithAgsl(case: ShaderCase): Bitmap? {
     density = 1f,
     time = 0f,
   )
+  return drawBoundProgram(program)
+}
+
+@RequiresApi(33)
+internal fun drawBoundProgram(program: MirageBackendProgram): Bitmap {
+  val size = CORPUS_SIZE.toFloat()
   val filtered = RenderNode("filtered").apply {
     setPosition(0, 0, CORPUS_SIZE, CORPUS_SIZE)
     setRenderEffect(

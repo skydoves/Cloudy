@@ -18,6 +18,7 @@ package com.skydoves.cloudy.internal
 import androidx.compose.runtime.State
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.graphics.Canvas
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.node.DelegatableNode
 import kotlin.concurrent.Volatile
@@ -69,7 +70,33 @@ internal expect class DrawingComparison() {
 
   /** Whether the last layer draws something that can change without [hasChanged] seeing any of it. */
   val isBlind: Boolean
+
+  /** Whether a [DrawingReplay] shows the last layer as the screen does. */
+  val canReplay: Boolean
 }
+
+/** Temporary: switches for the rules of the prototype. */
+internal object Rules {
+  var skipsUnplaced = true
+
+  /** Makes a blur as slow as on a slow device. */
+  var blurDelay = 0L
+}
+
+/**
+ * Makes the window of this node draw once more. An invalidation of a layer that is already waiting for its
+ * redraw does not, and one made while drawing leaves a layer in that state.
+ */
+internal expect fun DelegatableNode.requestFrame()
+
+/**
+ * Waits until an invalidation counts again, in a coroutine that was launched while drawing. Where the dispatcher
+ * of a scene runs it at once, that is the start of the next frame, which this then causes.
+ */
+internal expect suspend fun awaitEndOfDrawing()
+
+/** Whether both have the same size and pixels. Only for skies in a [SkyCircle], which reads them back. */
+internal expect fun ImageBitmap.hasPixelsOf(other: ImageBitmap): Boolean
 
 /** Whether what is drawn here is only compared by a [DrawingComparison]. */
 internal expect val Canvas.isComparing: Boolean

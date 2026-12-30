@@ -45,20 +45,20 @@ import org.jetbrains.skia.Shader as SkShader
  * The source [RuntimeEffect] is retained too: it is the compiled artifact the builder was made from,
  * and keeping a reference keeps the compiled effect reachable for the builder's lifetime.
  *
- * It also holds the per-draw skia peers that [asShaderBrush]/`texture` must rebuild (skia bakes
+ * It also holds the per-draw skia peers that [withShaderBrush]/`texture` must rebuild (skia bakes
  * uniforms/children into a `Shader` at build time). Each is closed when replaced so their native
  * resource is freed eagerly instead of piling up until GC runs the finalizer — matching the Android
- * backend, which reuses one persistent `RuntimeShader` and allocates nothing per draw. This program
- * is itself long-lived (one per kernel source, held by the unbounded [MirageProgramCache]), so the
- * final peer stays until process exit; only the per-frame churn is eliminated.
+ * backend, which reuses one persistent `RuntimeShader` and allocates nothing per draw.
  */
 internal actual class MirageBackendProgram(
   val builder: RuntimeShaderBuilder,
-  @Suppress("unused") private val effect: RuntimeEffect,
+  private val effect: RuntimeEffect,
 ) {
 
+  fun newInstance() = MirageBackendProgram(RuntimeShaderBuilder(effect), effect)
+
   /**
-   * Overlay shader from the previous [asShaderBrush] call. It is closed one call late, not at the end
+   * Overlay shader from the previous [withShaderBrush] call. It is closed one call late, not at the end
    * of the call that made it: the compose `Paint` refs the native shader (sk_sp) synchronously during
    * the draw that consumes this brush, so by the time the *next* draw rebuilds, the prior draw has
    * flushed and releasing its peer cannot use-after-free.
@@ -91,6 +91,9 @@ internal actual class MirageBackendProgram(
     return shader
   }
 }
+
+internal actual fun CachedProgram.forStage(): CachedProgram =
+  CachedProgram(compiled, backend.newInstance())
 
 private class TextureChild(val key: TextureKey, val image: Image, val shader: SkShader)
 
@@ -202,8 +205,8 @@ internal actual val contentRenderEffectNeedsClip: Boolean = false
  * current uniforms each call - the node calls it after writing the per-draw values. [asComposeShader]
  * only wraps the same skia peer (no ref/copy), so the program owns and closes it (one call late).
  */
-internal actual fun MirageBackendProgram.asShaderBrush(): ShaderBrush =
-  ShaderBrush(swapOverlayShader(builder.makeShader()).asComposeShader())
+internal actual fun MirageBackendProgram.withShaderBrush(draw: (ShaderBrush) -> Unit) =
+  draw(ShaderBrush(swapOverlayShader(builder.makeShader()).asComposeShader()))
 
 private class SkikoUniformSink(private val program: MirageBackendProgram) : UniformSink {
 
@@ -255,3 +258,5 @@ private fun TileMode.toSkiaFilterTileMode(): FilterTileMode = when (this) {
   TileMode.Decal -> FilterTileMode.DECAL
   else -> FilterTileMode.CLAMP
 }
+
+internal actual fun warnMissingSky() = Unit
