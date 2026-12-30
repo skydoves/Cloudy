@@ -352,6 +352,10 @@ private class HashingCanvas(size: IntSize) :
     for (i in offset until offset + count) add(values[i])
   }
 
+  private fun add(values: IntArray, offset: Int, count: Int) {
+    for (i in offset until offset + count) add(values[i])
+  }
+
   // Transforms and clips. They keep working on the canvas as well, for whoever asks for the clip bounds.
 
   override fun save(): Int {
@@ -743,7 +747,11 @@ private class HashingCanvas(size: IntSize) :
     height: Int,
     hasAlpha: Boolean,
     paint: Paint?,
-  ) = giveUp()
+  ) = draw(41, paint) {
+    for (row in 0 until height) add(colors, offset + row * stride, width)
+    add(x, y, width.toFloat(), height.toFloat())
+    add(hasAlpha)
+  }
 
   @Deprecated("Deprecated in Java")
   override fun drawBitmap(
@@ -756,7 +764,7 @@ private class HashingCanvas(size: IntSize) :
     height: Int,
     hasAlpha: Boolean,
     paint: Paint?,
-  ) = giveUp()
+  ) = drawBitmap(colors, offset, stride, x.toFloat(), y.toFloat(), width, height, hasAlpha, paint)
 
   override fun drawPatch(patch: NinePatch, dst: Rect, paint: Paint?) = draw(38, paint) {
     add(patch)
@@ -885,7 +893,14 @@ private class HashingCanvas(size: IntSize) :
     indexOffset: Int,
     indexCount: Int,
     paint: Paint,
-  ) = giveUp()
+  ) = draw(42, paint) {
+    add(mode)
+    add(verts, vertOffset, vertexCount)
+    texs?.let { add(it, texOffset, vertexCount) }
+    // Two values make a vertex, which has one color.
+    colors?.let { add(it, colorOffset, vertexCount / 2) }
+    indices?.let { for (i in indexOffset until indexOffset + indexCount) add(it[i].toInt()) }
+  }
 
   override fun drawBitmapMesh(
     bitmap: Bitmap,
@@ -896,24 +911,45 @@ private class HashingCanvas(size: IntSize) :
     colors: IntArray?,
     colorOffset: Int,
     paint: Paint?,
-  ) = giveUp()
+  ) = draw(43, paint) {
+    val vertices = (meshWidth + 1) * (meshHeight + 1)
+    add(bitmap)
+    add(meshWidth)
+    add(verts, vertOffset, vertices * 2)
+    colors?.let { add(it, colorOffset, vertices) }
+  }
 
   @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
   override fun drawMesh(mesh: Mesh, blendMode: BlendMode?, paint: Paint) = giveUp()
 
-  override fun drawRegion(region: Region, paint: Paint) = giveUp()
+  override fun drawRegion(region: Region, paint: Paint) = draw(44, paint) {
+    add(region.boundaryPath)
+  }
 
-  override fun clipShader(shader: Shader) = giveUp()
+  override fun clipShader(shader: Shader) {
+    add(46)
+    add(shader)
+  }
 
-  override fun clipOutShader(shader: Shader) = giveUp()
+  override fun clipOutShader(shader: Shader) {
+    add(47)
+    add(shader)
+  }
 
   override fun concat(m: Matrix44?) = giveUp()
 
-  override fun drawPicture(picture: Picture) = giveUp()
+  // What a picture shows cannot be read back.
+  override fun drawPicture(picture: Picture) = draw(45, null) { addType(picture) }
 
-  override fun drawPicture(picture: Picture, dst: Rect) = giveUp()
+  override fun drawPicture(picture: Picture, dst: Rect) = draw(45, null) {
+    addType(picture)
+    add(dst)
+  }
 
-  override fun drawPicture(picture: Picture, dst: RectF) = giveUp()
+  override fun drawPicture(picture: Picture, dst: RectF) = draw(45, null) {
+    addType(picture)
+    add(dst)
+  }
 
   override fun drawRenderNode(renderNode: RenderNode) {
     needsHardware = true
@@ -921,11 +957,17 @@ private class HashingCanvas(size: IntSize) :
   }
 
   @Deprecated("Deprecated in Java")
-  override fun drawPosText(text: String, pos: FloatArray, paint: Paint) = giveUp()
+  override fun drawPosText(text: String, pos: FloatArray, paint: Paint) = drawText(paint, 0f, 0f) {
+    add(text, 0, text.length)
+    add(pos, 0, text.length * 2)
+  }
 
   @Deprecated("Deprecated in Java")
   override fun drawPosText(text: CharArray, index: Int, count: Int, pos: FloatArray, paint: Paint) =
-    giveUp()
+    drawText(paint, 0f, 0f) {
+      add(text, index, count)
+      add(pos, 0, count * 2)
+    }
 
   private companion object {
     /** In pixels. A path that moves less looks the same. */

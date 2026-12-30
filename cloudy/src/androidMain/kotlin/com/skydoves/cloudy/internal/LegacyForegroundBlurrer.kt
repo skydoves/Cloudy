@@ -152,6 +152,9 @@ internal class LegacyForegroundBlurrer(private val blur: BitmapBlur = NativeBlur
   private var captured: GraphicsLayer? = null
   private val comparison = DrawingComparison()
 
+  /** The size of the content in [captured]. */
+  private var recordedSize = IntSize.Zero
+
   /** What the last capture shows, and whether the next one shows a change of the content itself. */
   private var taken: Picture? = null
   private var number = 0L
@@ -243,6 +246,15 @@ internal class LegacyForegroundBlurrer(private val blur: BitmapBlur = NativeBlur
       return
     }
 
+    val nodeWidth = size.width.roundToInt().coerceAtLeast(1)
+    val nodeHeight = size.height.roundToInt().coerceAtLeast(1)
+    val nodeSize = IntSize(nodeWidth, nodeHeight)
+    // Content can draw the same in another size, so [comparison] finds no change. Its blur would be stretched.
+    if (recordedSize != IntSize.Zero && recordedSize != nodeSize) {
+      ownChange = true
+      contentMayHaveChanged = true
+    }
+
     val validCache = blurred?.takeUnless { it.bitmap.bitmap.isRecycled }
 
     // Fast path: on a pure cache hit do NOT record a throwaway GraphicsLayer. Upscale and return.
@@ -266,8 +278,6 @@ internal class LegacyForegroundBlurrer(private val blur: BitmapBlur = NativeBlur
     }
 
     // We are going to capture. Record ONCE, at the SMALL capture size (PATH A: record-at-scale).
-    val nodeWidth = size.width.roundToInt().coerceAtLeast(1)
-    val nodeHeight = size.height.roundToInt().coerceAtLeast(1)
     val captureScale = 1f / contentCaptureScale(radius)
     val capturedRadius = radius
     val captureWidth = max(1, (nodeWidth * captureScale).roundToInt())
@@ -314,6 +324,7 @@ internal class LegacyForegroundBlurrer(private val blur: BitmapBlur = NativeBlur
     // The comparison needs the recording even after the blur job ends.
     captured?.let(graphicsContext::releaseGraphicsLayer)
     captured = graphicsLayer
+    recordedSize = nodeSize
     hasBaseline = false
     blurJob = node.coroutineScope.launch(
       Dispatchers.Main,
@@ -536,6 +547,7 @@ internal class LegacyForegroundBlurrer(private val blur: BitmapBlur = NativeBlur
     look = null
     captured?.let { node?.graphicsContext()?.releaseGraphicsLayer(it) }
     captured = null
+    recordedSize = IntSize.Zero
     hasBaseline = false
     changedInCapture = false
     taken = null
