@@ -21,7 +21,10 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.node.DelegatableNode
 import androidx.compose.ui.node.requireView
 
-internal actual fun DelegatableNode.beforeEachFrame(block: () -> Unit): () -> Unit {
+internal actual fun DelegatableNode.beforeEachFrame(
+  mayCauseFrames: () -> Boolean,
+  block: () -> Unit,
+): () -> Unit {
   val view = requireView()
   val listener = ViewTreeObserver.OnPreDrawListener {
     // Invalidating here schedules another pass, which finds nothing to draw. Compose reports a moved layer

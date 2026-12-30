@@ -18,6 +18,8 @@ package demo.component
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -32,31 +34,43 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.round
 import com.skydoves.cloudy.Sky
 import com.skydoves.cloudy.mirage
 import demo.shader.Loupe
 
-/** A brass loupe to drag around. It magnifies whatever [sky] shows under it. */
+/** A brass loupe to drag around the whole screen. It magnifies whatever [sky] shows under it. */
 @Composable
 fun LoupeGlass(sky: Sky, modifier: Modifier = Modifier) {
-  var shift by remember { mutableStateOf(Offset.Zero) }
-  Box(
-    modifier
-      .offset { shift.round() }
-      .size(124.dp)
-      .clip(CircleShape)
-      .pointerInput(Unit) {
-        detectDragGestures { change, amount ->
-          change.consume()
-          shift += amount
+  // A share of the free space, not a distance, or the loupe would be off the screen once the phone turns.
+  var place by remember { mutableStateOf(Offset(0.9f, 0.75f)) }
+  BoxWithConstraints(modifier.fillMaxSize()) {
+    val loupe = with(LocalDensity.current) { Diameter.roundToPx() }
+    val freeWidth = (constraints.maxWidth - loupe).coerceAtLeast(1).toFloat()
+    val freeHeight = (constraints.maxHeight - loupe).coerceAtLeast(1).toFloat()
+    Box(
+      Modifier
+        .offset { Offset(place.x * freeWidth, place.y * freeHeight).round() }
+        .size(Diameter)
+        .clip(CircleShape)
+        .pointerInput(freeWidth, freeHeight) {
+          detectDragGestures { change, amount ->
+            change.consume()
+            place = Offset(
+              (place.x + amount.x / freeWidth).coerceIn(0f, 1f),
+              (place.y + amount.y / freeHeight).coerceIn(0f, 1f),
+            )
+          }
         }
-      }
-      .mirage(sky = sky) { filter(Loupe) }
-      .border(5.dp, Brass, CircleShape),
-  )
+        .mirage(sky = sky) { filter(Loupe) }
+        .border(5.dp, Brass, CircleShape),
+    )
+  }
 }
+
+private val Diameter = 124.dp
 
 private val Brass = Brush.linearGradient(
   listOf(Color(0xFFFFE3A1), Color(0xFF8A5A1E), Color(0xFFF2C46D), Color(0xFF6B4316)),

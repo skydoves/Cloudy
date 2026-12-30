@@ -48,9 +48,15 @@ internal class StateChanges(private val ignored: Any) {
 
 /**
  * Runs [block] right before the window of this node draws a frame with something new in it, early enough
- * for an invalidation to join that frame. Never causes a frame. Returns what ends it.
+ * for an invalidation to join that frame. Returns what ends it.
+ *
+ * Android tells of a frame without causing one. Elsewhere only waiting for a frame tells of it, and that makes the
+ * window draw after every change of a state, even one that nothing shows. So it only waits while [mayCauseFrames].
  */
-internal expect fun DelegatableNode.beforeEachFrame(block: () -> Unit): () -> Unit
+internal expect fun DelegatableNode.beforeEachFrame(
+  mayCauseFrames: () -> Boolean = { false },
+  block: () -> Unit,
+): () -> Unit
 
 /**
  * Whether a popup or a dialog has a surface that keeps its picture while the content below it changes, and
@@ -73,14 +79,6 @@ internal expect class DrawingComparison() {
 
   /** Whether a [DrawingReplay] shows the last layer as the screen does. */
   val canReplay: Boolean
-}
-
-/** Temporary: switches for the rules of the prototype. */
-internal object Rules {
-  var skipsUnplaced = true
-
-  /** Makes a blur as slow as on a slow device. */
-  var blurDelay = 0L
 }
 
 /**

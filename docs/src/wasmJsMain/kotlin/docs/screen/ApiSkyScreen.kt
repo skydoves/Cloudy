@@ -186,7 +186,9 @@ fun ApiSkyScreen() {
           Card(
             modifier = Modifier
               .align(Alignment.Center)
-              .cloudy(sky = sky, radius = 8.dp)
+              .cloudy(sky = sky, radius = 8.dp),
+            // An opaque card would hide the blur, which is behind its content
+            colors = CardDefaults.cardColors(containerColor = Color.Transparent),
           ) {
             Text("Glass Card")
           }
@@ -241,7 +243,10 @@ fun ApiSkyScreen() {
             update = { it.onRedraw = { sky.invalidate() } } // A View redraws without a Compose state
           )
 
-          Card(modifier = Modifier.cloudy(sky = sky, radius = 8.dp)) {
+          Card(
+            modifier = Modifier.cloudy(sky = sky, radius = 8.dp),
+            colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+          ) {
             Text("Glass Card")
           }
         }

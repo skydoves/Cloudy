@@ -41,9 +41,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.progressSemantics
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
@@ -218,6 +220,7 @@ private fun RecipeCard(
       )
       .glassEdge(PanelShape)
       .pointerInput(Unit) {} // Keeps touches that miss a slider out of the scene behind.
+      .verticalScroll(rememberScrollState()) // A phone on its side is too low for all sliders.
       .padding(horizontal = 22.dp, vertical = 20.dp),
   ) {
     BasicText(recipe.summary, style = lettering.body)

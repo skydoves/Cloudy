@@ -29,11 +29,14 @@ import kotlinx.coroutines.launch
  * Compose offers no such signal here. It does tell of changed states, on whatever thread applied them, and the
  * frame that shows the change starts with the frame clock.
  */
-internal actual fun DelegatableNode.beforeEachFrame(block: () -> Unit): () -> Unit {
+internal actual fun DelegatableNode.beforeEachFrame(
+  mayCauseFrames: () -> Boolean,
+  block: () -> Unit,
+): () -> Unit {
   val news = Channel<Unit>(Channel.CONFLATED)
   val observer = Snapshot.registerApplyObserver { _, _ -> news.trySend(Unit) }
   val job = node.coroutineScope.launch {
-    for (change in news) withFrameNanos { block() }
+    for (change in news) if (mayCauseFrames()) withFrameNanos { block() }
   }
   return {
     observer.dispose()

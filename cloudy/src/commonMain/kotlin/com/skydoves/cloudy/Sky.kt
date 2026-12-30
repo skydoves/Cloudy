@@ -50,7 +50,9 @@ import com.skydoves.cloudy.internal.backdropNeedsAcyclicSnapshot
  *   Card(
  *     modifier = Modifier
  *       .align(Alignment.Center)
- *       .cloudy(sky = sky, radius = 10.dp)
+ *       .cloudy(sky = sky, radius = 10.dp),
+ *     // An opaque card would hide the blur, which is behind its content
+ *     colors = CardDefaults.cardColors(containerColor = Color.Transparent),
  *   ) {
  *     Text("Frosted Glass Card")
  *   }
@@ -253,7 +255,10 @@ public class Sky internal constructor(followsContent: Boolean = true) {
    *     update = { it.onRedraw = { sky.invalidate() } } // A View redraws without a Compose state
    *   )
    *
-   *   Card(modifier = Modifier.cloudy(sky = sky, radius = 8.dp)) {
+   *   Card(
+   *     modifier = Modifier.cloudy(sky = sky, radius = 8.dp),
+   *     colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+   *   ) {
    *     Text("Glass Card")
    *   }
    * }

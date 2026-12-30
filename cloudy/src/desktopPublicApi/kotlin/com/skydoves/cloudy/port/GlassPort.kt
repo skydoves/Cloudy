@@ -28,7 +28,7 @@ import com.skydoves.cloudy.edsl.Float1
 import com.skydoves.cloudy.edsl.Float2
 import com.skydoves.cloudy.edsl.Float3
 import com.skydoves.cloudy.edsl.Float4
-import com.skydoves.cloudy.edsl.Half3
+import com.skydoves.cloudy.edsl.Half4
 import com.skydoves.cloudy.edsl.If
 import com.skydoves.cloudy.edsl.a
 import com.skydoves.cloudy.edsl.abs
@@ -140,15 +140,16 @@ private val refractionBend by shaderFunction(
 }
 
 private val adjustColor by shaderFunction(
-  Half3,
+  Half4,
   Float1,
   Float1,
   Float4,
-  Half3,
+  Half4,
 ) { color, saturation, contrast, tint ->
-  val vibrant = clamp(mix(half3(luma(color)), color, saturation), 0f, 1f)
-  val adjusted = clamp((vibrant - 0.5f) * contrast + 0.5f, 0f, 1f)
-  mix(adjusted, half3(tint.xyz), tint.w)
+  val vibrant = clamp(mix(half3(luma(color.rgb)), color.rgb, saturation), 0f, color.a)
+  val middle = color.a * 0.5f
+  val adjusted = clamp((vibrant - middle) * contrast + middle, 0f, color.a)
+  mix(half4(adjusted, color.a), half4(half3(tint.xyz), 1f), tint.w)
 }
 
 private val grainRemainder by shaderFunction(Float1, Float1) { n ->
@@ -179,18 +180,18 @@ public val Glass: ImageFilterShader<GlassUniforms> =
     }
 
     var pixel by local(content.eval(zoomed(at)))
+    val center = pixel
     If(dispersion greaterThan 0f) {
       val fromCenter = p / halfDim
       val shift = dispersion * fromCenter * fromCenter * fromCenter * minHalf * 0.1f
       val redAt = zoomed(at - shift)
       val blueAt = zoomed(at + shift)
-      val center = pixel
       val red = branch(sdfAt(redAt) lessThanEqual 0f) { content.eval(redAt) } Else { center }
       val blue = branch(sdfAt(blueAt) lessThanEqual 0f) { content.eval(blueAt) } Else { center }
-      pixel = half4(red.r, center.g, blue.b, center.a)
+      pixel = half4(red.r, center.g, blue.b, max(center.a, max(red.a, blue.a)))
     }
-    If((zoom equalTo 1f) and (pixel.a lessThanEqual 0f)) { pixel = content.eval(xy) }
-    pixel = half4(adjustColor(pixel.rgb, saturation, contrast, tint), pixel.a)
+    If((zoom equalTo 1f) and (center.a lessThanEqual 0f)) { pixel = content.eval(xy) }
+    pixel = adjustColor(pixel, saturation, contrast, tint)
 
     If((edge greaterThan 0f) and (specStrength greaterThan 0f)) {
       val light = normalize(lightDir)
@@ -220,7 +221,7 @@ public val Glass: ImageFilterShader<GlassUniforms> =
       val dither = grain(floor(xy - floor(lensCenter))) - 0.5f
       val body = focalPool + sheen + dither * (1f / 255f) * specStrength
       val highlight = mix(body, rim + back, clamp(specRimMix, 0f, 1f))
-      pixel = half4(pixel.rgb + (1f - pixel.rgb) * clamp(highlight, 0f, 1f), pixel.a)
+      pixel = pixel + (1f - pixel) * clamp(highlight, 0f, 1f)
     }
     mix(content.eval(xy), pixel, 1f - smoothstep(-0.75f, 0.75f, sdf))
   }
