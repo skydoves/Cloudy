@@ -127,7 +127,7 @@ jobs:
   # Roborazzi gate; a red emulator run should not block a PR whose JVM screenshots are clean, so it is a
   # SEPARATE job (not a `needs:` of roborazzi) and always uploads its captures for triage.
   device-screenshots:
-    name: Device render (API ${{ matrix.api-level }})
+    name: Device render (API ${{ matrix.api-level }}, part ${{ matrix.part }})
     runs-on: ubuntu-latest
     # KVM-accelerated x86_64 emulator: boot + a small instrumented run. ~20-30 min/leg in practice
     # (cold boot dominates); cap generously so a hung boot fails fast instead of burning the 6h default.
@@ -141,7 +141,13 @@ jobs:
       fail-fast: false
       matrix:
         # 28: no shaders, :cloudy-shaders only | 30: GLES mirage + legacy blur band | 34: AGSL + RenderEffect blur band
-        api-level: [ 28, 30, 34 ]
+        api-level: [ 30, 34 ]
+        # All tests of :cloudy take longer than the timeout together. The runner splits them by a hash of their names,
+        # so a new test needs no entry here. Adjust parts in the script below, too.
+        part: [ 0, 1, 2, 3 ]
+        include:
+          - api-level: 28
+            part: 0
     steps:
       - name: Check out code
         uses: actions/checkout@v6.0.1
@@ -197,10 +203,13 @@ jobs:
           # listed here. The *Benchmark classes do not: their timings mean nothing on an emulator.
           # :cloudy-shaders has its own run, without the benchmark arguments. The rest still runs when it fails.
           script: >-
-            ./gradlew :cloudy-shaders:connectedAndroidDeviceTest; pack=$?;
+            pack=0;
+            if [ ${{ matrix.part }} -eq 0 ]; then ./gradlew :cloudy-shaders:connectedAndroidDeviceTest; pack=$?; fi;
             [ ${{ matrix.api-level }} -lt 30 ] && exit $pack;
             ./gradlew :cloudy:connectedAndroidDeviceTest
             -Pandroid.testInstrumentationRunnerArguments.tests_regex=Test#
+            -Pandroid.testInstrumentationRunnerArguments.numShards=4
+            -Pandroid.testInstrumentationRunnerArguments.shardIndex=${{ matrix.part }}
             -Pandroid.testInstrumentationRunnerArguments.androidx.benchmark.suppressErrors=EMULATOR,UNLOCKED,LOW-BATTERY,ENG-BUILD
             && exit $pack
 
@@ -212,7 +221,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: device-screenshots-api${{ matrix.api-level }}
+          name: device-screenshots-api${{ matrix.api-level }}-${{ matrix.part }}
           path: |
             cloudy/build/outputs/connected_android_test_additional_output/**/*.png
             cloudy-shaders/build/outputs/connected_android_test_additional_output/**/*.png
@@ -225,7 +234,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: device-logcat-api${{ matrix.api-level }}
+          name: device-logcat-api${{ matrix.api-level }}-${{ matrix.part }}
           path: |
             cloudy/build/outputs/androidTest-results/connected/**/logcat-*.txt
             cloudy-shaders/build/outputs/androidTest-results/connected/**/logcat-*.txt
