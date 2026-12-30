@@ -138,6 +138,22 @@ internal class MirageBodyMistakesTest :
       }
     }
 
+    test("the value of a uniform of something else is refused, too") {
+      val live = Uniforms()
+      val uses = listOf<() -> Unit>(
+        { live.scalar.value },
+        { live.scalar.value = 2f },
+        // Such as an object that this body is the first to use.
+        { Uniforms().scalar.value },
+      )
+      for (use in uses) {
+        fails(UNIFORM_VALUE_IN_BODY, "the uniform itself") { xy ->
+          use()
+          gray(xy.x)
+        }
+      }
+    }
+
     test("the value of a uniform can be used outside of a body") {
       val uniforms = Uniforms()
       uniforms.scalar(2f)

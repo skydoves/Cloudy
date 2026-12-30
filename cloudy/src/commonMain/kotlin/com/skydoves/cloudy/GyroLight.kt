@@ -93,8 +93,8 @@ internal const val TILT_SMOOTHING: Float = 0.2f
 private const val TILT_EMIT_EPSILON = 0.003f
 
 /**
- * Smooths a stream of projected light directions and decides which of them to emit, at most [hz]
- * times per second.
+ * Smooths a stream of projected light directions and decides which of them to emit, about [hz] times
+ * per second.
  *
  * Not thread-safe: confine an instance to the thread its sensor callbacks run on.
  */
@@ -102,16 +102,20 @@ internal class TiltLightSmoother(private val base: Offset, hz: Int) {
   private val minEmitNs = 1_000_000_000L / hz.coerceAtLeast(1)
   private var smooth = base
   private var lastSent = base
-  private var lastEmitNs = 0L
+  private var nextEmitNs: Long? = null
 
   /** Feeds one [raw] direction sampled at [nowNs]; returns the unit direction to emit, or null. */
   fun next(raw: Offset, nowNs: Long): Offset? {
     smooth = emaStep(smooth, raw, TILT_SMOOTHING)
-    if (nowNs - lastEmitNs < minEmitNs) return null
+    val dueNs = nextEmitNs
+    if (dueNs != null && nowNs < dueNs) return null
     val light = normalizeOr(smooth, base)
     if ((light - lastSent).getDistance() < TILT_EMIT_EPSILON) return null
     smooth = light // snap onto the emitted unit vector so a still phone truly stops emitting
-    lastEmitNs = nowNs
+    // Counts from the due time: counting from now would drop every second sample of a sensor that keeps
+    // to the requested rate but is slightly early. After a pause there is no rate to keep to.
+    val keepsRate = dueNs != null && nowNs - dueNs < 2 * minEmitNs
+    nextEmitNs = (if (keepsRate) dueNs else nowNs) + minEmitNs
     lastSent = light
     return light
   }

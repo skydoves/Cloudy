@@ -206,7 +206,7 @@ public fun ImageBitmap.toUIImage(): UIImage? {
  */
 public fun UIImage.asImageBitmap(): ImageBitmap? {
   return try {
-    val cgImage = this.CGImage ?: return null
+    val cgImage = upright().CGImage ?: return null
 
     val width = CGImageGetWidth(cgImage).toInt()
     val height = CGImageGetHeight(cgImage).toInt()

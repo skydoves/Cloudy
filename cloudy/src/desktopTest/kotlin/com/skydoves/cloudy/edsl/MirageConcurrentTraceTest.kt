@@ -27,7 +27,7 @@ import java.util.concurrent.Callable
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
-/** Shaders may be built on several threads at once, but not inside one another. */
+/** Shaders may be built on several threads at once, and inside one another. */
 internal class MirageConcurrentTraceTest :
   FunSpec({
 
@@ -67,10 +67,29 @@ internal class MirageConcurrentTraceTest :
       }
     }
 
-    test("a shader built inside another's body fails with NESTED_TRACE, and the next one works") {
-      val ex = shouldThrow<MirageShaderException> { shifted(1) { shifted(1) } }
-      ex.code shouldBe MirageDiagnosticCode.NESTED_TRACE
-      shifted(1).agsl shouldBe shifted(1).agsl
+    test("a shader built inside another's body leaves both sources intact") {
+      lateinit var inner: ImageFilterShader<EmptyUniforms>
+      val outer = shifted(steps = 2) { inner = shifted(steps = 5) }
+
+      outer.agsl shouldBe shifted(steps = 2).agsl
+      inner.agsl shouldBe shifted(steps = 5).agsl
+    }
+
+    test("a body that fails inside another's body leaves the outer one intact") {
+      val outer = shifted(steps = 2) {
+        shouldThrow<IllegalStateException> { shifted(steps = 5) { error("inner") } }
+      }
+      outer.agsl shouldBe shifted(steps = 2).agsl
+    }
+
+    test("a shader cannot use a value of the body around it") {
+      val ex = shouldThrow<MirageShaderException> {
+        MirageShader.imageFilter("outer", ::EmptyUniforms) { content, outerXy ->
+          MirageShader.imageFilter("inner", ::EmptyUniforms) { inside, _ -> inside.eval(outerXy) }
+          content.eval(outerXy)
+        }
+      }
+      ex.code shouldBe MirageDiagnosticCode.VALUE_OUT_OF_SCOPE
     }
 
     test("an intrinsic on a thread without a trace fails with INTRINSIC_OUTSIDE_BODY") {

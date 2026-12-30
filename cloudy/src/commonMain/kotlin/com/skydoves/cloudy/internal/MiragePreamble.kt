@@ -25,10 +25,11 @@ package com.skydoves.cloudy.internal
  * a kernel actually references), and the kernel owns the single entry point.
  *
  * [ColorFilter][ShaderCategory.ColorFilter] kernels are point-wise (`kernel(float2 p, half4 src)`) and do
- * not read the lens field, so they receive no preamble at all — including it would only add dead
- * helpers.
+ * not read the lens field, so they receive no preamble, which would only add dead helpers. One that calls
+ * `sdRoundedBox` gets that function alone.
  *
- * The formulas are the ones of `LiquidGlassSource.kt`. AGSL and SkSL share the text.
+ * The formulas are the ones of `LiquidGlassSource.kt`, except that `processColor` expects opaque colors. AGSL
+ * and SkSL share the text.
  */
 
 /**
@@ -42,12 +43,8 @@ internal val PREAMBLE_HELPER_NAMES: Set<String> =
 /** The names of the constants that the preamble defines. */
 internal val PREAMBLE_CONSTANT_NAMES: Set<String> = setOf("SMOOTH_EDGE_PX", "SEAM_BLEND_PX")
 
-/** The lens helpers and constants that an image filter or an overlay may use, in every dialect. */
-internal const val MIRAGE_PREAMBLE: String = """
-const float SMOOTH_EDGE_PX = 1.5;
-const float SEAM_BLEND_PX = 24.0;  // diagonal-seam blend half-width (px); larger = softer interior crease
-
-// Signed distance to a box with rounded corners
+/** On its own, because a color filter that calls it gets no preamble. */
+internal const val SD_ROUNDED_BOX: String = """// Signed distance to a box with rounded corners
 // Negative = inside, Positive = outside, Zero = on boundary
 float sdRoundedBox(float2 p, float2 halfDim, float r) {
     float2 d = abs(p) - halfDim + float2(r);
@@ -55,7 +52,14 @@ float sdRoundedBox(float2 p, float2 halfDim, float r) {
     float interior = min(max(d.x, d.y), 0.0);
     return exterior + interior - r;
 }
+"""
 
+/** The lens helpers and constants that an image filter or an overlay may use, in every dialect. */
+internal const val MIRAGE_PREAMBLE: String = """
+const float SMOOTH_EDGE_PX = 1.5;
+const float SEAM_BLEND_PX = 24.0;  // diagonal-seam blend half-width (px); larger = softer interior crease
+
+$SD_ROUNDED_BOX
 // Outward-facing direction vector from the lens surface
 float2 lensNormalDirection(float2 p, float2 halfDim, float r) {
     float2 d = abs(p) - halfDim + float2(r);

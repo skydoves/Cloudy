@@ -106,8 +106,8 @@ internal class LiquidGlassTest :
 
     context("LiquidGlassShaderSource.AGSL") {
       test("the published text stays the same") {
-        LiquidGlassShaderSource.AGSL.length.shouldBe(9958)
-        LiquidGlassShaderSource.AGSL.hashCode().shouldBe(1848217635)
+        LiquidGlassShaderSource.AGSL.length.shouldBe(10026)
+        LiquidGlassShaderSource.AGSL.hashCode().shouldBe(-303779966)
         LiquidGlassShaderSource.SKSL.shouldBe(LiquidGlassShaderSource.AGSL)
       }
 
@@ -213,7 +213,7 @@ internal class LiquidGlassTest :
       }
 
       test("should contain processColor function") {
-        LiquidGlassShaderSource.AGSL.contains("half3 processColor").shouldBe(true)
+        LiquidGlassShaderSource.AGSL.contains("half4 processColor").shouldBe(true)
       }
     }
 
@@ -320,7 +320,7 @@ internal class LiquidGlassTest :
       }
 
       test("should contain processColor function") {
-        LiquidGlassShaderSource.SKSL.contains("half3 processColor").shouldBe(true)
+        LiquidGlassShaderSource.SKSL.contains("half4 processColor").shouldBe(true)
       }
     }
 

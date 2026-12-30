@@ -106,12 +106,14 @@ float toBrightness(half3 c) {
     return dot(c, half3(0.2126, 0.7152, 0.0722));
 }
 
-// Color processing: vibrancy, intensity adjustment, and color overlay
-half3 processColor(half3 src, float vibrancy, float intensity, float4 overlay) {
-    float mono = toBrightness(src);
-    half3 vibrant = half3(clamp(mix(half3(mono), src, vibrancy), 0.0, 1.0));
-    half3 adjusted = half3(clamp((vibrant - 0.5) * intensity + 0.5, 0.0, 1.0));
-    return mix(adjusted, half3(overlay.rgb), overlay.a);
+// Color processing: vibrancy, intensity adjustment, and color overlay.
+// The colors are premultiplied, so their range ends at the alpha instead of 1.
+half4 processColor(half4 src, float vibrancy, float intensity, float4 overlay) {
+    float mono = toBrightness(src.rgb);
+    half3 vibrant = half3(clamp(mix(half3(mono), src.rgb, vibrancy), 0.0, src.a));
+    float middle = 0.5 * src.a;
+    half3 adjusted = half3(clamp((vibrant - middle) * intensity + middle, 0.0, src.a));
+    return mix(half4(adjusted, src.a), half4(half3(overlay.rgb), 1.0), overlay.a);
 }
 $GRAIN
 // Transform sample coordinates only; SDF, normals, and lighting stay in lens space.
@@ -138,34 +140,28 @@ half4 main(float2 xy) {
         sampleXY = xy - curve * minDim * refractionBend(p, halfDim, r, sdf, minDim * refraction);
     }
 
-    // RGB channel separation for prismatic effect
-    half4 pixel;
-    if (dispersion > 0.0) {
+    half4 pixel = content.eval(zoomSample(sampleXY));
+    if (zoom == 1.0 && pixel.a <= 0.0) {
+        // Preserve the legacy transparent-sample fallback only when magnification is off.
+        pixel = content.eval(xy);
+    } else if (dispersion > 0.0) {
+        // RGB channel separation for prismatic effect
         float2 normP = p / halfDim;
         float2 shift = dispersion * normP * normP * normP * min(halfDim.x, halfDim.y) * 0.1;
 
         float2 xyR = zoomSample(sampleXY - shift);
-        float2 xyG = zoomSample(sampleXY);
         float2 xyB = zoomSample(sampleXY + shift);
 
         float sdfR = boxRoundedSDF(xyR - lensCenter, halfDim, r);
         float sdfB = boxRoundedSDF(xyB - lensCenter, halfDim, r);
 
-        half4 gVal = content.eval(xyG);
-        half4 rVal = (sdfR <= 0.0) ? content.eval(xyR) : gVal;
-        half4 bVal = (sdfB <= 0.0) ? content.eval(xyB) : gVal;
+        half4 rVal = (sdfR <= 0.0) ? content.eval(xyR) : pixel;
+        half4 bVal = (sdfB <= 0.0) ? content.eval(xyB) : pixel;
 
-        pixel = half4(rVal.r, gVal.g, bVal.b, gVal.a);
-    } else {
-        pixel = content.eval(zoomSample(sampleXY));
+        pixel = half4(rVal.r, pixel.g, bVal.b, max(pixel.a, max(rVal.a, bVal.a)));
     }
 
-    // Preserve the legacy transparent-sample fallback only when magnification is off.
-    if (zoom == 1.0 && pixel.a <= 0.0) {
-        pixel = content.eval(xy);
-    }
-
-    pixel.rgb = processColor(pixel.rgb, saturation, contrast, tint);
+    pixel = processColor(pixel, saturation, contrast, tint);
 
     // Specular highlight: 4 terms — focal pool (dual-axis moving hotspot) + body sheen + Blinn rim
     // glint + back-rim fill. The gate also tests specStrength, so NoSpecular is bit-exact off.
@@ -227,7 +223,7 @@ half4 main(float2 xy) {
         float highlight = body * (1.0 - rimMix) + (rim + back) * rimMix;
 
         // Screen blend, clamped to [0,1] so it survives bright backgrounds and never exceeds 1.0.
-        pixel.rgb += half3((1.0 - pixel.rgb) * clamp(highlight, 0.0, 1.0));
+        pixel += half4((1.0 - pixel) * clamp(highlight, 0.0, 1.0));
     }
 
     // Anti-aliased edge transition

@@ -20,6 +20,7 @@ import com.skydoves.cloudy.internal.CONTENT_NAME
 import com.skydoves.cloudy.internal.FRAME_UNIFORM_NAMES
 import com.skydoves.cloudy.internal.PREAMBLE_CONSTANT_NAMES
 import com.skydoves.cloudy.internal.PREAMBLE_HELPER_NAMES
+import com.skydoves.cloudy.internal.SD_ROUNDED_BOX
 import kotlin.math.abs
 
 /**
@@ -34,7 +35,9 @@ internal fun emitColorFilterKernel(module: ShaderModule, uniformNames: List<Stri
   signature = "kernel(float2 $KERNEL_POSITION, half4 $KERNEL_COLOR)",
   args = setOf(KERNEL_POSITION, KERNEL_COLOR),
   globals = COLOR_FILTER_NAMES,
-)
+).let { if (CALLS_SD_ROUNDED_BOX.containsMatchIn(it)) SD_ROUNDED_BOX + it else it }
+
+private val CALLS_SD_ROUNDED_BOX = Regex("""\bsdRoundedBox\(""")
 
 /**
  * Prints [module] as the `main(xy)` of an image filter or an overlay, like [emitColorFilterKernel]. The compiler
@@ -81,7 +84,7 @@ internal const val KERNEL_COLOR = "src"
 /** What the compiler declares around a ColorFilter kernel, whose content-sampling `main` it appends. */
 private val COLOR_FILTER_NAMES: Set<String> = setOf("kernel", CONTENT_NAME)
 
-/** What the preamble declares ahead of a ImageFilter/Generate `main`; a ColorFilter kernel gets none of it. */
+/** What the preamble declares ahead of a ImageFilter/Generate `main`. A ColorFilter kernel gets no preamble. */
 private val PREAMBLE_NAMES: Set<String> =
   PREAMBLE_HELPER_NAMES + PREAMBLE_CONSTANT_NAMES
 

@@ -1,0 +1,36 @@
+/*
+ * Designed and developed by 2022 skydoves (Jaewoong Eum)
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+@file:OptIn(ExperimentalForeignApi::class)
+
+package com.skydoves.cloudy
+
+import kotlinx.cinterop.ExperimentalForeignApi
+import platform.CoreGraphics.CGPointMake
+import platform.UIKit.UIGraphicsBeginImageContextWithOptions
+import platform.UIKit.UIGraphicsEndImageContext
+import platform.UIKit.UIGraphicsGetImageFromCurrentImageContext
+import platform.UIKit.UIImage
+import platform.UIKit.UIImageOrientation
+
+/** This image with its [UIImage.imageOrientation] applied to the pixels, which its `CGImage` ignores. */
+internal fun UIImage.upright(): UIImage {
+  if (imageOrientation == UIImageOrientation.UIImageOrientationUp) return this
+  UIGraphicsBeginImageContextWithOptions(size, false, scale)
+  drawAtPoint(CGPointMake(0.0, 0.0))
+  val upright = UIGraphicsGetImageFromCurrentImageContext()
+  UIGraphicsEndImageContext()
+  return upright ?: this
+}

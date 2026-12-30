@@ -19,6 +19,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.colorspace.ColorSpaces
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
@@ -89,10 +90,12 @@ internal inline fun LiquidGlassParams.writeUniforms(
   float("dispersion", dispersion)
   float("saturation", saturation)
   float("contrast", contrast)
-  float4("tint", tint.red, tint.green, tint.blue, tint.alpha)
+  val srgbTint = tint.convert(ColorSpaces.Srgb)
+  float4("tint", srgbTint.red, srgbTint.green, srgbTint.blue, srgbTint.alpha)
   // Only a switch in the shader; rimWidth and the specular intensity decide what is drawn.
   float("edge", 1f)
-  val lightDir = light.direction
+  // The shader cannot normalize a zero direction, such as a tilt that cancels the base: the lens would be black.
+  val lightDir = normalizeOr(light.direction, LiquidGlassDefaults.LIGHT_DIR)
   float2("lightDir", lightDir.x, lightDir.y)
   float("specStrength", tuning.intensity)
   float("specPower", tuning.sharpness)

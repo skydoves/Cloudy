@@ -63,6 +63,10 @@ import kotlin.reflect.KProperty
 @ExperimentalMirage
 public abstract class ShaderUniforms {
 
+  init {
+    currentTrace?.createdUniforms?.add(this)
+  }
+
   private val registered: MutableList<UniformEntry> = mutableListOf()
 
   /**
@@ -183,7 +187,13 @@ public sealed interface UniformHandle {
 }
 
 /** The value of a uniform belongs to a draw. A shader body runs once, long before that. */
-private fun refuseInBody() {
+private fun UniformHandle.refuseInBody() {
+  // The body may be the first to use a file, whose own uniforms get their values at that moment.
+  val trace = currentTrace ?: return
+  if (trace.createdUniforms.none { it.handles.getOrNull(slot) === this }) refuseReadInBody()
+}
+
+private fun refuseReadInBody() {
   if (currentTrace == null) return
   throw MirageShaderException(
     MirageDiagnosticCode.UNIFORM_VALUE_IN_BODY,
@@ -203,7 +213,7 @@ public class UniformFloat internal constructor(
   /** The value of the next draw. A shader body uses the uniform itself instead. */
   public var value: Float = value
     get() {
-      refuseInBody()
+      refuseReadInBody()
       return field
     }
     set(v) {
@@ -235,7 +245,7 @@ public class UniformOffset internal constructor(
   /** The value of the next draw. A shader body uses the uniform itself instead. */
   public var value: Offset = value
     get() {
-      refuseInBody()
+      refuseReadInBody()
       return field
     }
     set(v) {
@@ -271,7 +281,7 @@ public class UniformSize internal constructor(
   /** The value of the next draw. A shader body uses the uniform itself instead. */
   public var value: Size = value
     get() {
-      refuseInBody()
+      refuseReadInBody()
       return field
     }
     set(v) {
@@ -302,7 +312,7 @@ public class UniformInt1 internal constructor(
   /** The value of the next draw. A shader body uses the uniform itself instead. */
   public var value: Int = value
     get() {
-      refuseInBody()
+      refuseReadInBody()
       return field
     }
     set(v) {
@@ -332,7 +342,7 @@ public class UniformVec3 internal constructor(
   /** The current elements. Every write is length-checked and stored as a copy. */
   public var value: FloatArray = value
     get() {
-      refuseInBody()
+      refuseReadInBody()
       return field
     }
     set(v) {
@@ -369,7 +379,7 @@ public class UniformVec4 internal constructor(
   /** The current elements. Every write is length-checked and stored as a copy. */
   public var value: FloatArray = value
     get() {
-      refuseInBody()
+      refuseReadInBody()
       return field
     }
     set(v) {
@@ -412,7 +422,7 @@ public class UniformFloatArray internal constructor(
   /** The current elements. Every write is length-checked against [size] and stored as a copy. */
   public var value: FloatArray = value
     get() {
-      refuseInBody()
+      refuseReadInBody()
       return field
     }
     set(v) {
@@ -437,7 +447,7 @@ public class UniformColor internal constructor(
   /** The value of the next draw. A shader body uses the uniform itself instead. */
   public var value: Color = value
     get() {
-      refuseInBody()
+      refuseReadInBody()
       return field
     }
     set(v) {
@@ -472,7 +482,7 @@ public class UniformTexture internal constructor(
   /** The image of the next draw. A shader body samples the uniform itself with `eval`. */
   public var value: ImageBitmap? = value
     get() {
-      refuseInBody()
+      refuseReadInBody()
       return field
     }
     set(v) {
@@ -483,7 +493,7 @@ public class UniformTexture internal constructor(
   /** How the image continues outside its bounds. */
   public var tileMode: TileMode = tileMode
     get() {
-      refuseInBody()
+      refuseReadInBody()
       return field
     }
     set(v) {
