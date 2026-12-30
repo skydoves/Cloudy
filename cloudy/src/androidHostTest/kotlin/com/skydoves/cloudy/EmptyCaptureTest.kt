@@ -18,6 +18,9 @@ package com.skydoves.cloudy
 import android.graphics.Bitmap
 import android.os.Build
 import com.skydoves.cloudy.internal.LegacyForegroundBlurrer
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -47,6 +50,18 @@ internal class EmptyCaptureTest {
   @Test
   fun aBitmapWithoutAnyPixel_isEmpty() {
     assertTrue(isTransparent(emptyBitmap()))
+  }
+
+  /** The node left, so nothing else would release the blurred bitmap. */
+  @Test
+  fun aCancelledCheck_releasesTheBitmap() {
+    val bitmap = emptyBitmap()
+    runBlocking {
+      launch(start = CoroutineStart.UNDISPATCHED) {
+        LegacyForegroundBlurrer().isTransparentBitmap(bitmap)
+      }.cancelAndJoin()
+    }
+    assertTrue(bitmap.isRecycled)
   }
 
   private fun isTransparent(bitmap: Bitmap) =

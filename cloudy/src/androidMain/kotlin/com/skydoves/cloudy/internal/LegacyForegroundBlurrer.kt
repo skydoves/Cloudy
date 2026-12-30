@@ -399,8 +399,11 @@ internal class LegacyForegroundBlurrer(private val blur: BitmapBlur = NativeBlur
     return bmp
   }
 
-  /** Looks at every pixel: a few samples miss small content, which would then never be blurred. */
-  internal suspend fun isTransparentBitmap(bitmap: Bitmap): Boolean =
+  /**
+   * Looks at every pixel: a few samples miss small content, which would then never be blurred. Recycles [bitmap]
+   * when it is cancelled, because nobody else has it yet.
+   */
+  internal suspend fun isTransparentBitmap(bitmap: Bitmap): Boolean = try {
     withContext(Dispatchers.Default) {
       val row = IntArray(bitmap.width)
       (0 until bitmap.height).all { y ->
@@ -408,6 +411,10 @@ internal class LegacyForegroundBlurrer(private val blur: BitmapBlur = NativeBlur
         row.all { it ushr 24 == 0 }
       }
     }
+  } catch (e: CancellationException) {
+    bitmap.recycle()
+    throw e
+  }
 
   /** The app got [bitmap]. */
   fun onReported(bitmap: PlatformBitmap) {
