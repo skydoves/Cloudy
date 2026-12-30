@@ -917,10 +917,11 @@ internal class EffectNode(
 
   private fun relayState() {
     val s = effect.currentState(this) ?: return
+    // Without a callback nobody heard of this state, so one that comes later still has to.
+    val callback = onStateChanged?.takeIf { it !== IgnoreState } ?: return
     if (s != lastNotifiedState) {
       lastNotifiedState = s
-      val callback = onStateChanged ?: return
-      if (callback !== IgnoreState) effect.onStateReported(s)
+      effect.onStateReported(s)
       callback(s)
     }
   }
@@ -982,6 +983,8 @@ internal class EffectNode(
     chain.release(requireGraphicsContext())
     postProcessCache.clear()
     glesBackdrop.release()
+    // The blur is gone, and the node may return as another item of a lazy list, whose callback has heard nothing.
+    lastNotifiedState = null
   }
 }
 

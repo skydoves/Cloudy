@@ -20,12 +20,15 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
@@ -117,13 +120,23 @@ internal class LiquidGlassFallbackNode(private var params: LiquidGlassParams) :
       clipPath(path, clipOp = ClipOp.Difference) {
         drawLayer(layer)
       }
-      clipPath(path) {
-        scale(scale = params.zoom, pivot = lensCenter) {
-          drawLayer(layer)
+      // The lens ends at the node, so what the content draws outside of it stays as it is.
+      clipRect(clipOp = ClipOp.Difference) {
+        clipPath(path) { drawLayer(layer) }
+      }
+      clipRect {
+        clipPath(path) {
+          scale(scale = params.zoom, pivot = lensCenter) {
+            drawLayer(layer)
+          }
         }
       }
     }
 
+    clipRect { drawColorsAndRim(path, lensTopLeft, lensSize) }
+  }
+
+  private fun DrawScope.drawColorsAndRim(path: Path, lensTopLeft: Offset, lensSize: Size) {
     // Approximation only: without a shader we can't re-render content through a color filter, so
     // simulate it with an overlay. Absolute deviation from 1.0 handles over/under in both cases.
     val saturationDelta = abs(1f - params.saturation).coerceIn(0f, 1f)

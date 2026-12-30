@@ -18,6 +18,7 @@ package com.skydoves.cloudy
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.colorspace.ColorSpaces
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
@@ -25,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldContainExactly
+import io.kotest.matchers.floats.plusOrMinus
 import io.kotest.matchers.shouldBe
 
 internal class LiquidGlassParamsTest :
@@ -70,7 +72,7 @@ internal class LiquidGlassParamsTest :
           "contrast" to listOf(6f),
           "tint" to listOf(1f, 0f, 1f, 0f),
           "edge" to listOf(1f),
-          "lightDir" to listOf(-3f, 8f),
+          "lightDir" to listOf(-0.6f, 0.8f),
           "specStrength" to listOf(21f),
           "specPower" to listOf(22f),
           "specRimMix" to listOf(23f),
@@ -84,6 +86,20 @@ internal class LiquidGlassParamsTest :
           "specPoolGain" to listOf(31f),
         ),
       )
+    }
+
+    test("writes the tint in the color space the shader draws in") {
+      lateinit var tint: List<Float>
+      params(tint = Color(0.5f, 0.5f, 0.5f, 1f, ColorSpaces.LinearSrgb)).writeUniforms(
+        resolution = Size(1f, 1f),
+        density = Density(1f),
+        float = { _, _ -> },
+        float2 = { _, _, _ -> },
+        float4 = { _, x, y, z, w -> tint = listOf(x, y, z, w) },
+      )
+      val srgb = 0.735f plusOrMinus 0.005f
+      tint.take(3).forEach { it shouldBe srgb }
+      tint[3] shouldBe 1f
     }
 
     test("rejects the first invalid argument and names it") {
@@ -114,6 +130,7 @@ private fun params(
   saturation: Float = 5f,
   contrast: Float = 6f,
   rimWidth: Dp = 7.dp,
+  tint: Color = Color(red = 1f, green = 0f, blue = 1f, alpha = 0f),
 ): LiquidGlassParams = LiquidGlassParams(
   lensCenter = Offset(10f, 20f),
   lensSize = lensSize,
@@ -123,9 +140,9 @@ private fun params(
   dispersion = dispersion,
   saturation = saturation,
   contrast = contrast,
-  tint = Color(red = 1f, green = 0f, blue = 1f, alpha = 0f),
+  tint = tint,
   rimWidth = rimWidth,
-  light = LiquidGlassLight(Offset(-3f, 8f)),
+  light = LiquidGlassLight(Offset(-3f, 4f)),
   tuning = SpecularTuning(
     intensity = 21f,
     sharpness = 22f,

@@ -20,6 +20,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 internal class TiltLightSmootherTest {
 
@@ -34,6 +35,28 @@ internal class TiltLightSmootherTest {
     assertNotNull(smoother.next(raw, start))
     assertNull(smoother.next(raw, start + interval - 1))
     assertNotNull(smoother.next(raw, start + interval))
+  }
+
+  /** Android delivers samples about as often as asked, some of them slightly early. */
+  @Test
+  fun samplesAtTheRequestedRateAreNotHalved() {
+    val smoother = TiltLightSmoother(base, hz = 30)
+    val emitted = (0 until 60).count {
+      val early = if (it % 2 == 0) 0 else 300_000
+      val raw = if (it / 5 % 2 == 0) Offset(0f, 1f) else Offset(1f, 0f)
+      smoother.next(raw, start + it * interval - early) != null
+    }
+    assertTrue(emitted >= 55, "$emitted of 60")
+  }
+
+  @Test
+  fun fastSamplesAreThrottledToTheRequestedRate() {
+    val smoother = TiltLightSmoother(base, hz = 30)
+    val emitted = (0 until 200).count {
+      val raw = if (it / 20 % 2 == 0) Offset(0f, 1f) else Offset(1f, 0f)
+      smoother.next(raw, start + it * 5_000_000L) != null
+    }
+    assertTrue(emitted in 28..31, "$emitted in one second")
   }
 
   @Test

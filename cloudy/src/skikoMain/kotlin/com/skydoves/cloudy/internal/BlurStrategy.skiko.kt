@@ -97,6 +97,7 @@ internal class BlurStrategy : Effect {
     fadeLayer.release(node.graphicsContext())
     cachedBlurEffect = null
     cachedBlurRadius = -1f
+    lastState = CloudyState.Idle
   }
 }
 

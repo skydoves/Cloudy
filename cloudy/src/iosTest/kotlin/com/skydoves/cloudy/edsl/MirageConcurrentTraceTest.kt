@@ -26,7 +26,6 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
 
 /** The Kotlin/Native side of the desktop test with the same name. */
 internal class MirageConcurrentTraceTest {
@@ -53,8 +52,11 @@ internal class MirageConcurrentTraceTest {
   }
 
   @Test
-  fun aShaderBuiltInsideAnothersBodyFails() {
-    val failure = assertFailsWith<MirageShaderException> { shifted(1) { shifted(1) } }
-    assertEquals(MirageDiagnosticCode.NESTED_TRACE, failure.code)
+  fun aShaderBuiltInsideAnothersBodyLeavesBothIntact() {
+    lateinit var inner: ImageFilterShader<NoUniforms>
+    val outer = shifted(steps = 2) { inner = shifted(steps = 5) }
+
+    assertEquals(shifted(steps = 2).agsl, outer.agsl)
+    assertEquals(shifted(steps = 5).agsl, inner.agsl)
   }
 }

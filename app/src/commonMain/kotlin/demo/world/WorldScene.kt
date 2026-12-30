@@ -29,7 +29,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.style.TextAlign
@@ -69,7 +68,7 @@ fun WorldScene(world: World, artwork: Artwork, stage: Stage, onBack: () -> Unit)
         World.City -> CityWorld(artwork, sun, stage, publish)
       }
     }
-    if (world == World.Treasure) LoupeGlass(sky, Modifier.align(BiasAlignment(0.8f, 0.5f)))
+    if (world == World.Treasure) LoupeGlass(sky)
     Caption(world)
     recipe.value?.let {
       if (world == World.City) {

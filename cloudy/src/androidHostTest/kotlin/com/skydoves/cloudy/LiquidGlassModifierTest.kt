@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -54,6 +55,52 @@ internal class LiquidGlassModifierTest {
   @Config(sdk = [Build.VERSION_CODES.TIRAMISU, Build.VERSION_CODES.UPSIDE_DOWN_CAKE])
   fun `from API 33 the fallback overlay is not drawn`() {
     assertNotEquals(FALLBACK_OVERLAY_ON_GREEN, renderDesaturatingLens().getPixel(CENTER, CENTER))
+  }
+
+  /** Such as a lens that is dragged to the edge. The shader paints nothing there either. */
+  @Test
+  @Config(sdk = [Build.VERSION_CODES.S])
+  fun `below API 33 a lens over the edge paints only inside its node`() {
+    for (zoom in listOf(1f, 1.5f)) {
+      val image = render {
+        Box(
+          Modifier
+            .size(100.dp)
+            .liquidGlass(
+              lensCenter = Offset.Zero,
+              lensSize = DpSize(60.dp, 60.dp),
+              saturation = 0f,
+              tint = Color.Red.copy(alpha = 0.5f),
+              rimWidth = 4.dp,
+              zoom = zoom,
+            )
+            .background(Color.Green),
+        )
+      }
+      val surroundings = image.getPixel(5, 5)
+      for (i in 0 until image.width) {
+        assertEquals("zoom $zoom, above at $i", surroundings, image.getPixel(i, BOX_TOP - 1))
+        assertEquals("zoom $zoom, beside at $i", surroundings, image.getPixel(BOX_TOP - 1, i))
+      }
+      assertNotEquals("zoom $zoom", Color.Green.toArgb(), image.getPixel(BOX_TOP + 5, BOX_TOP + 5))
+    }
+  }
+
+  /** Such as the shadow or the badge of a card. */
+  @Test
+  @Config(sdk = [Build.VERSION_CODES.S])
+  fun `below API 33 content that overflows its node stays whole under a magnifying lens`() {
+    val image = render {
+      Box(
+        Modifier
+          .size(100.dp)
+          .liquidGlass(lensCenter = Offset(50f, 0f), lensSize = DpSize(60.dp, 60.dp), zoom = 1.5f)
+          .drawBehind { drawRect(Color.Blue, Offset(0f, -20f), Size(100f, 120f)) },
+      )
+    }
+    for (y in BOX_TOP - 20 until BOX_TOP) {
+      assertEquals("row $y", Color.Blue.toArgb(), image.getPixel(CENTER, y))
+    }
   }
 
   @Test

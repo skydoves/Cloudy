@@ -104,11 +104,16 @@ public fun ImageBitmap.toNSImage(): NSImage? = try {
 @Suppress("UNCHECKED_CAST")
 public fun NSImage.asImageBitmap(): ImageBitmap? {
   return try {
-    val representations = this.representations.firstOrNull() as? NSBitmapImageRep ?: return null
-    val cgImage = representations.CGImage ?: return null
+    // AppKit would choose between several bitmaps by the screens that are connected.
+    val largest = representations.filterIsInstance<NSBitmapImageRep>().maxByOrNull { it.pixelsWide }
+    val cgImage = largest?.CGImage
+      ?: CGImageForProposedRect(null, context = null, hints = null)
+      ?: return null
 
-    val width = this.size.useContents { width }.roundToInt()
-    val height = this.size.useContents { height }.roundToInt()
+    // Not the size of the image, which counts points.
+    val pixels = NSBitmapImageRep(cGImage = cgImage)
+    val width = pixels.pixelsWide.toInt()
+    val height = pixels.pixelsHigh.toInt()
 
     cgImage.toComposeBitmap(width, height)
   } catch (_: Exception) {

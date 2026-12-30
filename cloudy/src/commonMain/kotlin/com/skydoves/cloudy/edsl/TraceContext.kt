@@ -19,6 +19,7 @@ package com.skydoves.cloudy.edsl
 
 import com.skydoves.cloudy.ExperimentalMirage
 import com.skydoves.cloudy.ShaderUniforms
+import com.skydoves.cloudy.UniformHandle
 
 /**
  * Accumulates the statements a kernel body records as it runs — early-return [guard]s, [If] blocks,
@@ -42,6 +43,9 @@ internal class TraceContext(val uniforms: ShaderUniforms, val takesAnyNumber: Bo
    * helper referenced more than once is still declared once. Spliced ahead of the kernel by the emitter.
    */
   val helpers: MutableList<HelperFunction> = mutableListOf()
+
+  /** The uniforms that were created while the body ran, by a file that it is the first to use. */
+  val createdUniforms: MutableList<ShaderUniforms> = mutableListOf()
   private var nextVarId = 0
   private val variables = mutableMapOf<String, TracedVariable>()
 
