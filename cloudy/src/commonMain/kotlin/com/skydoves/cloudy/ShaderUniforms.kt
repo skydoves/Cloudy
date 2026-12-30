@@ -182,9 +182,12 @@ public sealed interface UniformHandle {
   public val slot: Int
 }
 
-/** The value of a uniform belongs to a draw. A shader body runs once, long before that. */
-private fun refuseInBody() {
-  if (currentTrace == null) return
+/**
+ * The value of a uniform belongs to a draw. A shader body runs once, long before that. It may use a file for the
+ * first time though, whose own uniforms get their values at that moment.
+ */
+private fun UniformHandle.refuseInBody() {
+  if (currentTrace?.isInBodyOf(this) != true) return
   throw MirageShaderException(
     MirageDiagnosticCode.UNIFORM_VALUE_IN_BODY,
     "a shader body reads or sets the value of a uniform, which would stay a constant",

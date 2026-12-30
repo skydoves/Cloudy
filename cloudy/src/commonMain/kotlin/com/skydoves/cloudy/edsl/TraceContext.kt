@@ -19,6 +19,7 @@ package com.skydoves.cloudy.edsl
 
 import com.skydoves.cloudy.ExperimentalMirage
 import com.skydoves.cloudy.ShaderUniforms
+import com.skydoves.cloudy.UniformHandle
 
 /**
  * Accumulates the statements a kernel body records as it runs — early-return [guard]s, [If] blocks,
@@ -33,8 +34,17 @@ import com.skydoves.cloudy.ShaderUniforms
  * @property takesAnyNumber Whether NaN, an infinite number and a division by the number 0 are recorded, for
  *   [KernelCache] to pass as uniforms. A body that runs for each modifier calculates with the numbers of the
  *   moment, such as a width that is 0 before the first layout.
+ * @property outer The trace that this one interrupts, see [trace].
  */
-internal class TraceContext(val uniforms: ShaderUniforms, val takesAnyNumber: Boolean = false) {
+internal class TraceContext(
+  val uniforms: ShaderUniforms,
+  val takesAnyNumber: Boolean = false,
+  private val outer: TraceContext? = null,
+) {
+  /** Whether the body that [uniform] belongs to is running, or waits for this one. */
+  fun isInBodyOf(uniform: UniformHandle): Boolean =
+    uniforms.handles.getOrNull(uniform.slot) === uniform || outer?.isInBodyOf(uniform) == true
+
   val statements: MutableList<Statement> = mutableListOf()
 
   /**

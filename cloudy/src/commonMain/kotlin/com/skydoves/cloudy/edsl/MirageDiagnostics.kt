@@ -26,7 +26,8 @@ public enum class MirageDiagnosticCode {
   /** A function that records a statement, such as [guard], ran outside a shader body. */
   INTRINSIC_OUTSIDE_BODY,
 
-  /** A shader was built inside the body of another shader. */
+  /** Not reported anymore: a shader can be built inside the body of another shader. */
+  @Deprecated("A shader can be built inside the body of another shader.")
   NESTED_TRACE,
 
   /**

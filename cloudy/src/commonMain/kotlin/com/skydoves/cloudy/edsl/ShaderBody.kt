@@ -37,28 +37,23 @@ internal expect var currentTrace: TraceContext?
 
 /**
  * Installs a fresh [TraceContext], runs [body] with [uniforms] as receiver so the body reads its uniform
- * handles bare, and returns the body's result paired with the recorded trace. Fails loudly if this thread
- * is already tracing (a shader built inside another's body), which would otherwise interleave two bodies'
- * statements into one list.
+ * handles bare, and returns the body's result paired with the recorded trace.
+ *
+ * A body can start while this thread traces another one: calling a helper from another file creates the
+ * top-level shaders of that file. The outer trace continues afterwards.
  */
 internal fun <P : ShaderUniforms, R> trace(
   uniforms: P,
   takesAnyNumber: Boolean = false,
   body: P.() -> R,
 ): Pair<R, TraceContext> {
-  if (currentTrace != null) {
-    throw MirageShaderException(
-      MirageDiagnosticCode.NESTED_TRACE,
-      "a mirage shader body started while another was still tracing",
-      "do not construct a MirageShader from inside another's body lambda",
-    )
-  }
-  val ctx = TraceContext(uniforms, takesAnyNumber)
+  val outer = currentTrace
+  val ctx = TraceContext(uniforms, takesAnyNumber, outer)
   currentTrace = ctx
   try {
     return uniforms.body() to ctx
   } finally {
-    currentTrace = null
+    currentTrace = outer
   }
 }
 
