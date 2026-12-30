@@ -19,6 +19,7 @@ package com.skydoves.cloudy.edsl
 
 import com.skydoves.cloudy.ExperimentalMirage
 import com.skydoves.cloudy.MirageShader
+import com.skydoves.cloudy.ShaderUniforms
 import com.skydoves.cloudy.corpus.Glslang
 import com.skydoves.cloudy.internal.Dialect
 import com.skydoves.cloudy.internal.MirageCompiler
@@ -48,7 +49,19 @@ internal class ColorFilterHelperTest :
       RuntimeEffect.makeForShader(MirageCompiler.compile(stage.shader, Dialect.Sksl).source).close()
     }
 
+    test("a function whose name only ends like the helper does not bring it") {
+      val shader = MirageShader.colorFilter("named", ::HelperNamedUniforms) { src ->
+        val mysdRoundedBox by shaderFunction(Float1, Float1) { x -> x * 0.5f }
+        src * half(mysdRoundedBox(sdRoundedBox))
+      }
+      RuntimeEffect.makeForShader(MirageCompiler.compile(shader, Dialect.Sksl).source).close()
+    }
+
     test("the GLSL ES translation compiles").config(enabled = Glslang.isUsable) {
       Glslang.errorOf(glesSourceOf(MirageCompiler.compile(written, Dialect.GlslEs))) shouldBe null
     }
   })
+
+private class HelperNamedUniforms : ShaderUniforms() {
+  val sdRoundedBox by uniform(1f)
+}

@@ -34,17 +34,8 @@ import com.skydoves.cloudy.UniformHandle
  * @property takesAnyNumber Whether NaN, an infinite number and a division by the number 0 are recorded, for
  *   [KernelCache] to pass as uniforms. A body that runs for each modifier calculates with the numbers of the
  *   moment, such as a width that is 0 before the first layout.
- * @property outer The trace that this one interrupts, see [trace].
  */
-internal class TraceContext(
-  val uniforms: ShaderUniforms,
-  val takesAnyNumber: Boolean = false,
-  private val outer: TraceContext? = null,
-) {
-  /** Whether the body that [uniform] belongs to is running, or waits for this one. */
-  fun isInBodyOf(uniform: UniformHandle): Boolean =
-    uniforms.handles.getOrNull(uniform.slot) === uniform || outer?.isInBodyOf(uniform) == true
-
+internal class TraceContext(val uniforms: ShaderUniforms, val takesAnyNumber: Boolean = false) {
   val statements: MutableList<Statement> = mutableListOf()
 
   /**
@@ -52,6 +43,9 @@ internal class TraceContext(
    * helper referenced more than once is still declared once. Spliced ahead of the kernel by the emitter.
    */
   val helpers: MutableList<HelperFunction> = mutableListOf()
+
+  /** The uniforms that were created while the body ran, by a file that it is the first to use. */
+  val createdUniforms: MutableList<ShaderUniforms> = mutableListOf()
   private var nextVarId = 0
   private val variables = mutableMapOf<String, TracedVariable>()
 

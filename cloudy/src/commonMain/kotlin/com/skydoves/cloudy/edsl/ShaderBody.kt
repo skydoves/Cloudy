@@ -48,7 +48,7 @@ internal fun <P : ShaderUniforms, R> trace(
   body: P.() -> R,
 ): Pair<R, TraceContext> {
   val outer = currentTrace
-  val ctx = TraceContext(uniforms, takesAnyNumber, outer)
+  val ctx = TraceContext(uniforms, takesAnyNumber)
   currentTrace = ctx
   try {
     return uniforms.body() to ctx

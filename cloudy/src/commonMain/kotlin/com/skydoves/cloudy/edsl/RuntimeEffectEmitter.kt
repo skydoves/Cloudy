@@ -35,7 +35,9 @@ internal fun emitColorFilterKernel(module: ShaderModule, uniformNames: List<Stri
   signature = "kernel(float2 $KERNEL_POSITION, half4 $KERNEL_COLOR)",
   args = setOf(KERNEL_POSITION, KERNEL_COLOR),
   globals = COLOR_FILTER_NAMES,
-).let { if ("sdRoundedBox(" in it) SD_ROUNDED_BOX + it else it }
+).let { if (CALLS_SD_ROUNDED_BOX.containsMatchIn(it)) SD_ROUNDED_BOX + it else it }
+
+private val CALLS_SD_ROUNDED_BOX = Regex("""\bsdRoundedBox\(""")
 
 /**
  * Prints [module] as the `main(xy)` of an image filter or an overlay, like [emitColorFilterKernel]. The compiler
