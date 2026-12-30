@@ -23,8 +23,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -192,6 +194,26 @@ internal class SkyBackdropRasterTest :
         cardMeanAbsDiff(pump(2), blurred).shouldBe(0.0)
       }
       states.shouldContainExactly(CloudyState.Success.Applied)
+    }
+
+    test("a state that nothing shows draws no frame") {
+      for (layer in listOf(Modifier, Modifier.graphicsLayer())) {
+        var unseen by mutableIntStateOf(0)
+        withScene(
+          content = {
+            BackdropScene { sky -> Box(layer.size(80.dp).cloudy(sky = sky, radius = 10.dp)) }
+          },
+        ) {
+          pump(5)
+          wantsFrame shouldBe false
+          val frames = (1..20).count {
+            unseen++
+            Snapshot.sendApplyNotifications()
+            wantsFrame.also { pump(3) }
+          }
+          frames shouldBe 0
+        }
+      }
     }
 
     test("a missing sky stays silent and the first backdrop reports Applied exactly once") {

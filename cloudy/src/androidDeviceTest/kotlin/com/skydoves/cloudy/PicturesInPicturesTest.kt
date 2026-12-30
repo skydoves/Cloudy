@@ -51,7 +51,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
-import com.skydoves.cloudy.internal.Rules
+import com.skydoves.cloudy.internal.LegacyBackdropBlurrer
 import org.junit.Assert.assertEquals
 import org.junit.Assume.assumeTrue
 import org.junit.Test
@@ -489,7 +489,7 @@ internal class PicturesInPicturesTest {
     assumeTrue(Build.VERSION.SDK_INT < 31)
     try {
       for (delay in listOf(60L, 150L, 400L)) {
-        Rules.blurDelay = delay
+        LegacyBackdropBlurrer.delayForTests = delay
         lastOfAMotion(
           "Blur of $delay ms in its own sky",
           1,
@@ -504,7 +504,7 @@ internal class PicturesInPicturesTest {
         }
       }
     } finally {
-      Rules.blurDelay = 0
+      LegacyBackdropBlurrer.delayForTests = 0
     }
   }
 

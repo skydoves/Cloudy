@@ -194,7 +194,7 @@ internal class LegacyBackdropBlurrer {
     region: SkyRegion,
     params: Params,
   ): Bitmap {
-    if (Rules.blurDelay > 0) Thread.sleep(Rules.blurDelay)
+    if (delayForTests > 0) Thread.sleep(delayForTests)
     val captured = snapshot.bitmap.asAndroidBitmap()
     val source =
       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
@@ -277,6 +277,12 @@ internal class LegacyBackdropBlurrer {
     blurred = null
     failedKey = null
     lastState = CloudyState.Idle
+  }
+
+  internal companion object {
+    /** Makes a blur as slow as on a slow device, in milliseconds. */
+    @Volatile
+    var delayForTests = 0L
   }
 }
 

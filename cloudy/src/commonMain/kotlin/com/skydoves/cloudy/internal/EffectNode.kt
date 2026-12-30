@@ -208,11 +208,7 @@ internal class EffectNode(
   // One that is not placed, such as an item that a list made in advance, has no layer of its own yet: its
   // invalidation would redraw the whole list. It draws when it is placed.
   private val reblur: () -> Unit = {
-    if (isAttached &&
-      (placed || !Rules.skipsUnplaced)
-    ) {
-      invalidateDraw()
-    }
+    if (isAttached && placed) invalidateDraw()
   }
 
   /** What this node shows on the screen, or `null` when nobody has to know. */

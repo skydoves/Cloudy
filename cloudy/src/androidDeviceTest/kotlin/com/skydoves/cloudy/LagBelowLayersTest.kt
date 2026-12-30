@@ -40,8 +40,6 @@ import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
-import com.skydoves.cloudy.internal.Rules
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.util.concurrent.CountDownLatch
@@ -55,11 +53,6 @@ internal class LagBelowLayersTest {
   /** Rises by one in each frame. */
   private var level by mutableIntStateOf(0)
   private var running by mutableIntStateOf(0)
-
-  @After
-  fun reset() {
-    Rules.skipsUnplaced = true
-  }
 
   @Composable
   private fun Below(layers: Int, content: @Composable () -> Unit) {
@@ -127,12 +120,12 @@ internal class LagBelowLayersTest {
     return lags
   }
 
-  private fun measure(name: String): List<String> = (0..3).filter { it != 1 }.mapNotNull { layers ->
+  private fun measure(): List<String> = (0..3).filter { it != 1 }.mapNotNull { layers ->
     val lags = lags(layers)
     val sorted = lags.sorted()
     Log.i(
       "PROBE",
-      "LAG $name layers=$layers looks=${lags.size} median=${sorted.getOrNull(
+      "LAG layers=$layers looks=${lags.size} median=${sorted.getOrNull(
         lags.size / 2,
       )} min=${sorted.firstOrNull()} max=${sorted.lastOrNull()} $lags",
     )
@@ -140,12 +133,5 @@ internal class LagBelowLayersTest {
   }
 
   @Test(timeout = 200_000)
-  fun atMostTwoFrames() = assertEquals(emptyList<String>(), measure("all rules"))
-
-  /** Only measured. */
-  @Test(timeout = 200_000)
-  fun withoutSkipping() {
-    Rules.skipsUnplaced = false
-    measure("without skipping")
-  }
+  fun atMostTwoFrames() = assertEquals(emptyList<String>(), measure())
 }

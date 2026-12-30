@@ -400,7 +400,9 @@ internal class SkyModifierNode(private var sky: Sky) :
 
   private fun startFollowing() {
     val changes = StateChanges(Unit)
-    val stop = beforeEachFrame { followBackdrop(changes) }
+    // Where this could cause frames, nothing compares backdrops. Only skies that show each other follow a change
+    // without that, see [SkyCircle].
+    val stop = beforeEachFrame(mayCauseFrames = { sky.circle != null }) { followBackdrop(changes) }
     stopWatching = {
       stop()
       changes.dispose()
