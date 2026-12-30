@@ -18,8 +18,7 @@ package com.skydoves.cloudy
 import android.graphics.Bitmap
 import android.os.Build
 import com.skydoves.cloudy.internal.LegacyForegroundBlurrer
-import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertFalse
@@ -57,9 +56,11 @@ internal class EmptyCaptureTest {
   fun aCancelledCheck_releasesTheBitmap() {
     val bitmap = emptyBitmap()
     runBlocking {
-      launch(start = CoroutineStart.UNDISPATCHED) {
+      launch {
+        // Before the check, which could be faster than a cancellation from outside.
+        cancel()
         LegacyForegroundBlurrer().isTransparentBitmap(bitmap)
-      }.cancelAndJoin()
+      }
     }
     assertTrue(bitmap.isRecycled)
   }
