@@ -16,6 +16,7 @@
 package com.skydoves.cloudy
 
 import android.graphics.Bitmap
+import android.os.Build
 import androidx.compose.runtime.Immutable
 
 /**
@@ -42,13 +43,17 @@ public actual class PlatformBitmap(
 /**
  * Creates a new `PlatformBitmap` with the same width, height, and configuration as the original.
  *
- * If the original bitmap's configuration is null, the new bitmap uses `ARGB_8888` as the default configuration.
+ * The new bitmap uses `ARGB_8888` if the original bitmap has no configuration, or is a hardware bitmap: those
+ * cannot be created empty.
  *
  * @return A new `PlatformBitmap` instance compatible with the original.
  */
-public actual fun PlatformBitmap.createCompatible(): PlatformBitmap = PlatformBitmap(
-  Bitmap.createBitmap(width, height, bitmap.config ?: Bitmap.Config.ARGB_8888),
-)
+public actual fun PlatformBitmap.createCompatible(): PlatformBitmap {
+  val isHardware =
+    Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && bitmap.config == Bitmap.Config.HARDWARE
+  val config = bitmap.config.takeUnless { isHardware } ?: Bitmap.Config.ARGB_8888
+  return PlatformBitmap(Bitmap.createBitmap(width, height, config))
+}
 
 /**
  * Releases the memory used by the underlying Android bitmap if it has not already been recycled.
