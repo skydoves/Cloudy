@@ -30,8 +30,11 @@ import androidx.compose.ui.node.DelegatingNode
 import androidx.compose.ui.node.DrawModifierNode
 import androidx.compose.ui.node.GlobalPositionAwareModifierNode
 import androidx.compose.ui.node.ModifierNodeElement
+import androidx.compose.ui.node.TraversableNode
+import androidx.compose.ui.node.TraversableNode.Companion.TraverseDescendantsAction
 import androidx.compose.ui.node.invalidateDraw
 import androidx.compose.ui.node.requireGraphicsContext
+import androidx.compose.ui.node.traverseDescendants
 import androidx.compose.ui.platform.InspectorInfo
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.toSize
@@ -71,7 +74,7 @@ internal class SkyModifierNode(private var sky: Sky) :
 
   override val recordedSky: Sky get() = sky
 
-  override val insiders = Insiders()
+  override val insiders = Insiders(onSkyBefore = ::forgetLater)
 
   override var contentCanvas: Canvas? = null
     private set
@@ -136,6 +139,26 @@ internal class SkyModifierNode(private var sky: Sky) :
 
   override fun onAttach() {
     attachToSky()
+    insiders.reportSkiesBefore()
+  }
+
+  private fun forgetLater(before: Sky) {
+    if (!isAttached) return
+    coroutineScope.launch {
+      awaitNewRecordings()
+      insiders.removeBefore(before)
+      sky.circle?.checkAgain()
+    }
+  }
+
+  /** Overlays do not draw again because a sky is put around them, so it looks for them. */
+  private fun findInsiders() {
+    sky.insiders?.liveSkies()?.forEach { insiders.addBefore(it) }
+    sky.insiders = insiders
+    traverseDescendants(SkyTreeKey) { inside: TraversableNode ->
+      (inside as? EffectNode)?.updateHolders()
+      TraverseDescendantsAction.ContinueTraversal
+    }
   }
 
   fun updateSky(newSky: Sky) {
@@ -451,7 +474,6 @@ internal class SkyModifierNode(private var sky: Sky) :
 
   private fun stopRecording() {
     stopFollowing()
-    sky.circle = null
     sky.frameDriver.detachRecorder(coroutineScope)
     sky.snapshots.detach(coroutineScope)
     sky.backgroundLayer = null
@@ -489,6 +511,7 @@ internal class SkyModifierNode(private var sky: Sky) :
     // recorded block because API 28 re-runs that block to rasterize the layer: with the flag off, the
     // overlay would capture again from within its own capture and recurse until the stack overflows.
     sky.recorder = this@SkyModifierNode
+    if (!backdropNeedsAcyclicSnapshot() && sky.insiders !== insiders) findInsiders()
     contentCanvas = drawContext.canvas
     val recordedSky = sky
     val sizeBefore = layer.size

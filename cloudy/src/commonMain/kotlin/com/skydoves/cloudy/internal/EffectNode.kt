@@ -216,10 +216,23 @@ internal class EffectNode(
     private set
 
   /** The sky whose layer the last drawing of this node refers to, or `null` when it holds only pixels. */
-  val liveSky: Sky? get() = sky.takeIf { drawn.isLive }
+  var liveSky: Sky? = null
+    private set(value) {
+      val before = field
+      field = value
+      if (before == null || before === value) return
+      for ((holder, leftOutOf) in holdersBefore + holders) {
+        if (holder.records(leftOutOf)) holder.insiders.addBefore(before)
+      }
+    }
 
   /** Whether it shows a capture only because its sky and one around it show each other. */
   private var closesCircle = false
+
+  private fun leaveCircle(sky: Sky) {
+    closesCircle = false
+    sky.circle?.leave(this)
+  }
 
   /** Tells this node from others in a [Picture]. Another one after it was gone, as for any new overlay. */
   var pictureKey: Any = Any()
@@ -232,6 +245,15 @@ internal class EffectNode(
 
   private var holders: Map<PictureHolder, Set<Sky>> = emptyMap()
 
+  /**
+   * Those that this node was in, while a recording from before may still contain its layer. What this node draws
+   * now shows there too.
+   */
+  private val holdersBefore = LinkedHashMap<PictureHolder, Set<Sky>>()
+
+  /** Every holder with a recording that may contain the layer of this node, now or from before. */
+  fun possibleHolders(): Map<PictureHolder, Set<Sky>> = holdersBefore + holders + pictureHolders()
+
   /** Tells those whose pictures contain this node when it shows something else than before. */
   fun reportShown(now: Shown?) {
     if (closesCircle &&
@@ -239,16 +261,46 @@ internal class EffectNode(
     ) {
       sky?.let { it.circle?.onNewCaptureShown(it) }
     }
-    val found = if (now == null) emptyMap() else pictureHolders()
-    if (found != holders) {
-      for (holder in holders.keys) if (holder !in found) holder.insiders.remove(this)
-      for ((holder, leftOutOf) in found) holder.insiders.add(this, leftOutOf)
-      holders = found
-    } else if (now == shown) {
-      return
-    }
+    liveSky = sky.takeIf { drawn.isLive }
+    if (!enterHolders(if (now == null) emptyMap() else pictureHolders()) && now == shown) return
     shown = now
-    for (holder in found.keys) holder.onPictureInside()
+    for (holder in holders.keys) holder.onPictureInside()
+  }
+
+  private fun enterHolders(found: Map<PictureHolder, Set<Sky>>): Boolean {
+    if (found == holders) return false
+    for ((holder, leftOutOf) in holders) {
+      if (holder in found) continue
+      holder.insiders.remove(this)
+      if (!backdropNeedsAcyclicSnapshot() &&
+        holder.records(leftOutOf)
+      ) {
+        stayBefore(holder, leftOutOf)
+      }
+    }
+    for ((holder, leftOutOf) in found) holder.insiders.add(this, leftOutOf)
+    holders = found
+    return true
+  }
+
+  /** Whether this node is part of what the holder records. A glass is no part of its own sky. */
+  private fun PictureHolder.records(leftOutOf: Set<Sky>) =
+    this is SkyRecorderNode && recordedSky !in leftOutOf
+
+  private fun stayBefore(holder: PictureHolder, leftOutOf: Set<Sky>) {
+    if (holdersBefore.put(holder, leftOutOf) != null) return
+    holder.insiders.addBefore(this)
+    coroutineScope.launch {
+      awaitNewRecordings()
+      holdersBefore -= holder
+      holder.insiders.removeBefore(this@EffectNode)
+      sky?.circle?.checkAgain()
+    }
+  }
+
+  /** Called when a sky is put around this node while it shows something. */
+  fun updateHolders() {
+    if (shown != null) enterHolders(pictureHolders())
   }
 
   override fun onPictureInside() = effect.onPictureInside(this)
@@ -259,9 +311,15 @@ internal class EffectNode(
   }
 
   private fun leaveHolders() {
+    sky?.let(::leaveCircle)
     drawn = Shown.Nothing
+    // A sky may just have been put around this node.
+    if (liveSky != null && isAttached) enterHolders(pictureHolders())
+    liveSky = null
     for (holder in holders.keys) holder.insiders.remove(this)
     holders = emptyMap()
+    for (holder in holdersBefore.keys) holder.insiders.removeBefore(this)
+    holdersBefore.clear()
     shown = null
   }
 
@@ -478,6 +536,7 @@ internal class EffectNode(
     if (sky?.isCapturing != true) drawnStates.clear()
     Snapshot.observe(readObserver = { drawnStates += it }) { drawNode() }
     if (sky?.isCapturing != true) {
+      if (!closesCircle) sky?.let(::leaveCircle)
       reportShown(
         when {
           sky != null -> if (enabled) drawn else Shown.Nothing
@@ -636,6 +695,7 @@ internal class EffectNode(
     val sky = sky
     drawnOffset = Offset.Unspecified
     drawn = Shown.Nothing
+    closesCircle = false
     if (!enabled || (stages.isEmpty() && postProcess.cover.isUnspecified)) {
       drawContent()
       return
@@ -902,6 +962,7 @@ internal class EffectNode(
 
   /** Unregisters from [sky], freeing its captures when this was the last overlay sampling it. */
   private fun leaveSky(sky: Sky) {
+    leaveCircle(sky)
     sky.redrawAfterCapture.remove(reblur)
     releaseOverlayLayer()
     sky.frameDriver.removeOverlay(reblur)
