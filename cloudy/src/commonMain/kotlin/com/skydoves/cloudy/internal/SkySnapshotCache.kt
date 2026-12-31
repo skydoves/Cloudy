@@ -128,10 +128,12 @@ internal class SkySnapshotCache(
 
   // A restored glass may find a later sibling's old layer. Give that sibling its first
   // draw before linking, as on initial composition. Unrelated glasses cannot consume it.
+  // Without such a sibling there is nothing to wait for, and the glass would be empty for a moment.
   fun awaitingSource(holders: Set<Sky>): Boolean {
-    if (previousHolders.isEmpty() || holders.none { it.snapshots.holderKey in previousHolders }) {
-      return false
+    val isAwaited = holders.any {
+      it.snapshots.holderKey in previousHolders && it.snapshots.overlays.any(Overlay::isToDraw)
     }
+    if (!isAwaited) return false
     if (retry?.isActive != true) {
       val previous = previousHolders
       retry = scope?.launch {
@@ -220,6 +222,9 @@ internal class SkySnapshotCache(
 
     /** Called when the layer of the sky is about to go, or to belong to another sky. */
     fun onSourceStopped()
+
+    /** Whether it does not show the sky yet, or not any more. */
+    val isToDraw: Boolean
 
     /** Whether it shows a capture only because of a [SkyCircle]. */
     val closesCircle: Boolean
