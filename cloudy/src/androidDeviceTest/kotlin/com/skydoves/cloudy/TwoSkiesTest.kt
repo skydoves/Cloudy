@@ -46,18 +46,22 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Nobody can tell whether a backdrop with a [RuntimeShader] changed, so a sky refreshes its captures a few more
- * times after a motion. Two skies must not take those refreshes of each other for new motions.
+ * Two skies must not take the refreshes of each other for changes of their own. That shows best with a
+ * [RuntimeShader]: nobody can tell whether it changed, so a sky refreshes its captures a few more times.
  */
 @SdkSuppress(minSdkVersion = 33) // RuntimeShader
 @RequiresApi(33)
 internal class TwoSkiesTest {
 
   private var white by mutableStateOf(false)
+  private var shown by mutableStateOf(true)
   private val skies = mutableListOf<Sky>()
 
   @Volatile
   private var drawRuns = 0
+
+  private fun onMain(block: () -> Unit) =
+    InstrumentationRegistry.getInstrumentation().runOnMainSync(block)
 
   @Composable
   private fun Shaded() {
@@ -127,28 +131,36 @@ internal class TwoSkiesTest {
       lateinit var activity: ComponentActivity
       scenario.onActivity {
         activity = it
-        it.setContentView(ComposeView(it).apply { setContent { Box { content() } } })
+        it.setContentView(ComposeView(it).apply { setContent { if (shown) Box { content() } } })
       }
-      Thread.sleep(1000)
-      repeat(3) { round ->
-        InstrumentationRegistry.getInstrumentation().runOnMainSync { white = !white }
-        assertGlassesShow("$name round $round", activity, glasses)
-        var refreshes: List<Long> = emptyList()
-        var runs = 0
-        // The last refreshes may take a while on a busy device. A loop never ends.
-        for (attempt in 1..5) {
-          val before = skies.map { it.contentVersion }
-          val runsBefore = drawRuns
-          Thread.sleep(2000)
-          refreshes = skies.map { it.contentVersion }.zip(before) { now, then -> now - then }
-          runs = drawRuns - runsBefore
-          println("TWO $name round $round attempt $attempt refreshes=$refreshes runs=$runs")
-          if (runs == 0 && refreshes.all { it == 0L }) break
+      try {
+        Thread.sleep(1000)
+        if (glasses.isEmpty()) return@use assertStandsStill(name)
+        repeat(3) { round ->
+          onMain { white = !white }
+          assertGlassesShow("$name round $round", activity, glasses)
+          assertStandsStill("$name round $round")
         }
-        assertEquals("$name: refreshes of a still screen", skies.map { 0L }, refreshes)
-        assertEquals("$name: draw runs of a still screen", 0, runs)
+      } finally {
+        // An activity that keeps drawing cannot be closed.
+        onMain { shown = false }
       }
     }
+
+  private fun assertStandsStill(name: String) {
+    var refreshes: List<Long> = emptyList()
+    var runs = 0
+    for (attempt in 1..5) {
+      val before = skies.map { it.contentVersion }
+      val runsBefore = drawRuns
+      Thread.sleep(2000)
+      refreshes = skies.map { it.contentVersion }.zip(before) { now, then -> now - then }
+      runs = drawRuns - runsBefore
+      if (runs == 0 && refreshes.all { it == 0L }) break
+    }
+    assertEquals("$name: refreshes of a still screen", skies.map { 0L }, refreshes)
+    assertEquals("$name: draw runs of a still screen", 0, runs)
+  }
 
   private fun assertGlassesShow(name: String, activity: ComponentActivity, places: List<Float>) {
     val start = SystemClock.uptimeMillis()
@@ -179,33 +191,43 @@ internal class TwoSkiesTest {
     return android.graphics.Color.green(pixel)
   }
 
-  private fun android.view.Window.copyPixels(part: Rect): android.graphics.Bitmap {
-    val picture = android.graphics.Bitmap.createBitmap(
-      part.width(),
-      part.height(),
-      android.graphics.Bitmap.Config.ARGB_8888,
-    )
-    repeat(20) {
-      val done = java.util.concurrent.CountDownLatch(1)
-      var code = -1
-      android.view.PixelCopy.request(this, part, picture, {
-        code = it
-        done.countDown()
-      }, android.os.Handler(android.os.Looper.getMainLooper()))
-      done.await(10, java.util.concurrent.TimeUnit.SECONDS)
-      if (code == android.view.PixelCopy.SUCCESS) return picture
-      Thread.sleep(200)
-    }
-    error("no copy of the window")
-  }
-
-  @Test
+  @Test(timeout = TIMEOUT_MS)
   fun sideBySide() = standsStill("side by side", listOf(0.25f, 0.75f)) { SideBySide() }
 
-  @Test
+  @Test(timeout = TIMEOUT_MS)
   fun nested() = standsStill("nested", listOf(0.5f)) { Nested() }
 
-  @Test
+  @Test(timeout = TIMEOUT_MS)
   fun aroundOneBackdrop() =
     standsStill("around one backdrop", listOf(0.03f, 0.97f)) { BothAroundOneBackdrop() }
+
+  @Test(timeout = TIMEOUT_MS)
+  fun glassesBesideTheirSkies() = standsStill("beside", emptyList()) {
+    Column(Modifier.fillMaxSize()) {
+      repeat(2) {
+        val sky = sky()
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+          Box(Modifier.fillMaxSize().sky(sky)) { Shaded() }
+          Glass(sky, Modifier.align(Alignment.Center))
+        }
+      }
+    }
+  }
+
+  @Test(timeout = TIMEOUT_MS)
+  fun glassesBesideNestedSkies() = standsStill("beside nested", emptyList()) {
+    val outer = sky()
+    val inner = sky()
+    Box(Modifier.fillMaxSize()) {
+      Box(Modifier.fillMaxSize().sky(outer)) {
+        Box(Modifier.fillMaxSize().sky(inner)) { Shaded() }
+        Glass(inner, Modifier.align(Alignment.TopCenter))
+      }
+      Glass(outer, Modifier.align(Alignment.BottomCenter))
+    }
+  }
+
+  private companion object {
+    const val TIMEOUT_MS = 180_000L
+  }
 }

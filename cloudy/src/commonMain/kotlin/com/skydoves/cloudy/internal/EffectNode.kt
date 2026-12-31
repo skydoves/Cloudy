@@ -32,6 +32,7 @@ import androidx.compose.ui.graphics.ImageShader
 import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.ShaderBrush
+import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipRect
@@ -531,7 +532,8 @@ internal class EffectNode(
     drawContext.canvas.compare(
       stages.filterIsInstance<Stage.PlatformFilter>().map { it.radius to it.progressive },
     )
-    drawContext.canvas.compare(postProcess)
+    drawContext.canvas.compare(postProcess.copy(shape = RectangleShape))
+    drawOutline(postProcess.shape.createOutline(size, layoutDirection, this), Color.Black)
     drawContext.canvas.compare(effectFactory)
     if (enabled) {
       val skipped = skippedStages(stages, overSky = sky != null)
