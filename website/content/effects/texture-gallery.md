@@ -33,6 +33,8 @@ A row of glass ribs splits the background into stripes. It is also called fluted
 
 ::example[Reeded]
 
+[Build a reeded panel](../shaders/texture-recipes.md) with a gradient and no image assets.
+
 | Parameter | Default | Description |
 | --- | --- | --- |
 | `ribWidth` | `24.dp` | Width of one rib |

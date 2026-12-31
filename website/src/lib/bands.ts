@@ -58,7 +58,7 @@ export const bands: Band[] = [
     step: 0.01,
   },
   {
-    page: 'shaders/mirage',
+    page: 'shaders/getting-started',
     title: 'Shaders',
     does: 'Draws it with your own code',
     code: '.mirage{dots({}.dp)}',

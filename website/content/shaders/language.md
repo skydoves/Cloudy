@@ -1,13 +1,13 @@
 ---
-title: Shader language
+title: Language reference
 symbol: MirageShader
 summary: Conditions, loops, functions, source text and errors in a shader.
 section: Shaders
-order: 3
+order: 7
 status: experimental
 ---
 
-Read [Your first shader](first-shader.md) before this page.
+Start with [a solid color](getting-started.md) or [a filter over an image](first-shader.md). See [Shader recipes](shader-recipes.md) for a complete overlay.
 
 ## Conditions and loops
 

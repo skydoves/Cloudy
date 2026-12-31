@@ -32,7 +32,14 @@ export function markdown(doc: Doc): string {
     status && `Status: ${status}`,
     `Page: ${address(`${doc.id}/`)}`,
   ];
-  let body = linkPages(doc.body!, doc.id, (id, hash) => address(`${id}.md${hash}`), address);
+  const page = (id: string, hash: string) => {
+    if (id === 'shaders/landscapes' && hash) {
+      const work = landscapes.find(({ name }) => hash === `#${name}`);
+      if (work) return address(`${id}/${work.query}`);
+    }
+    return address(`${id}.md${hash}`);
+  };
+  let body = linkPages(doc.body!, doc.id, page, address);
   if (doc.id === 'shaders/landscapes') {
     body += '\n\n' + landscapes.map(({ title, query, about }) =>
       `- [${title}](${address(`${doc.id}/${query}`)}) — ${about}`

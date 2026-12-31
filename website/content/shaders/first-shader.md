@@ -3,9 +3,11 @@ title: Your first shader
 symbol: MirageShader
 summary: Write a shader in Kotlin, next to the code that uses it, and bring your values in.
 section: Shaders
-order: 2
+order: 9
 status: experimental
 ---
+
+New to shaders? [Start with a single color](getting-started.md) before reading pixels from an image.
 
 This shader darkens the content toward its edges:
 
@@ -157,4 +159,4 @@ The block gives a radius in `dp` on the same scale as `cloudy(radius)`, and runs
 
 When you reuse a modifier, its nodes can share the same `ShaderUniforms` instance. For independent instances initialized from an array, pass `snapshotUniforms(weights, ::Kernel)` directly as `uniformsFactory`. Here `weights` is a nonempty `FloatArray` and `Kernel` is your `ShaderUniforms` class with a constructor that takes that array. The factory copies the defaults when created and gives each instance a fresh copy. Wrapping the factory in a lambda restores sharing. To change the array length, create a new factory and shader.
 
-Next, read [Shader language](language.md) for conditions, loops, functions and errors.
+Next, read [Language reference](language.md) for conditions, loops, functions and errors.
