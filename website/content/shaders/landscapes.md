@@ -5,4 +5,4 @@ section: Shaders
 order: 10
 ---
 
-Each picture is drawn by a Cloudy shader. Learn how the sun follows your finger in [the Wheat at sunset recipe](shader-recipes.md).
+Each picture is drawn by a Cloudy shader. Try the [Wheat at sunset recipe](shader-recipes.md) to move the sun with the **Sun x** slider.

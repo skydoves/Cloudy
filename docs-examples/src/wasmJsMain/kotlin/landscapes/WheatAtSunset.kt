@@ -18,7 +18,7 @@ package landscapes
 // title: Wheat at sunset
 // by: l2hyunwoo
 // about: Standing in a field with the sun low behind the ears. The wind goes through it in waves.
-// controls: The sun follows the finger.
+// controls: The gallery moves the sun automatically.
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize

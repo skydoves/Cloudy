@@ -6,7 +6,7 @@ order: 6
 status: experimental
 ---
 
-Open [Wheat at sunset](landscapes.md#WheatAtSunset) and drag across the field to move the sun. This smaller shader keeps the sky gradient and distance calculation. It leaves out the wheat, clouds and wind.
+Open [Wheat at sunset](landscapes.md#WheatAtSunset) at full size and watch the sun drift automatically. The scene stays still if you prefer reduced motion. This smaller shader keeps the sky gradient and distance calculation. It leaves out the wheat, clouds and wind.
 
 ## Draw the sky
 
@@ -18,10 +18,10 @@ Use the [Cloudy dependency](getting-started.md#set-up-compose) alone. This overl
 
 ::example[SunsetGlow]
 
-Call `SunsetSky()` inside a sized `Box`. The example fills that box. Move **Sun x** from `0.75f` to `0.25f`. The brightest point moves from three quarters of the width to one quarter at the same height.
+Call `SunsetSky()` inside a sized `Box`. The example fills that box. Move the **Sun x** slider from `0.75f` to `0.25f`. The brightest point moves from three quarters of the width to one quarter at the same height.
 
 ## Read the full shader
 
-In [WheatAtSunset.kt](https://github.com/skydoves/Cloudy/blob/5db42ad2d3b283475f1c62f05eb92a8c8cc755b3/docs-examples/src/wasmJsMain/kotlin/landscapes/WheatAtSunset.kt), find `val at` and `val glow`. The scene supplies both coordinates from the pointer and uses the glow to light clouds. The [gallery](landscapes.md) runs that complete scene.
+In [WheatAtSunset.kt](https://github.com/skydoves/Cloudy/blob/5db42ad2d3b283475f1c62f05eb92a8c8cc755b3/docs-examples/src/wasmJsMain/kotlin/landscapes/WheatAtSunset.kt), find `val at` and `val glow`. The [gallery](landscapes.md) calculates both coordinates of `scene.finger` from elapsed time. The shader uses that position to light the clouds.
 
 Continue to the [Language reference](language.md) for functions, branches and loops.
