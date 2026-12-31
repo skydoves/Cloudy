@@ -143,6 +143,23 @@ internal class SkyOnGlassTest :
       }
     }
 
+    // Two layers draw only once in a frame, so the inner glass does not see that its sky contains it now.
+    for (steps in listOf(
+      listOf("A- B- -A -B", "A- B- ||-A -B"),
+      listOf("B- A- -A -B", "B- A- ||-A -B"),
+    )) {
+      test("a glass around one of another sky gets into two layers, $steps") {
+        var boxes by mutableStateOf(steps.first())
+        withScene({ Nested(boxes.split(' ')) { Gray(200) } }) {
+          for (step in steps + steps) {
+            boxes = step
+            pump(10).shouldShow("the inner glass of $step", 100, 100, 200 * 0.75f * 0.75f)
+            wantsFrame shouldBe false
+          }
+        }
+      }
+    }
+
     test("the sky of a glass below a layer moves out of that layer") {
       var isAround by mutableStateOf(false)
       withScene({
@@ -300,9 +317,9 @@ private fun Nested(boxes: List<String>, radius: Dp = 4.dp, content: @Composable 
 
   @Composable
   fun Show(index: Int) {
-    val (own, shown) = boxes[index].removePrefix("|").map(::of)
+    val (own, shown) = boxes[index].trimStart('|').map(::of)
     var modifier = Modifier.padding((10 * index).dp).fillMaxSize()
-    if (boxes[index].startsWith('|')) modifier = modifier.graphicsLayer()
+    repeat(boxes[index].count { it == '|' }) { modifier = modifier.graphicsLayer() }
     if (own != null) modifier = modifier.sky(own)
     if (shown != null) modifier = modifier.glassOf(shown, radius)
     Box(modifier) {

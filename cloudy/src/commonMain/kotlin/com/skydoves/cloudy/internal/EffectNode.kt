@@ -54,6 +54,7 @@ import androidx.compose.ui.node.UnplacedAwareModifierNode
 import androidx.compose.ui.node.currentValueOf
 import androidx.compose.ui.node.invalidateDraw
 import androidx.compose.ui.node.requireGraphicsContext
+import androidx.compose.ui.node.traverseAncestors
 import androidx.compose.ui.node.traverseDescendants
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInspectionMode
@@ -745,12 +746,18 @@ internal class EffectNode(
   /** Called when [sky] now contains the overlays in the content of this node too, or no longer does. */
   private fun contentEntersSky(sky: Sky, enters: Boolean) {
     if (backdropNeedsAcyclicSnapshot()) return
+    // The other skies around this node contain it in the same layer.
+    val entered = mutableSetOf(sky)
+    traverseAncestors(SkyTreeKey) { ancestor: TraversableNode ->
+      if (ancestor is SkyRecorderNode) entered += ancestor.recordedSky
+      true
+    }
     traverseDescendants(SkyTreeKey) { inside: TraversableNode ->
       if (inside is EffectNode) {
         if (enters) {
           // It may not draw what shows it.
           inside.cutLink()
-          if (inside.sky === sky) inside.isInOwnSky = true
+          if (inside.sky in entered) inside.isInOwnSky = true
         }
         inside.invalidate()
       }
