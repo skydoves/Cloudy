@@ -17,9 +17,13 @@
 
 package com.skydoves.cloudy
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -27,12 +31,15 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.kotest.core.spec.style.FunSpec
@@ -41,6 +48,7 @@ import io.kotest.matchers.doubles.shouldBeGreaterThan
 import io.kotest.matchers.doubles.shouldBeLessThan
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
@@ -213,6 +221,49 @@ internal class SkyBackdropRasterTest :
           }
           frames shouldBe 0
         }
+      }
+    }
+
+    test("an overlay below a layer follows content that goes back by itself after a scroll") {
+      var stretch by mutableIntStateOf(0)
+      withScene(
+        content = {
+          val sky = rememberSky()
+          Box(Modifier.fillMaxSize().sky(sky)) {
+            Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+              Canvas(Modifier.size(SURFACE.dp, 1000.dp)) {
+                val level = (100 + stretch) / 255f
+                drawRect(Color(level, level, level))
+              }
+            }
+            Box(Modifier.align(Alignment.Center).graphicsLayer()) {
+              Box(Modifier.size(CARD_W.dp, CARD_H.dp).cloudy(sky = sky, radius = 4.dp))
+            }
+          }
+        },
+      ) {
+        fun lag(pixels: ByteArray) =
+          abs(pixels[cardByteIndex(CARD_W / 2, CARD_H / 2)] - pixels[cardByteIndex(-20, 0)])
+        pump(5)
+        touch(PointerEventType.Press, Offset(20f, 200f))
+        for (y in 1..5) {
+          stretch = 4 * y
+          touch(PointerEventType.Move, Offset(20f, 200f - 20 * y))
+          pump(1)
+        }
+        // The finger rests, so that no fling follows and the scroll reports nothing any more.
+        repeat(20) {
+          touch(PointerEventType.Move, Offset(20f, 100f))
+          pump(1)
+        }
+        touch(PointerEventType.Release, Offset(20f, 100f))
+        pump(20)
+        for (left in 16 downTo 0 step 4) {
+          stretch = left
+          pump(1)
+        }
+        lag(pump(5)) shouldBe 0
+        wantsFrame shouldBe false
       }
     }
 
