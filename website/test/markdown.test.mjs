@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { linkPages, outsideCode } from '../src/lib/markdown.mjs';
-import { installation, parseVersion } from '../src/lib/version.mjs';
+import { installation, notice, parseVersion, version } from '../src/lib/version.mjs';
 
 const href = (id, hash) => `/${id}/${hash}`;
 
@@ -50,4 +50,9 @@ test('the preview never recommends alpha01 for Dp examples or cloudy-shaders', (
   assert.match(preview.notice, /not on Maven Central/);
   assert.match(preview.notice, /integer pixels/);
   assert.deepEqual(installation('1.0.0'), { version: '1.0.0' });
+});
+
+test('the release branch warns before readers install the unpublished version', () => {
+  assert.equal(version, '1.0.0');
+  assert.match(notice, /1\.0\.0 is not on Maven Central yet/);
 });

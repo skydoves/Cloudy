@@ -14,7 +14,7 @@ npm run check  # tests, build, and every link in the output
 - Write `::example[BackdropBlur]` on a line of its own for a live example with its code and controls. To add one, see [docs-examples](../docs-examples/README.md).
 - Add a picture with its file: `![What it shows](../../public/pictures/texture.png)`.
 - Write `{{version}}` for the version of Cloudy. It comes from `Configuration.kt`. While that file names 1.0.0-alpha01, the site shows the placeholder `VERSION` because the examples require the next release.
-- `src/lib/version.mjs` has the note that the pages describe an unreleased version. It goes away when `Configuration.kt` has that version.
+- Keep the 1.0.0 preview notice in `src/lib/version.mjs` until both `cloudy` and `cloudy-shaders` are available on Maven Central. Then remove the notice and update its test in `test/markdown.test.mjs`.
 
 `src/lib/bands.ts` has the four lines of code of the first screen, which are also the menu and the heading of the pages. `docs-examples` draws them in `Bands.kt`.
 
