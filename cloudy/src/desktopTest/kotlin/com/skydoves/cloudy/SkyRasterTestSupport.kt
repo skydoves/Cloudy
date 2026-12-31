@@ -30,6 +30,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.use
@@ -98,8 +100,22 @@ internal class ScenePump(private val scene: ImageComposeScene) {
     return nextFrame().use { imageBytes(it) }
   }
 
-  /** Whether the scene asks for another frame. */
-  val wantsFrame: Boolean get() = scene.hasInvalidations()
+  /** Whether the scene asks for another frame, also for the states that changed since the last one. */
+  val wantsFrame: Boolean
+    get() {
+      Snapshot.sendApplyNotifications()
+      return scene.hasInvalidations()
+    }
+
+  /** Sends one event of a finger at [position]. */
+  fun touch(type: PointerEventType, position: Offset) {
+    scene.sendPointerEvent(
+      eventType = type,
+      position = position,
+      timeMillis = frame * FRAME_NANOS / 1_000_000,
+      type = PointerType.Touch,
+    )
+  }
 
   private fun nextFrame(): Image {
     // Otherwise a busy machine can draw before the scene hears of a state that the test changed.
