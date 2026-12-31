@@ -7,7 +7,7 @@ order: 1
 
 ## Add the dependency
 
-Cloudy is on Maven Central as `com.github.skydoves:cloudy`.
+Enable Maven Central in your project to resolve `com.github.skydoves:cloudy`.
 
 In a Kotlin Multiplatform module, add it to `commonMain` in `build.gradle.kts`:
 

@@ -114,7 +114,7 @@ On Android 11 (API 30) and older, this needs `fallback = BlurFallback.CpuBlur`. 
 
 By default, `rememberSky()` follows changes to the background. It is equivalent to `rememberSky(followsContent = true)`.
 
-On Android, `rememberSky(followsContent = false)` holds the last capture until a scroll gesture, a resize, a new backdrop or overlay, or a call to `sky.invalidate()`. Live layers still update. Changing the flag keeps the same `Sky`.
+On Android, `rememberSky(followsContent = false)` holds the last capture until a scroll gesture, a resize, a new backdrop or overlay, or a call to `sky.invalidate()`. Live layers still update. The flag has no effect on iOS, macOS, desktop or web. Changing the flag keeps the same `Sky`.
 
 Call `invalidate()` for the changes it cannot see:
 
@@ -174,6 +174,9 @@ fun GlassBar(sky: Sky) {
 ```kotlin signature
 @Composable
 fun rememberSky(): Sky
+
+@Composable
+fun rememberSky(followsContent: Boolean): Sky
 
 fun Modifier.sky(sky: Sky): Modifier
 

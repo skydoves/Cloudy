@@ -30,4 +30,8 @@ export function installation(buildVersion) {
   };
 }
 
-export const { version, notice } = installation(buildVersion);
+const install = installation(buildVersion);
+export const version = install.version;
+export const notice = version === '1.0.0'
+  ? 'Release preview. Cloudy 1.0.0 is not on Maven Central yet. Use the 1.0.0 dependencies only after publication.'
+  : install.notice;
