@@ -17,6 +17,7 @@
 
 package com.skydoves.cloudy
 
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
@@ -164,7 +165,11 @@ internal class OneMomentTest {
           val result = lost(layer, glass, at)
           val name = "write=$write after=$at layer=$layer glass=$glass"
           Log.i("PROBE", "MOMENT $name $result")
-          if (!result.startsWith("lost=0")) problems += "$name $result"
+          val hasComparison = Build.VERSION.SDK_INT < 31 || glass == Glass.Mirage
+          val expectWrite = at == When.Recorded || hasComparison
+          if ((expectWrite && fired != TIMES) || !result.startsWith("lost=0")) {
+            problems += "$name $result"
+          }
         }
       }
     }
