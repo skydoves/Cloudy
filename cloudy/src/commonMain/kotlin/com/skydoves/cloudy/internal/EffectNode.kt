@@ -386,7 +386,14 @@ internal class EffectNode(
       return !drawn.isLive || drawnVersion == -1L
     }
 
-    override fun onSourceStopped() = cutLink()
+    override fun onSourceStopped() {
+      cutLink()
+      // The next recorder may be outside of a layer that this node is in.
+      isInOwnSky = true
+    }
+
+    override val isToDraw: Boolean
+      get() = draws && liveSky == null && !closesCircle && overlayLayer == null
 
     override val closesCircle: Boolean get() = this@EffectNode.closesCircle
 

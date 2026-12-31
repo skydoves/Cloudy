@@ -143,6 +143,66 @@ internal class SkyOnGlassTest :
       }
     }
 
+    test("the sky of a glass below a layer moves out of that layer") {
+      var isAround by mutableStateOf(false)
+      withScene({
+        val sky = rememberSky()
+        Box(Modifier.fillMaxSize().then(if (isAround) Modifier.sky(sky) else Modifier)) {
+          Gray(200)
+          Box(
+            Modifier.fillMaxSize().clipToBounds().then(
+              if (isAround) Modifier else Modifier.sky(sky),
+            ),
+          ) {
+            Gray(100)
+            Box(Modifier.fillMaxSize().glassOf(sky))
+          }
+        }
+      }) {
+        for (step in listOf(false, true, false, true)) {
+          isAround = step
+          pump(10).shouldShow("the glass", 100, 100, 100 * 0.75f)
+          wantsFrame shouldBe false
+        }
+      }
+    }
+
+    test(
+      "a glass shows its sky in each frame while another one closes and opens the circle of both",
+    ) {
+      var hasBar by mutableStateOf(true)
+      var hasGlass by mutableStateOf(true)
+      withScene({
+        val screen = rememberSky()
+        val card = rememberSky()
+        Box(Modifier.fillMaxSize().sky(screen)) {
+          Gray(200)
+          Box(
+            Modifier.size(
+              100.dp,
+            ).sky(card).then(if (hasGlass) Modifier.glassOf(screen) else Modifier),
+          )
+          if (hasBar) Box(Modifier.offset(60.dp, 60.dp).size(100.dp).glassOf(card))
+        }
+      }) {
+        fun showsScreen(name: String) =
+          repeat(6) { pump(1).shouldShow("$name, frame $it", 30, 30, 200 * 0.75f) }
+        pump(10)
+        for (step in listOf(false, true, false)) {
+          hasBar = step
+          showsScreen("with the bar: $step")
+        }
+        hasBar = true
+        pump(10)
+        hasBar = false
+        hasGlass = false
+        pump(10)
+        hasGlass = true
+        showsScreen("it comes back without the bar")
+        wantsFrame shouldBe false
+      }
+    }
+
     test("a glass around its own sky is in the recording of the screen from the start") {
       withScene({
         val screen = rememberSky()
