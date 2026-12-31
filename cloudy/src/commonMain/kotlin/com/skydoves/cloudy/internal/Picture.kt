@@ -68,7 +68,10 @@ internal class Picture(val source: Any, val number: Long, val inside: Map<Any, S
 internal fun Map<Any, Shown>.without(source: Any): Map<Any, Shown> = mapValues { (_, shown) ->
   when {
     shown.picture == null -> shown
-    shown.picture.source === source -> Shown.OwnPicture
+
+    shown.picture.source === source ->
+      if (shown.independentForm) shown.copy(picture = null) else Shown.OwnPicture
+
     else -> shown.copy(picture = shown.picture.without(source))
   }
 }
@@ -84,6 +87,7 @@ internal data class Shown(
   val picture: Picture?,
   val form: Any? = null,
   val isLive: Boolean = false,
+  val independentForm: Boolean = false,
 ) {
   companion object {
     /** No picture at all, only what the app draws there. */
@@ -114,8 +118,13 @@ internal class Insiders {
     nodes.remove(node)
   }
 
-  /** The skies whose layers the overlays draw, rather than a capture of them. */
-  fun liveSkies(): List<Sky> = nodes.keys.mapNotNull { it.liveSky }
+  fun addReturnsTo(returns: MutableSet<Sky>) {
+    for (node in nodes.keys) if (node.closesCircle) node.sky?.let { returns.add(it) }
+  }
+
+  /** The skies whose layers the overlays in the layer of [sky] draw, rather than a capture of them. */
+  fun liveSkies(sky: Sky): List<Sky> =
+    nodes.keys.mapNotNull { node -> node.liveSky.takeIf { sky in node.skiesAround } }
 
   /** Redraws the overlays that show something else than in [picture]. */
   fun redrawChangedSince(picture: Picture) {

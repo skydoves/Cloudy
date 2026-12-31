@@ -53,6 +53,18 @@ internal class PictureTest {
   }
 
   @Test
+  fun returningUniformsAreIndependentOfTheSourceVersion() {
+    fun projected(version: Long, uniform: Int) = picture(
+      "b",
+      1,
+      "glass a" to Shown(picture("a", version), form = uniform, independentForm = true),
+    ).without("a")
+    assertEquals(projected(1, 6), projected(2, 6))
+    assertNotEquals(projected(2, 6), projected(2, 7))
+    assertEquals(null, projected(2, 7).inside.getValue("glass a").picture)
+  }
+
+  @Test
   fun aPictureWithoutTheSourceStaysTheSame() {
     val picture = picture("a", 1, "glass b" to Shown(picture("b", 1)))
     assertSame(picture, picture.without("c"))

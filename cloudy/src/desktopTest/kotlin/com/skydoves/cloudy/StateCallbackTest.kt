@@ -15,13 +15,16 @@
  */
 package com.skydoves.cloudy
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.ReusableContent
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldContainExactly
@@ -74,6 +77,48 @@ internal class StateCallbackTest :
       }
       reports.last { it.first == "recorded" }.second shouldBe CloudyState.Success.Applied
       reports.none { it.first == "empty" && it.second is CloudyState.Success } shouldBe true
+    }
+
+    test("a listener hears the current state once per subscription") {
+      val reports = mutableListOf<CloudyState>()
+      val same: (CloudyState) -> Unit = { reports += it }
+      var listener by mutableStateOf(same)
+      withScene(content = { Box(Modifier.size(64.dp).cloudy(2.dp, onStateChanged = listener)) }) {
+        pump(4)
+        repeat(5) { i ->
+          reports.size shouldBe i + 1
+          listener = IgnoreState
+          pump(5)
+          reports.size shouldBe i + 1
+          listener = same
+          pump(5)
+          reports.size shouldBe i + 2
+          listener = { reports += it }
+          pump(5)
+          reports.size shouldBe i + 2
+          reports.last() shouldBe CloudyState.Success.Applied
+        }
+      }
+    }
+
+    test("recomposing a callback does not report the same state forever") {
+      var serial by mutableIntStateOf(0)
+      val seen = mutableListOf<CloudyState>()
+      withScene(content = {
+        val current = serial
+        Box(
+          Modifier.size(64.dp).cloudy(2.dp, onStateChanged = { state ->
+            seen += state
+            if (current < 80) serial = current + 1
+          }).background(Color.Red),
+        )
+      }) {
+        pump(5)
+        val requests = (1..30).count { wantsFrame.also { if (it) pump(1) } }
+        seen shouldBe listOf(CloudyState.Success.Applied)
+        requests shouldBe 0
+        wantsFrame shouldBe false
+      }
     }
 
     test("a callback that comes after the first blur hears of its state") {

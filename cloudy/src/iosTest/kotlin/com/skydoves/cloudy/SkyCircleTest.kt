@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.InternalComposeUiApi
 import androidx.compose.ui.Modifier
@@ -93,6 +94,35 @@ internal class SkyCircleTest {
   @Test
   fun skiesThatShowEachOther() {
     for (count in 2..4) for (layered in listOf(false, true)) circle(count, layered)
+  }
+
+  /** One glass is inside the other one, and leaves and returns with its sky. */
+  @Test
+  fun skiesInsideGlasses() {
+    var isInside by mutableStateOf(true)
+    var gray by mutableIntStateOf(60)
+    val surface = Surface.makeRasterN32Premul(PART, PART)
+    val scene = CanvasLayersComposeScene(Density(1f), size = IntSize(PART, PART))
+    scene.setContent {
+      val outer = rememberSky()
+      val middle = rememberSky()
+      val inner = rememberSky()
+      Box(Modifier.fillMaxSize().sky(outer).cloudy(sky = middle, radius = 4.dp)) {
+        Canvas(Modifier.fillMaxSize()) { drawRect(Color(gray, gray, gray)) }
+        Box(Modifier.size(80.dp).sky(middle).cloudy(sky = outer, radius = 4.dp)) {
+          if (isInside) Box(Modifier.size(40.dp).sky(inner).cloudy(sky = middle, radius = 4.dp))
+        }
+      }
+    }
+    var frame = 0L
+    repeat(40) { step ->
+      isInside = step % 8 < 4
+      gray += 2
+      scene.render(surface.canvas.asComposeCanvas(), ++frame * 16_000_000L)
+    }
+    repeat(20) { scene.render(surface.canvas.asComposeCanvas(), ++frame * 16_000_000L) }
+    assertFalse(scene.hasInvalidations(), "keeps drawing")
+    scene.close()
   }
 
   private companion object {

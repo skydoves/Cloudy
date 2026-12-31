@@ -16,6 +16,7 @@
 package com.skydoves.cloudy.internal
 
 import androidx.compose.runtime.snapshots.Snapshot
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Canvas
@@ -30,8 +31,11 @@ import androidx.compose.ui.node.DelegatingNode
 import androidx.compose.ui.node.DrawModifierNode
 import androidx.compose.ui.node.GlobalPositionAwareModifierNode
 import androidx.compose.ui.node.ModifierNodeElement
+import androidx.compose.ui.node.TraversableNode
+import androidx.compose.ui.node.TraversableNode.Companion.TraverseDescendantsAction
 import androidx.compose.ui.node.invalidateDraw
 import androidx.compose.ui.node.requireGraphicsContext
+import androidx.compose.ui.node.traverseDescendants
 import androidx.compose.ui.platform.InspectorInfo
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.toSize
@@ -93,17 +97,26 @@ internal class SkyModifierNode(private var sky: Sky) :
   }
 
   /** Whether [requestCapture] waits for the sky to be recorded. */
-  private var captureRequested = false
+  private var captureRequest: Any? = null
 
   // Not a refresh for a while: each of its frames would outdate the capture that an overlay starts a slow blur
   // with, and the overlay would ask again once that is done.
   override fun requestCapture() {
-    if (!active || captureRequested) return
-    captureRequested = true
+    if (!active || captureRequest != null) return
+    val source = sky
+    val request = Any()
+    captureRequest = request
     coroutineScope.launch {
       awaitEndOfDrawing()
-      if (!active) return@launch
-      if (sky.contentVersion == sky.recordedVersion) refreshCaptures(ownChange = false)
+      if (!active || source !== sky) return@launch
+      when (captureRequest) {
+        request -> if (sky.contentVersion == sky.recordedVersion) refreshCaptures(ownChange = false)
+
+        // A second recording already served this request. Only its readers are behind.
+        null -> sky.frameDriver.invalidateOverlays()
+
+        else -> return@launch
+      }
       requestFrame()
     }
   }
@@ -186,8 +199,10 @@ internal class SkyModifierNode(private var sky: Sky) :
    * Captures again when an overlay inside shows something else than the last capture. This needs no
    * comparison, and no change of the app: a slow blur inside lands whenever it is done.
    */
-  private fun followInside() {
+  private suspend fun followInside() {
     if (!insideChanged) return
+    // A layer can report a completed blit while Android is still drawing its parent.
+    if (backdropNeedsAcyclicSnapshot()) withFrameNanos { }
     insideChanged = false
     val picture = sky.snapshots.picture ?: return
     if (picture.inside == insiders.pictures(sky)) return
@@ -211,6 +226,10 @@ internal class SkyModifierNode(private var sky: Sky) :
 
   /** Whether a capture since the last look of [check] showed something else than the one before. */
   private var changedInCapture = false
+
+  // A comparison can see an unapplied write that missed the recording. Its next
+  // frame still owes a capture even if the main queue was blocked past LONG_REST.
+  private var pendingWrite = false
 
   /** Whether the last capture was made without a look at what it shows. */
   private var unknownCapture = false
@@ -279,7 +298,10 @@ internal class SkyModifierNode(private var sky: Sky) :
     // Also when it stopped by now. The capture before may lack what another thread wrote meanwhile, and the
     // comparison would already know it.
     val moving = lastMotion?.let { it.elapsedNow() < LONG_REST } == true
-    if (moving || guessed || scrollRest() > Duration.ZERO) refreshCaptures(ownChange = true)
+    if (pendingWrite || moving || guessed || scrollRest() > Duration.ZERO) {
+      refreshCaptures(ownChange = true)
+    }
+    pendingWrite = false
     unchecked = true
     lookSoon()
   }
@@ -415,6 +437,12 @@ internal class SkyModifierNode(private var sky: Sky) :
 
   private fun startRecording() {
     if (following) startFollowing()
+    if (!backdropNeedsAcyclicSnapshot()) {
+      traverseDescendants(SkyTreeKey) { inside: TraversableNode ->
+        (inside as? EffectNode)?.enterNewHolder()
+        TraverseDescendantsAction.ContinueTraversal
+      }
+    }
     position?.takeIf { it.isAttached }?.let { onGloballyPositioned(it) }
     sky.frameDriver.attachRecorder(coroutineScope, recapture)
     // Results from the recorder before would pass for those of this one.
@@ -433,10 +461,11 @@ internal class SkyModifierNode(private var sky: Sky) :
     check = null
     unchecked = false
     lastMotion = null
+    pendingWrite = false
     changedInCapture = false
     unknownCapture = false
     missedChanges = false
-    captureRequested = false
+    captureRequest = null
     insideChanged = false
     // Nobody knows the content that comes next.
     ownChange = true
@@ -451,7 +480,7 @@ internal class SkyModifierNode(private var sky: Sky) :
 
   private fun stopRecording() {
     stopFollowing()
-    sky.circle = null
+    sky.snapshots.sourceStopped()
     sky.frameDriver.detachRecorder(coroutineScope)
     sky.snapshots.detach(coroutineScope)
     sky.backgroundLayer = null
@@ -510,7 +539,7 @@ internal class SkyModifierNode(private var sky: Sky) :
       recordedSky.frameDriver.invalidateOverlays()
     }
     recordedSky.markRecorded()
-    captureRequested = false
+    captureRequest = null
     val canvas = drawContext.canvas
     val size = drawContext.size
     val parentLayer = drawContext.graphicsLayer
@@ -575,6 +604,7 @@ internal class SkyModifierNode(private var sky: Sky) :
     // The sky does not draw what the layers inside it read.
     val changed = Snapshot.withoutReadObservation { comparison.hasChanged(layer) }
     if (changed) {
+      if (Snapshot.current.hasPendingChanges()) pendingWrite = true
       changedInCapture = true
       ownChange = true
     }
