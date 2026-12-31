@@ -200,6 +200,33 @@ internal class NestedSkiesTest :
       }
     }
 
+    test("a circle and a larger one that contains it come to rest") {
+      val (a, b, c) = List(3) { Sky() }
+      var gray by mutableIntStateOf(60)
+      var inner by mutableStateOf(true)
+      val full = Modifier.fillMaxSize()
+      fun Modifier.shows(sky: Sky) = cloudy(sky, 2.dp, tint = Color.Blue.copy(alpha = .12f))
+      withScene(content = {
+        Box(full.sky(a).drawBehind { drawRect(Color(gray, gray, gray)) }) {
+          Box(Modifier.size(100.dp).shows(b))
+          Box(full.sky(b).shows(c)) {
+            if (inner) Box(Modifier.size(150.dp).sky(c).shows(b))
+            Box(Modifier.size(80.dp).shows(a))
+          }
+        }
+      }) {
+        for (now in listOf(60, 200)) {
+          gray = now
+          pump(30)
+          wantsFrame shouldBe false
+        }
+        inner = false
+        pump(30)
+        wantsFrame shouldBe false
+        (c in b.circle?.skies.orEmpty()) shouldBe false
+      }
+    }
+
     test("overlapping circles through one sky stay still and follow real changes") {
       val a = Sky()
       val branches = listOf(Sky(), Sky())
@@ -406,6 +433,34 @@ internal class NestedSkiesTest :
           }
         }
         gone?.get() shouldBe null
+      }
+    }
+
+    test("a glass does not keep the skies that were around it before") {
+      val outer = Sky()
+      val between = mutableListOf<WeakReference<Sky>>()
+      var step by mutableIntStateOf(0)
+      val content = @Composable {
+        Box(Modifier.fillMaxSize().sky(outer)) {
+          val sky = remember(step) { Sky().also { between += WeakReference(it) } }
+          Box(Modifier.graphicsLayer().fillMaxSize().sky(sky)) {
+            Box(Modifier.size(30.dp).cloudy(sky = outer, radius = 4.dp))
+          }
+        }
+      }
+      withScene(content) {
+        repeat(10) {
+          step++
+          pump(4)
+        }
+        repeat(50) {
+          if (between.count { it.get() != null } > 1) {
+            System.gc()
+            Thread.sleep(20)
+          }
+        }
+        between.size shouldBe 11
+        between.count { it.get() != null } shouldBe 1
       }
     }
   })

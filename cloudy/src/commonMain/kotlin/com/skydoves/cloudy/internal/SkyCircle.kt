@@ -121,23 +121,27 @@ internal fun EffectNode.findSkiesAround(): Set<Sky> {
   return around
 }
 
-/**
- * The sky around this node whose recording gets what this node draws on [canvas], or `null` when that is the canvas
- * of another layer. A sky draws its content for its own recording, and once more for the skies further out.
- */
-internal fun EffectNode.recordingSky(canvas: Canvas): Sky? {
-  var on: Canvas? = canvas
-  var found: Sky? = null
+/** Whether the last recording of the own sky contains this node, which a glass in between can leave out too. */
+internal fun EffectNode.isContainedInOwnSky(): Boolean {
+  var isContained = isInOwnSky
   traverseAncestors(SkyTreeKey) { ancestor: TraversableNode ->
-    if (ancestor is EffectNode) {
-      if (ancestor.overlayCanvas === on) on = ancestor.canvasAroundOverlay
-    } else if (ancestor is SkyRecorderNode) {
-      val around = ancestor.recordedSky
-      if (around.isCapturing && around.captureCanvas === on) found = around
-    }
-    found == null
+    if (ancestor is EffectNode && ancestor.sky === sky && !ancestor.isInOwnSky) isContained = false
+    isContained && (ancestor as? SkyRecorderNode)?.recordedSky !== sky
   }
-  return found
+  return isContained
+}
+
+/** Whether [canvas] records another sky around this node, for a glass that shows that one. */
+internal fun EffectNode.isRecordedInBetween(canvas: Canvas): Boolean {
+  var isRecorded = false
+  traverseAncestors(SkyTreeKey) { ancestor: TraversableNode ->
+    if (ancestor is SkyRecorderNode) {
+      val around = ancestor.recordedSky
+      isRecorded = around !== sky && around.isCapturing && around.captureCanvas === canvas
+    }
+    !isRecorded
+  }
+  return isRecorded
 }
 
 /** The skies that would show each other if this node drew the layer of [sky], or `null` when none would. */
@@ -157,6 +161,11 @@ internal fun EffectNode.wouldCloseCircle(sky: Sky): Boolean {
     if (holder in reached) (holder.recorder as? SkyRecorderNode)?.insiders?.addReturnsTo(returns)
   }
   reached += returns
+  // Circles that share a sky are one. Otherwise each would take it from the other in every frame.
+  for (other in reached.mapNotNullTo(LinkedHashSet()) { it.circle }) {
+    other.skies.filterTo(reached) { it.recorder != null }
+    other.returns.filterTo(returns) { it.recorder != null }
+  }
   val circle = sky.circle?.takeIf { it.skies == reached && it.returns == returns }
     ?: SkyCircle(reached, returns)
   if (reached.any { it.circle !== circle }) circle.close()

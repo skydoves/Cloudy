@@ -26,12 +26,15 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.FunSpec
@@ -73,7 +76,8 @@ internal class SkyOnGlassTest :
       }
     }
 
-    // Boxes inside each other, each as the letter of its own sky and the one of the sky that it shows.
+    // Boxes inside each other, each as the letter of its own sky and the one of the sky that it shows. One that
+    // starts with a bar is a layer.
     for (boxes in listOf("A- BA CB", "A- B- CA -C", "A- B- CA -B")) {
       test("each glass is on the screen once and in the same frame, $boxes") {
         var gray by mutableIntStateOf(100)
@@ -87,6 +91,98 @@ internal class SkyOnGlassTest :
           }
           pump(1).shouldShow("the glass at rest", 100, 100, 220 * 0.75f * 0.75f)
         }
+      }
+    }
+
+    // Without a blur, no effect layer brings the change to the recording that shows a capture.
+    for (boxes in listOf("A- BA CB", "A- BA -A CB", "A- -A BA CB", "A- BA CA -C")) {
+      test("each glass without a blur follows in the same frame, $boxes") {
+        var gray by mutableIntStateOf(100)
+        withScene({ Nested(boxes.split(' '), radius = 0.dp) { Gray(gray) } }) {
+          pump(5)
+          for (now in listOf(140, 180, 220)) {
+            gray = now
+            pump(1).shouldShow("the innermost glass", 100, 100, now * 0.75f * 0.75f)
+            pump(5)
+            wantsFrame shouldBe false
+          }
+        }
+      }
+    }
+
+    // A glass that is drawn for several skies shows a capture in one of them and the layer in another.
+    for (boxes in listOf("A- -A |BA -B", "A- B- |-B", "A- B- -B |-B")) {
+      test("skies inside each other come to rest, $boxes") {
+        var gray by mutableIntStateOf(100)
+        withScene({ Nested(boxes.split(' ')) { Gray(gray) } }) {
+          pump(10)
+          wantsFrame shouldBe false
+          gray = 200
+          pump(10)
+          wantsFrame shouldBe false
+        }
+      }
+    }
+
+    // The outer glass is a layer in the recording of the screen, which then contains the inner one too.
+    for (steps in listOf(
+      listOf("A- -- -A B-", "A- |-A -A B-"),
+      listOf("A- -- -A |-A", "A- |-A -A |-A"),
+      listOf("A- -- -A B-", "A- |-A -A B-", "A- |-- -A B-"),
+      listOf("A- -A -A B-", "A- |-A -A B-", "A- -A -A B-"),
+    )) {
+      test("a glass around another one of the same sky comes and goes, $steps") {
+        var boxes by mutableStateOf(steps.first())
+        withScene({ Nested(boxes.split(' ')) { Gray(200) } }) {
+          for (step in steps) {
+            boxes = step
+            pump(10).shouldShow("the inner glass of $step", 100, 100, 200 * 0.75f)
+            wantsFrame shouldBe false
+          }
+        }
+      }
+    }
+
+    test("a glass around its own sky is in the recording of the screen from the start") {
+      withScene({
+        val screen = rememberSky()
+        val card = rememberSky()
+        Box(Modifier.fillMaxSize().sky(screen)) {
+          Gray(200)
+          Box(Modifier.fillMaxSize().glassOf(card).sky(card)) {
+            Canvas(Modifier.fillMaxSize()) { drawRect(Color.Black.copy(alpha = 0.5f)) }
+          }
+          Box(Modifier.size(100.dp).glassOf(screen))
+        }
+      }) {
+        // The half black content darkens once as the backdrop of the card, and once in front of it.
+        val onCard = 200 * 0.5f * 0.75f * 0.5f
+        val shown = pump(10)
+        shown.shouldShow("the card", 200, 200, onCard)
+        shown.shouldShow("the glass that shows the screen", 50, 50, onCard * 0.75f)
+      }
+    }
+
+    test("a glass below a layer stays in the sky in between, which another glass shows") {
+      withScene({
+        val screen = rememberSky()
+        val inside = rememberSky()
+        Box(Modifier.fillMaxSize().sky(screen)) {
+          Gray(200)
+          Box(Modifier.fillMaxSize().glassOf(screen)) {
+            Box(Modifier.fillMaxSize().clipToBounds()) {
+              Box(Modifier.fillMaxSize().sky(inside)) {
+                Gray(80)
+                Box(Modifier.fillMaxSize().glassOf(screen, radius = 0.dp))
+              }
+            }
+            Box(Modifier.size(100.dp).glassOf(inside))
+          }
+        }
+      }) {
+        val shown = pump(10)
+        shown.shouldShow("the glass below a layer", 200, 200, 200 * 0.75f)
+        shown.shouldShow("the glass that shows it", 50, 50, 200 * 0.75f * 0.75f)
       }
     }
 
@@ -129,8 +225,8 @@ internal class SkyOnGlassTest :
     }
   })
 
-private fun Modifier.glassOf(sky: Sky) =
-  cloudy(sky = sky, radius = 4.dp, tint = Color.Red.copy(alpha = 0.25f))
+private fun Modifier.glassOf(sky: Sky, radius: Dp = 4.dp) =
+  cloudy(sky = sky, radius = radius, tint = Color.Red.copy(alpha = 0.25f))
 
 @Composable
 private fun Gray(level: Int) =
@@ -138,16 +234,17 @@ private fun Gray(level: Int) =
 
 /** The [boxes] inside each other, the first one with [content]. */
 @Composable
-private fun Nested(boxes: List<String>, content: @Composable () -> Unit) {
+private fun Nested(boxes: List<String>, radius: Dp = 4.dp, content: @Composable () -> Unit) {
   val skies = List(3) { rememberSky() }
   fun of(name: Char) = skies.getOrNull(name - 'A')
 
   @Composable
   fun Show(index: Int) {
-    val (own, shown) = boxes[index].map(::of)
+    val (own, shown) = boxes[index].removePrefix("|").map(::of)
     var modifier = Modifier.padding((10 * index).dp).fillMaxSize()
+    if (boxes[index].startsWith('|')) modifier = modifier.graphicsLayer()
     if (own != null) modifier = modifier.sky(own)
-    if (shown != null) modifier = modifier.glassOf(shown)
+    if (shown != null) modifier = modifier.glassOf(shown, radius)
     Box(modifier) {
       if (index == 0) content()
       if (index < boxes.lastIndex) Show(index + 1)
