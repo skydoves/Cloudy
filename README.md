@@ -22,7 +22,7 @@ Cloudy is a Kotlin library for Jetpack Compose and Compose Multiplatform. Choose
 
 ## Install Cloudy with Gradle
 
-> **Release preview.** These examples target 1.0.0. The upgrade path goes directly from 1.0.0-alpha01 to 1.0.0. The 1.0.0 artifacts are not on Maven Central yet. To build an app today, use the [stable 0.7.1 instructions](https://github.com/skydoves/Cloudy/blob/0.7.1/README.md).
+> **Release preview.** These examples target 1.0.0. The upgrade path goes directly from 1.0.0-alpha01 to 1.0.0. The 1.0.0 artifacts are not on Maven Central yet. Until the 1.0.0 documentation goes live, the guide links below may be unavailable or show an older version. To build an app today, use the [stable 0.7.1 instructions](https://github.com/skydoves/Cloudy/blob/0.7.1/README.md).
 
 After release, enable Maven Central in your Compose project and add this line to `commonMain.dependencies` for multiplatform or `dependencies` for Android in `build.gradle.kts`:
 
@@ -30,7 +30,7 @@ After release, enable Maven Central in your Compose project and add this line to
 implementation("com.github.skydoves:cloudy:1.0.0")
 ```
 
-The examples use Compose Foundation, Kotlin 2.4.0 and Compose Multiplatform 1.11.1. Check the [Kotlin, Compose and platform requirements](website/content/start/quick-start.md#requirements) before upgrading. [Check published versions on Maven Central](https://repo.maven.apache.org/maven2/com/github/skydoves/cloudy/).
+The examples use Compose Foundation, Kotlin 2.4.0 and Compose Multiplatform 1.11.1. Check the [Kotlin, Compose and platform requirements](https://skydoves.github.io/Cloudy/start/quick-start/#requirements) before upgrading. [Check published versions on Maven Central](https://repo.maven.apache.org/maven2/com/github/skydoves/cloudy/).
 
 For Android, we recommend Android Gradle Plugin (AGP) 9.1.0. If you use AGP 8.6.0, replace its bundled D8 and R8 with version 9.1.31 of both tools.
 
@@ -145,7 +145,7 @@ fun glassLens(): Modifier =
 
 ## Add a reeded glass texture
 
-For the experimental [texture gallery](website/content/effects/texture-gallery.md), add the matching package alongside Cloudy. The blur and lens examples only need the core library.
+For the experimental [texture gallery](https://skydoves.github.io/Cloudy/effects/texture-gallery/), add the matching package alongside Cloudy. The blur and lens examples only need the core library.
 
 ```kotlin
 implementation("com.github.skydoves:cloudy-shaders:1.0.0")
@@ -182,9 +182,11 @@ fun reededGlass(sky: Sky): Modifier = Modifier.cloudy(
 
 ## Blur, glass and shader API guides
 
-- [Source for six shader landscapes](docs-examples/src/wasmJsMain/kotlin/landscapes)
-- [Content blur and state callbacks](website/content/effects/content-blur.md) · [Backdrop shapes, gradients and refresh](website/content/effects/backdrop-blur.md)
-- [Liquid glass parameters](website/content/effects/liquid-glass.md) · [Custom shaders with Mirage](website/content/shaders/mirage.md) · [Platform limits](website/content/reference/platforms.md)
+- [View six shader landscapes](https://skydoves.github.io/Cloudy/shaders/landscapes/) · [Source code](docs-examples/src/wasmJsMain/kotlin/landscapes)
+- [Content blur](https://skydoves.github.io/Cloudy/effects/content-blur/) and [state callbacks](https://skydoves.github.io/Cloudy/effects/content-blur/#follow-the-state)
+- Backdrop blur with [shapes](https://skydoves.github.io/Cloudy/effects/backdrop-blur/#shape), [gradients](https://skydoves.github.io/Cloudy/effects/backdrop-blur/#fade-the-blur-out) and [manual refresh](https://skydoves.github.io/Cloudy/effects/backdrop-blur/#refresh-the-blur)
+- [Liquid glass parameters](https://skydoves.github.io/Cloudy/effects/liquid-glass/#parameters) · [Shader effects with Mirage](https://skydoves.github.io/Cloudy/shaders/mirage/) · [Write a custom shader](https://skydoves.github.io/Cloudy/shaders/first-shader/)
+- [Platform limits](https://skydoves.github.io/Cloudy/reference/platforms/)
 
 <a name="migrating-to-10"></a>
 <a name="mirage-naming-migration"></a>
@@ -195,7 +197,7 @@ fun reededGlass(sky: Sky): Modifier = Modifier.cloudy(
 - Use `Dp` for blur radii and lens dimensions. The old integer blur radius was in pixels. To preserve a pixel radius, use `with(LocalDensity.current) { 24f.toDp() }` in a composable. The lens center still uses pixels.
 - For backdrop blur on Android 11 and earlier, replace `cpuBlurEnabled = true` with `fallback = BlurFallback.CpuBlur`. The default is `BlurFallback.ColorOverlay()`.
 - The preset object was `MirageOptics` in 0.7.x and `MirageShaders` in alpha01. It is gone in 1.0.0. Only `Duotone` moved to `CloudyTextures`.
-- Update and rebuild libraries that call `sky`, `cloudy` or `mirage`, or use `CloudyState.Nothing` or `CloudyState.Success.Scrim`. Then rebuild the app against those libraries. Follow the guide for [0.7.1](website/content/reference/migrate.md) or [1.0.0-alpha01](website/content/reference/migrate-alpha01.md).
+- Update and rebuild libraries that call `sky`, `cloudy` or `mirage`, or use `CloudyState.Nothing` or `CloudyState.Success.Scrim`. Then rebuild the app against those libraries. Follow the guide for [0.7.1](https://skydoves.github.io/Cloudy/reference/migrate/) or [1.0.0-alpha01](https://skydoves.github.io/Cloudy/reference/migrate-alpha01/).
 
 ## Acknowledgements
 
