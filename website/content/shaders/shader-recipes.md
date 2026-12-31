@@ -6,7 +6,7 @@ order: 6
 status: experimental
 ---
 
-Select [Wheat at sunset](landscapes.md#WheatAtSunset) in the [Landscapes gallery](landscapes.md). Move the sun across the field. This smaller shader keeps the sky gradient and distance calculation. It leaves out the wheat, clouds and wind.
+Open [Wheat at sunset](landscapes.md#WheatAtSunset) and drag across the field to move the sun. This smaller shader keeps the sky gradient and distance calculation. It leaves out the wheat, clouds and wind.
 
 ## Draw the sky
 
