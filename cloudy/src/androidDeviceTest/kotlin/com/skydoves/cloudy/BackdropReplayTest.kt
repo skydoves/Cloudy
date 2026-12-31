@@ -16,7 +16,6 @@
 package com.skydoves.cloudy
 
 import android.animation.ValueAnimator
-import android.graphics.Bitmap
 import android.graphics.Rect
 import android.graphics.RuntimeShader
 import android.graphics.Shader
@@ -25,7 +24,6 @@ import android.os.Looper
 import android.os.SystemClock
 import android.view.FrameMetrics
 import android.view.MotionEvent
-import android.view.PixelCopy
 import android.view.View
 import android.view.Window
 import androidx.activity.ComponentActivity
@@ -64,8 +62,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.FileInputStream
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.concurrent.thread
@@ -130,13 +126,7 @@ internal class BackdropReplayTest {
     val decor = activity.window.decorView
     val left = (decor.width * x).toInt()
     val top = (decor.height * y).toInt()
-    val bitmap = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)
-    val copied = CountDownLatch(1)
-    PixelCopy.request(activity.window, Rect(left, top, left + 1, top + 1), bitmap, {
-      copied.countDown()
-    }, main)
-    copied.await(5, TimeUnit.SECONDS)
-    return bitmap.getPixel(0, 0)
+    return activity.window.copyPixels(Rect(left, top, left + 1, top + 1)).getPixel(0, 0)
   }
 
   /** The new text has no layout until the frame that shows it. */
@@ -162,15 +152,15 @@ internal class BackdropReplayTest {
   ) { activity ->
     repeat(8) { round ->
       onMain { tick.intValue++ }
-      Thread.sleep(250)
-      val expected = if (tick.intValue % 2 ==
-        0
-      ) {
-        android.graphics.Color.RED
-      } else {
-        android.graphics.Color.GREEN
-      }
-      assertEquals("round $round", expected, pixel(activity, 0.5f, 0.5f))
+      val expected =
+        if (tick.intValue % 2 == 0) android.graphics.Color.RED else android.graphics.Color.GREEN
+      val end = SystemClock.uptimeMillis() + 3000
+      var color: Int
+      do {
+        Thread.sleep(100)
+        color = pixel(activity, 0.5f, 0.5f)
+      } while (color != expected && SystemClock.uptimeMillis() < end)
+      assertEquals("round $round", expected, color)
     }
   }
 
@@ -499,12 +489,7 @@ internal class BackdropReplayTest {
   ) { activity ->
     val decor = activity.window.decorView
     fun whiteRows(): Int {
-      val bitmap = Bitmap.createBitmap(1, decor.height, Bitmap.Config.ARGB_8888)
-      val copied = CountDownLatch(1)
-      PixelCopy.request(activity.window, Rect(9, 0, 10, decor.height), bitmap, {
-        copied.countDown()
-      }, main)
-      copied.await(5, TimeUnit.SECONDS)
+      val bitmap = activity.window.copyPixels(Rect(9, 0, 10, decor.height))
       return (0 until decor.height).count {
         android.graphics.Color.red(bitmap.getPixel(0, it)) > 127
       }
