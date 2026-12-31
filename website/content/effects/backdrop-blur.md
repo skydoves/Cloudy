@@ -119,7 +119,6 @@ On Android, `rememberSky(followsContent = false)` holds the last capture until a
 Call `invalidate()` for the changes it cannot see:
 
 - Content that redraws without a Compose state, such as a video in an `AndroidView`.
-- On Android 12L and earlier, call `sky.invalidate()` if a late result leaves the blur stale. This can happen when two overlays capture each other or when blurred content contains an overlay that samples its surroundings.
 - On Android, content where only a render effect or a shadow changes, such as an animated `Modifier.blur` or `liquidGlass`.
 - On Android, a dash effect or a color matrix that a draw block makes from a value it does not read from a state itself, such as a parameter of the composable.
 - On Android, a background with a draw block that draws something else each time it runs, such as random particles, unless a state that a draw block reads changes too.

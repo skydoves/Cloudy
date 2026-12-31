@@ -230,7 +230,6 @@ fun ApiSkyScreen() {
       text = "With automatic updates, call " +
         "invalidate() for a change that has no Compose state behind it, such as a View that " +
         "redraws, where only a render effect or a shadow changes, and for random drawing. " +
-        "On Android 12L and earlier, call it if a late blur result leaves a nested overlay stale. " +
         "Also refresh after a draw block builds a dash effect or color matrix from a changed " +
         "parameter without reading Compose state. On other platforms, call it for a glass " +
         "inside the sky with a layer in between, where only scroll gestures refresh it.",
