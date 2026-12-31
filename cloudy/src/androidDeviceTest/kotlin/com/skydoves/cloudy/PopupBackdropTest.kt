@@ -294,24 +294,10 @@ internal class PopupBackdropTest {
   @Test
   fun dialog() = forEachGlass(Host.Dialog) { followsTheScroll() }
 
-  /** Temporary: how often each place loses the end of an animation. */
-  @Test(timeout = 2_400_000)
-  fun probeAnimations() {
-    for (host in Host.entries) {
-      val lost = mutableListOf<String>()
-      val times = 12
-      repeat(times) { n ->
-        try {
-          forEachGlass(host) { followsAnAnimation() }
-        } catch (e: AssertionError) {
-          lost += "$n: ${e.message?.take(70)}"
-        }
-      }
-      android.util.Log.i("PROBE", "ANIMATION $host lost=${lost.size} of $times $lost")
-    }
-  }
-
   /** Neither a touch nor `Sky.invalidate()` tells of the change, as in an animation. */
+  @Test
+  fun sameWindowOverAnAnimation() = forEachGlass(Host.SameWindow) { followsAnAnimation() }
+
   @Test
   fun popupOverAnAnimation() = forEachGlass(Host.Popup) { followsAnAnimation() }
 

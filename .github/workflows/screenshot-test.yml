@@ -144,7 +144,7 @@ jobs:
         api-level: [ 30, 34 ]
         # All tests of :cloudy take longer than the timeout together. The runner splits them by a hash of their names,
         # so a new test needs no entry here. Adjust parts in the script below, too.
-        part: [ 0, 1, 2, 3 ]
+        part: [ 0, 1, 2, 3, 4 ]
         include:
           - api-level: 28
             part: 0
@@ -208,7 +208,7 @@ jobs:
             [ ${{ matrix.api-level }} -lt 30 ] && exit $pack;
             ./gradlew :cloudy:connectedAndroidDeviceTest
             -Pandroid.testInstrumentationRunnerArguments.tests_regex=Test#
-            -Pandroid.testInstrumentationRunnerArguments.numShards=4
+            -Pandroid.testInstrumentationRunnerArguments.numShards=5
             -Pandroid.testInstrumentationRunnerArguments.shardIndex=${{ matrix.part }}
             -Pandroid.testInstrumentationRunnerArguments.androidx.benchmark.suppressErrors=EMULATOR,UNLOCKED,LOW-BATTERY,ENG-BUILD
             && exit $pack
