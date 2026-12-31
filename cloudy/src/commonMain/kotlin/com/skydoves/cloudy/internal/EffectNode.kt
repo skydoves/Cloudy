@@ -368,7 +368,7 @@ internal class EffectNode(
     override val nextScale: Int?
       get() = when {
         !draws -> null
-        closesCircle -> circleScale()
+        closesCircle || isRecordedToo -> circleScale()
         else -> this@EffectNode.effect.captureScale(this@EffectNode)
       }
 
@@ -578,7 +578,7 @@ internal class EffectNode(
       drawnStates.stateValues()
     } else if (sky != null && sky.isCapturing) {
       // A sky further out is being recorded. Its overlays keep their last drawing until that is done.
-      overlayLayer?.let { drawLayer(it) }
+      overlayLayers[sky]?.let { drawLayer(it) }
       drawnStates.stateValues()
     } else {
       // The screen still shows what was drawn before this, also when the sky was captured since.
@@ -586,7 +586,7 @@ internal class EffectNode(
       val offset = drawnOffset
       val version = drawnVersion
       val skySize = drawnSkySize
-      drawEffect(layered = overlayLayer != null)
+      drawEffect(layered = overlayLayers.isNotEmpty())
       drawn = onScreen
       drawnOffset = offset
       drawnVersion = version
@@ -651,10 +651,10 @@ internal class EffectNode(
         // drawing nothing would erase the overlay. Draw it as a layer the capture can hide, and
         // refresh that layer when the capture is over. Below two layers the refresh misses this frame, see
         // [Sky.takePendingRedraws], so a new layer starts with the cover.
-        val isInner = isForInnerSky()
-        val isNew = overlayLayer(isInner) == null
-        val overlay = newOverlayLayer(sky, isInner)
-        if (!isInner) onRecordedInOwnSky(true)
+        val recording = recordingSky(sky)
+        val isNew = recording !in overlayLayers
+        val overlay = overlayLayer(recording, sky)
+        if (recording === sky) onRecordedInOwnSky(true)
         if (isNew && enabled &&
           postProcess.cover.isSpecified
         ) {
@@ -675,15 +675,16 @@ internal class EffectNode(
     sky?.redrawAfterCapture?.remove(reblur)
     val placement = sky?.placementOf(this@EffectNode, drawContext.canvas)
     if (sky != null && placement == OverlayPlacement.Layered) {
-      val isInner = isForInnerSky()
-      val overlay = newOverlayLayer(sky, isInner)
-      if (!isInner) {
+      val recording = recordingSky(sky)
+      val overlay = overlayLayer(recording, sky)
+      if (recording === sky) {
         isEffectInOverlay = true
         onRecordedInOwnSky(true)
       }
       recordOverlay(overlay) { drawEffect(layered = true) }
       drawLayer(overlay)
     } else {
+      isRecordedToo = overlayLayers.keys.any { it !== sky }
       releaseOverlayLayers()
       drawEffect(layered = false)
     }
@@ -709,39 +710,40 @@ internal class EffectNode(
     }
   }
 
-  private fun DrawScope.isForInnerSky() =
-    !backdropNeedsAcyclicSnapshot() && isRecordedByInnerSky(drawContext.canvas)
+  /** The sky whose recording this node is drawn for now. The one of a layer between is taken as that of [sky]. */
+  private fun DrawScope.recordingSky(sky: Sky): Sky =
+    (if (backdropNeedsAcyclicSnapshot()) null else recordingSky(drawContext.canvas)) ?: sky
 
-  /** The canvas of [overlayLayer] while it is recorded, and the one that the layer is drawn on. */
+  /** The canvas of an overlay layer while it is recorded, and the one that the layer is drawn on. */
   var overlayCanvas: Canvas? = null
     private set
   var canvasAroundOverlay: Canvas? = null
     private set
 
-  /** Everything this node draws, while a layer sits between it and its sky. */
-  private var overlayLayer: GraphicsLayer? = null
+  /**
+   * Everything this node draws, while a layer sits between it and its sky. There is one for each sky that records
+   * it, because what the others show must not get into the one that this node shows.
+   */
+  private val overlayLayers = mutableMapOf<Sky, GraphicsLayer>()
 
   /**
-   * The same for the recording of another sky between this node and its own. The own sky contains the
-   * [overlayLayer] and must not find there what only the other one shows.
+   * Whether the last frame also drew this node for the recording of another sky. That one shows a capture, which has
+   * to be there before: asking for it then takes another frame, which would ask again.
    */
-  private var innerOverlayLayer: GraphicsLayer? = null
+  private var isRecordedToo = false
 
-  private fun overlayLayer(isInner: Boolean) = if (isInner) innerOverlayLayer else overlayLayer
-
-  private fun newOverlayLayer(sky: Sky, isInner: Boolean): GraphicsLayer =
-    overlayLayer(isInner) ?: requireGraphicsContext().createGraphicsLayer().also {
-      if (isInner) innerOverlayLayer = it else overlayLayer = it
-      sky.snapshots.addLayeredOverlay(it)
+  private fun overlayLayer(recording: Sky, sky: Sky): GraphicsLayer =
+    overlayLayers.getOrPut(recording) {
+      requireGraphicsContext().createGraphicsLayer().also(sky.snapshots::addLayeredOverlay)
     }
 
   private fun releaseOverlayLayers() {
-    for (overlay in listOfNotNull(overlayLayer, innerOverlayLayer)) {
+    if (overlayLayers.isEmpty()) return
+    for (overlay in overlayLayers.values) {
       sky?.snapshots?.removeLayeredOverlay(overlay)
       requireGraphicsContext().releaseGraphicsLayer(overlay)
     }
-    overlayLayer = null
-    innerOverlayLayer = null
+    overlayLayers.clear()
   }
 
   /**
@@ -751,7 +753,7 @@ internal class EffectNode(
   var isInOwnSky = true
     private set
 
-  /** Whether an [overlayLayer], maybe one from before, contains the layers of the effect. */
+  /** Whether a layer in [overlayLayers] for [sky], maybe one from before, contains the layers of the effect. */
   private var isEffectInOverlay = false
 
   private fun onRecordedInOwnSky(isInside: Boolean) {
@@ -866,7 +868,7 @@ internal class EffectNode(
         // Nothing captured yet, and nothing to draw. The effect tells when it takes a capture of its own.
         layered || closesCircle || backdropNeedsAcyclicSnapshot() -> Shown.Nothing
 
-        else -> Shown.live(sky.snapshots.picture)
+        else -> Shown(sky.snapshots.picture, isLive = true)
       }
 
       // API 29-32 GLES band: a mirage filter is a Blit (async FBO capture) the synchronous chain cannot

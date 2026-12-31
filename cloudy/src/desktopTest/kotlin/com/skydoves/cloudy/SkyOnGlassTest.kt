@@ -19,6 +19,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -72,27 +73,19 @@ internal class SkyOnGlassTest :
       }
     }
 
-    test("a card with another one on it follows the screen and comes to rest") {
-      var gray by mutableIntStateOf(100)
-      withScene({
-        val screen = rememberSky()
-        val card = rememberSky()
-        val chip = rememberSky()
-        Box(Modifier.fillMaxSize().sky(screen)) {
-          Gray(gray)
-          Box(Modifier.offset(20.dp, 20.dp).size(160.dp).sky(card).glassOf(screen)) {
-            Box(Modifier.offset(40.dp, 40.dp).size(80.dp).sky(chip).glassOf(card))
+    // Boxes inside each other, each as the letter of its own sky and the one of the sky that it shows.
+    for (boxes in listOf("A- BA CB", "A- B- CA -C", "A- B- CA -B")) {
+      test("each glass is on the screen once and in the same frame, $boxes") {
+        var gray by mutableIntStateOf(100)
+        withScene({ Nested(boxes.split(' ')) { Gray(gray) } }) {
+          pump(5)
+          for (now in listOf(140, 180, 220)) {
+            gray = now
+            pump(1).shouldShow("the glass on a glass", 100, 100, now * 0.75f * 0.75f)
+            pump(5)
+            wantsFrame shouldBe false
           }
-        }
-      }) {
-        pump(5)
-        for (now in listOf(140, 180, 220)) {
-          gray = now
-          pump(10)
-          wantsFrame shouldBe false
-          val last = pump(1)
-          last.shouldShow("the card", 40, 40, now * 0.75f)
-          last.shouldShow("the card on it", 100, 100, now * 0.75f * 0.75f)
+          pump(1).shouldShow("the glass at rest", 100, 100, 220 * 0.75f * 0.75f)
         }
       }
     }
@@ -142,6 +135,26 @@ private fun Modifier.glassOf(sky: Sky) =
 @Composable
 private fun Gray(level: Int) =
   Canvas(Modifier.fillMaxSize()) { drawRect(Color(level, level, level)) }
+
+/** The [boxes] inside each other, the first one with [content]. */
+@Composable
+private fun Nested(boxes: List<String>, content: @Composable () -> Unit) {
+  val skies = List(3) { rememberSky() }
+  fun of(name: Char) = skies.getOrNull(name - 'A')
+
+  @Composable
+  fun Show(index: Int) {
+    val (own, shown) = boxes[index].map(::of)
+    var modifier = Modifier.padding((10 * index).dp).fillMaxSize()
+    if (own != null) modifier = modifier.sky(own)
+    if (shown != null) modifier = modifier.glassOf(shown)
+    Box(modifier) {
+      if (index == 0) content()
+      if (index < boxes.lastIndex) Show(index + 1)
+    }
+  }
+  Show(0)
+}
 
 /** A card on a screen. With [besideCard], the screen also has a glass that shows the card. */
 @Composable

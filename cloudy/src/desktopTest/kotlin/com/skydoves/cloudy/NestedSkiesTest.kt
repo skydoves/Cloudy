@@ -67,9 +67,8 @@ internal class NestedSkiesTest :
     /**
      * Shows [steps] one after another. In the end only a change that is on the screen may take a frame, unless
      * skies still show each other in a [circle]. Then it has to look as if there had been no other steps.
-     * A scene that never [rests] only has to live.
      */
-    fun check(vararg steps: List<Part>, circle: Boolean, rests: Boolean, framesBetween: Int) {
+    fun check(vararg steps: List<Part>, circle: Boolean, framesBetween: Int) {
       var parts by mutableStateOf(steps.first())
       var gray by mutableIntStateOf(60)
       var unseen by mutableIntStateOf(0)
@@ -83,33 +82,26 @@ internal class NestedSkiesTest :
         }
         pump(20)
         unseen++
-        if (rests) {
-          withClue("draws a change that is not on the screen") { wantsFrame shouldBe circle }
-        }
+        withClue("draws a change that is not on the screen") { wantsFrame shouldBe circle }
         pump(5)
         gray += 40
         pump(20)
         repeat(10) {
-          if (rests) withClue("comes to rest") { wantsFrame shouldBe false }
+          withClue("comes to rest") { wantsFrame shouldBe false }
           pump(1)
         }
         pump(1)
       }
-      if (circle || !rests) return
+      if (circle) return
       val fresh = withScene(content) { pump(30) }
       shown.indices.maxOf { abs((shown[it].toInt() and 0xFF) - (fresh[it].toInt() and 0xFF)) }
         .shouldBeLessThanOrEqual(3)
     }
 
-    fun check(
-      name: String,
-      vararg steps: List<Part>,
-      circle: Boolean = true,
-      rests: Boolean = true,
-    ) = test(name) {
+    fun check(name: String, vararg steps: List<Part>, circle: Boolean = true) = test(name) {
       for (frames in 1..4) {
         withClue("$frames frames between") {
-          check(*steps, circle = circle, rests = rests, framesBetween = frames)
+          check(*steps, circle = circle, framesBetween = frames)
         }
       }
     }
@@ -127,8 +119,6 @@ internal class NestedSkiesTest :
       "the content of a glass shows the sky that the glass is in",
       listOf(part(part(part(part(glass = 'C'), sky = 'C', glass = 'B'), sky = 'A'), sky = 'B')),
       circle = false,
-      // The middle sky is recorded several times in a frame, and each of them asks for another capture.
-      rests = false,
     )
 
     check(
@@ -169,6 +159,9 @@ internal class NestedSkiesTest :
     check("the glass around another one goes", around('A'), around(null))
     check("the glass around another one shows another sky", around('A'), around('C'))
     check("the glass around another one gets a layer", around('A'), around('A', layered = true))
+    fun onCard(layered: Boolean) =
+      listOf(part(part(part(glass = 'B', layered = layered), sky = 'B', glass = 'A'), sky = 'A'))
+    check("a glass on a card leaves its layer", onCard(true), onCard(false), circle = false)
     check(
       "a glass comes around another one",
       listOf(showsAToo, part(part(part(glass = 'B', layered = true)), sky = 'A')),

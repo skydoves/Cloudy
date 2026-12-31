@@ -78,7 +78,7 @@ internal class BackdropClearBlurrer {
     val region: SkyRegion
     val drawRegion: DrawScope.() -> Unit
     if (live != null) {
-      shown = Shown.live(sky.snapshots.picture)
+      shown = Shown(sky.snapshots.picture, isLive = true)
       region = skyRegion(live.size, layer.size, offset, size)
       drawRegion = {
         translate(-region.srcOffset.x.toFloat(), -region.srcOffset.y.toFloat()) { drawLayer(live) }

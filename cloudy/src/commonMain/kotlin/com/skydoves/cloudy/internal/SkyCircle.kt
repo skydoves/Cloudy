@@ -115,29 +115,22 @@ internal fun EffectNode.findSkiesAround(): Set<Sky> {
 }
 
 /**
- * Whether what this node draws on [canvas] only goes into the recording of another sky between it and its own.
- * That is no part of the skies further out: they draw the content of the sky in between once more.
+ * The sky around this node whose recording gets what this node draws on [canvas], or `null` when that is the canvas
+ * of another layer. A sky draws its content for its own recording, and once more for the skies further out.
  */
-internal fun EffectNode.isRecordedByInnerSky(canvas: Canvas): Boolean {
+internal fun EffectNode.recordingSky(canvas: Canvas): Sky? {
   var on: Canvas? = canvas
-  var isInner = false
+  var found: Sky? = null
   traverseAncestors(SkyTreeKey) { ancestor: TraversableNode ->
-    when (ancestor) {
-      is EffectNode -> {
-        if (ancestor.overlayCanvas === on) on = ancestor.canvasAroundOverlay
-        true
-      }
-
-      is SkyRecorderNode -> {
-        val around = ancestor.recordedSky
-        isInner = around !== sky && around.isCapturing && around.captureCanvas === on
-        around !== sky && !isInner
-      }
-
-      else -> true
+    if (ancestor is EffectNode) {
+      if (ancestor.overlayCanvas === on) on = ancestor.canvasAroundOverlay
+    } else if (ancestor is SkyRecorderNode) {
+      val around = ancestor.recordedSky
+      if (around.isCapturing && around.captureCanvas === on) found = around
     }
+    found == null
   }
-  return isInner
+  return found
 }
 
 /** The skies that would show each other if this node drew the layer of [sky], or `null` when none would. */
