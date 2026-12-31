@@ -6,7 +6,8 @@ on:
   push:
     branches: [main]
     paths:
-      - 'docs/**'
+      - 'website/**'
+      - 'docs-examples/**'
       - 'cloudy/**'
       - 'cloudy-shaders/**'
       - 'buildSrc/**'
@@ -26,7 +27,7 @@ permissions:
 
 jobs:
   build-and-deploy:
-    name: Build and Deploy Kotlin/Wasm Docs
+    name: Build and deploy the documentation site
     runs-on: ubuntu-latest
     timeout-minutes: 60
 
@@ -46,14 +47,28 @@ jobs:
       - name: Upgrade Yarn Lock
         run: ./gradlew kotlinWasmUpgradeYarnLock
 
-      - name: Build WASM
-        run: ./gradlew :docs:wasmJsBrowserDistribution --stacktrace
+      - name: Build the live examples
+        run: ./gradlew :docs-examples:wasmJsBrowserDistribution --stacktrace
+
+      - name: Set up Node
+        uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: website/package-lock.json
+
+      - name: Build the site and check its links
+        working-directory: website
+        run: |
+          npm ci
+          npm run examples
+          npm run check
 
       - name: Deploy to gh-pages branch
         uses: peaceiris/actions-gh-pages@v4
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
-          publish_dir: ./docs/build/dist/wasmJs/productionExecutable
+          publish_dir: ./website/dist
           publish_branch: gh-pages
           force_orphan: true
           commit_message: 'docs: deploy production build'

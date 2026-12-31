@@ -18,4 +18,4 @@ npm run check  # tests, build, and every link in the output
 
 `src/lib/bands.ts` has the four lines of code of the first screen, which are also the menu and the heading of the pages. `docs-examples` draws them in `Bands.kt`.
 
-The site is not published yet. `docs/` is the site that is online.
+`.github/workflows/docs.yml` publishes the site at https://skydoves.github.io/Cloudy/ on every push to `main` that changes it or the library. `docs/` is the previous site, which is no longer published.
