@@ -30,8 +30,11 @@ import androidx.compose.ui.node.DelegatingNode
 import androidx.compose.ui.node.DrawModifierNode
 import androidx.compose.ui.node.GlobalPositionAwareModifierNode
 import androidx.compose.ui.node.ModifierNodeElement
+import androidx.compose.ui.node.TraversableNode
+import androidx.compose.ui.node.TraversableNode.Companion.TraverseDescendantsAction
 import androidx.compose.ui.node.invalidateDraw
 import androidx.compose.ui.node.requireGraphicsContext
+import androidx.compose.ui.node.traverseDescendants
 import androidx.compose.ui.platform.InspectorInfo
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.toSize
@@ -415,6 +418,12 @@ internal class SkyModifierNode(private var sky: Sky) :
 
   private fun startRecording() {
     if (following) startFollowing()
+    if (!backdropNeedsAcyclicSnapshot()) {
+      traverseDescendants(SkyTreeKey) { inside: TraversableNode ->
+        (inside as? EffectNode)?.enterNewHolder()
+        TraverseDescendantsAction.ContinueTraversal
+      }
+    }
     position?.takeIf { it.isAttached }?.let { onGloballyPositioned(it) }
     sky.frameDriver.attachRecorder(coroutineScope, recapture)
     // Results from the recorder before would pass for those of this one.
@@ -451,7 +460,7 @@ internal class SkyModifierNode(private var sky: Sky) :
 
   private fun stopRecording() {
     stopFollowing()
-    sky.circle = null
+    sky.snapshots.sourceStopped()
     sky.frameDriver.detachRecorder(coroutineScope)
     sky.snapshots.detach(coroutineScope)
     sky.backgroundLayer = null

@@ -56,6 +56,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import com.skydoves.cloudy.CloudyState
 import com.skydoves.cloudy.ExperimentalMirage
 import com.skydoves.cloudy.IgnoreState
@@ -216,10 +217,37 @@ internal class EffectNode(
     private set
 
   /** The sky whose layer the last drawing of this node refers to, or `null` when it holds only pixels. */
-  val liveSky: Sky? get() = sky.takeIf { drawn.isLive }
+  var liveSky: Sky? = null
+    private set
+
+  /**
+   * The layer of [liveSky] as a node inside another sky draws it. A recording of that sky can outlive a change here,
+   * but it only refers to this layer. So emptying it takes [liveSky] out of all recordings at once.
+   */
+  private var link: GraphicsLayer? = null
+
+  private fun linkTo(layer: GraphicsLayer): GraphicsLayer {
+    val link = link ?: requireGraphicsContext().createGraphicsLayer().also { link = it }
+    link.record(Density(1f), LayoutDirection.Ltr, layer.size) { drawLayer(layer) }
+    return link
+  }
+
+  /** Called when the drawing of this node is outdated. */
+  private fun cutLink() {
+    if (liveSky == null) return
+    liveSky = null
+    link?.record(Density(1f), LayoutDirection.Ltr, IntSize(1, 1)) {}
+    // The skies around may not form a circle any more.
+    for (holder in holders.keys) (holder as? SkyRecorderNode)?.recordedSky?.circle?.checkAgain()
+  }
 
   /** Whether it shows a capture only because its sky and one around it show each other. */
   private var closesCircle = false
+
+  private fun leaveCircle(sky: Sky) {
+    closesCircle = false
+    sky.circle?.endIfOpen()
+  }
 
   /** Tells this node from others in a [Picture]. Another one after it was gone, as for any new overlay. */
   var pictureKey: Any = Any()
@@ -251,6 +279,15 @@ internal class EffectNode(
     for (holder in found.keys) holder.onPictureInside()
   }
 
+  /** Called when a sky is put around this node, which does not make it draw. */
+  fun enterNewHolder() {
+    if (shown == null) return
+    val found = pictureHolders()
+    for ((holder, leftOutOf) in found) holder.insiders.add(this, leftOutOf)
+    holders = holders + found
+    invalidate()
+  }
+
   override fun onPictureInside() = effect.onPictureInside(this)
 
   private fun circleScale(): Int {
@@ -259,6 +296,8 @@ internal class EffectNode(
   }
 
   private fun leaveHolders() {
+    cutLink()
+    sky?.let(::leaveCircle)
     drawn = Shown.Nothing
     for (holder in holders.keys) holder.insiders.remove(this)
     holders = emptyMap()
@@ -327,6 +366,12 @@ internal class EffectNode(
       return !drawn.isLive || drawnVersion == -1L
     }
 
+    override fun onSourceStopped() = cutLink()
+
+    override val closesCircle: Boolean get() = this@EffectNode.closesCircle
+
+    override fun checkCircle() = invalidate()
+
     private var askedInCircle: Picture? = null
 
     /** The version stays the same there, see [SkyCircle]. */
@@ -383,6 +428,7 @@ internal class EffectNode(
       differsOnlyInNumbers(this.stages, stages)
 
     if (structuralChange && isAttached) {
+      cutLink()
       // Release the old effect's caches before adopting the new one / a new pipeline structure.
       this.effect.detach(this)
     }
@@ -478,6 +524,8 @@ internal class EffectNode(
     if (sky?.isCapturing != true) drawnStates.clear()
     Snapshot.observe(readObserver = { drawnStates += it }) { drawNode() }
     if (sky?.isCapturing != true) {
+      if (!drawn.isLive) cutLink()
+      if (!closesCircle) sky?.let(::leaveCircle)
       reportShown(
         when {
           sky != null -> if (enabled) drawn else Shown.Nothing
@@ -627,6 +675,12 @@ internal class EffectNode(
     sky?.snapshots?.removeLayeredOverlay(overlay)
     requireGraphicsContext().releaseGraphicsLayer(overlay)
     overlayLayer = null
+    if (!backdropNeedsAcyclicSnapshot()) {
+      // A recording of the sky may still contain the overlay, and with it the layers of the effect. The next
+      // drawing puts the sky into those, so it needs others.
+      effect.detach(this)
+      chain.release(requireGraphicsContext())
+    }
   }
 
   /** What the last [drawEffect] of a node with a sky showed. */
@@ -636,6 +690,7 @@ internal class EffectNode(
     val sky = sky
     drawnOffset = Offset.Unspecified
     drawn = Shown.Nothing
+    closesCircle = false
     if (!enabled || (stages.isEmpty() && postProcess.cover.isUnspecified)) {
       drawContent()
       return
@@ -674,6 +729,7 @@ internal class EffectNode(
       val layered = overlayLayer != null
       closesCircle = !layered && !backdropNeedsAcyclicSnapshot() && wouldCloseCircle(sky)
       if (layered || closesCircle || backdropNeedsAcyclicSnapshot()) {
+        cutLink()
         // Android: sample the sky's shared rasterized capture rather than a live
         // drawLayer(backgroundLayer), which would close the issue-112 RenderNode cycle. Blur samples a
         // capture at its own scale and ignores this source, so it must not pay for a full-size one.
@@ -690,10 +746,12 @@ internal class EffectNode(
       } else {
         // Skiko: the capture reaches no overlay that draws here, so sample the live sky layer directly,
         // synchronous in this draw pass (no async snapshot latency).
+        val source = linkTo(backgroundLayer)
+        liveSky = sky
         recordSource = {
           drawContext.canvas.save()
           drawContext.canvas.translate(-backdropOffset.x, -backdropOffset.y)
-          drawLayer(backgroundLayer)
+          drawLayer(source)
           drawContext.canvas.restore()
         }
       }
@@ -902,6 +960,7 @@ internal class EffectNode(
 
   /** Unregisters from [sky], freeing its captures when this was the last overlay sampling it. */
   private fun leaveSky(sky: Sky) {
+    leaveCircle(sky)
     sky.redrawAfterCapture.remove(reblur)
     releaseOverlayLayer()
     sky.frameDriver.removeOverlay(reblur)
@@ -971,6 +1030,8 @@ internal class EffectNode(
 
   override fun onDetach() {
     onUnplaced()
+    link?.let { requireGraphicsContext().releaseGraphicsLayer(it) }
+    link = null
     pictureKey = Any()
     sky?.let(::leaveSky)
     frameLoopJob?.cancel()

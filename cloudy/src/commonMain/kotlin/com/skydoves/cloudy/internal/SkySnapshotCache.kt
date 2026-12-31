@@ -175,6 +175,15 @@ internal class SkySnapshotCache(
 
     /** Draws once more, see [isBehind]. */
     fun catchUp(version: Long)
+
+    /** Called when the layer of the sky is about to go, or to belong to another sky. */
+    fun onSourceStopped()
+
+    /** Whether it shows a capture only because of a [SkyCircle]. */
+    val closesCircle: Boolean
+
+    /** Draws once more to find out whether it still has to close the circle. */
+    fun checkCircle()
   }
 
   private val overlays = mutableListOf<Overlay>()
@@ -183,6 +192,12 @@ internal class SkySnapshotCache(
   fun addOverlay(overlay: Overlay) {
     if (overlays.none { it === overlay }) overlays += overlay
   }
+
+  fun sourceStopped() = overlays.forEach { it.onSourceStopped() }
+
+  val hasOverlayInCircle: Boolean get() = overlays.any { it.closesCircle }
+
+  fun checkCircle() = overlays.forEach { if (it.closesCircle) it.checkCircle() }
 
   fun removeOverlay(overlay: Overlay) {
     overlays.removeAll { it === overlay }

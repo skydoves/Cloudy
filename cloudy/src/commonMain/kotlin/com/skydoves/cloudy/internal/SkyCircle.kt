@@ -16,6 +16,8 @@
 package com.skydoves.cloudy.internal
 
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.node.TraversableNode
+import androidx.compose.ui.node.traverseAncestors
 import com.skydoves.cloudy.Sky
 
 /**
@@ -29,6 +31,25 @@ import com.skydoves.cloudy.Sky
  */
 internal class SkyCircle(val skies: Set<Sky>) {
   private val toDraw = LinkedHashSet<Sky>()
+
+  /** Those that no newer circle has taken. */
+  private val own: List<Sky> get() = skies.filter { it.circle === this }
+
+  /** Puts [skies] into this circle. */
+  fun close() {
+    val others = skies.mapNotNullTo(LinkedHashSet()) { sky -> sky.circle.takeIf { it !== this } }
+    for (sky in skies) sky.circle = this
+    for (other in others) other.endIfOpen()
+  }
+
+  /** Ends the circle when no overlay shows a capture because of it any more. */
+  fun endIfOpen() {
+    val own = own
+    if (own.none { it.snapshots.hasOverlayInCircle }) for (sky in own) sky.circle = null
+  }
+
+  /** Lets the overlays that close the circle find out whether they still have to. */
+  fun checkAgain() = own.forEach { it.snapshots.checkCircle() }
 
   /** How many more times a new capture may lead to another one, when several overlays show captures. */
   private var rounds = 0
@@ -73,21 +94,29 @@ private fun Sky.reachedSkies(): Set<Sky> {
 }
 
 /**
+ * The other skies around this node. The layers of some may leave it out, as a part of a glass of theirs. But that
+ * ends without a drawing of this node, once a layer comes between that glass and its sky.
+ */
+private fun EffectNode.skiesAround(): Set<Sky> {
+  val around = LinkedHashSet<Sky>()
+  traverseAncestors(SkyTreeKey) { ancestor: TraversableNode ->
+    if (ancestor is SkyRecorderNode && ancestor.recordedSky !== sky) around += ancestor.recordedSky
+    true
+  }
+  return around
+}
+
+/**
  * Whether drawing the layer of [sky] in this node would put a layer into itself, which no renderer comes back
- * from. That is so when the layer reaches a sky that this node is in the backdrop of. Puts those skies into a
- * [SkyCircle] then.
+ * from. That is so when the layer reaches a sky around this node. Puts those skies into a [SkyCircle] then.
  */
 internal fun EffectNode.wouldCloseCircle(sky: Sky): Boolean {
-  val around = LinkedHashSet<Sky>()
-  for ((holder, leftOutOf) in pictureHolders()) {
-    val holding = (holder as? SkyRecorderNode)?.recordedSky ?: continue
-    if (holding !in leftOutOf) around += holding
-  }
+  val around = skiesAround()
   if (around.isEmpty()) return false
   val reached = sky.reachedSkies()
   if (around.none { it in reached }) return false
   // Some of them may only be reached from the circle. They cost a recording more with a change.
   val circle = sky.circle?.takeIf { it.skies == reached } ?: SkyCircle(reached)
-  for (other in reached) other.circle = circle
+  circle.close()
   return true
 }
