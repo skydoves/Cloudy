@@ -3,11 +3,13 @@ title: Shader effects
 symbol: Modifier.mirage
 summary: Run shaders over a composable or over its background, ready-made ones or your own.
 section: Shaders
-order: 1
+order: 8
 status: experimental
 ---
 
 `Modifier.mirage { }` takes a list of shaders and runs them in order. A shader is a piece of GPU code together with the values it reads, which are called uniforms.
+
+To write an overlay from scratch, start with [Getting started](getting-started.md). For a ready-made filter, see [Texture recipes](texture-recipes.md).
 
 ::example[Halftone]
 
