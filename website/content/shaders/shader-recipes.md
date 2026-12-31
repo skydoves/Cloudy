@@ -22,6 +22,6 @@ Call `SunsetSky()` inside a sized `Box`. The example fills that box. Move the **
 
 ## Read the full shader
 
-In [WheatAtSunset.kt](https://github.com/skydoves/Cloudy/blob/5db42ad2d3b283475f1c62f05eb92a8c8cc755b3/docs-examples/src/wasmJsMain/kotlin/landscapes/WheatAtSunset.kt), find `val at` and `val glow`. The [gallery](landscapes.md) calculates both coordinates of `scene.finger` from elapsed time. The shader uses that position to light the clouds.
+In [WheatAtSunset.kt](https://github.com/skydoves/Cloudy/blob/c8e8aebf64cedf8fad0dc288f3c9cc8d47e4e94e/docs-examples/src/wasmJsMain/kotlin/landscapes/WheatAtSunset.kt), find `val at` and `val glow`. The [gallery](landscapes.md) calculates both coordinates of `scene.finger` from elapsed time. The shader uses that position to light the clouds.
 
 Continue to the [Language reference](language.md) for functions, branches and loops.
