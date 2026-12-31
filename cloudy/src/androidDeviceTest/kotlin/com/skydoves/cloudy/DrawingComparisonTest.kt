@@ -38,14 +38,18 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.toRect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.PointMode
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
@@ -55,6 +59,8 @@ import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ActivityScenario
 import androidx.test.filters.SdkSuppress
@@ -129,6 +135,80 @@ internal class DrawingComparisonTest {
         style = androidx.compose.ui.text.TextStyle(if (on.value) Color.Red else Color.Blue),
       )
     }
+  }
+
+  /** What lies around a run of text, and its direction, change the shapes of its letters. */
+  @Test
+  fun textRuns() {
+    val paint = android.graphics.Paint()
+    fun assertRunNoticed(
+      name: String,
+      drawRun: android.graphics.Canvas.(changed: Boolean) -> Unit,
+    ) = assertNoticedDrawing(name) {
+      val changed = on.value
+      drawIntoCanvas { it.nativeCanvas.drawRun(changed) }
+    }
+    val text = "abcd"
+    val chars = text.toCharArray()
+    assertRunNoticed("direction of a string") { drawTextRun(text, 1, 2, 0, 4, 0f, 9f, it, paint) }
+    assertRunNoticed("context of a string") {
+      drawTextRun(text, 1, 2, 0, if (it) 4 else 2, 0f, 9f, false, paint)
+    }
+    assertRunNoticed("letters around a run") {
+      drawTextRun(if (it) "abcd" else "abce", 1, 2, 0, 4, 0f, 9f, false, paint)
+    }
+    assertRunNoticed("direction of an array") { drawTextRun(chars, 1, 1, 0, 4, 0f, 9f, it, paint) }
+    assertRunNoticed("context of an array") {
+      drawTextRun(chars, 1, 1, 0, if (it) 4 else 2, 0f, 9f, false, paint)
+    }
+  }
+
+  @Test
+  @SdkSuppress(minSdkVersion = 29)
+  fun measuredTextRuns() {
+    val paint = android.graphics.Paint()
+    // Typed loosely: older versions could not load this class with the type in the signature of a lambda.
+    val text: Any = android.graphics.text.MeasuredText.Builder("abcd".toCharArray())
+      .appendStyleRun(paint, 4, false).build()
+    fun DrawScope.drawRun(contextEnd: Int, isRtl: Boolean) = drawIntoCanvas {
+      val measured = text as android.graphics.text.MeasuredText
+      it.nativeCanvas.drawTextRun(measured, 1, 2, 0, contextEnd, 0f, 9f, isRtl, paint)
+    }
+    assertNoticedDrawing("direction of a measured text") { drawRun(contextEnd = 4, on.value) }
+    assertNoticedDrawing("context of a measured text") { drawRun(if (on.value) 4 else 2, false) }
+  }
+
+  @Test
+  fun glassOfAnotherSky() {
+    assertNoticed("fallback color") {
+      val color = if (on.value) Color.Red else Color.Blue
+      Box(
+        Modifier.size(50.dp)
+          .mirage(sky = rememberSky(), fallback = MirageFallback.Solid(color)) {},
+      )
+    }
+    assertNoticed("tint") {
+      val color = if (on.value) Color.Red else Color.Blue
+      Box(Modifier.size(50.dp).cloudy(sky = rememberSky(), radius = 9.dp, tint = color))
+    }
+    assertNoticed("shape") {
+      val shape = if (on.value) CircleShape else RectangleShape
+      Box(Modifier.size(50.dp).cloudy(sky = rememberSky(), radius = 9.dp, shape = shape))
+    }
+  }
+
+  private class Oval : Shape {
+    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density) =
+      Outline.Generic(Path().apply { addOval(size.toRect()) })
+  }
+
+  @Test
+  fun sameShapeMadeAnew() {
+    val result = compare {
+      val shape = on.value.let { Oval() }
+      Box(Modifier.size(50.dp).cloudy(sky = rememberSky(), radius = 9.dp, shape = shape))
+    }
+    assertEquals("still, then the same shape again", false to false, result)
   }
 
   @Test
