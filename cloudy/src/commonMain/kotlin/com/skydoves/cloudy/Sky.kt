@@ -24,7 +24,6 @@ import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.node.TraversableNode
-import com.skydoves.cloudy.internal.Insiders
 import com.skydoves.cloudy.internal.SkyCircle
 import com.skydoves.cloudy.internal.SkyModifierNode
 import com.skydoves.cloudy.internal.SkyRecorderNode
@@ -131,12 +130,6 @@ public class Sky internal constructor(followsContent: Boolean = true) {
 
   /** The node recording this sky. It tells an overlay where it sits relative to the capture. */
   internal var recorder: TraversableNode? = null
-
-  /**
-   * The overlays inside the last recording of [backgroundLayer]. It outlives the [recorder]: a layer that shows
-   * this sky keeps the recording until it is drawn again. Only for a [SkyCircle].
-   */
-  internal var insiders: Insiders? = null
 
   /** Canvas of the capture in progress, or of the last one. */
   internal var captureCanvas: Canvas? = null

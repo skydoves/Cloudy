@@ -103,14 +103,8 @@ internal interface PictureHolder {
 }
 
 /** The overlays inside a [PictureHolder] that were drawn, with the skies whose captures leave them out. */
-internal class Insiders(private val onSkyBefore: (Sky) -> Unit = {}) {
+internal class Insiders {
   private val nodes = LinkedHashMap<EffectNode, Set<Sky>>()
-
-  /** Overlays that are no longer inside, while a recording from before may still contain their layers. */
-  private val nodesBefore = LinkedHashSet<EffectNode>()
-
-  /** Skies that no overlay shows live any more, while a recording from before may still contain theirs. */
-  private val skiesBefore = mutableListOf<Sky>()
 
   fun add(node: EffectNode, leftOutOf: Set<Sky>) {
     nodes[node] = leftOutOf
@@ -120,30 +114,8 @@ internal class Insiders(private val onSkyBefore: (Sky) -> Unit = {}) {
     nodes.remove(node)
   }
 
-  fun addBefore(node: EffectNode) {
-    nodesBefore += node
-  }
-
-  fun removeBefore(node: EffectNode) {
-    nodesBefore -= node
-  }
-
-  /** Called when an overlay stops to show [sky] live. */
-  fun addBefore(sky: Sky) {
-    skiesBefore += sky
-    onSkyBefore(sky)
-  }
-
-  fun removeBefore(sky: Sky) {
-    skiesBefore.remove(sky)
-  }
-
-  /** Reports all of them again, for a holder that could not wait for the end of the frame. */
-  fun reportSkiesBefore() = skiesBefore.toList().forEach(onSkyBefore)
-
-  /** The skies whose layers a recording may contain, because an overlay draws them rather than a capture. */
-  fun liveSkies(): List<Sky> =
-    nodes.keys.mapNotNull { it.liveSky } + nodesBefore.mapNotNull { it.liveSky } + skiesBefore
+  /** The skies whose layers the overlays draw, rather than a capture of them. */
+  fun liveSkies(): List<Sky> = nodes.keys.mapNotNull { it.liveSky }
 
   /** Redraws the overlays that show something else than in [picture]. */
   fun redrawChangedSince(picture: Picture) {
