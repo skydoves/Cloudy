@@ -28,7 +28,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.unit.dp
+import com.skydoves.cloudy.internal.Picture
 import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.ints.shouldBeLessThanOrEqual
@@ -83,6 +85,48 @@ internal class SkyCircleChangesTest :
       withClue("$name shows $shown instead of $fresh") {
         shown.zip(fresh).maxOf { (a, b) -> abs(a - b) } shouldBeLessThanOrEqual 2
       }
+    }
+
+    test("same-version recapture publishes one picture across changed scales only") {
+      val source = Sky()
+      var checked = false
+      withScene(content = {
+        val layer = rememberGraphicsLayer()
+        Box(Modifier.fillMaxSize().sky(source))
+        Canvas(Modifier.size(48.dp)) {
+          if (!checked) {
+            with(source.snapshots) {
+              layer.record { drawRect(Color.Black) }
+              val scales = listOf(1, 2, 4)
+              val before = scales.map { checkNotNull(obtain(layer, 1L, it)) }
+              layer.record { drawRect(Color.White) }
+              // Fill another slot after the color change so this scale alone already matches.
+              val unchanged = checkNotNull(obtain(layer, 1L, 3))
+              val next = Picture(source, 999L, emptyMap())
+              var calls = 0
+              captureAgain(layer, 1L) {
+                calls++
+                next
+              }
+              calls shouldBe 1
+              (picture === next) shouldBe true
+              (obtain(layer, 1L, 3) === unchanged) shouldBe true
+              val after = scales.map { checkNotNull(obtain(layer, 1L, it)) }
+              for (i in scales.indices) {
+                (after[i] !== before[i]) shouldBe true
+                (after[i].picture === next) shouldBe true
+              }
+              captureAgain(layer, 1L) { error("identical pixels") }
+              scales.forEachIndexed { i, scale ->
+                (obtain(layer, 1L, scale) === after[i]) shouldBe
+                  true
+              }
+              checked = true
+            }
+          }
+        }
+      }) { pump(3) }
+      checked shouldBe true
     }
 
     for (count in 2..3) {

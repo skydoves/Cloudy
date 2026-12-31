@@ -16,6 +16,7 @@
 package com.skydoves.cloudy
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
@@ -107,6 +108,137 @@ internal class NestedSkiesTest :
     }
 
     fun shows(sky: Char, other: Char) = part(part(glass = other), sky = sky)
+
+    for (hideFirst in listOf(true, false)) {
+      for (removeSource in listOf(false, true)) {
+        for (otherGlass in listOf(false, true)) {
+          val order = "first=$hideFirst remove=$removeSource other=$otherGlass"
+          test("return over white, $order") {
+            val a = shows('A', 'B')
+            val b = shows('B', 'A')
+            var parts by mutableStateOf(listOf(a, b))
+            var unseen by mutableIntStateOf(0)
+            var gray by mutableIntStateOf(60)
+            withScene(content = {
+              Box(Modifier.fillMaxSize().background(Color.White)) { Boxes(parts, gray) }
+            }) {
+              val first = pump(20)
+              val empty = if (removeSource) part() else part(sky = if (hideFirst) 'B' else 'A')
+              parts = if (hideFirst) {
+                listOf(a.copy(hidden = true), empty)
+              } else {
+                listOf(empty, b.copy(hidden = true))
+              }
+              if (otherGlass) {
+                val hiddenParts = parts
+                parts = hiddenParts + shows('C', if (hideFirst) 'B' else 'A')
+                pump(15)
+                parts = hiddenParts
+              }
+              val hidden = pump(20)
+              first.contentEquals(hidden) shouldBe false
+              wantsFrame shouldBe false
+              val requests = (1..20).count {
+                unseen++
+                wantsFrame.also { pump(4) }
+              }
+              parts = listOf(a, b)
+              val restored = pump(20)
+              hidden.contentEquals(restored) shouldBe false
+              val late = pump(80)
+              wantsFrame shouldBe false
+              unseen++
+              wantsFrame shouldBe true
+              val wake = pump(20)
+              wantsFrame shouldBe false
+              gray = 100
+              val changed = pump(20)
+              gray = 60
+              val returned = pump(20)
+              for (image in listOf(first, restored, late, wake, changed, returned)) {
+                (3 until image.size step 4).all { image[it].toInt() == -1 } shouldBe true
+              }
+              wake.contentEquals(late) shouldBe true
+              requests shouldBe 0
+              first.contentEquals(restored) shouldBe true
+              restored.contentEquals(late) shouldBe true
+              wake.contentEquals(changed) shouldBe false
+              wake.contentEquals(returned) shouldBe true
+              wantsFrame shouldBe false
+            }
+          }
+        }
+      }
+    }
+
+    test("a layered child sees its own sky on the first capture and comes to rest") {
+      val outer = Sky()
+      val inner = Sky()
+      var color by mutableStateOf(Color.Green)
+      val full = Modifier.fillMaxSize()
+      withScene(content = {
+        Box(full.sky(outer)) {
+          Box(full.sky(inner).background(color).cloudy(inner, 3.dp)) {
+            Box(
+              full.graphicsLayer().drawBehind { drawRect(Color.Black) }
+                .cloudy(inner, 2.dp, tint = Color.Blue.copy(alpha = .25f)),
+            )
+          }
+        }
+      }) {
+        fun center(bytes: ByteArray) =
+          (0..2).map { bytes[4 * (SURFACE * (SURFACE / 2) + SURFACE / 2) + it].toInt() and 255 }
+        val first = pump(24)
+        center(first) shouldBe listOf(0, 191, 64)
+        wantsFrame shouldBe false
+        first.contentEquals(pump(40)) shouldBe true
+        wantsFrame shouldBe false
+        color = Color.Red
+        inner.invalidate()
+        center(pump(24)) shouldBe listOf(191, 0, 64)
+        wantsFrame shouldBe false
+      }
+    }
+
+    test("overlapping circles through one sky stay still and follow real changes") {
+      val a = Sky()
+      val branches = listOf(Sky(), Sky())
+      var unseen by mutableIntStateOf(0)
+      var show by mutableStateOf(true)
+      var color by mutableStateOf(Color.Red)
+      val full = Modifier.fillMaxSize()
+      withScene(content = {
+        Box(full.sky(a).drawBehind { drawRect(color) }) {
+          if (show) {
+            for (sky in branches) {
+              repeat(2) { Box(full.cloudy(sky, 2.dp, tint = Color.Blue.copy(alpha = .12f))) }
+            }
+          }
+        }
+        for (sky in branches) {
+          Box(full.sky(sky).background(Color.Black)) {
+            repeat(2) { Box(full.cloudy(a, 2.dp, tint = Color.Green.copy(alpha = .12f))) }
+          }
+        }
+      }) {
+        val first = pump(20)
+        repeat(4) {
+          unseen++
+          first.contentEquals(pump(20)) shouldBe true
+          wantsFrame shouldBe false
+        }
+        color = Color.Yellow
+        val changed = pump(20)
+        first.contentEquals(changed) shouldBe false
+        show = false
+        pump(20)
+        (branches + a).all { it.circle == null } shouldBe true
+        show = true
+        changed.contentEquals(pump(20)) shouldBe true
+        wantsFrame shouldBe false
+      }
+      (branches + a).all { it.sources.isEmpty() && !it.frameDriver.hasOverlays } shouldBe true
+    }
 
     check(
       "a glass is captured with a sky between it and its own",
