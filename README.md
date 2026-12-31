@@ -7,6 +7,8 @@
 
 Cloudy is a Kotlin library for Jetpack Compose and Compose Multiplatform. Choose Cloudy when you need both content and backdrop blur, or want to combine a frosted surface with liquid glass, textures or custom shaders. A card can blur the photo behind it while its text stays sharp. Cloudy runs on Android, iOS, macOS, desktop JVM and the web (Wasm).
 
+<br clear="right">
+
 ## Index
 
 - Gradle installation
