@@ -139,7 +139,8 @@ internal class MirageGlesBackdrop {
       }
       if (output != null) {
         // The version only counts refreshes. What they changed is in the picture.
-        result = Result(key, output, Shown(picture, key.copy(contentVersion = 0L)))
+        result =
+          Result(key, output, Shown(picture, key.copy(contentVersion = 0L), independentForm = true))
         failures = 0
         abandoned = null
       } else {

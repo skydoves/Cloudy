@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
+import com.skydoves.cloudy.Sky
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -108,6 +109,44 @@ internal class SkySnapshotCache(
 
   private val layeredOverlays = mutableSetOf<GraphicsLayer>()
 
+  private var returning: MutableSet<GraphicsLayer>? = null
+
+  private val holderKey = Any()
+  private var previousHolders: List<Any> = emptyList()
+  private var retry: Job? = null
+
+  fun addReturn(layer: GraphicsLayer) {
+    previousHolders = emptyList()
+    val layers = returning ?: mutableSetOf<GraphicsLayer>().also { returning = it }
+    layers += layer
+  }
+
+  fun removeReturn(layer: GraphicsLayer, holders: Set<Sky>) {
+    returning?.remove(layer)
+    if (returning.isNullOrEmpty()) previousHolders = holders.map { it.snapshots.holderKey }
+  }
+
+  // A restored glass may find a later sibling's old layer. Give that sibling its first
+  // draw before linking, as on initial composition. Unrelated glasses cannot consume it.
+  fun awaitingSource(holders: Set<Sky>): Boolean {
+    if (previousHolders.isEmpty() || holders.none { it.snapshots.holderKey in previousHolders }) {
+      return false
+    }
+    if (retry?.isActive != true) {
+      val previous = previousHolders
+      retry = scope?.launch {
+        awaitEndOfDrawing()
+        if (previousHolders === previous) previousHolders = emptyList()
+        invalidateOverlays()
+      }
+    }
+    return true
+  }
+
+  fun setReturnAlpha(alpha: Float) {
+    returning?.forEach { it.alpha = alpha }
+  }
+
   val hasLayeredOverlays: Boolean get() = layeredOverlays.isNotEmpty()
 
   /**
@@ -141,6 +180,8 @@ internal class SkySnapshotCache(
     if (hasLayeredOverlays && replaysDrawings() && (comparedReplay ?: canReplay(layer))) {
       return capture { DrawingReplay.rasterize(it, this) }
     }
+    val returns = (picture?.source as? Sky)?.circle?.returns
+    returns?.forEach { it.snapshots.setReturnAlpha(0f) }
     for (overlay in layeredOverlays) overlay.alpha = 0f
     isRasterizing = true
     try {
@@ -148,6 +189,7 @@ internal class SkySnapshotCache(
     } finally {
       isRasterizing = false
       for (overlay in layeredOverlays) overlay.alpha = 1f
+      returns?.forEach { it.snapshots.setReturnAlpha(1f) }
     }
   }
 
@@ -247,6 +289,8 @@ internal class SkySnapshotCache(
     if (this.scope !== scope) return
     clear()
     picture = null
+    retry?.cancel()
+    retry = null
     this.scope = null
     graphicsContext = null
     replaysDrawings = { false }
@@ -291,11 +335,10 @@ internal class SkySnapshotCache(
   }
 
   /**
-   * Captures [layer] at the scales in use although [version] is the same. Returns whether it has other pixels than
-   * the capture before, which stays otherwise.
+   * Captures [layer] again at [version]. All scales with changed pixels share one new picture.
    */
-  fun DrawScope.captureAgain(layer: GraphicsLayer, version: Long): Boolean {
-    var changed = false
+  fun DrawScope.captureAgain(layer: GraphicsLayer, version: Long, describe: () -> Picture) {
+    var next: Picture? = null
     for ((scale, slot) in slots) {
       val before = slot.snapshot ?: continue
       slot.snapshot = null
@@ -303,12 +346,13 @@ internal class SkySnapshotCache(
       if (now != null &&
         !now.bitmap.hasPixelsOf(before.bitmap)
       ) {
-        changed = true
+        val result = next ?: describe().also { next = it }
+        slot.snapshot = Snapshot(now.bitmap, now.skySize, version, result)
       } else {
         slot.snapshot = before
       }
     }
-    return changed
+    if (next != null) picture = next
   }
 
   private fun DrawScope.capture(

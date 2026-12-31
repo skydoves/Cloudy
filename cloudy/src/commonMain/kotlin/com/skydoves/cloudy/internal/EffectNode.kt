@@ -263,9 +263,17 @@ internal class EffectNode(
   private fun checkCircles() = circlesAround.forEach { it.checkAgain() }
 
   /** Whether it shows a capture only because its sky and one around it show each other. */
-  private var closesCircle = false
+  var closesCircle = false
+    private set
+
+  private var circleLayer: GraphicsLayer? = null
 
   private fun leaveCircle(sky: Sky) {
+    circleLayer?.let {
+      sky.snapshots.removeReturn(it, skiesAround)
+      requireGraphicsContext().releaseGraphicsLayer(it)
+      circleLayer = null
+    }
     closesCircle = false
     sky.circle?.endIfOpen()
   }
@@ -393,7 +401,11 @@ internal class EffectNode(
     override val closesCircle: Boolean get() = this@EffectNode.closesCircle
 
     override fun checkCircle() {
-      if (sky?.let(::skiesInCircle) == null) invalidate()
+      val source = sky ?: return
+      if (skiesInCircle(source) != null) return
+      // A hidden parent may never draw this node again.
+      leaveCircle(source)
+      invalidate()
     }
 
     private var askedInCircle: Picture? = null
@@ -468,6 +480,7 @@ internal class EffectNode(
     if (isAttached) updateMissingSkyWarning()
     this.stages = stages
     this.postProcess = postProcess
+    if (onStateChanged == null || onStateChanged === IgnoreState) lastNotifiedState = null
     this.onStateChanged = onStateChanged
 
     if (!structuralChange) {
@@ -554,7 +567,7 @@ internal class EffectNode(
         // The next drawing in this frame may close it again, which has to find the same circle.
         coroutineScope.launch {
           awaitEndOfDrawing()
-          if (!closesCircle) this@EffectNode.sky?.circle?.endIfOpen()
+          if (!closesCircle) this@EffectNode.sky?.let(::leaveCircle)
         }
       }
       reportShown(
@@ -828,6 +841,14 @@ internal class EffectNode(
         skiesAround = around
       }
       closesCircle = !layered && !backdropNeedsAcyclicSnapshot() && wouldCloseCircle(sky)
+      if (!layered && !closesCircle && liveSky == null && skiesAround.isNotEmpty() &&
+        sky.snapshots.awaitingSource(skiesAround)
+      ) {
+        drawCover()
+        drawContent()
+        relayState()
+        return
+      }
       if (layered || closesCircle || backdropNeedsAcyclicSnapshot()) {
         cutLink(isDrawing = true)
         // Android: sample the sky's shared rasterized capture rather than a live
@@ -917,10 +938,22 @@ internal class EffectNode(
     // A backdrop is always clipped to the node bounds (its blur layer's CLAMP bloom must not smear
     // over siblings); the content-source blur is deliberately unclipped so its bloom bleeds like the
     // pre-pipeline graphicsLayer render effect did. See [clipToShape].
-    applyPostProcess(postProcess, intSize, postProcessCache, clipRectangle = sky != null) {
-      drawOverCover {
-        with(effect) { draw(this@EffectNode, recordSource) }?.let { drawn = it }
+    fun ContentDrawScope.render() {
+      applyPostProcess(postProcess, intSize, postProcessCache, clipRectangle = sky != null) {
+        drawOverCover {
+          with(effect) { draw(this@EffectNode, recordSource) }?.let { drawn = it }
+        }
       }
+    }
+    if (closesCircle && sky != null) {
+      val layer = circleLayer ?: requireGraphicsContext().createGraphicsLayer().also {
+        circleLayer = it
+        sky.snapshots.addReturn(it)
+      }
+      recordOverlay(layer) { render() }
+      drawLayer(layer)
+    } else {
+      render()
     }
 
     // A content-source pipeline's filters replace the content, so the chain already drew it. A backdrop

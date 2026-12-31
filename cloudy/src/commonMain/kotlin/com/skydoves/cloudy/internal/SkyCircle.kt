@@ -30,7 +30,7 @@ import com.skydoves.cloudy.Sky
  * them all as they are on the screen. Only one with other pixels than before is news for its overlay, or a change
  * beside the skies would take one more frame.
  */
-internal class SkyCircle(val skies: Set<Sky>) {
+internal class SkyCircle(val skies: Set<Sky>, val returns: Set<Sky>) {
   private val toDraw = LinkedHashSet<Sky>()
 
   /** Those that no newer circle has taken. */
@@ -40,13 +40,19 @@ internal class SkyCircle(val skies: Set<Sky>) {
   fun close() {
     val others = skies.mapNotNullTo(LinkedHashSet()) { sky -> sky.circle.takeIf { it !== this } }
     for (sky in skies) sky.circle = this
+    toDraw += skies
     for (other in others) other.endIfOpen()
   }
 
   /** Ends the circle when no overlay shows a capture because of it any more. */
   fun endIfOpen() {
     val own = own
-    if (own.none { it.snapshots.hasOverlayInCircle }) for (sky in own) sky.circle = null
+    if (own.none { it.snapshots.hasOverlayInCircle }) {
+      for (sky in own) {
+        sky.circle = null
+        if (!sky.snapshots.samplesCaptures) sky.snapshots.clear()
+      }
+    }
   }
 
   /** Redraws the overlays that do not have to close the circle any more. */
@@ -71,10 +77,11 @@ internal class SkyCircle(val skies: Set<Sky>) {
     if (!toDraw.remove(sky)) return
     for (captured in skies) {
       val layer = captured.backgroundLayer ?: continue
-      val changed = with(captured.snapshots) { captureAgain(layer, captured.recordedVersion) }
-      if (changed) {
-        captured.changes++
-        captured.snapshots.picture = Picture(captured, captured.changes, emptyMap())
+      with(captured.snapshots) {
+        captureAgain(layer, captured.recordedVersion) {
+          captured.changes++
+          Picture(captured, captured.changes, emptyMap())
+        }
       }
     }
   }
@@ -84,7 +91,7 @@ internal class SkyCircle(val skies: Set<Sky>) {
  * The skies that a layer of this one reaches, itself included, through overlays that draw the layer of another
  * sky.
  */
-private fun Sky.reachedSkies(): Set<Sky> {
+private fun Sky.reachedSkies(): MutableSet<Sky> {
   val reached = linkedSetOf(this)
   val open = ArrayDeque(listOf(this))
   while (open.isNotEmpty()) {
@@ -134,7 +141,7 @@ internal fun EffectNode.recordingSky(canvas: Canvas): Sky? {
 }
 
 /** The skies that would show each other if this node drew the layer of [sky], or `null` when none would. */
-internal fun EffectNode.skiesInCircle(sky: Sky): Set<Sky>? {
+internal fun EffectNode.skiesInCircle(sky: Sky): MutableSet<Sky>? {
   if (skiesAround.isEmpty()) return null
   return sky.reachedSkies().takeIf { reached -> skiesAround.any { it in reached } }
 }
@@ -145,8 +152,13 @@ internal fun EffectNode.skiesInCircle(sky: Sky): Set<Sky>? {
  */
 internal fun EffectNode.wouldCloseCircle(sky: Sky): Boolean {
   val reached = skiesInCircle(sky) ?: return false
-  // Some of them may only be reached from the circle. They cost a recording more with a change.
-  val circle = sky.circle?.takeIf { it.skies == reached } ?: SkyCircle(reached)
-  circle.close()
+  val returns = linkedSetOf(sky)
+  for (holder in skiesAround) {
+    if (holder in reached) (holder.recorder as? SkyRecorderNode)?.insiders?.addReturnsTo(returns)
+  }
+  reached += returns
+  val circle = sky.circle?.takeIf { it.skies == reached && it.returns == returns }
+    ?: SkyCircle(reached, returns)
+  if (reached.any { it.circle !== circle }) circle.close()
   return true
 }
