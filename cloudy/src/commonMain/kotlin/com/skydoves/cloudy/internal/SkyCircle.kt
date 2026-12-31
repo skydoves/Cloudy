@@ -15,6 +15,7 @@
  */
 package com.skydoves.cloudy.internal
 
+import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.node.TraversableNode
 import androidx.compose.ui.node.traverseAncestors
@@ -48,7 +49,7 @@ internal class SkyCircle(val skies: Set<Sky>) {
     if (own.none { it.snapshots.hasOverlayInCircle }) for (sky in own) sky.circle = null
   }
 
-  /** Lets the overlays that close the circle find out whether they still have to. */
+  /** Redraws the overlays that do not have to close the circle any more. */
   fun checkAgain() = own.forEach { it.snapshots.checkCircle() }
 
   /** How many more times a new capture may lead to another one, when several overlays show captures. */
@@ -87,23 +88,62 @@ private fun Sky.reachedSkies(): Set<Sky> {
   val reached = linkedSetOf(this)
   val open = ArrayDeque(listOf(this))
   while (open.isNotEmpty()) {
-    val inside = (open.removeFirst().recorder as? SkyRecorderNode)?.insiders ?: continue
-    for (sky in inside.liveSkies()) if (reached.add(sky)) open += sky
+    val next = open.removeFirst()
+    val inside = (next.recorder as? SkyRecorderNode)?.insiders ?: continue
+    for (sky in inside.liveSkies(next)) if (reached.add(sky)) open += sky
   }
   return reached
 }
 
 /**
- * The other skies around this node. The layers of some may leave it out, as a part of a glass of theirs. But that
- * ends without a drawing of this node, once a layer comes between that glass and its sky.
+ * Finds the other skies whose layers contain what this node draws. A sky leaves out its glasses with their
+ * content, but not one that is a layer in its recording.
  */
-private fun EffectNode.skiesAround(): Set<Sky> {
+internal fun EffectNode.findSkiesAround(): Set<Sky> {
+  val leftOutOf = mutableSetOf<Sky>()
   val around = LinkedHashSet<Sky>()
   traverseAncestors(SkyTreeKey) { ancestor: TraversableNode ->
-    if (ancestor is SkyRecorderNode && ancestor.recordedSky !== sky) around += ancestor.recordedSky
+    if (ancestor is SkyRecorderNode) {
+      if (ancestor.recordedSky !in leftOutOf) around += ancestor.recordedSky
+    } else if (ancestor is EffectNode) {
+      if (!ancestor.isInOwnSky) ancestor.sky?.let(leftOutOf::add)
+    }
     true
   }
+  sky?.let(around::remove)
   return around
+}
+
+/**
+ * Whether what this node draws on [canvas] only goes into the recording of another sky between it and its own.
+ * That is no part of the skies further out: they draw the content of the sky in between once more.
+ */
+internal fun EffectNode.isRecordedByInnerSky(canvas: Canvas): Boolean {
+  var on: Canvas? = canvas
+  var isInner = false
+  traverseAncestors(SkyTreeKey) { ancestor: TraversableNode ->
+    when (ancestor) {
+      is EffectNode -> {
+        if (ancestor.overlayCanvas === on) on = ancestor.canvasAroundOverlay
+        true
+      }
+
+      is SkyRecorderNode -> {
+        val around = ancestor.recordedSky
+        isInner = around !== sky && around.isCapturing && around.captureCanvas === on
+        around !== sky && !isInner
+      }
+
+      else -> true
+    }
+  }
+  return isInner
+}
+
+/** The skies that would show each other if this node drew the layer of [sky], or `null` when none would. */
+internal fun EffectNode.skiesInCircle(sky: Sky): Set<Sky>? {
+  if (skiesAround.isEmpty()) return null
+  return sky.reachedSkies().takeIf { reached -> skiesAround.any { it in reached } }
 }
 
 /**
@@ -111,10 +151,7 @@ private fun EffectNode.skiesAround(): Set<Sky> {
  * from. That is so when the layer reaches a sky around this node. Puts those skies into a [SkyCircle] then.
  */
 internal fun EffectNode.wouldCloseCircle(sky: Sky): Boolean {
-  val around = skiesAround()
-  if (around.isEmpty()) return false
-  val reached = sky.reachedSkies()
-  if (around.none { it in reached }) return false
+  val reached = skiesInCircle(sky) ?: return false
   // Some of them may only be reached from the circle. They cost a recording more with a change.
   val circle = sky.circle?.takeIf { it.skies == reached } ?: SkyCircle(reached)
   circle.close()

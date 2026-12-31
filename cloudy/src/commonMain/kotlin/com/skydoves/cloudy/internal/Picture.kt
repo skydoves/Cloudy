@@ -79,18 +79,20 @@ internal fun Map<Any, Shown>.without(source: Any): Map<Any, Shown> = mapValues {
  * arrives later than the change it is made for: everything else about an overlay is what the app draws.
  *
  * [isLive] tells that the layer of the sky was drawn and not a capture of it, so the overlay changes with it.
+ * Two of them that only differ in this show the same, and a glass inside another sky alternates in each frame.
  */
-internal data class Shown(
-  val picture: Picture?,
-  val form: Any? = null,
-  val isLive: Boolean = false,
-) {
+internal data class Shown(val picture: Picture?, val form: Any? = null) {
+  var isLive = false
+    private set
+
   companion object {
     /** No picture at all, only what the app draws there. */
     val Nothing = Shown(null)
 
     /** Stands for a picture in itself, see [Picture.without]. */
     val OwnPicture = Shown(null, "own picture")
+
+    fun live(picture: Picture?) = Shown(picture).apply { isLive = true }
   }
 }
 
@@ -114,8 +116,9 @@ internal class Insiders {
     nodes.remove(node)
   }
 
-  /** The skies whose layers the overlays draw, rather than a capture of them. */
-  fun liveSkies(): List<Sky> = nodes.keys.mapNotNull { it.liveSky }
+  /** The skies whose layers the overlays in the layer of [sky] draw, rather than a capture of them. */
+  fun liveSkies(sky: Sky): List<Sky> =
+    nodes.keys.mapNotNull { node -> node.liveSky.takeIf { sky in node.skiesAround } }
 
   /** Redraws the overlays that show something else than in [picture]. */
   fun redrawChangedSince(picture: Picture) {

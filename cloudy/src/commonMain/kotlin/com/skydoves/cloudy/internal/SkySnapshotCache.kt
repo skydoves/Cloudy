@@ -182,7 +182,7 @@ internal class SkySnapshotCache(
     /** Whether it shows a capture only because of a [SkyCircle]. */
     val closesCircle: Boolean
 
-    /** Draws once more to find out whether it still has to close the circle. */
+    /** Draws once more if it does not have to close the circle any more. */
     fun checkCircle()
   }
 

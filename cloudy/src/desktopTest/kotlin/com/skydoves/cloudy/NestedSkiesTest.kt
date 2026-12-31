@@ -67,8 +67,9 @@ internal class NestedSkiesTest :
     /**
      * Shows [steps] one after another. In the end only a change that is on the screen may take a frame, unless
      * skies still show each other in a [circle]. Then it has to look as if there had been no other steps.
+     * A scene that never [rests] only has to live.
      */
-    fun check(vararg steps: List<Part>, circle: Boolean, framesBetween: Int) {
+    fun check(vararg steps: List<Part>, circle: Boolean, rests: Boolean, framesBetween: Int) {
       var parts by mutableStateOf(steps.first())
       var gray by mutableIntStateOf(60)
       var unseen by mutableIntStateOf(0)
@@ -82,26 +83,33 @@ internal class NestedSkiesTest :
         }
         pump(20)
         unseen++
-        withClue("draws a change that is not on the screen") { wantsFrame shouldBe circle }
+        if (rests) {
+          withClue("draws a change that is not on the screen") { wantsFrame shouldBe circle }
+        }
         pump(5)
         gray += 40
         pump(20)
         repeat(10) {
-          withClue("comes to rest") { wantsFrame shouldBe false }
+          if (rests) withClue("comes to rest") { wantsFrame shouldBe false }
           pump(1)
         }
         pump(1)
       }
-      if (circle) return
+      if (circle || !rests) return
       val fresh = withScene(content) { pump(30) }
       shown.indices.maxOf { abs((shown[it].toInt() and 0xFF) - (fresh[it].toInt() and 0xFF)) }
         .shouldBeLessThanOrEqual(3)
     }
 
-    fun check(name: String, vararg steps: List<Part>, circle: Boolean = true) = test(name) {
+    fun check(
+      name: String,
+      vararg steps: List<Part>,
+      circle: Boolean = true,
+      rests: Boolean = true,
+    ) = test(name) {
       for (frames in 1..4) {
         withClue("$frames frames between") {
-          check(*steps, circle = circle, framesBetween = frames)
+          check(*steps, circle = circle, rests = rests, framesBetween = frames)
         }
       }
     }
@@ -118,6 +126,55 @@ internal class NestedSkiesTest :
     check(
       "the content of a glass shows the sky that the glass is in",
       listOf(part(part(part(part(glass = 'C'), sky = 'C', glass = 'B'), sky = 'A'), sky = 'B')),
+      circle = false,
+      // The middle sky is recorded several times in a frame, and each of them asks for another capture.
+      rests = false,
+    )
+
+    check(
+      "a glass shows the sky of a glass around it, two skies further out",
+      listOf(
+        part(
+          part(part(part(glass = 'C'), sky = 'A', glass = 'C'), sky = 'C', glass = 'B'),
+          sky = 'B',
+        ),
+      ),
+      circle = false,
+    )
+
+    // The step comes twice where the content also changes with it.
+    val showsAToo = shows('B', 'A')
+    val twoInside = listOf(
+      part(part(part(glass = 'B'), glass = 'A', layered = true), sky = 'A'),
+      showsAToo,
+    )
+    check(
+      "two glasses inside each other swap their skies",
+      listOf(part(part(part(glass = 'A'), glass = 'B', layered = true), sky = 'A'), showsAToo),
+      twoInside,
+      twoInside,
+    )
+
+    fun around(glass: Char?, layered: Boolean = false) = listOf(
+      part(
+        part(
+          part(part(glass = 'B', layered = true), layered = true),
+          glass = glass,
+          layered = layered,
+        ),
+        sky = 'A',
+      ),
+      showsAToo,
+    )
+    check("the glass around another one goes", around('A'), around(null))
+    check("the glass around another one shows another sky", around('A'), around('C'))
+    check("the glass around another one gets a layer", around('A'), around('A', layered = true))
+    check(
+      "a glass comes around another one",
+      listOf(showsAToo, part(part(part(glass = 'B', layered = true)), sky = 'A')),
+      listOf(showsAToo, part(part(part(glass = 'B', layered = true), glass = 'A'), sky = 'A')),
+      listOf(showsAToo, part(part(part(glass = 'B', layered = true), glass = 'A'), sky = 'A')),
+      circle = false,
     )
 
     check(

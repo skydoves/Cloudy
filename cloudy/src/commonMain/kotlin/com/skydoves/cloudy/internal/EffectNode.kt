@@ -24,6 +24,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.geometry.isUnspecified
 import androidx.compose.ui.geometry.toRect
+import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.GraphicsContext
@@ -48,10 +49,12 @@ import androidx.compose.ui.node.CompositionLocalConsumerModifierNode
 import androidx.compose.ui.node.DrawModifierNode
 import androidx.compose.ui.node.GlobalPositionAwareModifierNode
 import androidx.compose.ui.node.TraversableNode
+import androidx.compose.ui.node.TraversableNode.Companion.TraverseDescendantsAction
 import androidx.compose.ui.node.UnplacedAwareModifierNode
 import androidx.compose.ui.node.currentValueOf
 import androidx.compose.ui.node.invalidateDraw
 import androidx.compose.ui.node.requireGraphicsContext
+import androidx.compose.ui.node.traverseDescendants
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.unit.Density
@@ -233,13 +236,31 @@ internal class EffectNode(
   }
 
   /** Called when the drawing of this node is outdated. */
-  private fun cutLink() {
+  private fun cutLink(isDrawing: Boolean = false) {
     if (liveSky == null) return
     liveSky = null
     link?.record(Density(1f), LayoutDirection.Ltr, IntSize(1, 1)) {}
-    // The skies around may not form a circle any more.
-    for (holder in holders.keys) (holder as? SkyRecorderNode)?.recordedSky?.circle?.checkAgain()
+    if (isDrawing) checkCirclesAfterDrawing() else checkCircles()
   }
+
+  /**
+   * Called when the skies around may not form a circle any more. A node that is drawn for a sky and for the screen
+   * may be live again before the frame is over.
+   */
+  private fun checkCirclesAfterDrawing() {
+    if (circlesAround.isEmpty()) return
+    coroutineScope.launch {
+      awaitEndOfDrawing()
+      checkCircles()
+    }
+  }
+
+  private val circlesAround
+    get() = holders.keys.mapNotNullTo(LinkedHashSet()) {
+      (it as? SkyRecorderNode)?.recordedSky?.circle
+    }
+
+  private fun checkCircles() = circlesAround.forEach { it.checkAgain() }
 
   /** Whether it shows a capture only because its sky and one around it show each other. */
   private var closesCircle = false
@@ -282,6 +303,7 @@ internal class EffectNode(
   /** Called when a sky is put around this node, which does not make it draw. */
   fun enterNewHolder() {
     if (shown == null) return
+    skiesAround = findSkiesAround()
     val found = pictureHolders()
     for ((holder, leftOutOf) in found) holder.insiders.add(this, leftOutOf)
     holders = holders + found
@@ -370,7 +392,9 @@ internal class EffectNode(
 
     override val closesCircle: Boolean get() = this@EffectNode.closesCircle
 
-    override fun checkCircle() = invalidate()
+    override fun checkCircle() {
+      if (sky?.let(::skiesInCircle) == null) invalidate()
+    }
 
     private var askedInCircle: Picture? = null
 
@@ -522,10 +546,17 @@ internal class EffectNode(
     }
     // The last drawing of a sky that is capturing stays on the screen, with what it read.
     if (sky?.isCapturing != true) drawnStates.clear()
+    val closedCircle = closesCircle
     Snapshot.observe(readObserver = { drawnStates += it }) { drawNode() }
     if (sky?.isCapturing != true) {
-      if (!drawn.isLive) cutLink()
-      if (!closesCircle) sky?.let(::leaveCircle)
+      if (!drawn.isLive) cutLink(isDrawing = true)
+      if (closedCircle && !closesCircle) {
+        // The next drawing in this frame may close it again, which has to find the same circle.
+        coroutineScope.launch {
+          awaitEndOfDrawing()
+          if (!closesCircle) this@EffectNode.sky?.circle?.endIfOpen()
+        }
+      }
       reportShown(
         when {
           sky != null -> if (enabled) drawn else Shown.Nothing
@@ -555,7 +586,7 @@ internal class EffectNode(
       val offset = drawnOffset
       val version = drawnVersion
       val skySize = drawnSkySize
-      drawEffect()
+      drawEffect(layered = overlayLayer != null)
       drawn = onScreen
       drawnOffset = offset
       drawnVersion = version
@@ -620,8 +651,10 @@ internal class EffectNode(
         // drawing nothing would erase the overlay. Draw it as a layer the capture can hide, and
         // refresh that layer when the capture is over. Below two layers the refresh misses this frame, see
         // [Sky.takePendingRedraws], so a new layer starts with the cover.
-        val isNew = overlayLayer == null
-        val overlay = overlayLayer(sky)
+        val isInner = isForInnerSky()
+        val isNew = overlayLayer(isInner) == null
+        val overlay = newOverlayLayer(sky, isInner)
+        if (!isInner) onRecordedInOwnSky(true)
         if (isNew && enabled &&
           postProcess.cover.isSpecified
         ) {
@@ -634,18 +667,25 @@ internal class EffectNode(
         ) {
           sky.redrawAfterCapture += reblur
         }
+      } else {
+        onRecordedInOwnSky(false)
       }
       return
     }
     sky?.redrawAfterCapture?.remove(reblur)
     val placement = sky?.placementOf(this@EffectNode, drawContext.canvas)
     if (sky != null && placement == OverlayPlacement.Layered) {
-      val overlay = overlayLayer(sky)
-      recordOverlay(overlay) { drawEffect() }
+      val isInner = isForInnerSky()
+      val overlay = newOverlayLayer(sky, isInner)
+      if (!isInner) {
+        isEffectInOverlay = true
+        onRecordedInOwnSky(true)
+      }
+      recordOverlay(overlay) { drawEffect(layered = true) }
       drawLayer(overlay)
     } else {
-      releaseOverlayLayer()
-      drawEffect()
+      releaseOverlayLayers()
+      drawEffect(layered = false)
     }
   }
 
@@ -655,38 +695,92 @@ internal class EffectNode(
   ) {
     // While recording, this scope's density is the scope itself, so reading it would never return.
     val drawDensity = Density(density, fontScale)
+    val canvasAround = drawContext.canvas
     overlay.record {
       this@recordOverlay.drawContext.density = drawDensity
-      this@recordOverlay.block()
+      canvasAroundOverlay = canvasAround
+      overlayCanvas = drawContext.canvas
+      try {
+        this@recordOverlay.block()
+      } finally {
+        overlayCanvas = null
+        canvasAroundOverlay = null
+      }
     }
   }
+
+  private fun DrawScope.isForInnerSky() =
+    !backdropNeedsAcyclicSnapshot() && isRecordedByInnerSky(drawContext.canvas)
+
+  /** The canvas of [overlayLayer] while it is recorded, and the one that the layer is drawn on. */
+  var overlayCanvas: Canvas? = null
+    private set
+  var canvasAroundOverlay: Canvas? = null
+    private set
 
   /** Everything this node draws, while a layer sits between it and its sky. */
   private var overlayLayer: GraphicsLayer? = null
 
-  private fun overlayLayer(sky: Sky): GraphicsLayer =
-    overlayLayer ?: requireGraphicsContext().createGraphicsLayer().also {
-      overlayLayer = it
+  /**
+   * The same for the recording of another sky between this node and its own. The own sky contains the
+   * [overlayLayer] and must not find there what only the other one shows.
+   */
+  private var innerOverlayLayer: GraphicsLayer? = null
+
+  private fun overlayLayer(isInner: Boolean) = if (isInner) innerOverlayLayer else overlayLayer
+
+  private fun newOverlayLayer(sky: Sky, isInner: Boolean): GraphicsLayer =
+    overlayLayer(isInner) ?: requireGraphicsContext().createGraphicsLayer().also {
+      if (isInner) innerOverlayLayer = it else overlayLayer = it
       sky.snapshots.addLayeredOverlay(it)
     }
 
-  private fun releaseOverlayLayer() {
-    val overlay = overlayLayer ?: return
-    sky?.snapshots?.removeLayeredOverlay(overlay)
-    requireGraphicsContext().releaseGraphicsLayer(overlay)
+  private fun releaseOverlayLayers() {
+    for (overlay in listOfNotNull(overlayLayer, innerOverlayLayer)) {
+      sky?.snapshots?.removeLayeredOverlay(overlay)
+      requireGraphicsContext().releaseGraphicsLayer(overlay)
+    }
     overlayLayer = null
-    if (!backdropNeedsAcyclicSnapshot()) {
-      // A recording of the sky may still contain the overlay, and with it the layers of the effect. The next
-      // drawing puts the sky into those, so it needs others.
-      effect.detach(this)
-      chain.release(requireGraphicsContext())
+    innerOverlayLayer = null
+  }
+
+  /**
+   * Whether the last recording of [sky] contains the content of this node. That is so when this node is in a layer
+   * there, and until the sky records for the first time with this node.
+   */
+  var isInOwnSky = true
+    private set
+
+  /** Whether an [overlayLayer], maybe one from before, contains the layers of the effect. */
+  private var isEffectInOverlay = false
+
+  private fun onRecordedInOwnSky(isInside: Boolean) {
+    if (isInOwnSky == isInside || backdropNeedsAcyclicSnapshot()) return
+    isInOwnSky = isInside
+    contentEntersSky(isInside)
+  }
+
+  /** Called when the sky now contains the overlays in the content of this node too, or no longer does. */
+  private fun contentEntersSky(enters: Boolean) {
+    if (backdropNeedsAcyclicSnapshot()) return
+    traverseDescendants(SkyTreeKey) { inside: TraversableNode ->
+      if (inside is EffectNode) {
+        // It may not draw what shows it.
+        if (enters) inside.cutLink(isDrawing = true)
+        inside.invalidate()
+      }
+      TraverseDescendantsAction.ContinueTraversal
     }
   }
+
+  /** The other skies whose layers contain what this node draws. */
+  var skiesAround: Set<Sky> = emptySet()
+    private set
 
   /** What the last [drawEffect] of a node with a sky showed. */
   private var drawn: Shown = Shown.Nothing
 
-  private fun ContentDrawScope.drawEffect() {
+  private fun ContentDrawScope.drawEffect(layered: Boolean) {
     val sky = sky
     drawnOffset = Offset.Unspecified
     drawn = Shown.Nothing
@@ -726,10 +820,14 @@ internal class EffectNode(
 
       var captured = true
       var snapshot: SkySnapshotCache.Snapshot? = null
-      val layered = overlayLayer != null
+      if (!backdropNeedsAcyclicSnapshot()) {
+        val around = findSkiesAround()
+        if (!around.containsAll(skiesAround)) checkCirclesAfterDrawing()
+        skiesAround = around
+      }
       closesCircle = !layered && !backdropNeedsAcyclicSnapshot() && wouldCloseCircle(sky)
       if (layered || closesCircle || backdropNeedsAcyclicSnapshot()) {
-        cutLink()
+        cutLink(isDrawing = true)
         // Android: sample the sky's shared rasterized capture rather than a live
         // drawLayer(backgroundLayer), which would close the issue-112 RenderNode cycle. Blur samples a
         // capture at its own scale and ignores this source, so it must not pay for a full-size one.
@@ -746,6 +844,12 @@ internal class EffectNode(
       } else {
         // Skiko: the capture reaches no overlay that draws here, so sample the live sky layer directly,
         // synchronous in this draw pass (no async snapshot latency).
+        if (isEffectInOverlay) {
+          // The recording of the sky contains the layers of the effect. It must not end up in there itself.
+          effect.detach(this@EffectNode)
+          chain.release(requireGraphicsContext())
+          isEffectInOverlay = false
+        }
         val source = linkTo(backgroundLayer)
         liveSky = sky
         recordSource = {
@@ -762,7 +866,7 @@ internal class EffectNode(
         // Nothing captured yet, and nothing to draw. The effect tells when it takes a capture of its own.
         layered || closesCircle || backdropNeedsAcyclicSnapshot() -> Shown.Nothing
 
-        else -> Shown(sky.snapshots.picture, isLive = true)
+        else -> Shown.live(sky.snapshots.picture)
       }
 
       // API 29-32 GLES band: a mirage filter is a Blit (async FBO capture) the synchronous chain cannot
@@ -961,8 +1065,10 @@ internal class EffectNode(
   /** Unregisters from [sky], freeing its captures when this was the last overlay sampling it. */
   private fun leaveSky(sky: Sky) {
     leaveCircle(sky)
+    contentEntersSky(true)
+    isInOwnSky = true
     sky.redrawAfterCapture.remove(reblur)
-    releaseOverlayLayer()
+    releaseOverlayLayers()
     sky.frameDriver.removeOverlay(reblur)
     sky.onSourceChanged -= followWindows
     watchOtherWindow(false)
