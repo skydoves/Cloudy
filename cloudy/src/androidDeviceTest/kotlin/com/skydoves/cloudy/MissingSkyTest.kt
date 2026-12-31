@@ -15,6 +15,7 @@
  */
 package com.skydoves.cloudy
 
+import android.os.Build
 import android.os.SystemClock
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
@@ -38,7 +39,9 @@ internal class MissingSkyTest {
 
   /** An app that draws the state it is told must not redraw forever. */
   @Test
-  fun reportsItsStateOnce() = repeat(LAUNCHES) { launch ->
+  fun reportsOnlyThePendingCpuBlur() = repeat(LAUNCHES) { launch ->
+    val cpu = Build.VERSION.SDK_INT < 31 && launch % 2 == 0
+    val fallback = if (cpu) BlurFallback.CpuBlur else BlurFallback.ColorOverlay()
     val states = Collections.synchronizedList(mutableListOf<CloudyState>())
     var shown by mutableStateOf<CloudyState?>(null)
     val sky = Sky()
@@ -49,8 +52,8 @@ internal class MissingSkyTest {
             setContent {
               Box(
                 Modifier.size(100.dp)
-                  .drawBehind { if (shown is CloudyState.Error) drawRect(Color.Red) }
-                  .cloudy(sky = sky, radius = 10.dp) { state ->
+                  .drawBehind { if (shown != null) drawRect(Color.Red) }
+                  .cloudy(sky = sky, radius = 10.dp, fallback = fallback) { state ->
                     states += state
                     // Ends the loop that this looks for, or the screen could not close.
                     if (states.size < ENOUGH) shown = state
@@ -61,10 +64,11 @@ internal class MissingSkyTest {
         )
       }
       val deadline = SystemClock.uptimeMillis() + 10_000
-      while (states.isEmpty() && SystemClock.uptimeMillis() < deadline) Thread.sleep(50)
+      while (cpu && states.isEmpty() && SystemClock.uptimeMillis() < deadline) Thread.sleep(50)
       Thread.sleep(SETTLE_MS)
       InstrumentationRegistry.getInstrumentation().runOnMainSync {
-        assertEquals("launch $launch: $states", 1, states.size)
+        val expected = if (cpu) listOf(CloudyState.Loading) else emptyList()
+        assertEquals("launch $launch: $states", expected, states.toList())
       }
     }
   }

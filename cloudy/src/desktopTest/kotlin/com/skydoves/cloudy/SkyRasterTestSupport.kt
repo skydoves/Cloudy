@@ -30,15 +30,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.use
+import kotlinx.coroutines.CoroutineDispatcher
 import org.jetbrains.skia.Bitmap
 import org.jetbrains.skia.ColorAlphaType
 import org.jetbrains.skia.ColorType
 import org.jetbrains.skia.Image
 import org.jetbrains.skia.ImageInfo
+import java.util.concurrent.ConcurrentLinkedQueue
 import javax.swing.SwingUtilities
+import kotlin.coroutines.CoroutineContext
 import kotlin.math.abs
 
 internal const val SURFACE = 240
@@ -87,8 +92,24 @@ internal fun Stripes() {
 @Composable
 internal fun StripedBackdrop() = BackdropScene { }
 
+/**
+ * Runs what is launched while a frame is drawn after that frame, as the event loop of a window does. The default
+ * of a scene runs it at once, in the middle of the drawing.
+ */
+private class AfterFrame : CoroutineDispatcher() {
+  private val tasks = ConcurrentLinkedQueue<Runnable>()
+
+  override fun dispatch(context: CoroutineContext, block: Runnable) {
+    tasks += block
+  }
+
+  fun runTasks() {
+    while (true) (tasks.poll() ?: return).run()
+  }
+}
+
 /** A live scene whose frames a test pumps between state changes. */
-internal class ScenePump(private val scene: ImageComposeScene) {
+internal class ScenePump(private val scene: ImageComposeScene, private val runTasks: () -> Unit) {
   private var frame = 0
 
   /** Renders [count] frames and returns the RGBA_8888 bytes of the last one. */
@@ -98,13 +119,29 @@ internal class ScenePump(private val scene: ImageComposeScene) {
     return nextFrame().use { imageBytes(it) }
   }
 
-  /** Whether the scene asks for another frame. */
-  val wantsFrame: Boolean get() = scene.hasInvalidations()
+  /** Whether the scene asks for another frame, also for the states that changed since the last one. */
+  val wantsFrame: Boolean
+    get() {
+      Snapshot.sendApplyNotifications()
+      runTasks()
+      return scene.hasInvalidations()
+    }
+
+  /** Sends one event of a finger at [position]. */
+  fun touch(type: PointerEventType, position: Offset) {
+    scene.sendPointerEvent(
+      eventType = type,
+      position = position,
+      timeMillis = frame * FRAME_NANOS / 1_000_000,
+      type = PointerType.Touch,
+    )
+  }
 
   private fun nextFrame(): Image {
     // Otherwise a busy machine can draw before the scene hears of a state that the test changed.
     Snapshot.sendApplyNotifications()
-    return scene.render(++frame * FRAME_NANOS)
+    runTasks()
+    return scene.render(++frame * FRAME_NANOS).also { runTasks() }
   }
 }
 
@@ -125,8 +162,9 @@ internal fun <T> onSwingThread(block: () -> T): T {
 /** Hosts [content] in a [SURFACE]-square raster scene while [block] runs on the Swing thread. */
 internal fun <T> withScene(content: @Composable () -> Unit, block: ScenePump.() -> T): T =
   onSwingThread {
-    ImageComposeScene(width = SURFACE, height = SURFACE, density = Density(1f), content = content)
-      .use { ScenePump(it).block() }
+    val afterFrame = AfterFrame()
+    ImageComposeScene(SURFACE, SURFACE, Density(1f), afterFrame, content)
+      .use { ScenePump(it, afterFrame::runTasks).block() }
   }
 
 /**

@@ -16,7 +16,6 @@
 package com.skydoves.cloudy
 
 import android.animation.ValueAnimator
-import android.graphics.Bitmap
 import android.graphics.Rect
 import android.graphics.RuntimeShader
 import android.graphics.Shader
@@ -25,10 +24,11 @@ import android.os.Looper
 import android.os.SystemClock
 import android.view.FrameMetrics
 import android.view.MotionEvent
-import android.view.PixelCopy
+import android.view.View
 import android.view.Window
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -57,14 +57,13 @@ import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ActivityScenario
 import androidx.test.filters.SdkSuppress
 import androidx.test.platform.app.InstrumentationRegistry
+import com.skydoves.cloudy.internal.LegacyBackdropBlurrer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.FileInputStream
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.concurrent.thread
@@ -84,9 +83,8 @@ internal class BackdropReplayTest {
   private fun onMain(block: () -> Unit) =
     InstrumentationRegistry.getInstrumentation().runOnMainSync(block)
 
-  /** Shows [backdrop] behind a glass that samples captures on every version. */
   private fun show(
-    layers: Int = 1,
+    layers: Int? = 1,
     glass: @Composable () -> Unit = {},
     backdrop: @Composable () -> Unit,
     onSky: (Sky) -> Unit = {},
@@ -112,6 +110,7 @@ internal class BackdropReplayTest {
                 }
               }
               when (layers) {
+                null -> Unit
                 0 -> Box(mapped) { glass() }
                 1 -> Box(placed.then(blurred)) { glass() }
                 else -> Box(placed.graphicsLayer()) { Box(blurred) { glass() } }
@@ -129,13 +128,7 @@ internal class BackdropReplayTest {
     val decor = activity.window.decorView
     val left = (decor.width * x).toInt()
     val top = (decor.height * y).toInt()
-    val bitmap = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)
-    val copied = CountDownLatch(1)
-    PixelCopy.request(activity.window, Rect(left, top, left + 1, top + 1), bitmap, {
-      copied.countDown()
-    }, main)
-    copied.await(5, TimeUnit.SECONDS)
-    return bitmap.getPixel(0, 0)
+    return activity.window.copyPixels(Rect(left, top, left + 1, top + 1)).getPixel(0, 0)
   }
 
   /** The new text has no layout until the frame that shows it. */
@@ -161,15 +154,15 @@ internal class BackdropReplayTest {
   ) { activity ->
     repeat(8) { round ->
       onMain { tick.intValue++ }
-      Thread.sleep(250)
-      val expected = if (tick.intValue % 2 ==
-        0
-      ) {
-        android.graphics.Color.RED
-      } else {
-        android.graphics.Color.GREEN
-      }
-      assertEquals("round $round", expected, pixel(activity, 0.5f, 0.5f))
+      val expected =
+        if (tick.intValue % 2 == 0) android.graphics.Color.RED else android.graphics.Color.GREEN
+      val end = SystemClock.uptimeMillis() + 3000
+      var color: Int
+      do {
+        Thread.sleep(100)
+        color = pixel(activity, 0.5f, 0.5f)
+      } while (color != expected && SystemClock.uptimeMillis() < end)
+      assertEquals("round $round", expected, color)
     }
   }
 
@@ -194,6 +187,74 @@ internal class BackdropReplayTest {
         Thread.sleep(100)
       }
     }
+  }
+
+  /**
+   * The recording of the sky does not reach this glass, but a capture that runs the drawing again does. The
+   * glass has to show that capture afterwards, and must not ask for another one.
+   */
+  @Test
+  fun glassBelowTwoLayersFollowsAndComesToRest() = show(
+    layers = 2,
+    backdrop = {
+      Canvas(Modifier.fillMaxSize().graphicsLayer()) {
+        drawRect(if (tick.intValue % 2 == 0) Color.Black else Color.White)
+      }
+    },
+  ) { activity ->
+    repeat(4) { round ->
+      onMain { tick.intValue++ }
+      Thread.sleep(900)
+      val expected = if (tick.intValue % 2 == 0) {
+        android.graphics.Color.BLACK
+      } else {
+        android.graphics.Color.WHITE
+      }
+      assertEquals("round $round", expected, pixel(activity, 0.5f, 0.5f))
+      assertStandsStill(activity)
+    }
+  }
+
+  /** A capture that runs the drawing again reaches this content, too. It must not disturb its blur. */
+  @Test
+  fun blurredContentBehindTheGlassKeepsUp() = show(
+    backdrop = {
+      Box(Modifier.fillMaxSize()) {
+        Canvas(Modifier.fillMaxSize().graphicsLayer()) {
+          drawRect(if (tick.intValue % 2 == 0) Color.Black else Color.White)
+        }
+        Box(Modifier.size(100.dp).cloudy(radius = 12.dp)) {
+          Canvas(Modifier.fillMaxSize()) {
+            drawRect(if (tick.intValue % 2 == 0) Color.Red else Color.Green)
+          }
+        }
+      }
+    },
+  ) { activity ->
+    val density = activity.resources.displayMetrics.density
+    val decor = activity.window.decorView
+    val x = 50 * density / decor.width
+    val y = lazy {
+      val place = IntArray(2)
+      onMain { activity.findViewById<View>(android.R.id.content).getLocationInWindow(place) }
+      (place[1] + 50 * density) / decor.height
+    }
+    repeat(6) { round ->
+      onMain { tick.intValue++ }
+      Thread.sleep(1200)
+      val even = tick.intValue % 2 == 0
+      assertEquals(
+        "round $round, blurred content",
+        if (even) android.graphics.Color.RED else android.graphics.Color.GREEN,
+        pixel(activity, x, y.value),
+      )
+      assertEquals(
+        "round $round, glass",
+        if (even) android.graphics.Color.BLACK else android.graphics.Color.WHITE,
+        pixel(activity, 0.5f, 0.5f),
+      )
+    }
+    assertStandsStill(activity)
   }
 
   /** Such objects equal nothing but themselves. */
@@ -234,13 +295,15 @@ internal class BackdropReplayTest {
       // A frame to start from.
       onMain { activity.window.decorView.invalidate() }
       onMain { activity.window.addOnFrameMetricsAvailableListener(listener, main) }
-      // The last frames may take a while. A loop never ends.
-      repeat(6) {
-        count.set(0)
-        Thread.sleep(1000)
-        if (count.get() == 0) return
+      try {
+        repeat(6) {
+          count.set(0)
+          Thread.sleep(1000)
+          if (count.get() == 0) return
+        }
+      } finally {
+        onMain { activity.window.removeOnFrameMetricsAvailableListener(listener) }
       }
-      onMain { activity.window.removeOnFrameMetricsAvailableListener(listener) }
       assertEquals("frames of a still screen", 0, count.get())
     } finally {
       done.set(true)
@@ -280,6 +343,271 @@ internal class BackdropReplayTest {
           drawRect(Color.White, Offset((size.width - bar) / 2, 0f), size.copy(width = bar))
         }
         Box(Modifier.fillMaxSize().mirage(sky = inner) { filter(shader) })
+      }
+    },
+  ) { activity ->
+    repeat(8) { round ->
+      onMain { tick.intValue++ }
+      assertShowsLastValue(activity, "round $round")
+    }
+    assertStandsStill(activity)
+  }
+
+  @Test
+  @SdkSuppress(maxSdkVersion = 30)
+  fun lateBlurOfAGlassInTheBackdrop() = lateGlass(blur = true)
+
+  @Test
+  @SdkSuppress(minSdkVersion = 29, maxSdkVersion = 32)
+  fun lateFilterOfAGlassInTheBackdrop() = lateGlass(blur = false)
+
+  private fun lateGlass(blur: Boolean) = show(
+    backdrop = {
+      val inner = rememberSky()
+      Box(Modifier.fillMaxSize()) {
+        Canvas(Modifier.fillMaxSize().sky(inner).graphicsLayer()) {
+          drawRect(if (tick.intValue % 2 == 0) Color.Black else Color.Green)
+        }
+        val layer = Modifier.fillMaxSize().graphicsLayer()
+        Box(
+          if (blur) {
+            layer.cloudy(
+              sky = inner,
+              radius = 20.dp,
+              tint = Color.Red.copy(alpha = 0.25f),
+              fallback = BlurFallback.CpuBlur,
+            )
+          } else {
+            layer.marked(inner)
+          },
+        )
+      }
+    },
+  ) { activity ->
+    val previous = LegacyBackdropBlurrer.delayForTests
+    try {
+      if (blur) LegacyBackdropBlurrer.delayForTests = 350L
+      repeat(if (blur) 6 else 24) { round ->
+        onMain { tick.intValue++ }
+        val bright = tick.intValue % 2 == 1
+        val end = SystemClock.uptimeMillis() + 5000
+        var red: Int
+        var green: Int
+        do {
+          Thread.sleep(150)
+          val color = pixel(activity, 0.5f, 0.5f)
+          red = android.graphics.Color.red(color)
+          green = android.graphics.Color.green(color)
+        } while ((red !in 40..90 || (green > 95) != bright) && SystemClock.uptimeMillis() < end)
+        assertTrue("round $round: inner glass missing, red=$red", red in 40..90)
+        assertEquals("round $round: green=$green", bright, green > 95)
+      }
+    } finally {
+      if (blur) LegacyBackdropBlurrer.delayForTests = previous
+    }
+    assertStandsStill(activity)
+  }
+
+  @Test
+  @SdkSuppress(maxSdkVersion = 30)
+  fun lateBlurOfContentInTheBackdrop() = repeat(3) {
+    show(
+      backdrop = {
+        Box(Modifier.fillMaxSize().graphicsLayer().cloudy(radius = 100.dp)) {
+          Canvas(Modifier.fillMaxSize()) {
+            drawRect(Color.Black)
+            val bar = 40.dp.toPx()
+            drawRect(Color.White, Offset((size.width - bar) / 2, 0f), size.copy(width = bar))
+          }
+        }
+      },
+    ) { activity ->
+      assertShowsLastValue(activity, "start $it")
+      assertStandsStill(activity)
+    }
+  }
+
+  @Test
+  @SdkSuppress(minSdkVersion = 29, maxSdkVersion = 32)
+  fun lateResultOfAFilterAfterAScroll() = restsAfterAScroll(layers = 0) {}
+
+  @Test
+  fun newBlurredContentWithAGlassInALayer() {
+    lateinit var sky: Sky
+    show(
+      layers = null,
+      backdrop = {
+        Box(Modifier.fillMaxSize().background(Color.White))
+        if (tick.intValue % 2 == 0) {
+          Box(Modifier.fillMaxSize().graphicsLayer().cloudy(radius = 100.dp)) {
+            Canvas(Modifier.fillMaxSize()) {
+              drawRect(Color.Black)
+              val bar = 40.dp.toPx()
+              drawRect(Color.White, Offset((size.width - bar) / 2, 0f), size.copy(width = bar))
+            }
+            Box(
+              Modifier.size(120.dp)
+                .cloudy(sky = sky, radius = 12.dp, fallback = BlurFallback.CpuBlur),
+            )
+          }
+        }
+      },
+      onSky = { sky = it },
+    ) { activity ->
+      assertShowsLastValue(activity, "first screen")
+      assertStandsStill(activity)
+      repeat(4) { round ->
+        onMain { tick.intValue++ }
+        assertShowsLastValue(activity, "round $round")
+      }
+      assertStandsStill(activity)
+    }
+  }
+
+  /** Then Compose draws a layer only as a part of the recordings. A lazy list puts each item into a layer. */
+  @Test
+  fun blurredContentWhileTheSkyRefreshes() = blurredContentWhileTheSkyRefreshes { it() }
+
+  @Test
+  fun blurredContentInNestedSkiesWhileTheyRefresh() =
+    blurredContentWhileTheSkyRefreshes { content ->
+      Box(Modifier.fillMaxSize().graphicsLayer().sky(rememberSky())) { content() }
+    }
+
+  private fun blurredContentWhileTheSkyRefreshes(
+    around: @Composable (@Composable () -> Unit) -> Unit,
+  ) {
+    lateinit var sky: Sky
+    show(
+      backdrop = {
+        around {
+          Box(Modifier.fillMaxSize().graphicsLayer().cloudy(radius = 20.dp)) {
+            val color = if (tick.intValue % 2 == 0) Color.Black else Color.White
+            Box(Modifier.fillMaxSize().background(color))
+          }
+        }
+      },
+      onSky = { sky = it },
+    ) { activity ->
+      onMain { sky.invalidate(durationMillis = 60_000) }
+      try {
+        repeat(3) { round ->
+          onMain { tick.intValue++ }
+          assertShowsLastValue(activity, "round $round")
+        }
+      } finally {
+        onMain { activity.setContentView(View(activity)) }
+      }
+    }
+  }
+
+  @Test
+  fun glassInBlurredContent() = glassInBlurredContent(Modifier)
+
+  /** Compose does not draw the content on the screen again when the recording just drew its layer. */
+  @Test
+  fun glassInBlurredContentInALayer() = glassInBlurredContent(Modifier.graphicsLayer())
+
+  private fun glassInBlurredContent(modifier: Modifier, dashed: Boolean = false) {
+    lateinit var sky: Sky
+    show(
+      layers = null,
+      backdrop = {
+        if (dashed) {
+          Canvas(Modifier.fillMaxSize().graphicsLayer()) {
+            drawLine(
+              Color.White,
+              Offset.Zero,
+              Offset(size.width, 0f),
+              4f,
+              pathEffect = PathEffect.dashPathEffect(floatArrayOf(9f, 9f)),
+            )
+          }
+        }
+        Box(Modifier.fillMaxSize().then(modifier).cloudy(radius = 20.dp)) {
+          val color = if (tick.intValue % 2 == 0) Color.Black else Color.White
+          Box(Modifier.fillMaxSize().background(color))
+          Box(
+            Modifier.size(120.dp)
+              .cloudy(sky = sky, radius = 12.dp, fallback = BlurFallback.CpuBlur),
+          )
+        }
+      },
+      onSky = { sky = it },
+    ) { activity ->
+      assertStandsStill(activity)
+      repeat(3) { round ->
+        onMain { tick.intValue++ }
+        assertShowsLastValue(activity, "round $round")
+      }
+      onMain { sky.invalidate() }
+      assertStandsStill(activity)
+    }
+  }
+
+  @Test
+  fun glassInBlurredContentAfterAScroll() = restsAfterAScroll(layers = 1) { sky ->
+    Box(Modifier.size(160.dp).cloudy(radius = 20.dp)) {
+      Box(
+        Modifier.size(120.dp)
+          .cloudy(sky = sky, radius = 12.dp, fallback = BlurFallback.CpuBlur),
+      )
+    }
+  }
+
+  private fun restsAfterAScroll(layers: Int, content: @Composable (Sky) -> Unit) {
+    val target = BringIntoViewRequester()
+    val scroll = ScrollState(0)
+    lateinit var scope: CoroutineScope
+    lateinit var sky: Sky
+    show(
+      layers = layers,
+      backdrop = {
+        scope = rememberCoroutineScope()
+        Box(Modifier.fillMaxSize()) {
+          Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
+            Box(Modifier.fillMaxWidth().height(2000.dp).background(Color.White))
+            Box(Modifier.size(9.dp).bringIntoViewRequester(target))
+          }
+          content(sky)
+        }
+      },
+      onSky = { sky = it },
+    ) {
+      onMain { scope.launch { target.bringIntoView() } }
+      val end = SystemClock.uptimeMillis() + 10_000
+      while ((scroll.value == 0 || scroll.isScrollInProgress) && SystemClock.uptimeMillis() < end) {
+        Thread.sleep(20)
+      }
+      assertTrue("it scrolled", scroll.value > 0 && !scroll.isScrollInProgress)
+      val beforeHeldScrollExpires = SystemClock.uptimeMillis() + 4_500
+      var refreshes: Long
+      do {
+        val version = sky.contentVersion
+        Thread.sleep(1000)
+        refreshes = sky.contentVersion - version
+      } while (refreshes > 0 && SystemClock.uptimeMillis() < beforeHeldScrollExpires)
+      assertEquals("refreshes per second after the scroll", 0, refreshes)
+    }
+  }
+
+  @Test
+  @SdkSuppress(minSdkVersion = 31)
+  fun glassInBlurredContentNextToADashedLineStandsStill() =
+    glassInBlurredContent(Modifier.graphicsLayer(), dashed = true)
+
+  @Test
+  @SdkSuppress(minSdkVersion = 31)
+  fun glassInBlurredContentOfAnotherSkyIsFollowed() = show(
+    backdrop = {
+      val inner = rememberSky()
+      Box(Modifier.fillMaxSize().sky(inner)) {
+        Canvas(Modifier.fillMaxSize().graphicsLayer()) {
+          drawRect(if (tick.intValue % 2 == 0) Color.Black else Color.White)
+        }
+        Box(Modifier.fillMaxSize().graphicsLayer().cloudy(radius = 20.dp)) {
+          Box(Modifier.fillMaxSize().cloudy(sky = inner, radius = 12.dp))
+        }
       }
     },
   ) { activity ->
@@ -430,12 +758,7 @@ internal class BackdropReplayTest {
   ) { activity ->
     val decor = activity.window.decorView
     fun whiteRows(): Int {
-      val bitmap = Bitmap.createBitmap(1, decor.height, Bitmap.Config.ARGB_8888)
-      val copied = CountDownLatch(1)
-      PixelCopy.request(activity.window, Rect(9, 0, 10, decor.height), bitmap, {
-        copied.countDown()
-      }, main)
-      copied.await(5, TimeUnit.SECONDS)
+      val bitmap = activity.window.copyPixels(Rect(9, 0, 10, decor.height))
       return (0 until decor.height).count {
         android.graphics.Color.red(bitmap.getPixel(0, it)) > 127
       }

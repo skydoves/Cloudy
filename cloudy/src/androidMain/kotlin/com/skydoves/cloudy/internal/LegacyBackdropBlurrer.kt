@@ -16,9 +16,12 @@
 package com.skydoves.cloudy.internal
 
 import android.graphics.Bitmap
+import android.graphics.BitmapShader
+import android.graphics.Shader
 import android.os.Build
 import android.util.Log
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.toRect
 import androidx.compose.ui.graphics.BlendMode
@@ -74,7 +77,13 @@ internal class LegacyBackdropBlurrer {
   /** Everything a result depends on: a change in any of it makes the result stale. */
   private data class Key(val version: Long, val params: Params)
 
-  private class Blurred(val key: Key, val bitmap: PlatformBitmap, val region: SkyRegion) {
+  private class Blurred(
+    /** The version in it only counts recordings: one that shows the same outdates nothing. */
+    var key: Key,
+    val bitmap: PlatformBitmap,
+    val region: SkyRegion,
+    val picture: Picture?,
+  ) {
     /** Whether the app has [bitmap], which it may keep. */
     var isReported = false
 
@@ -100,24 +109,31 @@ internal class LegacyBackdropBlurrer {
     layer: GraphicsLayer,
     radius: Int,
     progressive: CloudyProgressive,
-  ) {
-    if (size.width < 1f || size.height < 1f) return
-    if (!needsCapture) {
-      drawBlurred()
-      return
+  ): Shown {
+    if (size.width < 1f || size.height < 1f) return Shown.Nothing
+    val offset = node.sampleOffset()
+    val visible = visibleSky(offset, layer.size, size)
+    if (visible.isEmpty) {
+      if (!DrawingReplay.isOn(drawContext.canvas)) dispose()
+      return Shown.Nothing
+    }
+    // A capture of another sky shows what the screen does, and starts nothing.
+    if (!needsCapture || DrawingReplay.isOn(drawContext.canvas)) {
+      return drawBlurred(visible)
     }
 
     val snapshot =
       with(sky.snapshots) { obtain(layer, sky.observeRecordedVersion(), CAPTURE_SCALE) }
     if (snapshot == null || !node.shownContent.accept(sky, snapshot)) {
-      // No usable capture yet (API < 28 captures asynchronously): draw nothing until it lands.
+      // No usable capture yet (API < 28 captures asynchronously, and a capture at this scale can be gone while
+      // the last blur ran): the last blur stays until it lands.
       val error = sky.snapshots.error
       if (error != null) Log.e(TAG, "Failed to capture layer as bitmap", error)
       lastState = if (error != null) CloudyState.Error(error) else CloudyState.Loading
-      return
+      return drawBlurred(visible)
     }
 
-    val params = Params(radius, progressive, node.sampleOffset(), size)
+    val params = Params(radius, progressive, offset, size)
     val key = Key(snapshot.version, params)
     val current = blurred
     if (key == current?.key) {
@@ -126,30 +142,41 @@ internal class LegacyBackdropBlurrer {
       if (lastState !is CloudyState.Success) {
         lastState = CloudyState.Success.Captured(current.bitmap)
       }
+    } else if (current != null && key.params == current.key.params && current.picture != null &&
+      snapshot.picture == current.picture
+    ) {
+      current.key = key
+      if (lastState !is CloudyState.Success) {
+        lastState = CloudyState.Success.Captured(current.bitmap)
+      }
     } else if (key != failedKey) {
-      val region = snapshot.regionFor(params.offset, params.size)
+      val region = skyRegion(
+        IntSize(snapshot.bitmap.width, snapshot.bitmap.height),
+        snapshot.skySize,
+        offset,
+        size,
+        extendEdges = true,
+      )
       if (blurred == null) {
-        adopt(key, region, runCatching { blur(snapshot, region, params) })
+        adopt(key, region, snapshot.picture, runCatching { blur(snapshot, region, params) })
       } else {
         lastState = CloudyState.Loading
         blurJob = node.coroutineScope.launch(Dispatchers.Main, CoroutineStart.UNDISPATCHED) {
-          val result = runCatching {
-            withContext(Dispatchers.Default) { blur(snapshot, region, params) }
-          }
-          adopt(key, region, result)
+          val result = runCatching { blurOnWorker { blur(snapshot, region, params) } }
+          adopt(key, region, snapshot.picture, result)
           blurJob = null
           node.invalidate()
         }
       }
     }
-    drawBlurred()
+    return drawBlurred(visible)
   }
 
-  private fun adopt(key: Key, region: SkyRegion, result: Result<Bitmap>) {
+  private fun adopt(key: Key, region: SkyRegion, picture: Picture?, result: Result<Bitmap>) {
     result.onSuccess { bitmap ->
       blurred?.release()
       val next = PlatformBitmap(bitmap)
-      blurred = Blurred(key, next, region)
+      blurred = Blurred(key, next, region, picture)
       failedKey = null
       lastState = CloudyState.Success.Captured(next)
     }.onFailure { e ->
@@ -167,6 +194,7 @@ internal class LegacyBackdropBlurrer {
     region: SkyRegion,
     params: Params,
   ): Bitmap {
+    if (delayForTests > 0) Thread.sleep(delayForTests)
     val captured = snapshot.bitmap.asAndroidBitmap()
     val source =
       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
@@ -178,52 +206,63 @@ internal class LegacyBackdropBlurrer {
       } else {
         captured
       }
-    val reduction = cpuBlurReduction(params.radius)
-    val output = Bitmap.createBitmap(
-      (region.srcSize.width + reduction - 1) / reduction,
-      (region.srcSize.height + reduction - 1) / reduction,
-      Bitmap.Config.ARGB_8888,
-    )
-    val success = trace("Cloudy.backgroundBlur") {
-      RenderScriptToolkit.backgroundBlur(
-        srcBitmap = source,
-        dstBitmap = output,
-        cropX = region.srcOffset.x,
-        cropY = region.srcOffset.y,
-        radius = cpuBlurRadius(params.radius, CAPTURE_SCALE),
-        cropWidth = region.srcSize.width,
-        cropHeight = region.srcSize.height,
-        reduce = reduction,
-      )
-    }
-    // The capture itself is shared with other overlays; only this call's software copy is ours to free.
-    if (source !== captured) source.recycle()
-    check(success) { "Native blur processing failed" }
-    params.progressive.fadeMask(region, params.size)?.let { mask ->
-      // The mask is in pixels of the region, which may be larger than those of the output.
-      val size = Size(output.width.toFloat(), output.height.toFloat()) * reduction.toFloat()
-      val paint = Paint().apply { blendMode = BlendMode.DstIn }
-      mask.applyTo(size, paint, 1f)
-      Canvas(output.asImageBitmap()).apply {
-        scale(1f / reduction, 1f / reduction)
-        drawRect(size.toRect(), paint)
+    return try {
+      val reduction = cpuBlurReduction(params.radius)
+      Bitmap.createBitmap(
+        (region.srcSize.width + reduction - 1) / reduction,
+        (region.srcSize.height + reduction - 1) / reduction,
+        Bitmap.Config.ARGB_8888,
+      ).recycleOnFailure { output ->
+        val input = source.extendIfNeeded(region)
+        val success = try {
+          trace("Cloudy.backgroundBlur") {
+            RenderScriptToolkit.backgroundBlur(
+              srcBitmap = input,
+              dstBitmap = output,
+              cropX = if (input === source) region.srcOffset.x else 0,
+              cropY = if (input === source) region.srcOffset.y else 0,
+              radius = cpuBlurRadius(params.radius, CAPTURE_SCALE),
+              cropWidth = region.srcSize.width,
+              cropHeight = region.srcSize.height,
+              reduce = reduction,
+            )
+          }
+        } finally {
+          if (input !== source) input.recycle()
+        }
+        check(success) { "Native blur processing failed" }
+        params.progressive.fadeMask(region, params.size)?.let { mask ->
+          // The mask is in pixels of the region, which may be larger than those of the output.
+          val size = Size(output.width.toFloat(), output.height.toFloat()) * reduction.toFloat()
+          val paint = Paint().apply { blendMode = BlendMode.DstIn }
+          mask.applyTo(size, paint, 1f)
+          Canvas(output.asImageBitmap()).apply {
+            scale(1f / reduction, 1f / reduction)
+            drawRect(size.toRect(), paint)
+          }
+        }
       }
+    } finally {
+      if (source !== captured) source.recycle()
     }
-    return output
   }
 
-  private fun ContentDrawScope.drawBlurred() {
-    val current = blurred ?: return
+  /** Draws the last blur. Before the first one, the backdrop behind the node shows as it is. */
+  private fun ContentDrawScope.drawBlurred(visible: Rect): Shown {
+    val current = blurred ?: return Shown.Nothing
     val image = current.bitmap.bitmap.asImageBitmap()
     val reduction = cpuBlurReduction(current.key.params.radius)
     val region = current.region.srcSize
-    placeRegion(current.region) {
-      // The last row and column may stand for pixels past the region. Fitting the image into the region
-      // instead would shift the backdrop.
-      clipRect(right = region.width.toFloat(), bottom = region.height.toFloat()) {
-        drawImage(image, dstSize = IntSize(image.width * reduction, image.height * reduction))
+    clipRect(visible.left, visible.top, visible.right, visible.bottom) {
+      placeRegion(current.region) {
+        // The last row and column may stand for pixels past the region. Fitting the image into the region
+        // instead would shift the backdrop.
+        clipRect(right = region.width.toFloat(), bottom = region.height.toFloat()) {
+          drawImage(image, dstSize = IntSize(image.width * reduction, image.height * reduction))
+        }
       }
     }
+    return Shown(current.picture, current.key.params)
   }
 
   /** The app got [bitmap]. */
@@ -238,5 +277,47 @@ internal class LegacyBackdropBlurrer {
     blurred = null
     failedKey = null
     lastState = CloudyState.Idle
+  }
+
+  internal companion object {
+    /** Makes a blur as slow as on a slow device, in milliseconds. */
+    @Volatile
+    var delayForTests = 0L
+  }
+}
+
+private fun Bitmap.extendIfNeeded(region: SkyRegion): Bitmap {
+  val (x, y) = region.srcOffset
+  val (w, h) = region.srcSize
+  if (x >= 0 && y >= 0 && x + w <= width && y + h <= height) return this
+  return Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).recycleOnFailure { extended ->
+    val paint = android.graphics.Paint().apply {
+      shader = BitmapShader(this@extendIfNeeded, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
+    }
+    android.graphics.Canvas(extended).apply {
+      translate(-x.toFloat(), -y.toFloat())
+      drawPaint(paint)
+    }
+  }
+}
+
+// Cancellation can discard a completed bitmap on the way back to the caller.
+internal suspend fun blurOnWorker(blur: () -> Bitmap): Bitmap {
+  var pending: Bitmap? = null
+  try {
+    return withContext(Dispatchers.Default) { blur().also { pending = it } }
+  } catch (failure: Throwable) {
+    pending?.recycle()
+    throw failure
+  }
+}
+
+internal inline fun Bitmap.recycleOnFailure(fill: (Bitmap) -> Unit): Bitmap {
+  try {
+    fill(this)
+    return this
+  } catch (failure: Throwable) {
+    recycle()
+    throw failure
   }
 }

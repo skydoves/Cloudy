@@ -145,8 +145,11 @@ internal sealed class Stage {
 private const val MAX_CONTENT_BLUR = 532f
 
 /** Uses the schema the stage's own uniforms declared, so each draw binds the defaults equality compares. */
-private fun Stage.Program.resolveProgram(): CachedProgram? =
-  MirageProgramCache.obtain(shader, currentDialect(), UniformSchema(uniforms.schemaEntries))
+private fun Stage.Program.resolveProgram(): CachedProgram? {
+  val dialect = currentDialect()
+  val schema = UniformSchema(uniforms.schemaEntries)
+  return MirageProgramCache.obtain(shader, dialect, schema)?.forStage()
+}
 
 private fun Stage.Program.resolveProgramInPlace(): CachedProgram? =
   program?.takeUnless { it.backend.isBlit }

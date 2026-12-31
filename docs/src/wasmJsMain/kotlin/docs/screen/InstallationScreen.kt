@@ -184,7 +184,8 @@ fun InstallationScreen() {
       text = """
         • Kotlin: 2.4.0+
         • Compose Multiplatform: 1.11.1+
-        • Android: minSdk 23, compileSdk 35+, Android Gradle Plugin 8.6.0+
+        • Android: minSdk 23, compileSdk 35+. We recommend Android Gradle Plugin 9.1.0.
+        • For Android Gradle Plugin 8.6.0, replace the bundled D8 and R8 with version 9.1.31.
         • iOS: iOS 15+ (arm64)
         • macOS: macOS 12+ (Apple silicon)
         • Desktop: JVM 11+

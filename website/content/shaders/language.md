@@ -1,13 +1,13 @@
 ---
-title: Shader language
+title: Language reference
 symbol: MirageShader
 summary: Conditions, loops, functions, source text and errors in a shader.
 section: Shaders
-order: 3
+order: 7
 status: experimental
 ---
 
-Read [Your first shader](first-shader.md) before this page.
+Start with [a solid color](getting-started.md) or [a filter over an image](first-shader.md). See [Shader recipes](shader-recipes.md) for a complete overlay.
 
 ## Conditions and loops
 
@@ -64,6 +64,8 @@ In the body of a shader with a `ShaderUniforms` class, a function that reads the
 | `mirageDensity` | Pixels per `dp` |
 
 They exist in the compiled shader only if it uses them.
+
+In a `ShaderUniforms` class, an integer uniform is a `UniformInt1`. Read it in the body as a number with `toFloat1()`.
 
 ## Source text
 
@@ -134,7 +136,7 @@ A Kotlin body also throws for:
 - `==` between two different shader values or int uniforms, or the `value` of a uniform
 - a number that is NaN or infinite, or a division by the number 0, in the body of a shader with a `ShaderUniforms` class. The body of a lambda calculates with the numbers of the moment, such as a width before the first layout, so it does not throw. The pixels that use such a number are not defined
 - a uniform of another `ShaderUniforms` object, or one that the body of another shader declared
-- a uniform or a `shaderFunction` whose name is taken, or has other characters than A to Z, digits and `_`
+- a uniform or a `shaderFunction` whose name is taken, such as `sign` or `distance`, or has other characters than A to Z, digits and `_`
 - an index outside of an array uniform
 - a `loop` whose `maxIterations` is not from 1 to 99,999. A `count` outside that range is fine: it is known only when the shader runs, and `maxIterations` limits it
 - a `guard` in a shader function that does not return a `Half4`

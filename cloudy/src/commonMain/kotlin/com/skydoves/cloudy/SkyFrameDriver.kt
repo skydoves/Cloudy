@@ -166,12 +166,20 @@ internal class SkyFrameDriver(
           // only clock the loop trusts: deadline math and the exit test both use this `now`.
           keepGoing = withFrameNanos { now ->
             if (pendingExtensionMs > 0L) {
-              refreshUntilNanos = maxOf(refreshUntilNanos, now + pendingExtensionMs * 1_000_000L)
+              val extension = pendingExtensionMs.milliseconds.inWholeNanoseconds
+              val deadline = if (now > Long.MAX_VALUE - extension) {
+                Long.MAX_VALUE
+              } else {
+                now + extension
+              }
+              refreshUntilNanos = maxOf(refreshUntilNanos, deadline)
               pendingExtensionMs = 0L
             }
             val active = now < refreshUntilNanos
-            if (active) {
-              // Re-capture the moved backdrop, then re-blur the overlays against it, this frame.
+            // A silent change may have landed between the last frame and the deadline.
+            // Capture on this final callback without waiting for another frame.
+            if (refreshUntilNanos != 0L) {
+              if (!active) refreshUntilNanos = 0L
               recorderInvalidate?.invoke()
               invalidateOverlays()
             }

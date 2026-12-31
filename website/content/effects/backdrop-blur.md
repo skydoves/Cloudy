@@ -112,7 +112,9 @@ On Android 11 (API 30) and older, this needs `fallback = BlurFallback.CpuBlur`. 
 
 ## Refresh the blur
 
-The blur follows the background by itself, whether it scrolls, animates or changes its content. Once nothing on the screen moves, it draws no more frames.
+By default, `rememberSky()` follows changes to the background. It is equivalent to `rememberSky(followsContent = true)`.
+
+On Android, `rememberSky(followsContent = false)` holds the last capture until a scroll gesture, a resize, a new backdrop or overlay, or a call to `sky.invalidate()`. Live layers still update. The flag has no effect on iOS, macOS, desktop or web. Changing the flag keeps the same `Sky`.
 
 Call `invalidate()` for the changes it cannot see:
 
@@ -122,13 +124,13 @@ Call `invalidate()` for the changes it cannot see:
 - On Android, a background with a draw block that draws something else each time it runs, such as random particles, unless a state that a draw block reads changes too.
 - On iOS, macOS, desktop and web, a glass inside the sky with a layer in between, such as a `cloudy(sky)` item of a `LazyColumn` in the sky. Only scroll gestures refresh it.
 
-`invalidate()` refreshes only for a short time. For a longer change, pass its duration. Otherwise the blur stops partway:
+On Android with `followsContent = false`, `sky.invalidate()` requests one new capture. For an animation, pass its duration in milliseconds.
 
 ```kotlin
 sky.invalidate(durationMillis = 240)
 ```
 
-> **Cost on Android:** some glasses draw a capture of the background. These are `cloudy(sky)` on Android 11 (API 30) and older, `mirage(sky)` on every version, and `cloudy(sky)` on Android 12 (API 31) and newer with a layer between it and its sky. They capture once or more for each frame in which the background changes, which can drop frames on a slow device. While the background stands still nothing is captured, even if something on the glass moves. Exceptions are the first seconds after a scroll of the background, the frame after an animation, and a background with an AGSL `RuntimeShader`: there, every frame in which any state of the app changed counts. To tell, Cloudy runs the drawing of the background once or twice more after a frame in which any state of the app changed. Keep side effects and large allocations out of its draw blocks.
+> **Cost on Android with the default refresh behavior:** some glasses draw a capture of the background. These are `cloudy(sky)` on Android 11 (API 30) and older, `mirage(sky)` on every version, and `cloudy(sky)` on Android 12 (API 31) and newer with a layer between it and its sky. They capture once or more for each frame in which the background changes, which can drop frames on a slow device. While the background stands still nothing is captured, even if something on the glass moves. Exceptions are the first seconds after a scroll of the background, the frame after an animation, and a background with an AGSL `RuntimeShader`: there, every frame in which any state of the app changed counts. To tell, Cloudy runs the drawing of the background once or twice more after a frame in which any state of the app changed. Keep side effects and large allocations out of its draw blocks.
 
 ## Older Android devices
 
@@ -149,7 +151,7 @@ Modifier.cloudy(sky = sky, tint = tint, fallback = BlurFallback.CpuBlur)
 
 ## Add a highlight
 
-`light` draws a highlight over the blur, from the same light sources as liquid glass. It is experimental. See [Moving light](liquid-glass.md#moving-light).
+`light` draws a highlight over the blur, from the same light sources as liquid glass. Only motion-driven sources require the experimental opt-in. See [Moving light](liquid-glass.md#moving-light).
 
 ```kotlin
 @OptIn(ExperimentalLiquidGlassMotion::class)
@@ -173,6 +175,9 @@ fun GlassBar(sky: Sky) {
 @Composable
 fun rememberSky(): Sky
 
+@Composable
+fun rememberSky(followsContent: Boolean): Sky
+
 fun Modifier.sky(sky: Sky): Modifier
 
 fun Modifier.cloudy(
@@ -194,7 +199,7 @@ fun Modifier.cloudy(
 | `radius` | `8.dp` (`CloudyDefaults.BackgroundBlurRadius`) | Blur radius. Must not be negative. `0.dp` draws the background sharp, without a color overlay. The CPU blur gets no stronger above about 290 pixels |
 | `progressive` | `CloudyProgressive.None` | Where the blur fades. A color overlay ignores it |
 | `tint` | `Color.Transparent` | Color drawn over the blur, and the color of the default `fallback` |
-| `light` | `null` | Experimental highlight over the blur. A color overlay ignores it. Motion from the gyroscope needs Android 13 (API 33) |
+| `light` | `null` | Highlight over the blur. A color overlay ignores it. Motion from the gyroscope needs Android 13 (API 33) |
 | `enabled` | `true` | `false` draws only the composable's own content, without the background |
 | `fallback` | `BlurFallback.ColorOverlay()` | What Android 11 (API 30) and older show: a color, or `BlurFallback.CpuBlur` |
 | `shape` | `RectangleShape` | Clips the blurred background |

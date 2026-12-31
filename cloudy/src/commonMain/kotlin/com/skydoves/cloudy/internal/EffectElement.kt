@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-@file:OptIn(ExperimentalMirage::class)
+@file:OptIn(ExperimentalMirage::class, ExperimentalAtomicApi::class)
 
 package com.skydoves.cloudy.internal
 
@@ -22,8 +22,12 @@ import androidx.compose.ui.platform.InspectorInfo
 import com.skydoves.cloudy.CloudyState
 import com.skydoves.cloudy.ExperimentalMirage
 import com.skydoves.cloudy.MirageClock
+import com.skydoves.cloudy.ScopeUniforms
+import com.skydoves.cloudy.ShaderUniforms
 import com.skydoves.cloudy.Sky
 import com.skydoves.cloudy.SourceBinding
+import kotlin.concurrent.atomics.AtomicBoolean
+import kotlin.concurrent.atomics.ExperimentalAtomicApi
 
 /**
  * Element that reconciles an [EffectNode]. Equatable on the stage-0 [sky] (the backdrop's [Sky], or
@@ -58,11 +62,58 @@ internal class EffectElement(
   private val onStateChanged: ((CloudyState) -> Unit)?,
 ) : ModifierNodeElement<EffectNode>() {
 
-  override fun create(): EffectNode =
-    EffectNode(effectFactory, sky, clock, enabled, stages, postProcess, onStateChanged)
+  // Only explicit snapshots opt into constructing another user object on modifier reuse.
+  private val declaration = Any()
+  private val claimed = AtomicBoolean(false)
+
+  private fun Stage.Program.uniformsForReuse(): ShaderUniforms {
+    // The class-free DSL owns its handles. Copying declarations never evaluates a user source.
+    val original = uniforms
+    if (original is ScopeUniforms) return original.copy()
+    if (!shader.usesSnapshot) return uniforms
+    return shader.uniformsFactory().also { it.restoreDeclaration(uniforms) }
+  }
+
+  private fun stagesForNode(): List<Stage> {
+    if (stages.none { it is Stage.Program } || claimed.compareAndSet(false, true)) return stages
+    return stages.map { stage ->
+      when (stage) {
+        is Stage.PlatformFilter -> stage
+
+        is Stage.ProgramFilter -> Stage.ProgramFilter(
+          stage.shader,
+          stage.uniformsForReuse(),
+          stage.uniformsBlock,
+          stage.shape,
+        )
+
+        is Stage.Overlay -> Stage.Overlay(
+          stage.shader,
+          stage.uniformsForReuse(),
+          stage.uniformsBlock,
+          stage.blendMode,
+          stage.shape,
+        )
+      }
+    }
+  }
+
+  override fun create(): EffectNode = EffectNode(
+    effectFactory,
+    sky,
+    clock,
+    enabled,
+    stagesForNode(),
+    postProcess,
+    onStateChanged,
+  ).also {
+    it.stageDeclaration = declaration
+  }
 
   override fun update(node: EffectNode) {
-    node.update(effectFactory, sky, clock, enabled, stages, postProcess, onStateChanged)
+    val owned = if (node.stageDeclaration === declaration) node.stages else stagesForNode()
+    node.update(effectFactory, sky, clock, enabled, owned, postProcess, onStateChanged)
+    node.stageDeclaration = declaration
   }
 
   override fun InspectorInfo.inspectableProperties() {
@@ -90,6 +141,7 @@ internal class EffectElement(
       val stage = stages[i]
       val otherStage = other.stages[i]
       if (stage is Stage.Program && otherStage is Stage.Program) {
+        if (stage.shader.usesSnapshot != otherStage.shader.usesSnapshot) return false
         if (!sameBlock(stage.uniformsBlock, otherStage.uniformsBlock)) return false
         if (!sameDefaults(stage.uniforms, otherStage.uniforms)) return false
       }

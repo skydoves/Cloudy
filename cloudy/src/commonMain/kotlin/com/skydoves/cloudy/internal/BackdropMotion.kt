@@ -18,6 +18,7 @@ package com.skydoves.cloudy.internal
 import androidx.compose.runtime.State
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.graphics.Canvas
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.node.DelegatableNode
 import kotlin.concurrent.Volatile
@@ -47,9 +48,15 @@ internal class StateChanges(private val ignored: Any) {
 
 /**
  * Runs [block] right before the window of this node draws a frame with something new in it, early enough
- * for an invalidation to join that frame. Never causes a frame. Returns what ends it.
+ * for an invalidation to join that frame. Returns what ends it.
+ *
+ * Android tells of a frame without causing one. Elsewhere only waiting for a frame tells of it, and that makes the
+ * window draw after every change of a state, even one that nothing shows. So it only waits while [mayCauseFrames].
  */
-internal expect fun DelegatableNode.beforeEachFrame(block: () -> Unit): () -> Unit
+internal expect fun DelegatableNode.beforeEachFrame(
+  mayCauseFrames: () -> Boolean = { false },
+  block: () -> Unit,
+): () -> Unit
 
 /**
  * Whether a popup or a dialog has a surface that keeps its picture while the content below it changes, and
@@ -69,7 +76,25 @@ internal expect class DrawingComparison() {
 
   /** Whether the last layer draws something that can change without [hasChanged] seeing any of it. */
   val isBlind: Boolean
+
+  /** Whether a [DrawingReplay] shows the last layer as the screen does. */
+  val canReplay: Boolean
 }
+
+/**
+ * Makes the window of this node draw once more. An invalidation of a layer that is already waiting for its
+ * redraw does not, and one made while drawing leaves a layer in that state.
+ */
+internal expect fun DelegatableNode.requestFrame()
+
+/**
+ * Waits until an invalidation counts again, in a coroutine that was launched while drawing. Where the dispatcher
+ * of a scene runs it at once, that is the start of the next frame, which this then causes.
+ */
+internal expect suspend fun awaitEndOfDrawing()
+
+/** Whether both have the same size and pixels. Only for skies in a [SkyCircle], which reads them back. */
+internal expect fun ImageBitmap.hasPixelsOf(other: ImageBitmap): Boolean
 
 /** Whether what is drawn here is only compared by a [DrawingComparison]. */
 internal expect val Canvas.isComparing: Boolean

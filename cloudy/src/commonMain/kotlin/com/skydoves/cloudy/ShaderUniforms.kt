@@ -38,6 +38,8 @@ import com.skydoves.cloudy.edsl.description
 import com.skydoves.cloudy.edsl.isSameObject
 import com.skydoves.cloudy.edsl.noteHashed
 import com.skydoves.cloudy.internal.UniformEntry
+import com.skydoves.cloudy.internal.UniformSchema
+import com.skydoves.cloudy.internal.resetToDefaults
 import kotlin.properties.PropertyDelegateProvider
 import kotlin.properties.ReadOnlyProperty
 import kotlin.reflect.KProperty
@@ -52,8 +54,8 @@ import kotlin.reflect.KProperty
  * uniform binding order — the delegate registers slots eagerly in `provideDelegate`, so the slot
  * index equals the source order with no reflection (KMP-safe).
  *
- * Lifetime: the engine creates one instance per node and reuses it — every uniform write happens on
- * the single draw-phase thread, so no synchronization and no per-frame allocation.
+ * Reusing a modifier retains the declared uniforms object, including fields added by subclasses.
+ * Pass [snapshotUniforms] directly for independent instances built from the same array snapshot.
  *
  * A handle plays two roles from one object: at draw time it carries the per-draw value and its binding
  * slot; inside a traced kernel body it *is* the shader expression that reads that uniform — the typed
@@ -82,6 +84,24 @@ public abstract class ShaderUniforms {
   /** The declared handles in binding order (index == [UniformHandle.slot]). Read per draw. */
   internal val handles: List<UniformHandle>
     get() = registeredHandles
+
+  internal fun restoreDeclaration(original: ShaderUniforms) {
+    require(registered.size == original.schemaEntries.size)
+    for (i in registered.indices) {
+      val entry = original.schemaEntries[i]
+      val current = registered[i]
+      require(
+        current.name == entry.name && current.glslType == entry.glslType &&
+          current.isColor == entry.isColor && current.isTexture == entry.isTexture,
+      )
+      registered[i] = entry
+      val handle = handles[i]
+      if (handle is UniformTexture) {
+        handle.declaredTileMode = (original.handles[i] as UniformTexture).declaredTileMode
+      }
+    }
+    resetToDefaults(this, UniformSchema(registered))
+  }
 
   /** Declares a `uniform float`. Handle: [UniformFloat]. */
   protected fun uniform(default: Float): UniformProvider<UniformFloat> =
@@ -427,7 +447,11 @@ public class UniformFloatArray internal constructor(
     }
     set(v) {
       refuseInBody()
-      require(v.size == size) { "UniformFloatArray value must have size $size, was ${v.size}" }
+      require(v.size == size) {
+        "UniformFloatArray value must have size $size, was ${v.size}. " +
+          "Write $size values. If the input changes, use snapshotUniforms(input, ::YourUniforms) " +
+          "when declaring the shader. For a new length, redeclare the shader and modifier."
+      }
       field = v.copyOf()
     }
 
@@ -502,7 +526,7 @@ public class UniformTexture internal constructor(
     }
 
   /** The tile mode of the declaration, which a uniforms block cannot change. */
-  internal val declaredTileMode: TileMode = tileMode
+  internal var declaredTileMode: TileMode = tileMode
 
   public operator fun invoke(v: ImageBitmap?) {
     value = v

@@ -13,15 +13,25 @@ export function parseVersion(source) {
 }
 
 // Astro runs in website/, and moves this file into its output, so the path starts from the former.
-export const version = parseVersion(
+const buildVersion = parseVersion(
   readFileSync(
     join(process.cwd(), '../buildSrc/src/main/kotlin/com/skydoves/cloudy/Configuration.kt'),
     'utf8',
   ),
 );
 
-/** A note for every page while the pages describe names that the released version does not have. */
-export const notice =
-  version === '1.0.0-alpha01'
-    ? 'Not released yet: these pages describe the version after 1.0.0-alpha01. That version takes lengths in pixels and has the 0.7.x names, which are listed in Migrate to 1.0.'
-    : undefined;
+export function installation(buildVersion) {
+  if (buildVersion !== '1.0.0-alpha01') return { version: buildVersion };
+  return {
+    version: 'VERSION',
+    notice:
+      'Release preview. VERSION stands for the next release, which is not on Maven Central yet. ' +
+      'The examples use Dp for blur radii. Cloudy 1.0.0-alpha01 takes integer pixels and has no cloudy-shaders package.',
+  };
+}
+
+const install = installation(buildVersion);
+export const version = install.version;
+export const notice = version === '1.0.0'
+  ? 'Release preview. Cloudy 1.0.0 is not on Maven Central yet. Use the 1.0.0 dependencies only after publication.'
+  : install.notice;

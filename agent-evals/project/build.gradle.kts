@@ -12,8 +12,8 @@ kotlin {
       implementation("org.jetbrains.compose.runtime:runtime:1.11.1")
       implementation("org.jetbrains.compose.foundation:foundation:1.11.1")
       implementation("org.jetbrains.compose.ui:ui:1.11.1")
-      implementation("com.github.skydoves:cloudy:1.0.0-alpha02")
-      implementation("com.github.skydoves:cloudy-shaders:1.0.0-alpha02")
+      implementation("com.github.skydoves:cloudy:1.0.0")
+      implementation("com.github.skydoves:cloudy-shaders:1.0.0")
     }
   }
 }

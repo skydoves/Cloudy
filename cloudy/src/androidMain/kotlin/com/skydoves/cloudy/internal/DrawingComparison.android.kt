@@ -72,6 +72,11 @@ internal actual class DrawingComparison {
 
   actual val isBlind: Boolean get() = canvas?.blind == true
 
+  actual val canReplay: Boolean get() = ran && canvas?.needsHardware == false
+
+  /** Whether the last run came to its end. */
+  private var ran = false
+
   actual fun hasChanged(layer: GraphicsLayer): Boolean {
     if (layer.isReleased || layer.size.width <= 0 || layer.size.height <= 0) return false
     val canvas = canvas?.takeIf { size == layer.size } ?: HashingCanvas(layer.size).also {
@@ -112,6 +117,7 @@ internal actual class DrawingComparison {
   private fun replay(layer: GraphicsLayer, canvas: HashingCanvas) {
     canvas.start()
     states.clear()
+    ran = true
     try {
       Snapshot.observe(readObserver = { if (!canvas.ignoresStates) states += it }) {
         scope.draw(Density(1f), LayoutDirection.Ltr, ComposeCanvas(canvas), size.toSize()) {
@@ -121,6 +127,7 @@ internal actual class DrawingComparison {
     } catch (_: Exception) {
       // Whatever does not run on this canvas may still run on the screen.
       canvas.giveUp()
+      ran = false
     }
   }
 }
@@ -138,6 +145,30 @@ internal actual fun ComposeCanvas.withoutComparing(block: () -> Unit) {
     block()
   } finally {
     canvas.ignoresStates = false
+  }
+}
+
+internal actual class ReplayCheck {
+  private var canvas: HashingCanvas? = null
+  private var size = IntSize.Zero
+
+  actual fun canReplay(layer: GraphicsLayer, onCanvas: (ComposeCanvas) -> Unit): Boolean {
+    val canvas = canvas?.takeIf { size == layer.size } ?: HashingCanvas(layer.size).also {
+      canvas = it
+      size = layer.size
+    }
+    canvas.start()
+    val wrapper = ComposeCanvas(canvas)
+    onCanvas(wrapper)
+    return try {
+      CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, wrapper, size.toSize()) {
+        drawLayer(layer)
+      }
+      !canvas.needsHardware
+    } catch (_: Exception) {
+      // It may still run on the canvas of the screen.
+      false
+    }
   }
 }
 
@@ -162,6 +193,17 @@ private class HashingCanvas(size: IntSize) :
     private set
   var ignoresStates = false
 
+  /**
+   * Whether something was drawn that comes out differently on a canvas without hardware acceleration, see
+   * [ReplayCheck].
+   */
+  var needsHardware = false
+    private set
+
+  /** The bounds of a layer that was just saved. Compose moves the canvas next. */
+  private val layerBounds = RectF()
+  private var layerMayMove = false
+
   private val matrixValues = FloatArray(9)
   private val shaderMatrix = Matrix()
   private val pathBounds = RectF()
@@ -174,6 +216,8 @@ private class HashingCanvas(size: IntSize) :
     identityCount = 0
     imprecise = false
     blind = false
+    needsHardware = false
+    layerMayMove = false
   }
 
   /** The identities of what [hash] knows by its type only, in the order it was drawn. */
@@ -308,6 +352,10 @@ private class HashingCanvas(size: IntSize) :
     for (i in offset until offset + count) add(values[i])
   }
 
+  private fun add(values: IntArray, offset: Int, count: Int) {
+    for (i in offset until offset + count) add(values[i])
+  }
+
   // Transforms and clips. They keep working on the canvas as well, for whoever asks for the clip bounds.
 
   override fun save(): Int {
@@ -332,7 +380,22 @@ private class HashingCanvas(size: IntSize) :
     add(l, t, r, b)
     add(alpha)
     add(paint)
+    layerBounds.set(0f, 0f, r - l, b - t)
+    layerMayMove = !layerBounds.isEmpty
     return super.save()
+  }
+
+  /**
+   * A translucent layer that Compose draws on such a canvas gets a buffer with the bounds it has before
+   * [matrix] moves it. What it draws outside of them is cut off.
+   */
+  private fun checkBuffer(matrix: Matrix?) {
+    if (!layerMayMove) return
+    layerMayMove = false
+    val moved = RectF(layerBounds)
+    matrix?.mapRect(moved)
+    moved.inset(ROUNDING, ROUNDING)
+    if (!layerBounds.contains(moved)) needsHardware = true
   }
 
   override fun saveLayer(bounds: RectF?, paint: Paint?): Int {
@@ -407,6 +470,7 @@ private class HashingCanvas(size: IntSize) :
   }
 
   override fun concat(matrix: Matrix?) {
+    checkBuffer(matrix)
     add(9)
     add(matrix)
     super.concat(matrix)
@@ -683,7 +747,11 @@ private class HashingCanvas(size: IntSize) :
     height: Int,
     hasAlpha: Boolean,
     paint: Paint?,
-  ) = giveUp()
+  ) = draw(41, paint) {
+    for (row in 0 until height) add(colors, offset + row * stride, width)
+    add(x, y, width.toFloat(), height.toFloat())
+    add(hasAlpha)
+  }
 
   @Deprecated("Deprecated in Java")
   override fun drawBitmap(
@@ -696,7 +764,7 @@ private class HashingCanvas(size: IntSize) :
     height: Int,
     hasAlpha: Boolean,
     paint: Paint?,
-  ) = giveUp()
+  ) = drawBitmap(colors, offset, stride, x.toFloat(), y.toFloat(), width, height, hasAlpha, paint)
 
   override fun drawPatch(patch: NinePatch, dst: Rect, paint: Paint?) = draw(38, paint) {
     add(patch)
@@ -734,6 +802,15 @@ private class HashingCanvas(size: IntSize) :
   override fun drawText(text: CharArray, index: Int, count: Int, x: Float, y: Float, paint: Paint) =
     drawText(paint, x, y) { add(text, index, count) }
 
+  /** The letters around a run, and its direction, change the shapes of those in it. */
+  private fun addRun(start: Int, end: Int, contextStart: Int, contextEnd: Int, isRtl: Boolean) {
+    add(start)
+    add(end)
+    add(contextStart)
+    add(contextEnd)
+    add(isRtl)
+  }
+
   override fun drawTextRun(
     text: CharArray,
     index: Int,
@@ -744,7 +821,10 @@ private class HashingCanvas(size: IntSize) :
     y: Float,
     isRtl: Boolean,
     paint: Paint,
-  ) = drawText(paint, x, y) { add(text, index, count) }
+  ) = drawText(paint, x, y) {
+    add(text, contextIndex, contextCount)
+    addRun(index, index + count, contextIndex, contextIndex + contextCount, isRtl)
+  }
 
   override fun drawTextRun(
     text: CharSequence,
@@ -756,7 +836,10 @@ private class HashingCanvas(size: IntSize) :
     y: Float,
     isRtl: Boolean,
     paint: Paint,
-  ) = drawText(paint, x, y) { add(text, start, end) }
+  ) = drawText(paint, x, y) {
+    add(text, contextStart, contextEnd)
+    addRun(start, end, contextStart, contextEnd, isRtl)
+  }
 
   override fun drawTextRun(
     text: MeasuredText,
@@ -770,8 +853,7 @@ private class HashingCanvas(size: IntSize) :
     paint: Paint,
   ) = drawText(paint, x, y) {
     add(text)
-    add(start)
-    add(end)
+    addRun(start, end, contextStart, contextEnd, isRtl)
   }
 
   override fun drawTextOnPath(text: String, path: Path, h: Float, v: Float, paint: Paint) =
@@ -825,7 +907,14 @@ private class HashingCanvas(size: IntSize) :
     indexOffset: Int,
     indexCount: Int,
     paint: Paint,
-  ) = giveUp()
+  ) = draw(42, paint) {
+    add(mode)
+    add(verts, vertOffset, vertexCount)
+    texs?.let { add(it, texOffset, vertexCount) }
+    // Two values make a vertex, which has one color.
+    colors?.let { add(it, colorOffset, vertexCount / 2) }
+    indices?.let { for (i in indexOffset until indexOffset + indexCount) add(it[i].toInt()) }
+  }
 
   override fun drawBitmapMesh(
     bitmap: Bitmap,
@@ -836,37 +925,70 @@ private class HashingCanvas(size: IntSize) :
     colors: IntArray?,
     colorOffset: Int,
     paint: Paint?,
-  ) = giveUp()
+  ) = draw(43, paint) {
+    val vertices = (meshWidth + 1) * (meshHeight + 1)
+    add(bitmap)
+    add(meshWidth)
+    add(verts, vertOffset, vertices * 2)
+    colors?.let { add(it, colorOffset, vertices) }
+  }
 
   @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
   override fun drawMesh(mesh: Mesh, blendMode: BlendMode?, paint: Paint) = giveUp()
 
-  override fun drawRegion(region: Region, paint: Paint) = giveUp()
+  override fun drawRegion(region: Region, paint: Paint) = draw(44, paint) {
+    add(region.boundaryPath)
+  }
 
-  override fun clipShader(shader: Shader) = giveUp()
+  override fun clipShader(shader: Shader) {
+    add(46)
+    add(shader)
+  }
 
-  override fun clipOutShader(shader: Shader) = giveUp()
+  override fun clipOutShader(shader: Shader) {
+    add(47)
+    add(shader)
+  }
 
   override fun concat(m: Matrix44?) = giveUp()
 
-  override fun drawPicture(picture: Picture) = giveUp()
+  // What a picture shows cannot be read back.
+  override fun drawPicture(picture: Picture) = draw(45, null) { addType(picture) }
 
-  override fun drawPicture(picture: Picture, dst: Rect) = giveUp()
+  override fun drawPicture(picture: Picture, dst: Rect) = draw(45, null) {
+    addType(picture)
+    add(dst)
+  }
 
-  override fun drawPicture(picture: Picture, dst: RectF) = giveUp()
+  override fun drawPicture(picture: Picture, dst: RectF) = draw(45, null) {
+    addType(picture)
+    add(dst)
+  }
 
-  override fun drawRenderNode(renderNode: RenderNode) = giveUp()
+  override fun drawRenderNode(renderNode: RenderNode) {
+    needsHardware = true
+    giveUp()
+  }
 
   @Deprecated("Deprecated in Java")
-  override fun drawPosText(text: String, pos: FloatArray, paint: Paint) = giveUp()
+  override fun drawPosText(text: String, pos: FloatArray, paint: Paint) = drawText(paint, 0f, 0f) {
+    add(text, 0, text.length)
+    add(pos, 0, text.length * 2)
+  }
 
   @Deprecated("Deprecated in Java")
   override fun drawPosText(text: CharArray, index: Int, count: Int, pos: FloatArray, paint: Paint) =
-    giveUp()
+    drawText(paint, 0f, 0f) {
+      add(text, index, count)
+      add(pos, 0, count * 2)
+    }
 
   private companion object {
     /** In pixels. A path that moves less looks the same. */
     const val PATH_ERROR = 0.25f
+
+    /** How far rounding may move a layer. */
+    const val ROUNDING = 0.01f
   }
 }
 

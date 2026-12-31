@@ -40,6 +40,7 @@ import com.skydoves.cloudy.internal.EffectFactory
 import com.skydoves.cloudy.internal.EffectNode
 import com.skydoves.cloudy.internal.LegacyForegroundBlurrer
 import com.skydoves.cloudy.internal.PostProcess
+import com.skydoves.cloudy.internal.Shown
 import com.skydoves.cloudy.internal.Stage
 import com.skydoves.cloudy.internal.contentProbe
 import org.junit.Assert.assertEquals
@@ -47,6 +48,9 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import android.graphics.Color as AndroidColor
 
@@ -168,20 +172,81 @@ internal class ForegroundBlurAttemptsTest {
     assertTrue("$during captures in 120 changes", during >= 30)
   }
 
-  private fun setContent(onStateChanged: (CloudyState) -> Unit = { states += it }) {
+  @Test
+  fun throwingBlurRecyclesUnreportedOutput() {
+    lateinit var failed: Bitmap
+    setContent(beforeBlur = {
+      failed = it
+      throw UnsatisfiedLinkError("native blur unavailable")
+    })
+    rule.waitUntil(5_000) { states.lastOrNull() is CloudyState.Error }
+    assertTrue(failed.isRecycled)
+  }
+
+  @Test
+  fun detachWaitsForWorkerBeforeRecyclingOutput() {
+    val started = CountDownLatch(1)
+    val resume = CountDownLatch(1)
+    lateinit var pending: Bitmap
+    fails = false
+    setContent(beforeBlur = {
+      pending = it
+      started.countDown()
+      check(resume.await(10, TimeUnit.SECONDS))
+    })
+    try {
+      assertTrue(started.await(5, TimeUnit.SECONDS))
+      shown = false
+      rule.waitForIdle()
+      assertFalse(pending.isRecycled)
+    } finally {
+      resume.countDown()
+    }
+    rule.waitUntil(5_000) { pending.isRecycled }
+    assertTrue(states.none { it is CloudyState.Success.Captured })
+  }
+
+  @Test
+  fun transparentRetriesReleaseOnlyTheDiscardedOutputs() {
+    val outputs = CopyOnWriteArrayList<Bitmap>()
+    fails = false
+    setContent(beforeBlur = { outputs.add(it) }, outputColor = AndroidColor.TRANSPARENT)
+    rule.waitUntil(10_000) { states.lastOrNull() is CloudyState.Success.Captured }
+    val reported = (states.last() as CloudyState.Success.Captured).bitmap.bitmap
+    assertEquals(6, outputs.size)
+    assertTrue(outputs.dropLast(1).all { it.isRecycled })
+    assertTrue(outputs.last() === reported)
+    shown = false
+    rule.waitForIdle()
+    assertFalse(reported.isRecycled)
+    assertEquals(AndroidColor.TRANSPARENT, reported.getPixel(0, 0))
+  }
+
+  private fun setContent(
+    onStateChanged: (CloudyState) -> Unit = { states += it },
+    beforeBlur: (Bitmap) -> Unit = {},
+    outputColor: Int = AndroidColor.RED,
+  ) {
     val blurrer = LegacyForegroundBlurrer { _, output, _ ->
-      output.eraseColor(AndroidColor.RED) // A blur that comes out empty is captured again.
+      beforeBlur(output)
+      output.eraseColor(outputColor)
       attempts.incrementAndGet()
       !fails
     }
     val effect = object : Effect {
-      override fun ContentDrawScope.draw(node: EffectNode, recordSource: DrawScope.() -> Unit) {
+      override fun ContentDrawScope.draw(
+        node: EffectNode,
+        recordSource: DrawScope.() -> Unit,
+      ): Shown? {
         with(blurrer) {
           draw(node, node.radiusPx(node.stages.single() as Stage.PlatformFilter), recordSource)
         }
+        return null
       }
 
       override fun onContentDrawn() = blurrer.onContentDrawn()
+
+      override fun contentShown(node: EffectNode) = blurrer.shown(node)
 
       override fun currentState(node: EffectNode): CloudyState = blurrer.lastState.also {
         if (it is CloudyState.Success.Captured) bitmaps += it.bitmap.bitmap

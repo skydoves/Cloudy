@@ -72,7 +72,10 @@ fun ApiSkyScreen() {
     Spacer(modifier = Modifier.height(12.dp))
 
     Text(
-      text = "Creates and remembers a Sky instance for background blur functionality.",
+      text =
+      "By default, the backdrop follows content changes. On Android, pass followsContent = false " +
+        "to keep the last capture until a scroll, a resize, a new backdrop or overlay, or a call " +
+        "to sky.invalidate(). Live layers still update.",
       style = DocsTheme.typography.body,
       color = DocsTheme.colors.onSurfaceVariant,
     )
@@ -83,6 +86,9 @@ fun ApiSkyScreen() {
       code = """
         @Composable
         fun rememberSky(): Sky
+
+        @Composable
+        fun rememberSky(followsContent: Boolean): Sky
       """,
     )
 
@@ -222,11 +228,12 @@ fun ApiSkyScreen() {
     Spacer(modifier = Modifier.height(12.dp))
 
     Text(
-      text = "The blur follows scrolls, animations and changed content by itself. Call " +
+      text = "With automatic updates, call " +
         "invalidate() for a change that has no Compose state behind it, such as a View that " +
-        "redraws, where only a render effect or a shadow changes, and for random drawing. On " +
-        "platforms other than Android, also call it when the glass sits inside the sky with a " +
-        "layer in between, where only scroll gestures refresh it.",
+        "redraws, where only a render effect or a shadow changes, and for random drawing. " +
+        "Also refresh after a draw block builds a dash effect or color matrix from a changed " +
+        "parameter without reading Compose state. On other platforms, call it for a glass " +
+        "inside the sky with a layer in between, where only scroll gestures refresh it.",
       style = DocsTheme.typography.body,
       color = DocsTheme.colors.onSurfaceVariant,
     )

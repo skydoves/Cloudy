@@ -20,7 +20,10 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asComposeImageBitmap
 import androidx.compose.ui.graphics.toPixelMap
 import org.jetbrains.skia.Bitmap
+import org.jetbrains.skia.ColorAlphaType
+import org.jetbrains.skia.ColorType
 import org.jetbrains.skia.ImageInfo
+import kotlin.math.roundToInt
 
 /**
  * WASM implementation of [PlatformBitmap] that wraps Skia Bitmap.
@@ -52,9 +55,18 @@ public actual class PlatformBitmap(
  */
 public actual fun PlatformBitmap.createCompatible(): PlatformBitmap {
   val imageInfo = ImageInfo.makeN32Premul(width, height)
-  val newBitmap = Bitmap()
-  newBitmap.allocPixels(imageInfo)
-  return PlatformBitmap(newBitmap)
+  return PlatformBitmap(allocateBitmap { it.allocPixels(imageInfo) })
+}
+
+private inline fun allocateBitmap(allocate: (Bitmap) -> Boolean): Bitmap {
+  val bitmap = Bitmap()
+  try {
+    check(allocate(bitmap)) { "Failed to allocate bitmap pixels" }
+    return bitmap
+  } catch (cause: Throwable) {
+    bitmap.close()
+    throw cause
+  }
 }
 
 /**
@@ -88,31 +100,22 @@ public fun PlatformBitmap.toSkiaBitmap(): Bitmap = bitmap
 public fun ImageBitmap.toSkiaBitmap(): Bitmap {
   val width = this.width
   val height = this.height
-  val pixelMap = this.toPixelMap()
-
-  val imageInfo = ImageInfo.makeN32Premul(width, height)
-  val skiaBitmap = Bitmap()
-  skiaBitmap.allocPixels(imageInfo)
-
-  val bytesPerPixel = 4
-  val totalBytes = width * height * bytesPerPixel
-  val byteArray = ByteArray(totalBytes)
-
+  require(width > 0 && height > 0 && width <= Int.MAX_VALUE / 4 / height)
+  val pixelMap = toPixelMap()
+  val imageInfo = ImageInfo(width, height, ColorType.RGBA_8888, ColorAlphaType.PREMUL)
+  val bytes = ByteArray(width * height * 4)
+  var offset = 0
   for (y in 0 until height) {
     for (x in 0 until width) {
       val pixel = pixelMap[x, y]
-      val offset = (y * width + x) * bytesPerPixel
-
-      // BGRA format for Skia
-      byteArray[offset] = (pixel.blue * 255).toInt().toByte()
-      byteArray[offset + 1] = (pixel.green * 255).toInt().toByte()
-      byteArray[offset + 2] = (pixel.red * 255).toInt().toByte()
-      byteArray[offset + 3] = (pixel.alpha * 255).toInt().toByte()
+      val alpha = pixel.alpha * 255f
+      bytes[offset++] = (pixel.red * alpha).roundToInt().toByte()
+      bytes[offset++] = (pixel.green * alpha).roundToInt().toByte()
+      bytes[offset++] = (pixel.blue * alpha).roundToInt().toByte()
+      bytes[offset++] = alpha.roundToInt().toByte()
     }
   }
-
-  skiaBitmap.installPixels(imageInfo, byteArray, width * 4)
-  return skiaBitmap
+  return allocateBitmap { it.installPixels(imageInfo, bytes, width * 4) }
 }
 
 /**

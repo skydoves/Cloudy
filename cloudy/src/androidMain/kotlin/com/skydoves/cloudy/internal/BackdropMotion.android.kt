@@ -17,10 +17,14 @@ package com.skydoves.cloudy.internal
 
 import android.view.View
 import android.view.ViewTreeObserver
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.node.DelegatableNode
 import androidx.compose.ui.node.requireView
 
-internal actual fun DelegatableNode.beforeEachFrame(block: () -> Unit): () -> Unit {
+internal actual fun DelegatableNode.beforeEachFrame(
+  mayCauseFrames: () -> Boolean,
+  block: () -> Unit,
+): () -> Unit {
   val view = requireView()
   val listener = ViewTreeObserver.OnPreDrawListener {
     // Invalidating here schedules another pass, which finds nothing to draw. Compose reports a moved layer
@@ -46,5 +50,13 @@ internal actual fun DelegatableNode.beforeEachFrame(block: () -> Unit): () -> Un
     view.viewTreeObserver.removeOnPreDrawListener(listener)
   }
 }
+
+internal actual fun DelegatableNode.requestFrame() = requireView().invalidate()
+
+// No overlay draws the layer of a sky that shows it, so there is no such circle.
+internal actual fun ImageBitmap.hasPixelsOf(other: ImageBitmap): Boolean = this === other
+
+// The dispatcher of Android always posts.
+internal actual suspend fun awaitEndOfDrawing() = Unit
 
 internal actual fun popupsKeepTheirPicture(): Boolean = false

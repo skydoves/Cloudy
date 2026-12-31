@@ -3,11 +3,13 @@ title: Shader effects
 symbol: Modifier.mirage
 summary: Run shaders over a composable or over its background, ready-made ones or your own.
 section: Shaders
-order: 1
+order: 8
 status: experimental
 ---
 
 `Modifier.mirage { }` takes a list of shaders and runs them in order. A shader is a piece of GPU code together with the values it reads, which are called uniforms.
+
+To write an overlay from scratch, start with [Getting started](getting-started.md). For a ready-made filter, see [Texture recipes](texture-recipes.md).
 
 ::example[Halftone]
 
@@ -106,7 +108,9 @@ Modifier.mirage(clock = MirageClock.Fixed(seconds = 1.5f)) { /* ... */ }
 
 ## When a shader cannot run
 
-A shader that the device cannot run is skipped, and the content stays as it is. To draw something else when *no* shader can run, pass a modifier as `fallback`:
+A shader that the device cannot run is skipped, and the content stays as it is. On Android, Cloudy logs a warning with the tag `Mirage` once for each shader that a drawn effect skips. When a `fallback` replaces the whole effect, a skipped shader may not be logged.
+
+To draw something else when *no* shader can run, pass a modifier as `fallback`:
 
 ```kotlin
 Modifier.mirage(

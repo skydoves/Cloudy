@@ -63,10 +63,10 @@ internal class BackdropClearBlurrer {
     layer: GraphicsLayer,
     radius: Int,
     progressive: CloudyProgressive,
-  ) {
-    if (size.width < 1f || size.height < 1f) return
+  ): Shown {
+    if (size.width < 1f || size.height < 1f) return Shown.Nothing
 
-    val scale = captureScaleFor(radius)
+    val scale = sky.blurCaptureScale(radius)
     val offset = node.sampleOffset()
     val canBlur = radius > 0 && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     val live = if (canBlur && sky.canSampleLive(node, drawContext.canvas)) {
@@ -74,9 +74,11 @@ internal class BackdropClearBlurrer {
     } else {
       null
     }
+    val shown: Shown
     val region: SkyRegion
     val drawRegion: DrawScope.() -> Unit
     if (live != null) {
+      shown = Shown(sky.snapshots.picture, isLive = true)
       region = skyRegion(live.size, layer.size, offset, size)
       drawRegion = {
         translate(-region.srcOffset.x.toFloat(), -region.srcOffset.y.toFloat()) { drawLayer(live) }
@@ -88,8 +90,9 @@ internal class BackdropClearBlurrer {
         val error = sky.snapshots.error
         if (error != null) Log.e(TAG, "Failed to capture backdrop layer", error)
         lastState = if (error != null) CloudyState.Error(error) else CloudyState.Loading
-        return
+        return Shown.Nothing
       }
+      shown = Shown(snapshot.picture)
       region = snapshot.regionFor(offset, size)
       drawRegion = {
         drawImage(
@@ -123,6 +126,7 @@ internal class BackdropClearBlurrer {
       }
     }
     lastState = CloudyState.Success.Applied
+    return shown
   }
 
   @RequiresApi(Build.VERSION_CODES.S)
@@ -176,3 +180,6 @@ internal fun Sky.isInOtherWindowThan(node: EffectNode): Boolean {
   val recorder = recorder?.takeIf { it.node.isAttached } ?: return false
   return recorder.requireView() !== node.requireView()
 }
+
+internal fun Sky.blurCaptureScale(radius: Int): Int =
+  if (followsContent) captureScaleFor(radius) else snapshots.scaleOfCapture(recordedVersion) ?: 1

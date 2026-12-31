@@ -19,31 +19,11 @@ package com.skydoves.cloudy
 
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asComposeImageBitmap
-import androidx.compose.ui.graphics.toPixelMap
-import kotlinx.cinterop.ByteVar
 import kotlinx.cinterop.ExperimentalForeignApi
-import kotlinx.cinterop.get
-import kotlinx.cinterop.reinterpret
-import kotlinx.cinterop.set
 import kotlinx.cinterop.useContents
-import org.jetbrains.skia.Bitmap
-import org.jetbrains.skia.ImageInfo
 import platform.AppKit.NSBitmapImageRep
 import platform.AppKit.NSImage
-import platform.CoreGraphics.CGBitmapContextCreate
-import platform.CoreGraphics.CGBitmapContextCreateImage
-import platform.CoreGraphics.CGColorSpaceCreateDeviceRGB
-import platform.CoreGraphics.CGColorSpaceRelease
-import platform.CoreGraphics.CGContextDrawImage
-import platform.CoreGraphics.CGContextRelease
-import platform.CoreGraphics.CGImageAlphaInfo
-import platform.CoreGraphics.CGImageRelease
-import platform.CoreGraphics.CGRectMake
 import platform.CoreGraphics.CGSizeMake
-import platform.CoreGraphics.kCGBitmapByteOrder32Big
-import platform.posix.free
-import platform.posix.malloc
 import kotlin.math.roundToInt
 
 /**
@@ -106,79 +86,14 @@ public fun PlatformBitmap.toNSImage(): NSImage = image
  *
  * @return An [NSImage] with the same content as the [ImageBitmap], or null if conversion fails.
  */
-public fun ImageBitmap.toNSImage(): NSImage? {
-  return try {
-    val width = this.width
-    val height = this.height
-
-    if (width <= 0 || height <= 0) return null
-
-    val pixelMap = this.toPixelMap()
-
-    val colorSpace = CGColorSpaceCreateDeviceRGB()
-    val bitmapInfo = CGImageAlphaInfo.kCGImageAlphaPremultipliedLast.value or
-      kCGBitmapByteOrder32Big
-
-    val bytesPerPixel = 4
-    val bytesPerRow = width * bytesPerPixel
-    val totalBytes = height * bytesPerRow
-    val pixelData = malloc(totalBytes.toULong())
-
-    pixelData?.let { data ->
-      val pixels = data.reinterpret<ByteVar>()
-
-      for (y in 0 until height) {
-        for (x in 0 until width) {
-          val pixel = pixelMap[x, y]
-          val offset = (y * width + x) * bytesPerPixel
-
-          pixels[offset] = (pixel.red * 255).toInt().toByte()
-          pixels[offset + 1] = (pixel.green * 255).toInt().toByte()
-          pixels[offset + 2] = (pixel.blue * 255).toInt().toByte()
-          pixels[offset + 3] = (pixel.alpha * 255).toInt().toByte()
-        }
-      }
-
-      val context = CGBitmapContextCreate(
-        data = data,
-        width = width.toULong(),
-        height = height.toULong(),
-        bitsPerComponent = 8u,
-        bytesPerRow = bytesPerRow.toULong(),
-        space = colorSpace,
-        bitmapInfo = bitmapInfo,
-      )
-
-      context?.let { ctx ->
-        val cgImage = CGBitmapContextCreateImage(ctx)
-        if (cgImage == null) {
-          CGContextRelease(ctx)
-          free(data)
-          CGColorSpaceRelease(colorSpace)
-          return null
-        }
-
-        val size = CGSizeMake(width.toDouble(), height.toDouble())
-        val nsImage = NSImage(size = size)
-        val rep = NSBitmapImageRep(cGImage = cgImage)
-        nsImage.addRepresentation(rep)
-
-        CGContextRelease(ctx)
-        CGImageRelease(cgImage)
-        free(data)
-        CGColorSpaceRelease(colorSpace)
-
-        return nsImage
-      }
-
-      free(data)
+public fun ImageBitmap.toNSImage(): NSImage? = try {
+  withCGImage { image ->
+    NSImage(size = CGSizeMake(width.toDouble(), height.toDouble())).apply {
+      addRepresentation(NSBitmapImageRep(cGImage = image))
     }
-
-    CGColorSpaceRelease(colorSpace)
-    null
-  } catch (_: Exception) {
-    null
   }
+} catch (_: Exception) {
+  null
 }
 
 /**
@@ -200,67 +115,7 @@ public fun NSImage.asImageBitmap(): ImageBitmap? {
     val width = pixels.pixelsWide.toInt()
     val height = pixels.pixelsHigh.toInt()
 
-    if (width <= 0 || height <= 0) return null
-
-    val colorSpace = CGColorSpaceCreateDeviceRGB()
-    val bytesPerPixel = 4
-    val bytesPerRow = width * bytesPerPixel
-    val totalBytes = height * bytesPerRow
-
-    val pixelData = malloc(totalBytes.toULong())
-
-    pixelData?.let { data ->
-      val bitmapInfo =
-        CGImageAlphaInfo.kCGImageAlphaPremultipliedLast.value or
-          kCGBitmapByteOrder32Big
-
-      val context = CGBitmapContextCreate(
-        data = data,
-        width = width.toULong(),
-        height = height.toULong(),
-        bitsPerComponent = 8u,
-        bytesPerRow = bytesPerRow.toULong(),
-        space = colorSpace,
-        bitmapInfo = bitmapInfo,
-      )
-
-      context?.let { ctx ->
-        val rect = CGRectMake(0.0, 0.0, width.toDouble(), height.toDouble())
-        CGContextDrawImage(ctx, rect, cgImage)
-
-        val imageInfo = ImageInfo.makeN32Premul(width, height)
-        val skiaBitmap = Bitmap()
-        skiaBitmap.allocPixels(imageInfo)
-
-        val pixels = data.reinterpret<ByteVar>()
-        val byteArray = ByteArray(totalBytes)
-
-        for (y in 0 until height) {
-          for (x in 0 until width) {
-            val srcOffset = (y * width + x) * bytesPerPixel
-            val dstOffset = (y * width + x) * bytesPerPixel
-
-            byteArray[dstOffset] = pixels[srcOffset + 2]
-            byteArray[dstOffset + 1] = pixels[srcOffset + 1]
-            byteArray[dstOffset + 2] = pixels[srcOffset]
-            byteArray[dstOffset + 3] = pixels[srcOffset + 3]
-          }
-        }
-
-        skiaBitmap.installPixels(imageInfo, byteArray, width * 4)
-
-        CGContextRelease(ctx)
-        free(data)
-        CGColorSpaceRelease(colorSpace)
-
-        return skiaBitmap.asComposeImageBitmap()
-      }
-
-      free(data)
-    }
-
-    CGColorSpaceRelease(colorSpace)
-    null
+    cgImage.toComposeBitmap(width, height)
   } catch (_: Exception) {
     null
   }
