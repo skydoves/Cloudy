@@ -1,19 +1,22 @@
 # Cloudy
 
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="preview/cloudy.jpg">
+  <img align="right" width="45%" src="preview/cloudy.webp" alt="A swipe clears frost to reveal a palace. Focus shifts between lanterns and the harbor. A glass bubble bends the temple arches as it moves.">
+</picture>
+
 Cloudy is a Kotlin library for Jetpack Compose and Compose Multiplatform. Choose Cloudy when you need both content and backdrop blur, or want to combine a frosted surface with liquid glass, textures or custom shaders. A card can blur the photo behind it while its text stays sharp. Cloudy runs on Android, iOS, macOS, desktop JVM and the web (Wasm).
 
-<p align="center">
-  <a href="preview/cloudy.mp4">
-    <picture>
-      <source media="(prefers-reduced-motion: reduce)" srcset="preview/cloudy.jpg">
-      <img src="preview/cloudy.gif" width="648" alt="A swipe clears frost to reveal a palace. Focus shifts between lanterns and the harbor. A glass bubble bends the temple arches as it moves.">
-    </picture>
-  </a>
-</p>
+<br clear="right">
 
-[Watch the Android sample in motion (8 seconds, silent MP4)](preview/cloudy.mp4) · [View the still image](preview/cloudy.jpg)
+## Index
 
-[Install Cloudy](#download) · [Build a frosted card](#backdrop-blur) · [Check platform support](#requirements) · [Explore liquid glass](#liquid-glass)
+- Gradle installation
+- Content and backdrop blur
+- Frosted card example
+- Platform support
+- Liquid glass and textures
+- API guides and migration
 
 <a name="download"></a>
 
@@ -119,7 +122,14 @@ fun FrostedCard() {
 
 ## Add a liquid glass lens
 
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="screenshots/liquidglass.jpg">
+  <img align="right" width="42%" src="screenshots/liquidglass.gif" alt="A liquid glass lens moves over the background on iOS and Android.">
+</picture>
+
 Pass `glassLens()` as the modifier of an image. The lens center is 120 pixels from the left and 80 pixels from the top of the image.
+
+<br clear="right">
 
 ```kotlin
 import androidx.compose.ui.Modifier
@@ -129,8 +139,6 @@ import com.skydoves.cloudy.liquidGlass
 fun glassLens(): Modifier =
     Modifier.liquidGlass(lensCenter = Offset(120f, 80f))
 ```
-
-[Watch the liquid glass demo on iOS and Android (animated GIF, 1.45 MB)](screenshots/liquidglass.gif)
 
 <a name="textures"></a>
 <a name="cloudy-shaders"></a>
