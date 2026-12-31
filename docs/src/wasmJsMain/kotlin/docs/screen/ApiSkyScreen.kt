@@ -72,7 +72,8 @@ fun ApiSkyScreen() {
     Spacer(modifier = Modifier.height(12.dp))
 
     Text(
-      text = "By default, the backdrop follows content changes. On Android, pass followsContent = false " +
+      text =
+      "By default, the backdrop follows content changes. On Android, pass followsContent = false " +
         "to keep the last capture until a scroll, a resize, a new backdrop or overlay, or a call " +
         "to sky.invalidate(). Live layers still update.",
       style = DocsTheme.typography.body,
