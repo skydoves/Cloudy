@@ -41,9 +41,7 @@ Choose Cloudy when you need both content and backdrop blur, or want to combine a
 
 ## Install Cloudy with Gradle
 
-> **Release preview.** These examples target 1.0.0. The upgrade path goes directly from 1.0.0-alpha01 to 1.0.0. The 1.0.0 artifacts are not on Maven Central yet. Until the 1.0.0 documentation goes live, the guide links below may be unavailable or show an older version. To build an app today, use the [stable 0.7.1 instructions](https://github.com/skydoves/Cloudy/blob/0.7.1/README.md).
-
-After release, enable Maven Central in your Compose project and add this line to `commonMain.dependencies` for multiplatform or `dependencies` for Android in `build.gradle.kts`:
+Enable Maven Central in your Compose project and add this line to `commonMain.dependencies` for multiplatform or `dependencies` for Android in `build.gradle.kts`:
 
 ```kotlin
 implementation("com.github.skydoves:cloudy:1.0.0")
