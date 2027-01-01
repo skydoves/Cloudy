@@ -111,7 +111,14 @@ reviews:
         Success.Captured / Success.ColorOverlay / Error). Removing or renaming a state, or
         changing the Applied-vs-Captured semantics (Applied = GPU, no bitmap; Captured =
         CPU, bitmap present), is a breaking behavioral change — call it out.
-        (6) License header — new files need the Apache-2.0 header with author "skydoves
+        (6) REDRAW — every value that changes the picture must take part in the equality or cache
+        key that decides a redraw: uniform defaults, color matrix, cover, tint, shape, size. Flag a
+        new parameter that is missing there.
+        (7) BACKDROP — a glass must be right in its first frame, inside a clip or its own layer, and
+        when the background moves without a scroll gesture. On Android, `followsContent = false`
+        intentionally keeps the last capture until a scroll gesture, resize, new backdrop or overlay,
+        or `sky.invalidate()`. Live layers still update. The effect must not paint outside its node.
+        (8) License header — new files need the Apache-2.0 header with author "skydoves
         (Jaewoong Eum)" (Spotless enforces; just confirm it's present on new files).
 
     # ===== Android actual: GPU RenderEffect + native CPU fallback =====
@@ -160,6 +167,32 @@ reviews:
         androidMain and skikoMain LiquidGlass implementations — a uniform added here but not bound
         (or named differently) is a runtime shader failure. Flag uniform-name drift as breaking.
 
+    # ===== Mirage shader DSL and AGSL → GLSL ES translation =====
+    - path: "cloudy/src/{commonMain/kotlin/com/skydoves/cloudy/edsl,commonMain/kotlin/com/skydoves/cloudy/internal,androidMain/kotlin/com/skydoves/cloudy/internal}/**"
+      instructions: >-
+        The DSL writes AGSL/SKSL. Android 10-12L (API 29-32) runs a GLSL ES translation of it. Check:
+        (1) SAME PICTURE — a shader that Skia accepts must draw the same on API 29-32, or be refused
+        with a message. Look at names that only GLSL ES reserves, overload and type rules, and
+        transparent reads outside the content.
+        (2) VALID INPUT ONLY — before reporting a translation bug, make sure that Skia accepts the
+        source as a runtime shader. `determinant` and `transpose` are not in AGSL. Names that start
+        with `_mirage` or `_gles` belong to the library.
+        (3) EARLY ERRORS — a mistake in DSL code fails when the shader is created, with a message that
+        names it. A helper or branch that throws must leave no half-registered state.
+        (4) LATE RESULTS — the GLES result arrives after the draw that asked for it. The last result
+        stays until the next one, and a result for another size or shader is never shown.
+
+    # ===== Material pack =====
+    - path: "cloudy-shaders/src/**"
+      instructions: >-
+        Published pack that uses only the public API of cloudy. The public API rules of
+        cloudy/src/commonMain apply. Compare supported rendering paths with the images in
+        src/materialTest/references. Check documented fallbacks on other paths. On Android,
+        `ReededGlass` shows a solid fallback color on API 23–28 and may show that color for
+        the first few frames after it appears or resizes on API 29–32.
+        Device tests need an SDK guard for each API
+        that is newer than minSdk 23.
+
     # ===== Native C++ (RenderScript Toolkit) =====
     - path: "cloudy-native/src/main/cpp/**"
       instructions: >-
@@ -204,6 +237,20 @@ reviews:
         production. Verify that API code snippets shown to users (Modifier.cloudy, liquidGlass,
         progressive blur, CloudyState handling) match the CURRENT public API signatures and the
         platform-support table reflects real platform behavior. Do not nitpick UI/prose styling.
+
+    # ===== Documentation site (Markdown) and its examples =====
+    - path: "website/content/**"
+      instructions: >-
+        Avoid duplicating CI findings for plain Kotlin blocks, `signature` declarations and internal links.
+        Review `kotlin gradle` and `kotlin old` examples in context and check external links.
+        Check what a compiler cannot see: colors are premultiplied, so opacity
+        scales all four channels; a described default, platform or API level matches the code; and a
+        background that moves is described as the code behaves. Do not comment on wording or tone.
+
+    - path: "{website/src,website/scripts,docs-examples}/**"
+      instructions: >-
+        Site code and build checks. Report a page that breaks for a visitor, and a
+        check that passes on wrong content of an existing page. Do not report input that no page has.
 
     # ===== Benchmark =====
     - path: "benchmark/**"
