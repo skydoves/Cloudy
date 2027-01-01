@@ -52,7 +52,7 @@ test('the preview never recommends alpha01 for Dp examples or cloudy-shaders', (
   assert.deepEqual(installation('1.0.0'), { version: '1.0.0' });
 });
 
-test('the release branch warns before readers install the unpublished version', () => {
+test('a published version has no notice', () => {
   assert.equal(version, '1.0.0');
-  assert.match(notice, /1\.0\.0 is not on Maven Central yet/);
+  assert.equal(notice, undefined);
 });

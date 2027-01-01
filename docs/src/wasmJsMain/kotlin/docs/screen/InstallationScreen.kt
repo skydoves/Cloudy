@@ -27,7 +27,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import docs.component.CodeBlock
-import docs.component.VersionNotice
 import docs.config.BuildConfig
 import docs.theme.DocsTheme
 
@@ -52,10 +51,6 @@ fun InstallationScreen() {
       style = DocsTheme.typography.body,
       color = DocsTheme.colors.onSurfaceVariant,
     )
-
-    Spacer(modifier = Modifier.height(32.dp))
-
-    VersionNotice()
 
     Spacer(modifier = Modifier.height(32.dp))
 
