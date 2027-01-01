@@ -1,0 +1,95 @@
+<!DOCTYPE html><html lang="en" data-base="/Cloudy/"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Quick start · Cloudy</title><meta name="description" content="Add Cloudy to a project and put a frosted card over a picture."><meta name="theme-color" content="#1a0a3c"><link rel="canonical" href="https://skydoves.github.io/Cloudy/start/quick-start/"><link rel="icon" href="/Cloudy/favicon.svg" type="image/svg+xml"><link rel="preload" href="/Cloudy/fonts/martian.woff2" as="font" type="font/woff2" crossorigin><link rel="describedby" type="text/plain" href="/Cloudy/llms.txt"><link rel="alternate" type="text/markdown" href="/Cloudy/start/quick-start.md"><style>.landscapes[data-astro-cid-vhzvjpwf]{grid-template-columns:repeat(2,minmax(0,1fr));gap:1.5rem 1rem;display:grid}[data-astro-cid-vhzvjpwf][data-landscape]{position:relative}[data-astro-cid-vhzvjpwf][data-landscape]:not(.expanded) a[data-astro-cid-vhzvjpwf]:after{content:"";position:absolute;inset:0}.expanded[data-astro-cid-vhzvjpwf]{grid-column:1/-1}.expanded[data-astro-cid-vhzvjpwf] a[data-astro-cid-vhzvjpwf]{margin-left:1rem}.picture[data-astro-cid-vhzvjpwf]{aspect-ratio:3/2;margin-bottom:.5rem;position:relative;overflow:hidden}.host[data-astro-cid-vhzvjpwf]{transform-origin:0 0}p[data-astro-cid-vhzvjpwf]{margin:.3rem 0 0;font-size:.95rem}
+</style><link rel="stylesheet" href="/Cloudy/_astro/bands.BsKn2IEi.css"></head><body><a class="skip" href="#main">Skip to content</a><header class="top"><a class="logo" href="/Cloudy/"><img src="/Cloudy/logo_dark.svg" alt="Cloudy" width="118" height="26"></a><nav aria-label="Main"><a href="/Cloudy/start/quick-start/">Quick start</a><details class="menu"><summary>Docs</summary><div><section><h2>Start</h2><ul><li><a href="/Cloudy/start/quick-start/" aria-current="page">Quick start</a></li><li><a href="/Cloudy/start/choose/">Which effect?</a></li></ul></section><section><h2>Effects</h2><ul><li><a href="/Cloudy/effects/content-blur/">Content blur</a></li><li><a href="/Cloudy/effects/backdrop-blur/">Backdrop blur</a></li><li><a href="/Cloudy/effects/liquid-glass/">Liquid glass</a></li><li><a href="/Cloudy/effects/texture/">Texture</a></li><li><a href="/Cloudy/effects/texture-gallery/">Texture gallery</a></li></ul></section><section><h2>Shaders</h2><ul><li><a href="/Cloudy/shaders/getting-started/">Getting started</a></li><li><a href="/Cloudy/shaders/coordinates-and-colors/">Coordinates &amp; Colors</a></li><li><a href="/Cloudy/shaders/uniforms/">Uniforms</a></li><li><a href="/Cloudy/shaders/animation/">Animation</a></li><li><a href="/Cloudy/shaders/texture-recipes/">Texture recipes</a></li><li><a href="/Cloudy/shaders/shader-recipes/">Shader recipes</a></li><li><a href="/Cloudy/shaders/language/">Language reference</a></li><li><a href="/Cloudy/shaders/mirage/">Shader effects</a></li><li><a href="/Cloudy/shaders/first-shader/">Your first shader</a></li><li><a href="/Cloudy/shaders/landscapes/">Landscapes</a></li></ul></section><section><h2>Reference</h2><ul><li><a href="/Cloudy/reference/platforms/">Platform support</a></li><li><a href="/Cloudy/reference/migrate/">Migrate from 0.7.x</a></li><li><a href="/Cloudy/reference/migrate-alpha01/">Migrate from 1.0.0-alpha01</a></li><li><a href="/Cloudy/reference/license/">License and credits</a></li></ul></section></div></details><a class="wide" href="https://github.com/skydoves/Cloudy">GitHub</a><button type="button" data-search aria-keyshortcuts="/">Search</button></nav></header><nav class="strips" aria-label="Effects"><div class="band" data-band="0"><a href="/Cloudy/effects/content-blur/"><b>Content blur</b> <span>Blurs what a composable draws</span></a></div><div class="band" data-band="1"><a href="/Cloudy/effects/backdrop-blur/"><b>Backdrop blur</b> <span>Blurs what is behind it</span></a></div><div class="band" data-band="2"><a href="/Cloudy/effects/liquid-glass/"><b>Liquid glass</b> <span>Bends it through a lens</span></a></div><div class="band" data-band="3"><a href="/Cloudy/shaders/getting-started/"><b>Shaders</b> <span>Draws it with your own code</span></a></div></nav><main id="main" class="prose" data-pagefind-body><header class="head"><div><h1>Quick start</h1><p class="lead">Add Cloudy to a project and put a frosted card over a picture.</p></div><div class="side" data-pagefind-ignore><nav class="parts" aria-label="On this page"><a href="#add-the-dependency">Add the dependency</a><a href="#requirements">Requirements</a><a href="#blur-a-composable">Blur a composable</a><a href="#blur-what-is-behind-it">Blur what is behind it</a></nav><p class="facts"><a href="/Cloudy/start/quick-start.md">View as Markdown</a><button type="button" data-copy-page="/Cloudy/start/quick-start.md">Copy as Markdown</button></p></div></header><h2 id="add-the-dependency">Add the dependency</h2>
+<p>Enable Maven Central in your project to resolve <code>com.github.skydoves:cloudy</code>.</p>
+<p>In a Kotlin Multiplatform module, add it to <code>commonMain</code> in <code>build.gradle.kts</code>:</p>
+<pre class="astro-code github-light-high-contrast" style="background-color:#ffffff;color:#010409; overflow-x: auto;" tabindex="0" data-language="kotlin"><code><span class="line"><span style="color:#512598">kotlin</span><span style="color:#010409"> {</span></span>
+<span class="line"><span style="color:#512598">  sourceSets</span><span style="color:#010409"> {</span></span>
+<span class="line"><span style="color:#010409">    commonMain.</span><span style="color:#512598">dependencies</span><span style="color:#010409"> {</span></span>
+<span class="line"><span style="color:#512598">      implementation</span><span style="color:#010409">(</span><span style="color:#032563">"com.github.skydoves:cloudy:1.0.0"</span><span style="color:#010409">)</span></span>
+<span class="line"><span style="color:#010409">    }</span></span>
+<span class="line"><span style="color:#010409">  }</span></span>
+<span class="line"><span style="color:#010409">}</span></span></code></pre>
+<p>In an Android module, add it to <code>dependencies</code>:</p>
+<pre class="astro-code github-light-high-contrast" style="background-color:#ffffff;color:#010409; overflow-x: auto;" tabindex="0" data-language="kotlin"><code><span class="line"><span style="color:#512598">dependencies</span><span style="color:#010409"> {</span></span>
+<span class="line"><span style="color:#512598">  implementation</span><span style="color:#010409">(</span><span style="color:#032563">"com.github.skydoves:cloudy:1.0.0"</span><span style="color:#010409">)</span></span>
+<span class="line"><span style="color:#010409">}</span></span></code></pre>
+<p>With a version catalog, add these lines to <code>libs.versions.toml</code>, then use <code>implementation(libs.cloudy)</code> in either place:</p>
+<pre class="astro-code github-light-high-contrast" style="background-color:#ffffff;color:#010409; overflow-x: auto;" tabindex="0" data-language="toml"><code><span class="line"><span style="color:#010409">[</span><span style="color:#702C00">versions</span><span style="color:#010409">]</span></span>
+<span class="line"><span style="color:#010409">cloudy = </span><span style="color:#032563">"1.0.0"</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#010409">[</span><span style="color:#702C00">libraries</span><span style="color:#010409">]</span></span>
+<span class="line"><span style="color:#010409">cloudy = { module = </span><span style="color:#032563">"com.github.skydoves:cloudy"</span><span style="color:#010409">, version.ref = </span><span style="color:#032563">"cloudy"</span><span style="color:#010409"> }</span></span></code></pre>
+<h2 id="requirements">Requirements</h2>
+<table>
+<thead>
+<tr>
+<th>Target</th>
+<th>Needs</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>All</td>
+<td>Kotlin 2.4.0 or newer, Compose Multiplatform 1.11.1 or newer</td>
+</tr>
+<tr>
+<td>Android</td>
+<td><code>minSdk</code> 23, <code>compileSdk</code> 35 or newer</td>
+</tr>
+<tr>
+<td>iOS</td>
+<td>iOS 15 or newer, arm64</td>
+</tr>
+<tr>
+<td>macOS</td>
+<td>macOS 12 or newer, Apple silicon</td>
+</tr>
+<tr>
+<td>Desktop</td>
+<td>JVM 11 or newer</td>
+</tr>
+<tr>
+<td>Web</td>
+<td>A browser with WebAssembly garbage collection</td>
+</tr>
+</tbody>
+</table>
+<p>For Android, we recommend Android Gradle Plugin (AGP) 9.1.0. If you use AGP 8.6.0, replace its bundled D8 and R8 with version 9.1.31 of both tools.</p>
+<p>Upgrading to 1.0.0? Follow the guide for <a href="/Cloudy/reference/migrate/">0.7.1</a> or <a href="/Cloudy/reference/migrate-alpha01/">1.0.0-alpha01</a> before rebuilding your app.</p>
+<h2 id="blur-a-composable">Blur a composable</h2>
+<p><code>Modifier.cloudy()</code> blurs the content of the composable it is on:</p>
+<pre class="astro-code github-light-high-contrast" style="background-color:#ffffff;color:#010409; overflow-x: auto;" tabindex="0" data-language="kotlin"><code><span class="line"><span style="color:#512598">Box</span><span style="color:#010409">(</span></span>
+<span class="line"><span style="color:#010409">  modifier </span><span style="color:#A0111F">=</span><span style="color:#010409"> Modifier</span></span>
+<span class="line"><span style="color:#010409">    .</span><span style="color:#512598">size</span><span style="color:#010409">(</span><span style="color:#023B95">200</span><span style="color:#010409">.dp)</span></span>
+<span class="line"><span style="color:#010409">    .</span><span style="color:#512598">cloudy</span><span style="color:#010409">(radius </span><span style="color:#A0111F">=</span><span style="color:#023B95"> 6</span><span style="color:#010409">.dp),</span></span>
+<span class="line"><span style="color:#010409">) {</span></span>
+<span class="line"><span style="color:#512598">  Image</span><span style="color:#010409">(</span></span>
+<span class="line"><span style="color:#010409">    painter </span><span style="color:#A0111F">=</span><span style="color:#512598"> painterResource</span><span style="color:#010409">(Res.drawable.image),</span></span>
+<span class="line"><span style="color:#010409">    contentDescription </span><span style="color:#A0111F">=</span><span style="color:#023B95"> null</span><span style="color:#010409">,</span></span>
+<span class="line"><span style="color:#010409">  )</span></span>
+<span class="line"><span style="color:#010409">}</span></span></code></pre>
+<h2 id="blur-what-is-behind-it">Blur what is behind it</h2>
+<p>For a frosted card, mark the background with <code>Modifier.sky(sky)</code>, and give the same <code>sky</code> to <code>Modifier.cloudy</code> on the card:</p>
+<pre class="astro-code github-light-high-contrast" style="background-color:#ffffff;color:#010409; overflow-x: auto;" tabindex="0" data-language="kotlin"><code><span class="line"><span style="color:#A0111F">val</span><span style="color:#010409"> sky </span><span style="color:#A0111F">=</span><span style="color:#512598"> rememberSky</span><span style="color:#010409">()</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#512598">Box</span><span style="color:#010409"> {</span></span>
+<span class="line"><span style="color:#512598">  Image</span><span style="color:#010409">(</span></span>
+<span class="line"><span style="color:#010409">    painter </span><span style="color:#A0111F">=</span><span style="color:#512598"> painterResource</span><span style="color:#010409">(Res.drawable.background),</span></span>
+<span class="line"><span style="color:#010409">    contentDescription </span><span style="color:#A0111F">=</span><span style="color:#023B95"> null</span><span style="color:#010409">,</span></span>
+<span class="line"><span style="color:#010409">    modifier </span><span style="color:#A0111F">=</span><span style="color:#010409"> Modifier</span></span>
+<span class="line"><span style="color:#010409">      .</span><span style="color:#512598">fillMaxSize</span><span style="color:#010409">()</span></span>
+<span class="line"><span style="color:#010409">      .</span><span style="color:#512598">sky</span><span style="color:#010409">(sky),</span></span>
+<span class="line"><span style="color:#010409">  )</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#512598">  Card</span><span style="color:#010409">(</span></span>
+<span class="line"><span style="color:#010409">    modifier </span><span style="color:#A0111F">=</span><span style="color:#010409"> Modifier</span></span>
+<span class="line"><span style="color:#010409">      .</span><span style="color:#512598">align</span><span style="color:#010409">(Alignment.Center)</span></span>
+<span class="line"><span style="color:#010409">      .</span><span style="color:#512598">cloudy</span><span style="color:#010409">(sky </span><span style="color:#A0111F">=</span><span style="color:#010409"> sky, radius </span><span style="color:#A0111F">=</span><span style="color:#023B95"> 10</span><span style="color:#010409">.dp),</span></span>
+<span class="line"><span style="color:#59636E">    // An opaque card would hide the blur, which is behind its content</span></span>
+<span class="line"><span style="color:#010409">    colors </span><span style="color:#A0111F">=</span><span style="color:#010409"> CardDefaults.</span><span style="color:#512598">cardColors</span><span style="color:#010409">(containerColor </span><span style="color:#A0111F">=</span><span style="color:#010409"> Color.Transparent),</span></span>
+<span class="line"><span style="color:#010409">  ) {</span></span>
+<span class="line"><span style="color:#512598">    Text</span><span style="color:#010409">(</span><span style="color:#032563">"Frosted card"</span><span style="color:#010409">)</span></span>
+<span class="line"><span style="color:#010409">  }</span></span>
+<span class="line"><span style="color:#010409">}</span></span></code></pre>
+<p>Next, read <a href="/Cloudy/start/choose/">Which effect?</a> to see all four effects side by side.</p>
+</main><footer><section><h2>Start</h2><ul><li><a href="/Cloudy/start/quick-start/">Quick start</a></li><li><a href="/Cloudy/start/choose/">Which effect?</a></li></ul></section><section><h2>Effects</h2><ul><li><a href="/Cloudy/effects/content-blur/">Content blur</a></li><li><a href="/Cloudy/effects/backdrop-blur/">Backdrop blur</a></li><li><a href="/Cloudy/effects/liquid-glass/">Liquid glass</a></li><li><a href="/Cloudy/effects/texture/">Texture</a></li><li><a href="/Cloudy/effects/texture-gallery/">Texture gallery</a></li></ul></section><section><h2>Shaders</h2><ul><li><a href="/Cloudy/shaders/getting-started/">Getting started</a></li><li><a href="/Cloudy/shaders/coordinates-and-colors/">Coordinates &amp; Colors</a></li><li><a href="/Cloudy/shaders/uniforms/">Uniforms</a></li><li><a href="/Cloudy/shaders/animation/">Animation</a></li><li><a href="/Cloudy/shaders/texture-recipes/">Texture recipes</a></li><li><a href="/Cloudy/shaders/shader-recipes/">Shader recipes</a></li><li><a href="/Cloudy/shaders/language/">Language reference</a></li><li><a href="/Cloudy/shaders/mirage/">Shader effects</a></li><li><a href="/Cloudy/shaders/first-shader/">Your first shader</a></li><li><a href="/Cloudy/shaders/landscapes/">Landscapes</a></li></ul></section><section><h2>Reference</h2><ul><li><a href="/Cloudy/reference/platforms/">Platform support</a></li><li><a href="/Cloudy/reference/migrate/">Migrate from 0.7.x</a></li><li><a href="/Cloudy/reference/migrate-alpha01/">Migrate from 1.0.0-alpha01</a></li><li><a href="/Cloudy/reference/license/">License and credits</a></li></ul></section><section><h2>Elsewhere</h2><ul><li><a href="https://github.com/skydoves/Cloudy">GitHub</a></li><li><a href="/Cloudy/llms.txt">llms.txt</a></li></ul></section></footer><dialog id="search" aria-label="Search the documentation"><form><input type="search" placeholder="Search" aria-label="Search" autocomplete="off"><button type="button">Close</button></form><p role="status"></p><ul></ul></dialog><script type="module" src="/Cloudy/_astro/Page.astro_astro_type_script_index_0_lang.BY2MZFEj.js"></script></body></html>

@@ -1,0 +1,330 @@
+<!DOCTYPE html><html lang="en" data-base="/Cloudy/"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Backdrop blur · Cloudy</title><meta name="description" content="Blur what is behind a composable. Use it for app bars, sheets and cards that look like frosted glass."><meta name="theme-color" content="#1a0a3c"><link rel="canonical" href="https://skydoves.github.io/Cloudy/effects/backdrop-blur/"><link rel="icon" href="/Cloudy/favicon.svg" type="image/svg+xml"><link rel="preload" href="/Cloudy/fonts/martian.woff2" as="font" type="font/woff2" crossorigin><link rel="describedby" type="text/plain" href="/Cloudy/llms.txt"><link rel="alternate" type="text/markdown" href="/Cloudy/effects/backdrop-blur.md"><style>.landscapes[data-astro-cid-vhzvjpwf]{grid-template-columns:repeat(2,minmax(0,1fr));gap:1.5rem 1rem;display:grid}[data-astro-cid-vhzvjpwf][data-landscape]{position:relative}[data-astro-cid-vhzvjpwf][data-landscape]:not(.expanded) a[data-astro-cid-vhzvjpwf]:after{content:"";position:absolute;inset:0}.expanded[data-astro-cid-vhzvjpwf]{grid-column:1/-1}.expanded[data-astro-cid-vhzvjpwf] a[data-astro-cid-vhzvjpwf]{margin-left:1rem}.picture[data-astro-cid-vhzvjpwf]{aspect-ratio:3/2;margin-bottom:.5rem;position:relative;overflow:hidden}.host[data-astro-cid-vhzvjpwf]{transform-origin:0 0}p[data-astro-cid-vhzvjpwf]{margin:.3rem 0 0;font-size:.95rem}
+</style><link rel="stylesheet" href="/Cloudy/_astro/bands.BsKn2IEi.css"></head><body><a class="skip" href="#main">Skip to content</a><header class="top"><a class="logo" href="/Cloudy/"><img src="/Cloudy/logo_dark.svg" alt="Cloudy" width="118" height="26"></a><nav aria-label="Main"><a href="/Cloudy/start/quick-start/">Quick start</a><details class="menu"><summary>Docs</summary><div><section><h2>Start</h2><ul><li><a href="/Cloudy/start/quick-start/">Quick start</a></li><li><a href="/Cloudy/start/choose/">Which effect?</a></li></ul></section><section><h2>Effects</h2><ul><li><a href="/Cloudy/effects/content-blur/">Content blur</a></li><li><a href="/Cloudy/effects/backdrop-blur/" aria-current="page">Backdrop blur</a></li><li><a href="/Cloudy/effects/liquid-glass/">Liquid glass</a></li><li><a href="/Cloudy/effects/texture/">Texture</a></li><li><a href="/Cloudy/effects/texture-gallery/">Texture gallery</a></li></ul></section><section><h2>Shaders</h2><ul><li><a href="/Cloudy/shaders/getting-started/">Getting started</a></li><li><a href="/Cloudy/shaders/coordinates-and-colors/">Coordinates &amp; Colors</a></li><li><a href="/Cloudy/shaders/uniforms/">Uniforms</a></li><li><a href="/Cloudy/shaders/animation/">Animation</a></li><li><a href="/Cloudy/shaders/texture-recipes/">Texture recipes</a></li><li><a href="/Cloudy/shaders/shader-recipes/">Shader recipes</a></li><li><a href="/Cloudy/shaders/language/">Language reference</a></li><li><a href="/Cloudy/shaders/mirage/">Shader effects</a></li><li><a href="/Cloudy/shaders/first-shader/">Your first shader</a></li><li><a href="/Cloudy/shaders/landscapes/">Landscapes</a></li></ul></section><section><h2>Reference</h2><ul><li><a href="/Cloudy/reference/platforms/">Platform support</a></li><li><a href="/Cloudy/reference/migrate/">Migrate from 0.7.x</a></li><li><a href="/Cloudy/reference/migrate-alpha01/">Migrate from 1.0.0-alpha01</a></li><li><a href="/Cloudy/reference/license/">License and credits</a></li></ul></section></div></details><a class="wide" href="https://github.com/skydoves/Cloudy">GitHub</a><button type="button" data-search aria-keyshortcuts="/">Search</button></nav></header><nav class="strips" aria-label="Effects"><div class="band" data-band="0"><a href="/Cloudy/effects/content-blur/"><b>Content blur</b> <span>Blurs what a composable draws</span></a></div><div class="band open" data-band="1" data-stage="Bands"><a href="/Cloudy/effects/backdrop-blur/" aria-current="page"><b>Backdrop blur</b> <span>Blurs what is behind it</span></a><div class="host" id="bands" data-values="{&quot;only&quot;:1,&quot;v1&quot;:14}" inert></div><svg class="line" viewBox="-20.673575129533674 -91.6 1181.3471502590673 121.3" preserveAspectRatio="none" aria-hidden="true"><text>.cloudy(sky, <tspan data-show="radius">14</tspan>.dp)</text></svg><input class="drag" type="range" min="0" max="40" step="1" value="14" aria-label="Blur radius" data-key="radius" data-narrow="6"><p class="notice" data-notice role="status" hidden><span></span> <button type="button">Try again</button></p></div><div class="band" data-band="2"><a href="/Cloudy/effects/liquid-glass/"><b>Liquid glass</b> <span>Bends it through a lens</span></a></div><div class="band" data-band="3"><a href="/Cloudy/shaders/getting-started/"><b>Shaders</b> <span>Draws it with your own code</span></a></div></nav><main id="main" class="prose" data-pagefind-body><header class="head"><div><h1>Backdrop blur</h1><p class="lead">Blur what is behind a composable. Use it for app bars, sheets and cards that look like frosted glass.</p></div><div class="side" data-pagefind-ignore><nav class="parts" aria-label="On this page"><a href="#shape">Shape</a><a href="#fade-the-blur-out">Fade the blur out</a><a href="#refresh-the-blur">Refresh the blur</a><a href="#older-android-devices">Older Android devices</a><a href="#add-a-highlight">Add a highlight</a><a href="#parameters">Parameters</a><a href="#platform-support">Platform support</a></nav><p class="facts"><code>Modifier.cloudy(sky)</code><a href="/Cloudy/effects/backdrop-blur.md">View as Markdown</a><button type="button" data-copy-page="/Cloudy/effects/backdrop-blur.md">Copy as Markdown</button></p></div></header><section class="example" aria-label="Live example: Backdrop blur" data-places="[{&quot;key&quot;:&quot;radius&quot;,&quot;start&quot;:201,&quot;end&quot;:206,&quot;kind&quot;:&quot;number&quot;,&quot;unit&quot;:&quot;dp&quot;},{&quot;key&quot;:&quot;tint&quot;,&quot;start&quot;:248,&quot;end&quot;:253,&quot;kind&quot;:&quot;number&quot;,&quot;unit&quot;:&quot;&quot;},{&quot;key&quot;:&quot;corner&quot;,&quot;start&quot;:291,&quot;end&quot;:296,&quot;kind&quot;:&quot;number&quot;,&quot;unit&quot;:&quot;dp&quot;},{&quot;key&quot;:&quot;progressive&quot;,&quot;start&quot;:321,&quot;end&quot;:343,&quot;kind&quot;:&quot;choice&quot;,&quot;unit&quot;:&quot;&quot;}]">
+<div class="view" data-stage="BackdropBlur"><div class="host" id="example-BackdropBlur" data-values="{&quot;radius&quot;:&quot;14&quot;,&quot;tint&quot;:&quot;0.55&quot;,&quot;corner&quot;:&quot;24&quot;,&quot;progressive&quot;:&quot;CloudyProgressive.None&quot;}" inert></div><p class="notice" data-notice role="status" hidden><span></span> <button type="button">Try again</button></p><noscript><p class="notice">The live example needs JavaScript.</p></noscript></div>
+<div class="source">
+<div class="controls"><label><span>Radius</span><input type="range" min="0" max="40" step="1" value="14" data-key="radius"><output data-show="radius" data-unit="dp">14.dp</output></label><label><span>Tint</span><input type="range" min="0" max="1" step="0.01" value="0.55" data-key="tint"><output data-show="tint" data-unit="">0.55f</output></label><label><span>Corner</span><input type="range" min="0" max="40" step="1" value="24" data-key="corner"><output data-show="corner" data-unit="dp">24.dp</output></label><label><span>Progressive</span><select data-key="progressive"><option>CloudyProgressive.None</option><option>CloudyProgressive.TopToBottom()</option><option>CloudyProgressive.BottomToTop()</option><option>CloudyProgressive.Edges()</option></select></label></div>
+<pre class="astro-code github-light-high-contrast" style="background-color:#ffffff;color:#010409; overflow-x: auto;" tabindex="0" data-language="kotlin"><code><span class="line"><span style="color:#A0111F">val</span><span style="color:#010409"> sky </span><span style="color:#A0111F">=</span><span style="color:#512598"> rememberSky</span><span style="color:#010409">()</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#512598">Box</span><span style="color:#010409">(contentAlignment </span><span style="color:#A0111F">=</span><span style="color:#010409"> Alignment.BottomCenter) {</span></span>
+<span class="line"><span style="color:#512598">  Covers</span><span style="color:#010409">(Modifier.</span><span style="color:#512598">sky</span><span style="color:#010409">(sky))</span></span>
+<span class="line"><span style="color:#512598">  PlayerBar</span><span style="color:#010409">(</span></span>
+<span class="line"><span style="color:#010409">    Modifier</span></span>
+<span class="line"><span style="color:#010409">      .</span><span style="color:#512598">padding</span><span style="color:#010409">(</span><span style="color:#023B95">16</span><span style="color:#010409">.dp)</span></span>
+<span class="line"><span style="color:#010409">      .</span><span style="color:#512598">cloudy</span><span style="color:#010409">(</span></span>
+<span class="line"><span style="color:#010409">        sky </span><span style="color:#A0111F">=</span><span style="color:#010409"> sky,</span></span>
+<span class="line"><span style="color:#010409">        radius </span><span style="color:#A0111F">=</span><span style="color:#023B95"> 14</span><span style="color:#010409">.dp,</span></span>
+<span class="line"><span style="color:#010409">        tint </span><span style="color:#A0111F">=</span><span style="color:#010409"> Color.White.</span><span style="color:#512598">copy</span><span style="color:#010409">(alpha </span><span style="color:#A0111F">=</span><span style="color:#023B95"> 0.55f</span><span style="color:#010409">),</span></span>
+<span class="line"><span style="color:#010409">        shape </span><span style="color:#A0111F">=</span><span style="color:#512598"> RoundedCornerShape</span><span style="color:#010409">(</span><span style="color:#023B95">24</span><span style="color:#010409">.dp),</span></span>
+<span class="line"><span style="color:#010409">        progressive </span><span style="color:#A0111F">=</span><span style="color:#010409"> CloudyProgressive.None,</span></span>
+<span class="line"><span style="color:#010409">      ),</span></span>
+<span class="line"><span style="color:#010409">  )</span></span>
+<span class="line"><span style="color:#010409">}</span></span></code></pre>
+<details class="imports" data-pagefind-ignore><summary>Imports</summary>
+<pre class="astro-code github-light-high-contrast" style="background-color:#ffffff;color:#010409; overflow-x: auto;" tabindex="0" data-language="kotlin"><code><span class="line"><span style="color:#A0111F">import</span><span style="color:#702C00"> androidx.compose.foundation.layout.Box</span></span>
+<span class="line"><span style="color:#A0111F">import</span><span style="color:#702C00"> androidx.compose.foundation.layout.padding</span></span>
+<span class="line"><span style="color:#A0111F">import</span><span style="color:#702C00"> androidx.compose.foundation.shape.RoundedCornerShape</span></span>
+<span class="line"><span style="color:#A0111F">import</span><span style="color:#702C00"> androidx.compose.runtime.Composable</span></span>
+<span class="line"><span style="color:#A0111F">import</span><span style="color:#702C00"> androidx.compose.ui.Alignment</span></span>
+<span class="line"><span style="color:#A0111F">import</span><span style="color:#702C00"> androidx.compose.ui.Modifier</span></span>
+<span class="line"><span style="color:#A0111F">import</span><span style="color:#702C00"> androidx.compose.ui.graphics.Color</span></span>
+<span class="line"><span style="color:#A0111F">import</span><span style="color:#702C00"> androidx.compose.ui.unit.dp</span></span>
+<span class="line"><span style="color:#A0111F">import</span><span style="color:#702C00"> com.skydoves.cloudy.CloudyProgressive</span></span>
+<span class="line"><span style="color:#A0111F">import</span><span style="color:#702C00"> com.skydoves.cloudy.cloudy</span></span>
+<span class="line"><span style="color:#A0111F">import</span><span style="color:#702C00"> com.skydoves.cloudy.rememberSky</span></span>
+<span class="line"><span style="color:#A0111F">import</span><span style="color:#702C00"> com.skydoves.cloudy.sky</span></span></code></pre>
+</details>
+</div>
+</section>
+<p>A backdrop blur has three parts:</p>
+<table>
+<thead>
+<tr>
+<th>API</th>
+<th>Role</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>rememberSky()</code></td>
+<td>Creates a <code>Sky</code>, which holds the captured background</td>
+</tr>
+<tr>
+<td><code>Modifier.sky(sky)</code></td>
+<td>Marks the background to capture</td>
+</tr>
+<tr>
+<td><code>Modifier.cloudy(sky = sky, …)</code></td>
+<td>Draws the captured background behind its own content, blurred and clipped to its bounds</td>
+</tr>
+</tbody>
+</table>
+<p>Put <code>Modifier.sky(sky)</code> on the background, and <code>Modifier.cloudy(sky = sky)</code> on the surface over it:</p>
+<pre class="astro-code github-light-high-contrast" style="background-color:#ffffff;color:#010409; overflow-x: auto;" tabindex="0" data-language="kotlin"><code><span class="line"><span style="color:#A0111F">val</span><span style="color:#010409"> sky </span><span style="color:#A0111F">=</span><span style="color:#512598"> rememberSky</span><span style="color:#010409">()</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#512598">Box</span><span style="color:#010409">(modifier </span><span style="color:#A0111F">=</span><span style="color:#010409"> Modifier.</span><span style="color:#512598">fillMaxSize</span><span style="color:#010409">()) {</span></span>
+<span class="line"><span style="color:#59636E">  // The background to blur</span></span>
+<span class="line"><span style="color:#512598">  LazyVerticalGrid</span><span style="color:#010409">(</span></span>
+<span class="line"><span style="color:#010409">    columns </span><span style="color:#A0111F">=</span><span style="color:#010409"> GridCells.</span><span style="color:#512598">Fixed</span><span style="color:#010409">(</span><span style="color:#023B95">2</span><span style="color:#010409">),</span></span>
+<span class="line"><span style="color:#010409">    modifier </span><span style="color:#A0111F">=</span><span style="color:#010409"> Modifier.</span><span style="color:#512598">sky</span><span style="color:#010409">(sky),</span></span>
+<span class="line"><span style="color:#010409">  ) {</span></span>
+<span class="line"><span style="color:#512598">    items</span><span style="color:#010409">(posters) { poster </span><span style="color:#A0111F">-&gt;</span><span style="color:#512598"> GridPosterItem</span><span style="color:#010409">(poster) }</span></span>
+<span class="line"><span style="color:#010409">  }</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#59636E">  // The glass over it</span></span>
+<span class="line"><span style="color:#512598">  Box</span><span style="color:#010409">(</span></span>
+<span class="line"><span style="color:#010409">    modifier </span><span style="color:#A0111F">=</span><span style="color:#010409"> Modifier</span></span>
+<span class="line"><span style="color:#010409">      .</span><span style="color:#512598">fillMaxWidth</span><span style="color:#010409">()</span></span>
+<span class="line"><span style="color:#010409">      .</span><span style="color:#512598">height</span><span style="color:#010409">(</span><span style="color:#023B95">56</span><span style="color:#010409">.dp)</span></span>
+<span class="line"><span style="color:#010409">      .</span><span style="color:#512598">cloudy</span><span style="color:#010409">(</span></span>
+<span class="line"><span style="color:#010409">        sky </span><span style="color:#A0111F">=</span><span style="color:#010409"> sky,</span></span>
+<span class="line"><span style="color:#010409">        radius </span><span style="color:#A0111F">=</span><span style="color:#023B95"> 8</span><span style="color:#010409">.dp,</span></span>
+<span class="line"><span style="color:#010409">        tint </span><span style="color:#A0111F">=</span><span style="color:#010409"> MaterialTheme.colorScheme.surface.</span><span style="color:#512598">copy</span><span style="color:#010409">(alpha </span><span style="color:#A0111F">=</span><span style="color:#023B95"> 0.3f</span><span style="color:#010409">),</span></span>
+<span class="line"><span style="color:#010409">      ),</span></span>
+<span class="line"><span style="color:#010409">  ) {</span></span>
+<span class="line"><span style="color:#512598">    Text</span><span style="color:#010409">(</span><span style="color:#032563">"Frosted app bar"</span><span style="color:#010409">)</span></span>
+<span class="line"><span style="color:#010409">  }</span></span>
+<span class="line"><span style="color:#010409">}</span></span></code></pre>
+<p>To blur the composable’s <em>own</em> content instead, use <a href="/Cloudy/effects/content-blur/">Content blur</a>.</p>
+<h2 id="shape">Shape</h2>
+<p>The blur fills a rectangle by default. Pass the <code>shape</code> of the surface, so that no square corner shows around a round one:</p>
+<pre class="astro-code github-light-high-contrast" style="background-color:#ffffff;color:#010409; overflow-x: auto;" tabindex="0" data-language="kotlin"><code><span class="line"><span style="color:#A0111F">val</span><span style="color:#010409"> barShape </span><span style="color:#A0111F">=</span><span style="color:#512598"> RoundedCornerShape</span><span style="color:#010409">(</span><span style="color:#023B95">36</span><span style="color:#010409">.dp)</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#512598">Row</span><span style="color:#010409">(</span></span>
+<span class="line"><span style="color:#010409">  modifier </span><span style="color:#A0111F">=</span><span style="color:#010409"> Modifier</span></span>
+<span class="line"><span style="color:#010409">    .</span><span style="color:#512598">clip</span><span style="color:#010409">(barShape)</span></span>
+<span class="line"><span style="color:#010409">    .</span><span style="color:#512598">cloudy</span><span style="color:#010409">(sky </span><span style="color:#A0111F">=</span><span style="color:#010409"> sky, radius </span><span style="color:#A0111F">=</span><span style="color:#023B95"> 10</span><span style="color:#010409">.dp, shape </span><span style="color:#A0111F">=</span><span style="color:#010409"> barShape)</span></span>
+<span class="line"><span style="color:#010409">    .</span><span style="color:#512598">background</span><span style="color:#010409">(Color.White.</span><span style="color:#512598">copy</span><span style="color:#010409">(alpha </span><span style="color:#A0111F">=</span><span style="color:#023B95"> 0.15f</span><span style="color:#010409">)),</span></span>
+<span class="line"><span style="color:#010409">) {</span></span>
+<span class="line"><span style="color:#59636E">  // tabs</span></span>
+<span class="line"><span style="color:#010409">}</span></span></code></pre>
+<h2 id="fade-the-blur-out">Fade the blur out</h2>
+<p><code>progressive</code> makes the blur weaker across the surface. Use it for the edge of a scrolling list, or for a vignette:</p>
+<pre class="astro-code github-light-high-contrast" style="background-color:#ffffff;color:#010409; overflow-x: auto;" tabindex="0" data-language="kotlin"><code><span class="line"><span style="color:#59636E">// Strongest at the top, clear toward the bottom</span></span>
+<span class="line"><span style="color:#010409">Modifier.</span><span style="color:#512598">cloudy</span><span style="color:#010409">(</span></span>
+<span class="line"><span style="color:#010409">  sky </span><span style="color:#A0111F">=</span><span style="color:#010409"> sky,</span></span>
+<span class="line"><span style="color:#010409">  radius </span><span style="color:#A0111F">=</span><span style="color:#023B95"> 10</span><span style="color:#010409">.dp,</span></span>
+<span class="line"><span style="color:#010409">  progressive </span><span style="color:#A0111F">=</span><span style="color:#010409"> CloudyProgressive.</span><span style="color:#512598">TopToBottom</span><span style="color:#010409">(),</span></span>
+<span class="line"><span style="color:#010409">)</span></span></code></pre>
+<table>
+<thead>
+<tr>
+<th>Mode</th>
+<th>Effect</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>CloudyProgressive.None</code></td>
+<td>The same blur everywhere. The default</td>
+</tr>
+<tr>
+<td><code>CloudyProgressive.TopToBottom(start, end, easing)</code></td>
+<td>Fades from the top to the bottom</td>
+</tr>
+<tr>
+<td><code>CloudyProgressive.BottomToTop(start, end, easing)</code></td>
+<td>Fades from the bottom to the top</td>
+</tr>
+<tr>
+<td><code>CloudyProgressive.Edges(fadeDistance, easing)</code></td>
+<td>Blurs all four edges and leaves the center clear</td>
+</tr>
+</tbody>
+</table>
+<p>Positions go from <code>0f</code> at the top to <code>1f</code> at the bottom. The blur is full at <code>start</code> and gone at <code>end</code>:</p>
+<table>
+<thead>
+<tr>
+<th>Parameter</th>
+<th>Default</th>
+<th>Allowed</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>TopToBottom.start</code></td>
+<td><code>0f</code></td>
+<td>0 to 1, less than <code>end</code></td>
+</tr>
+<tr>
+<td><code>TopToBottom.end</code></td>
+<td><code>0.5f</code></td>
+<td>0 to 1</td>
+</tr>
+<tr>
+<td><code>BottomToTop.start</code></td>
+<td><code>1f</code></td>
+<td>0 to 1, greater than <code>end</code></td>
+</tr>
+<tr>
+<td><code>BottomToTop.end</code></td>
+<td><code>0.5f</code></td>
+<td>0 to 1</td>
+</tr>
+<tr>
+<td><code>Edges.fadeDistance</code></td>
+<td><code>0.2f</code></td>
+<td>0 to 0.5, as a fraction of the width or height. <code>0f</code> blurs nothing</td>
+</tr>
+<tr>
+<td><code>easing</code>, in all three</td>
+<td><code>FastOutSlowInEasing</code></td>
+<td>Any <code>Easing</code></td>
+</tr>
+</tbody>
+</table>
+<pre class="astro-code github-light-high-contrast" style="background-color:#ffffff;color:#010409; overflow-x: auto;" tabindex="0" data-language="kotlin"><code><span class="line"><span style="color:#59636E">// Full blur down to 20%, clear from 80% down</span></span>
+<span class="line"><span style="color:#010409">CloudyProgressive.</span><span style="color:#512598">TopToBottom</span><span style="color:#010409">(start </span><span style="color:#A0111F">=</span><span style="color:#023B95"> 0.2f</span><span style="color:#010409">, end </span><span style="color:#A0111F">=</span><span style="color:#023B95"> 0.8f</span><span style="color:#010409">, easing </span><span style="color:#A0111F">=</span><span style="color:#010409"> FastOutSlowInEasing)</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#59636E">// Full blur up to 80%, clear from 20% up</span></span>
+<span class="line"><span style="color:#010409">CloudyProgressive.</span><span style="color:#512598">BottomToTop</span><span style="color:#010409">(start </span><span style="color:#A0111F">=</span><span style="color:#023B95"> 0.8f</span><span style="color:#010409">, end </span><span style="color:#A0111F">=</span><span style="color:#023B95"> 0.2f</span><span style="color:#010409">, easing </span><span style="color:#A0111F">=</span><span style="color:#010409"> FastOutSlowInEasing)</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#59636E">// Fade over 30% from each edge</span></span>
+<span class="line"><span style="color:#010409">CloudyProgressive.</span><span style="color:#512598">Edges</span><span style="color:#010409">(fadeDistance </span><span style="color:#A0111F">=</span><span style="color:#023B95"> 0.3f</span><span style="color:#010409">, easing </span><span style="color:#A0111F">=</span><span style="color:#010409"> LinearEasing)</span></span></code></pre>
+<p>On Android 11 (API 30) and older, this needs <code>fallback = BlurFallback.CpuBlur</code>. A color overlay ignores it.</p>
+<h2 id="refresh-the-blur">Refresh the blur</h2>
+<p>By default, <code>rememberSky()</code> follows changes to the background. It is equivalent to <code>rememberSky(followsContent = true)</code>.</p>
+<p>On Android, <code>rememberSky(followsContent = false)</code> holds the last capture until a scroll gesture, a resize, a new backdrop or overlay, or a call to <code>sky.invalidate()</code>. Live layers still update. The flag has no effect on iOS, macOS, desktop or web. Changing the flag keeps the same <code>Sky</code>.</p>
+<p>Call <code>invalidate()</code> for the changes it cannot see:</p>
+<ul>
+<li>Content that redraws without a Compose state, such as a video in an <code>AndroidView</code>.</li>
+<li>On Android, content where only a render effect or a shadow changes, such as an animated <code>Modifier.blur</code> or <code>liquidGlass</code>.</li>
+<li>On Android, a dash effect or a color matrix that a draw block makes from a value it does not read from a state itself, such as a parameter of the composable.</li>
+<li>On Android, a background with a draw block that draws something else each time it runs, such as random particles, unless a state that a draw block reads changes too.</li>
+<li>On iOS, macOS, desktop and web, a glass inside the sky with a layer in between, such as a <code>cloudy(sky)</code> item of a <code>LazyColumn</code> in the sky. Only scroll gestures refresh it.</li>
+</ul>
+<p>On Android with <code>followsContent = false</code>, <code>sky.invalidate()</code> requests one new capture. For an animation, pass its duration in milliseconds.</p>
+<pre class="astro-code github-light-high-contrast" style="background-color:#ffffff;color:#010409; overflow-x: auto;" tabindex="0" data-language="kotlin"><code><span class="line"><span style="color:#010409">sky.</span><span style="color:#512598">invalidate</span><span style="color:#010409">(durationMillis </span><span style="color:#A0111F">=</span><span style="color:#023B95"> 240</span><span style="color:#010409">)</span></span></code></pre>
+<blockquote>
+<p><strong>Cost on Android with the default refresh behavior:</strong> some glasses draw a capture of the background. These are <code>cloudy(sky)</code> on Android 11 (API 30) and older, <code>mirage(sky)</code> on every version, and <code>cloudy(sky)</code> on Android 12 (API 31) and newer with a layer between it and its sky. They capture once or more for each frame in which the background changes, which can drop frames on a slow device. While the background stands still nothing is captured, even if something on the glass moves. Exceptions are the first seconds after a scroll of the background, the frame after an animation, and a background with an AGSL <code>RuntimeShader</code>: there, every frame in which any state of the app changed counts. To tell, Cloudy runs the drawing of the background once or twice more after a frame in which any state of the app changed. Keep side effects and large allocations out of its draw blocks.</p>
+</blockquote>
+<h2 id="older-android-devices">Older Android devices</h2>
+<p>Android 11 (API 30) and older cannot blur while drawing. By default they show a color over the sharp background, which costs almost nothing, and report <code>CloudyState.Success.ColorOverlay</code>. Choose what they show with <code>fallback</code>:</p>
+<pre class="astro-code github-light-high-contrast" style="background-color:#ffffff;color:#010409; overflow-x: auto;" tabindex="0" data-language="kotlin"><code><span class="line"><span style="color:#59636E">// The tint, or CloudyDefaults.DefaultScrimColor without one. The default</span></span>
+<span class="line"><span style="color:#010409">Modifier.</span><span style="color:#512598">cloudy</span><span style="color:#010409">(sky </span><span style="color:#A0111F">=</span><span style="color:#010409"> sky, tint </span><span style="color:#A0111F">=</span><span style="color:#010409"> tint)</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#59636E">// This color instead of the tint, for example a more opaque one that keeps text readable</span></span>
+<span class="line"><span style="color:#010409">Modifier.</span><span style="color:#512598">cloudy</span><span style="color:#010409">(sky </span><span style="color:#A0111F">=</span><span style="color:#010409"> sky, tint </span><span style="color:#A0111F">=</span><span style="color:#010409"> tint, fallback </span><span style="color:#A0111F">=</span><span style="color:#010409"> BlurFallback.</span><span style="color:#512598">ColorOverlay</span><span style="color:#010409">(Color.White.</span><span style="color:#512598">copy</span><span style="color:#010409">(alpha </span><span style="color:#A0111F">=</span><span style="color:#023B95"> 0.8f</span><span style="color:#010409">)))</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#59636E">// A real blur on the CPU, with the tint over it</span></span>
+<span class="line"><span style="color:#010409">Modifier.</span><span style="color:#512598">cloudy</span><span style="color:#010409">(sky </span><span style="color:#A0111F">=</span><span style="color:#010409"> sky, tint </span><span style="color:#A0111F">=</span><span style="color:#010409"> tint, fallback </span><span style="color:#A0111F">=</span><span style="color:#010409"> BlurFallback.CpuBlur)</span></span></code></pre>
+<p><code>CpuBlur</code> costs more, above all for a large area or radius, and can be a few frames behind a moving background.</p>
+<h2 id="add-a-highlight">Add a highlight</h2>
+<p><code>light</code> draws a highlight over the blur, from the same light sources as liquid glass. Only motion-driven sources require the experimental opt-in. See <a href="/Cloudy/effects/liquid-glass/#moving-light">Moving light</a>.</p>
+<pre class="astro-code github-light-high-contrast" style="background-color:#ffffff;color:#010409; overflow-x: auto;" tabindex="0" data-language="kotlin"><code><span class="line"><span style="color:#702C00">@OptIn</span><span style="color:#010409">(ExperimentalLiquidGlassMotion::</span><span style="color:#512598">class</span><span style="color:#010409">)</span></span>
+<span class="line"><span style="color:#702C00">@Composable</span></span>
+<span class="line"><span style="color:#A0111F">fun</span><span style="color:#512598"> GlassBar</span><span style="color:#010409">(sky: </span><span style="color:#702C00">Sky</span><span style="color:#010409">) {</span></span>
+<span class="line"><span style="color:#A0111F">  val</span><span style="color:#010409"> light </span><span style="color:#A0111F">=</span><span style="color:#512598"> rememberGyroLightSource</span><span style="color:#010409">()</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#512598">  Box</span><span style="color:#010409">(</span></span>
+<span class="line"><span style="color:#010409">    modifier </span><span style="color:#A0111F">=</span><span style="color:#010409"> Modifier.</span><span style="color:#512598">cloudy</span><span style="color:#010409">(</span></span>
+<span class="line"><span style="color:#010409">      sky </span><span style="color:#A0111F">=</span><span style="color:#010409"> sky,</span></span>
+<span class="line"><span style="color:#010409">      radius </span><span style="color:#A0111F">=</span><span style="color:#023B95"> 8</span><span style="color:#010409">.dp,</span></span>
+<span class="line"><span style="color:#010409">      light </span><span style="color:#A0111F">=</span><span style="color:#010409"> light,</span></span>
+<span class="line"><span style="color:#010409">    ),</span></span>
+<span class="line"><span style="color:#010409">  ) { </span><span style="color:#59636E">/* ... */</span><span style="color:#010409"> }</span></span>
+<span class="line"><span style="color:#010409">}</span></span></code></pre>
+<h2 id="parameters">Parameters</h2>
+<pre class="astro-code github-light-high-contrast" style="background-color:#ffffff;color:#010409; overflow-x: auto;" tabindex="0" data-language="kotlin"><code><span class="line"><span style="color:#702C00">@Composable</span></span>
+<span class="line"><span style="color:#A0111F">fun</span><span style="color:#512598"> rememberSky</span><span style="color:#010409">(): </span><span style="color:#702C00">Sky</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#702C00">@Composable</span></span>
+<span class="line"><span style="color:#A0111F">fun</span><span style="color:#512598"> rememberSky</span><span style="color:#010409">(followsContent: </span><span style="color:#702C00">Boolean</span><span style="color:#010409">): </span><span style="color:#702C00">Sky</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#A0111F">fun</span><span style="color:#702C00"> Modifier</span><span style="color:#010409">.</span><span style="color:#512598">sky</span><span style="color:#010409">(sky: </span><span style="color:#702C00">Sky</span><span style="color:#010409">): </span><span style="color:#702C00">Modifier</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#A0111F">fun</span><span style="color:#702C00"> Modifier</span><span style="color:#010409">.</span><span style="color:#512598">cloudy</span><span style="color:#010409">(</span></span>
+<span class="line"><span style="color:#010409">  sky: </span><span style="color:#702C00">Sky</span><span style="color:#010409">,</span></span>
+<span class="line"><span style="color:#010409">  radius: </span><span style="color:#702C00">Dp</span><span style="color:#A0111F"> =</span><span style="color:#010409"> CloudyDefaults.BackgroundBlurRadius,</span></span>
+<span class="line"><span style="color:#010409">  progressive: </span><span style="color:#702C00">CloudyProgressive</span><span style="color:#A0111F"> =</span><span style="color:#010409"> CloudyProgressive.None,</span></span>
+<span class="line"><span style="color:#010409">  tint: </span><span style="color:#702C00">Color</span><span style="color:#A0111F"> =</span><span style="color:#010409"> Color.Transparent,</span></span>
+<span class="line"><span style="color:#010409">  light: </span><span style="color:#702C00">LiquidGlassLight</span><span style="color:#010409">? </span><span style="color:#A0111F">=</span><span style="color:#023B95"> null</span><span style="color:#010409">,</span></span>
+<span class="line"><span style="color:#010409">  enabled: </span><span style="color:#702C00">Boolean</span><span style="color:#A0111F"> =</span><span style="color:#023B95"> true</span><span style="color:#010409">,</span></span>
+<span class="line"><span style="color:#010409">  fallback: </span><span style="color:#702C00">BlurFallback</span><span style="color:#A0111F"> =</span><span style="color:#010409"> BlurFallback.</span><span style="color:#512598">ColorOverlay</span><span style="color:#010409">(),</span></span>
+<span class="line"><span style="color:#010409">  shape: </span><span style="color:#702C00">Shape</span><span style="color:#A0111F"> =</span><span style="color:#010409"> RectangleShape,</span></span>
+<span class="line"><span style="color:#010409">  onStateChanged: (</span><span style="color:#702C00">CloudyState</span><span style="color:#010409">) -&gt; </span><span style="color:#702C00">Unit</span><span style="color:#A0111F"> =</span><span style="color:#010409"> {},</span></span>
+<span class="line"><span style="color:#010409">): </span><span style="color:#702C00">Modifier</span></span></code></pre>
+<table>
+<thead>
+<tr>
+<th>Parameter</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>sky</code></td>
+<td>required</td>
+<td>The <code>Sky</code> that holds the captured background</td>
+</tr>
+<tr>
+<td><code>radius</code></td>
+<td><code>8.dp</code> (<code>CloudyDefaults.BackgroundBlurRadius</code>)</td>
+<td>Blur radius. Must not be negative. <code>0.dp</code> draws the background sharp, without a color overlay. The CPU blur gets no stronger above about 290 pixels</td>
+</tr>
+<tr>
+<td><code>progressive</code></td>
+<td><code>CloudyProgressive.None</code></td>
+<td>Where the blur fades. A color overlay ignores it</td>
+</tr>
+<tr>
+<td><code>tint</code></td>
+<td><code>Color.Transparent</code></td>
+<td>Color drawn over the blur, and the color of the default <code>fallback</code></td>
+</tr>
+<tr>
+<td><code>light</code></td>
+<td><code>null</code></td>
+<td>Highlight over the blur. A color overlay ignores it. Motion from the gyroscope needs Android 13 (API 33)</td>
+</tr>
+<tr>
+<td><code>enabled</code></td>
+<td><code>true</code></td>
+<td><code>false</code> draws only the composable’s own content, without the background</td>
+</tr>
+<tr>
+<td><code>fallback</code></td>
+<td><code>BlurFallback.ColorOverlay()</code></td>
+<td>What Android 11 (API 30) and older show: a color, or <code>BlurFallback.CpuBlur</code></td>
+</tr>
+<tr>
+<td><code>shape</code></td>
+<td><code>RectangleShape</code></td>
+<td>Clips the blurred background</td>
+</tr>
+<tr>
+<td><code>onStateChanged</code></td>
+<td><code>{}</code></td>
+<td>Called when the <a href="/Cloudy/effects/content-blur/#follow-the-state">state</a> changes</td>
+</tr>
+</tbody>
+</table>
+<h2 id="platform-support">Platform support</h2>
+<table>
+<thead>
+<tr>
+<th>Platform</th>
+<th>Drawn with</th>
+<th>Progressive blur</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Android 12 (API 31) and newer</td>
+<td><code>RenderEffect</code> on the GPU</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td>Android 6 to 11 (API 23–30)</td>
+<td>A color overlay, or the CPU with <code>BlurFallback.CpuBlur</code></td>
+<td>With <code>BlurFallback.CpuBlur</code></td>
+</tr>
+<tr>
+<td>iOS, macOS, desktop, web</td>
+<td>Skia <code>BlurEffect</code> on the GPU</td>
+<td>Yes</td>
+</tr>
+</tbody>
+</table>
+</main><footer><section><h2>Start</h2><ul><li><a href="/Cloudy/start/quick-start/">Quick start</a></li><li><a href="/Cloudy/start/choose/">Which effect?</a></li></ul></section><section><h2>Effects</h2><ul><li><a href="/Cloudy/effects/content-blur/">Content blur</a></li><li><a href="/Cloudy/effects/backdrop-blur/">Backdrop blur</a></li><li><a href="/Cloudy/effects/liquid-glass/">Liquid glass</a></li><li><a href="/Cloudy/effects/texture/">Texture</a></li><li><a href="/Cloudy/effects/texture-gallery/">Texture gallery</a></li></ul></section><section><h2>Shaders</h2><ul><li><a href="/Cloudy/shaders/getting-started/">Getting started</a></li><li><a href="/Cloudy/shaders/coordinates-and-colors/">Coordinates &amp; Colors</a></li><li><a href="/Cloudy/shaders/uniforms/">Uniforms</a></li><li><a href="/Cloudy/shaders/animation/">Animation</a></li><li><a href="/Cloudy/shaders/texture-recipes/">Texture recipes</a></li><li><a href="/Cloudy/shaders/shader-recipes/">Shader recipes</a></li><li><a href="/Cloudy/shaders/language/">Language reference</a></li><li><a href="/Cloudy/shaders/mirage/">Shader effects</a></li><li><a href="/Cloudy/shaders/first-shader/">Your first shader</a></li><li><a href="/Cloudy/shaders/landscapes/">Landscapes</a></li></ul></section><section><h2>Reference</h2><ul><li><a href="/Cloudy/reference/platforms/">Platform support</a></li><li><a href="/Cloudy/reference/migrate/">Migrate from 0.7.x</a></li><li><a href="/Cloudy/reference/migrate-alpha01/">Migrate from 1.0.0-alpha01</a></li><li><a href="/Cloudy/reference/license/">License and credits</a></li></ul></section><section><h2>Elsewhere</h2><ul><li><a href="https://github.com/skydoves/Cloudy">GitHub</a></li><li><a href="/Cloudy/llms.txt">llms.txt</a></li></ul></section></footer><dialog id="search" aria-label="Search the documentation"><form><input type="search" placeholder="Search" aria-label="Search" autocomplete="off"><button type="button">Close</button></form><p role="status"></p><ul></ul></dialog><script type="module" src="/Cloudy/_astro/Page.astro_astro_type_script_index_0_lang.BY2MZFEj.js"></script></body></html>

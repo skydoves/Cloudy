@@ -1,0 +1,55 @@
+<!DOCTYPE html><html lang="en" data-base="/Cloudy/"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Which effect? · Cloudy</title><meta name="description" content="Cloudy has five effects. Pick one by what it should change."><meta name="theme-color" content="#1a0a3c"><link rel="canonical" href="https://skydoves.github.io/Cloudy/start/choose/"><link rel="icon" href="/Cloudy/favicon.svg" type="image/svg+xml"><link rel="preload" href="/Cloudy/fonts/martian.woff2" as="font" type="font/woff2" crossorigin><link rel="describedby" type="text/plain" href="/Cloudy/llms.txt"><link rel="alternate" type="text/markdown" href="/Cloudy/start/choose.md"><style>.landscapes[data-astro-cid-vhzvjpwf]{grid-template-columns:repeat(2,minmax(0,1fr));gap:1.5rem 1rem;display:grid}[data-astro-cid-vhzvjpwf][data-landscape]{position:relative}[data-astro-cid-vhzvjpwf][data-landscape]:not(.expanded) a[data-astro-cid-vhzvjpwf]:after{content:"";position:absolute;inset:0}.expanded[data-astro-cid-vhzvjpwf]{grid-column:1/-1}.expanded[data-astro-cid-vhzvjpwf] a[data-astro-cid-vhzvjpwf]{margin-left:1rem}.picture[data-astro-cid-vhzvjpwf]{aspect-ratio:3/2;margin-bottom:.5rem;position:relative;overflow:hidden}.host[data-astro-cid-vhzvjpwf]{transform-origin:0 0}p[data-astro-cid-vhzvjpwf]{margin:.3rem 0 0;font-size:.95rem}
+</style><link rel="stylesheet" href="/Cloudy/_astro/bands.BsKn2IEi.css"></head><body><a class="skip" href="#main">Skip to content</a><header class="top"><a class="logo" href="/Cloudy/"><img src="/Cloudy/logo_dark.svg" alt="Cloudy" width="118" height="26"></a><nav aria-label="Main"><a href="/Cloudy/start/quick-start/">Quick start</a><details class="menu"><summary>Docs</summary><div><section><h2>Start</h2><ul><li><a href="/Cloudy/start/quick-start/">Quick start</a></li><li><a href="/Cloudy/start/choose/" aria-current="page">Which effect?</a></li></ul></section><section><h2>Effects</h2><ul><li><a href="/Cloudy/effects/content-blur/">Content blur</a></li><li><a href="/Cloudy/effects/backdrop-blur/">Backdrop blur</a></li><li><a href="/Cloudy/effects/liquid-glass/">Liquid glass</a></li><li><a href="/Cloudy/effects/texture/">Texture</a></li><li><a href="/Cloudy/effects/texture-gallery/">Texture gallery</a></li></ul></section><section><h2>Shaders</h2><ul><li><a href="/Cloudy/shaders/getting-started/">Getting started</a></li><li><a href="/Cloudy/shaders/coordinates-and-colors/">Coordinates &amp; Colors</a></li><li><a href="/Cloudy/shaders/uniforms/">Uniforms</a></li><li><a href="/Cloudy/shaders/animation/">Animation</a></li><li><a href="/Cloudy/shaders/texture-recipes/">Texture recipes</a></li><li><a href="/Cloudy/shaders/shader-recipes/">Shader recipes</a></li><li><a href="/Cloudy/shaders/language/">Language reference</a></li><li><a href="/Cloudy/shaders/mirage/">Shader effects</a></li><li><a href="/Cloudy/shaders/first-shader/">Your first shader</a></li><li><a href="/Cloudy/shaders/landscapes/">Landscapes</a></li></ul></section><section><h2>Reference</h2><ul><li><a href="/Cloudy/reference/platforms/">Platform support</a></li><li><a href="/Cloudy/reference/migrate/">Migrate from 0.7.x</a></li><li><a href="/Cloudy/reference/migrate-alpha01/">Migrate from 1.0.0-alpha01</a></li><li><a href="/Cloudy/reference/license/">License and credits</a></li></ul></section></div></details><a class="wide" href="https://github.com/skydoves/Cloudy">GitHub</a><button type="button" data-search aria-keyshortcuts="/">Search</button></nav></header><nav class="strips" aria-label="Effects"><div class="band" data-band="0"><a href="/Cloudy/effects/content-blur/"><b>Content blur</b> <span>Blurs what a composable draws</span></a></div><div class="band" data-band="1"><a href="/Cloudy/effects/backdrop-blur/"><b>Backdrop blur</b> <span>Blurs what is behind it</span></a></div><div class="band" data-band="2"><a href="/Cloudy/effects/liquid-glass/"><b>Liquid glass</b> <span>Bends it through a lens</span></a></div><div class="band" data-band="3"><a href="/Cloudy/shaders/getting-started/"><b>Shaders</b> <span>Draws it with your own code</span></a></div></nav><main id="main" class="prose" data-pagefind-body><header class="head"><div><h1>Which effect?</h1><p class="lead">Cloudy has five effects. Pick one by what it should change.</p></div><div class="side" data-pagefind-ignore><nav class="parts" aria-label="On this page"><a href="#combine-effects">Combine effects</a><a href="#experimental-parts">Experimental parts</a><a href="#older-android-devices">Older Android devices</a></nav><p class="facts"><a href="/Cloudy/start/choose.md">View as Markdown</a><button type="button" data-copy-page="/Cloudy/start/choose.md">Copy as Markdown</button></p></div></header><p>Cloudy is a library of surface effects for Compose Multiplatform. It draws them on the GPU, with a fallback for older Android devices. It started as a backport of Compose blur, and now also has liquid glass and shaders.</p>
+<table>
+<thead>
+<tr>
+<th>You want to</th>
+<th>Use</th>
+<th>Page</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Blur a composable’s own content</td>
+<td><code>Modifier.cloudy(radius = …)</code></td>
+<td><a href="/Cloudy/effects/content-blur/">Content blur</a></td>
+</tr>
+<tr>
+<td>Blur what is behind a composable, for frosted glass</td>
+<td><code>Modifier.cloudy(sky = …)</code></td>
+<td><a href="/Cloudy/effects/backdrop-blur/">Backdrop blur</a></td>
+</tr>
+<tr>
+<td>Draw what is behind a composable with a shader, for ribbed glass and similar surfaces</td>
+<td><code>Modifier.cloudy(sky, texture = …)</code></td>
+<td><a href="/Cloudy/effects/texture/">Texture</a></td>
+</tr>
+<tr>
+<td>Bend the content like a glass lens</td>
+<td><code>Modifier.liquidGlass(…)</code></td>
+<td><a href="/Cloudy/effects/liquid-glass/">Liquid glass</a></td>
+</tr>
+<tr>
+<td>Run a shader, a ready-made one or your own</td>
+<td><code>Modifier.mirage { }</code></td>
+<td><a href="/Cloudy/shaders/mirage/">Shader effects</a></td>
+</tr>
+</tbody>
+</table>
+<h2 id="combine-effects">Combine effects</h2>
+<p>The effects do not depend on each other, so you can put several on one composable. Only effects over the same <code>sky</code> do not mix: each draws the background anew, and the last one covers the others. <code>liquidGlass</code> does not blur. For a blurred picture under glass, use both:</p>
+<pre class="astro-code github-light-high-contrast" style="background-color:#ffffff;color:#010409; overflow-x: auto;" tabindex="0" data-language="kotlin"><code><span class="line"><span style="color:#59636E">// Blur only</span></span>
+<span class="line"><span style="color:#010409">Modifier.</span><span style="color:#512598">cloudy</span><span style="color:#010409">(radius </span><span style="color:#A0111F">=</span><span style="color:#023B95"> 8</span><span style="color:#010409">.dp)</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#59636E">// Lens only</span></span>
+<span class="line"><span style="color:#010409">Modifier.</span><span style="color:#512598">liquidGlass</span><span style="color:#010409">(lensCenter </span><span style="color:#A0111F">=</span><span style="color:#010409"> lensCenter)</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#59636E">// Both</span></span>
+<span class="line"><span style="color:#010409">Modifier</span></span>
+<span class="line"><span style="color:#010409">  .</span><span style="color:#512598">cloudy</span><span style="color:#010409">(radius </span><span style="color:#A0111F">=</span><span style="color:#023B95"> 6</span><span style="color:#010409">.dp)</span></span>
+<span class="line"><span style="color:#010409">  .</span><span style="color:#512598">liquidGlass</span><span style="color:#010409">(lensCenter </span><span style="color:#A0111F">=</span><span style="color:#010409"> lensCenter)</span></span></code></pre>
+<h2 id="experimental-parts">Experimental parts</h2>
+<p><code>Modifier.mirage</code>, textures and the light sources that follow motion are experimental. They need an opt-in, and they can change between versions. See <a href="/Cloudy/shaders/mirage/#opt-in">Shader effects</a> and <a href="/Cloudy/effects/liquid-glass/#moving-light">Moving light</a>.</p>
+<h2 id="older-android-devices">Older Android devices</h2>
+<p>Every effect has a different limit on old Android versions. See <a href="/Cloudy/reference/platforms/">Platform support</a>.</p>
+</main><footer><section><h2>Start</h2><ul><li><a href="/Cloudy/start/quick-start/">Quick start</a></li><li><a href="/Cloudy/start/choose/">Which effect?</a></li></ul></section><section><h2>Effects</h2><ul><li><a href="/Cloudy/effects/content-blur/">Content blur</a></li><li><a href="/Cloudy/effects/backdrop-blur/">Backdrop blur</a></li><li><a href="/Cloudy/effects/liquid-glass/">Liquid glass</a></li><li><a href="/Cloudy/effects/texture/">Texture</a></li><li><a href="/Cloudy/effects/texture-gallery/">Texture gallery</a></li></ul></section><section><h2>Shaders</h2><ul><li><a href="/Cloudy/shaders/getting-started/">Getting started</a></li><li><a href="/Cloudy/shaders/coordinates-and-colors/">Coordinates &amp; Colors</a></li><li><a href="/Cloudy/shaders/uniforms/">Uniforms</a></li><li><a href="/Cloudy/shaders/animation/">Animation</a></li><li><a href="/Cloudy/shaders/texture-recipes/">Texture recipes</a></li><li><a href="/Cloudy/shaders/shader-recipes/">Shader recipes</a></li><li><a href="/Cloudy/shaders/language/">Language reference</a></li><li><a href="/Cloudy/shaders/mirage/">Shader effects</a></li><li><a href="/Cloudy/shaders/first-shader/">Your first shader</a></li><li><a href="/Cloudy/shaders/landscapes/">Landscapes</a></li></ul></section><section><h2>Reference</h2><ul><li><a href="/Cloudy/reference/platforms/">Platform support</a></li><li><a href="/Cloudy/reference/migrate/">Migrate from 0.7.x</a></li><li><a href="/Cloudy/reference/migrate-alpha01/">Migrate from 1.0.0-alpha01</a></li><li><a href="/Cloudy/reference/license/">License and credits</a></li></ul></section><section><h2>Elsewhere</h2><ul><li><a href="https://github.com/skydoves/Cloudy">GitHub</a></li><li><a href="/Cloudy/llms.txt">llms.txt</a></li></ul></section></footer><dialog id="search" aria-label="Search the documentation"><form><input type="search" placeholder="Search" aria-label="Search" autocomplete="off"><button type="button">Close</button></form><p role="status"></p><ul></ul></dialog><script type="module" src="/Cloudy/_astro/Page.astro_astro_type_script_index_0_lang.BY2MZFEj.js"></script></body></html>

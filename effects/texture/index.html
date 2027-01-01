@@ -1,0 +1,199 @@
+<!DOCTYPE html><html lang="en" data-base="/Cloudy/"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Texture · Cloudy</title><meta name="description" content="Draw what is behind a composable with a shader instead of a blur, for a surface such as ribbed glass."><meta name="theme-color" content="#1a0a3c"><link rel="canonical" href="https://skydoves.github.io/Cloudy/effects/texture/"><link rel="icon" href="/Cloudy/favicon.svg" type="image/svg+xml"><link rel="preload" href="/Cloudy/fonts/martian.woff2" as="font" type="font/woff2" crossorigin><link rel="describedby" type="text/plain" href="/Cloudy/llms.txt"><link rel="alternate" type="text/markdown" href="/Cloudy/effects/texture.md"><style>.landscapes[data-astro-cid-vhzvjpwf]{grid-template-columns:repeat(2,minmax(0,1fr));gap:1.5rem 1rem;display:grid}[data-astro-cid-vhzvjpwf][data-landscape]{position:relative}[data-astro-cid-vhzvjpwf][data-landscape]:not(.expanded) a[data-astro-cid-vhzvjpwf]:after{content:"";position:absolute;inset:0}.expanded[data-astro-cid-vhzvjpwf]{grid-column:1/-1}.expanded[data-astro-cid-vhzvjpwf] a[data-astro-cid-vhzvjpwf]{margin-left:1rem}.picture[data-astro-cid-vhzvjpwf]{aspect-ratio:3/2;margin-bottom:.5rem;position:relative;overflow:hidden}.host[data-astro-cid-vhzvjpwf]{transform-origin:0 0}p[data-astro-cid-vhzvjpwf]{margin:.3rem 0 0;font-size:.95rem}
+</style><link rel="stylesheet" href="/Cloudy/_astro/bands.BsKn2IEi.css"></head><body><a class="skip" href="#main">Skip to content</a><header class="top"><a class="logo" href="/Cloudy/"><img src="/Cloudy/logo_dark.svg" alt="Cloudy" width="118" height="26"></a><nav aria-label="Main"><a href="/Cloudy/start/quick-start/">Quick start</a><details class="menu"><summary>Docs</summary><div><section><h2>Start</h2><ul><li><a href="/Cloudy/start/quick-start/">Quick start</a></li><li><a href="/Cloudy/start/choose/">Which effect?</a></li></ul></section><section><h2>Effects</h2><ul><li><a href="/Cloudy/effects/content-blur/">Content blur</a></li><li><a href="/Cloudy/effects/backdrop-blur/">Backdrop blur</a></li><li><a href="/Cloudy/effects/liquid-glass/">Liquid glass</a></li><li><a href="/Cloudy/effects/texture/" aria-current="page">Texture</a></li><li><a href="/Cloudy/effects/texture-gallery/">Texture gallery</a></li></ul></section><section><h2>Shaders</h2><ul><li><a href="/Cloudy/shaders/getting-started/">Getting started</a></li><li><a href="/Cloudy/shaders/coordinates-and-colors/">Coordinates &amp; Colors</a></li><li><a href="/Cloudy/shaders/uniforms/">Uniforms</a></li><li><a href="/Cloudy/shaders/animation/">Animation</a></li><li><a href="/Cloudy/shaders/texture-recipes/">Texture recipes</a></li><li><a href="/Cloudy/shaders/shader-recipes/">Shader recipes</a></li><li><a href="/Cloudy/shaders/language/">Language reference</a></li><li><a href="/Cloudy/shaders/mirage/">Shader effects</a></li><li><a href="/Cloudy/shaders/first-shader/">Your first shader</a></li><li><a href="/Cloudy/shaders/landscapes/">Landscapes</a></li></ul></section><section><h2>Reference</h2><ul><li><a href="/Cloudy/reference/platforms/">Platform support</a></li><li><a href="/Cloudy/reference/migrate/">Migrate from 0.7.x</a></li><li><a href="/Cloudy/reference/migrate-alpha01/">Migrate from 1.0.0-alpha01</a></li><li><a href="/Cloudy/reference/license/">License and credits</a></li></ul></section></div></details><a class="wide" href="https://github.com/skydoves/Cloudy">GitHub</a><button type="button" data-search aria-keyshortcuts="/">Search</button></nav></header><nav class="strips" aria-label="Effects"><div class="band" data-band="0"><a href="/Cloudy/effects/content-blur/"><b>Content blur</b> <span>Blurs what a composable draws</span></a></div><div class="band" data-band="1"><a href="/Cloudy/effects/backdrop-blur/"><b>Backdrop blur</b> <span>Blurs what is behind it</span></a></div><div class="band" data-band="2"><a href="/Cloudy/effects/liquid-glass/"><b>Liquid glass</b> <span>Bends it through a lens</span></a></div><div class="band" data-band="3"><a href="/Cloudy/shaders/getting-started/"><b>Shaders</b> <span>Draws it with your own code</span></a></div></nav><main id="main" class="prose" data-pagefind-body><header class="head"><div><h1>Texture</h1><p class="lead">Draw what is behind a composable with a shader instead of a blur, for a surface such as ribbed glass.</p></div><div class="side" data-pagefind-ignore><nav class="parts" aria-label="On this page"><a href="#set-the-values">Set the values</a><a href="#a-texture-is-not-an-image">A texture is not an image</a><a href="#round-corners">Round corners</a><a href="#together-with-a-blur">Together with a blur</a><a href="#when-a-texture-cannot-be-drawn">When a texture cannot be drawn</a><a href="#texture-or-mirage">Texture or mirage</a><a href="#parameters">Parameters</a><a href="#platform-support">Platform support</a></nav><p class="facts"><code>Modifier.cloudy(sky, texture)</code><span>Experimental</span><a href="/Cloudy/effects/texture.md">View as Markdown</a><button type="button" data-copy-page="/Cloudy/effects/texture.md">Copy as Markdown</button></p></div></header><p><img src="/Cloudy/pictures/texture.png" alt="Upright colored bars, twice. On the left they are straight. On the right a dark panel with round corners and the words Rippled glass lies over them, and the bars behind it bend into waves."></p>
+<p>A texture is the look of a surface. It takes the place of the blur in a <a href="/Cloudy/effects/backdrop-blur/">backdrop blur</a>, and needs the same <code>sky</code>:</p>
+<pre class="astro-code github-light-high-contrast" style="background-color:#ffffff;color:#010409; overflow-x: auto;" tabindex="0" data-language="kotlin"><code><span class="line"><span style="color:#A0111F">class</span><span style="color:#702C00"> RippleUniforms</span><span style="color:#010409"> : </span><span style="color:#702C00">ShaderUniforms</span><span style="color:#010409">() {</span></span>
+<span class="line"><span style="color:#A0111F">  val</span><span style="color:#010409"> strength </span><span style="color:#A0111F">by</span><span style="color:#512598"> uniform</span><span style="color:#010409">(</span><span style="color:#023B95">6f</span><span style="color:#010409">)</span></span>
+<span class="line"><span style="color:#010409">}</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#A0111F">val</span><span style="color:#010409"> Ripple </span><span style="color:#A0111F">=</span><span style="color:#010409"> MirageShader.</span><span style="color:#512598">imageFilter</span><span style="color:#010409">(</span><span style="color:#032563">"ripple"</span><span style="color:#010409">, ::</span><span style="color:#512598">RippleUniforms</span><span style="color:#010409">) { content, xy </span><span style="color:#A0111F">-&gt;</span></span>
+<span class="line"><span style="color:#A0111F">  val</span><span style="color:#010409"> from </span><span style="color:#A0111F">=</span><span style="color:#010409"> xy </span><span style="color:#A0111F">+</span><span style="color:#512598"> float2</span><span style="color:#010409">(</span><span style="color:#512598">sin</span><span style="color:#010409">(xy.y </span><span style="color:#A0111F">*</span><span style="color:#023B95"> 0.05f</span><span style="color:#010409">) </span><span style="color:#A0111F">*</span><span style="color:#010409"> strength, </span><span style="color:#023B95">0f</span><span style="color:#010409">)</span></span>
+<span class="line"><span style="color:#59636E">  // Stay inside the panel: outside it, the content is transparent</span></span>
+<span class="line"><span style="color:#010409">  content.</span><span style="color:#512598">eval</span><span style="color:#010409">(</span><span style="color:#512598">clamp</span><span style="color:#010409">(from, </span><span style="color:#512598">float2</span><span style="color:#010409">(</span><span style="color:#023B95">0.5f</span><span style="color:#010409">, </span><span style="color:#023B95">0.5f</span><span style="color:#010409">), mirageResolution </span><span style="color:#A0111F">-</span><span style="color:#023B95"> 0.5f</span><span style="color:#010409">))</span></span>
+<span class="line"><span style="color:#010409">}</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#702C00">@OptIn</span><span style="color:#010409">(ExperimentalMirage::</span><span style="color:#512598">class</span><span style="color:#010409">)</span></span>
+<span class="line"><span style="color:#702C00">@Composable</span></span>
+<span class="line"><span style="color:#A0111F">fun</span><span style="color:#512598"> RipplePanel</span><span style="color:#010409">(sky: </span><span style="color:#702C00">Sky</span><span style="color:#010409">) {</span></span>
+<span class="line"><span style="color:#512598">  Box</span><span style="color:#010409">(</span></span>
+<span class="line"><span style="color:#010409">    modifier </span><span style="color:#A0111F">=</span><span style="color:#010409"> Modifier.</span><span style="color:#512598">cloudy</span><span style="color:#010409">(</span></span>
+<span class="line"><span style="color:#010409">      sky </span><span style="color:#A0111F">=</span><span style="color:#010409"> sky,</span></span>
+<span class="line"><span style="color:#010409">      texture </span><span style="color:#A0111F">=</span><span style="color:#512598"> Ripple</span><span style="color:#010409"> { </span><span style="color:#512598">strength</span><span style="color:#010409">(</span><span style="color:#023B95">10f</span><span style="color:#010409">) },</span></span>
+<span class="line"><span style="color:#010409">      tint </span><span style="color:#A0111F">=</span><span style="color:#010409"> Color.Black.</span><span style="color:#512598">copy</span><span style="color:#010409">(alpha </span><span style="color:#A0111F">=</span><span style="color:#023B95"> 0.4f</span><span style="color:#010409">),</span></span>
+<span class="line"><span style="color:#010409">      shape </span><span style="color:#A0111F">=</span><span style="color:#512598"> RoundedCornerShape</span><span style="color:#010409">(</span><span style="color:#023B95">24</span><span style="color:#010409">.dp),</span></span>
+<span class="line"><span style="color:#010409">    ),</span></span>
+<span class="line"><span style="color:#010409">    contentAlignment </span><span style="color:#A0111F">=</span><span style="color:#010409"> Alignment.Center,</span></span>
+<span class="line"><span style="color:#010409">  ) {</span></span>
+<span class="line"><span style="color:#512598">    Text</span><span style="color:#010409">(</span><span style="color:#032563">"Rippled glass"</span><span style="color:#010409">, color </span><span style="color:#A0111F">=</span><span style="color:#010409"> Color.White)</span></span>
+<span class="line"><span style="color:#010409">  }</span></span>
+<span class="line"><span style="color:#010409">}</span></span></code></pre>
+<p>The <a href="/Cloudy/effects/texture-gallery/">Cloudy Textures</a> package has ready-made ones, such as ribbed glass and a mosaic. Every shader from <code>MirageShader.imageFilter</code>, <code>colorFilter</code> or <code>raw</code> is a texture. So is a <a href="/Cloudy/shaders/first-shader/#a-shader-as-a-value"><code>MirageFilter</code></a>, which brings its own values and takes no block. <a href="/Cloudy/shaders/first-shader/">Your first shader</a> shows how to write one.</p>
+<h2 id="set-the-values">Set the values</h2>
+<p><code>Ripple</code> alone has the default values. The block after it sets others, and the result is a value like any other, so you can choose between textures or keep one in a theme:</p>
+<pre class="astro-code github-light-high-contrast" style="background-color:#ffffff;color:#010409; overflow-x: auto;" tabindex="0" data-language="kotlin"><code><span class="line"><span style="color:#A0111F">val</span><span style="color:#010409"> texture </span><span style="color:#A0111F">=</span><span style="color:#A0111F"> if</span><span style="color:#010409"> (selected) </span><span style="color:#512598">Ripple</span><span style="color:#010409"> { </span><span style="color:#512598">strength</span><span style="color:#010409">(</span><span style="color:#023B95">12f</span><span style="color:#010409">) } </span><span style="color:#A0111F">else</span><span style="color:#010409"> Ripple</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#010409">Modifier.</span><span style="color:#512598">cloudy</span><span style="color:#010409">(sky, texture </span><span style="color:#A0111F">=</span><span style="color:#010409"> texture)</span></span></code></pre>
+<p>The block belongs to the texture, not to <code>cloudy</code>. It runs again for each draw. State that you read there redraws the texture without a recomposition.</p>
+<h2 id="a-texture-is-not-an-image">A texture is not an image</h2>
+<p>In graphics, a texture is often a bitmap. Cloudy has both, under similar names:</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th><code>CloudyTexture</code></th>
+<th><code>UniformTexture</code> and <code>ShaderTexture</code>, from <code>texture</code> in a shader</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>What it is</td>
+<td>The look of a surface</td>
+<td>An image that a shader reads, such as noise or a mask</td>
+</tr>
+<tr>
+<td>Where it goes</td>
+<td><code>Modifier.cloudy(sky, texture = …)</code></td>
+<td>A property of <code>ShaderUniforms</code>, or <code>texture { … }</code> in the lambda of a shader</td>
+</tr>
+<tr>
+<td>What you pass</td>
+<td>A shader</td>
+<td>An <code>ImageBitmap</code></td>
+</tr>
+</tbody>
+</table>
+<p>This texture reads an image. <code>grain</code> is the image, and <code>Grain</code> is the look:</p>
+<pre class="astro-code github-light-high-contrast" style="background-color:#ffffff;color:#010409; overflow-x: auto;" tabindex="0" data-language="kotlin"><code><span class="line"><span style="color:#A0111F">class</span><span style="color:#702C00"> GrainUniforms</span><span style="color:#010409"> : </span><span style="color:#702C00">ShaderUniforms</span><span style="color:#010409">() {</span></span>
+<span class="line"><span style="color:#59636E">  // An image that the shader reads</span></span>
+<span class="line"><span style="color:#A0111F">  val</span><span style="color:#010409"> grain </span><span style="color:#A0111F">by</span><span style="color:#512598"> texture</span><span style="color:#010409">(tileMode </span><span style="color:#A0111F">=</span><span style="color:#010409"> TileMode.Repeated)</span></span>
+<span class="line"><span style="color:#010409">}</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#A0111F">val</span><span style="color:#010409"> Grain </span><span style="color:#A0111F">=</span><span style="color:#010409"> MirageShader.</span><span style="color:#512598">imageFilter</span><span style="color:#010409">(</span><span style="color:#032563">"grain"</span><span style="color:#010409">, ::</span><span style="color:#512598">GrainUniforms</span><span style="color:#010409">) { content, xy </span><span style="color:#A0111F">-&gt;</span></span>
+<span class="line"><span style="color:#010409">  content.</span><span style="color:#512598">eval</span><span style="color:#010409">(xy) </span><span style="color:#A0111F">*</span><span style="color:#010409"> grain.</span><span style="color:#512598">eval</span><span style="color:#010409">(xy).r</span></span>
+<span class="line"><span style="color:#010409">}</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#702C00">@OptIn</span><span style="color:#010409">(ExperimentalMirage::</span><span style="color:#512598">class</span><span style="color:#010409">)</span></span>
+<span class="line"><span style="color:#A0111F">fun</span><span style="color:#702C00"> Modifier</span><span style="color:#010409">.</span><span style="color:#512598">grain</span><span style="color:#010409">(sky: </span><span style="color:#702C00">Sky</span><span style="color:#010409">, noise: </span><span style="color:#702C00">ImageBitmap</span><span style="color:#010409">): </span><span style="color:#702C00">Modifier</span><span style="color:#A0111F"> =</span></span>
+<span class="line"><span style="color:#512598">  cloudy</span><span style="color:#010409">(sky, texture </span><span style="color:#A0111F">=</span><span style="color:#512598"> Grain</span><span style="color:#010409"> { </span><span style="color:#512598">grain</span><span style="color:#010409">(noise) })</span></span></code></pre>
+<p>An image in the place of the look does not compile. For <code>cloudy(sky, texture = noise)</code>, the compiler says:</p>
+<pre class="astro-code github-light-high-contrast" style="background-color:#ffffff;color:#010409; overflow-x: auto;" tabindex="0" data-language="text"><code><span class="line"><span>Argument type mismatch: actual type is 'ImageBitmap',</span></span>
+<span class="line"><span>but 'CloudyTexture' was expected.</span></span></code></pre>
+<h2 id="round-corners">Round corners</h2>
+<p>Pass the shape of the panel as <code>shape</code>, not as a <code>Modifier.clip</code> around it:</p>
+<pre class="astro-code github-light-high-contrast" style="background-color:#ffffff;color:#010409; overflow-x: auto;" tabindex="0" data-language="kotlin"><code><span class="line"><span style="color:#010409">Modifier.</span><span style="color:#512598">cloudy</span><span style="color:#010409">(sky, texture </span><span style="color:#A0111F">=</span><span style="color:#010409"> Ripple, shape </span><span style="color:#A0111F">=</span><span style="color:#512598"> RoundedCornerShape</span><span style="color:#010409">(</span><span style="color:#023B95">24</span><span style="color:#010409">.dp))</span></span></code></pre>
+<p>A <code>clip</code> smooths the edge of the texture and the edge of the <code>fallback</code> under it one after the other, so a thin line of the <code>fallback</code> can show around the panel. It can also show if the panel is rotated or scaled. <code>shape</code> smooths both at once.</p>
+<h2 id="together-with-a-blur">Together with a blur</h2>
+<p>Two <code>cloudy(sky)</code> on one composable do not mix. Each draws the background anew, so the last one covers the other:</p>
+<pre class="astro-code github-light-high-contrast" style="background-color:#ffffff;color:#010409; overflow-x: auto;" tabindex="0" data-language="kotlin"><code><span class="line"><span style="color:#59636E">// Shows only the texture</span></span>
+<span class="line"><span style="color:#010409">Modifier.</span><span style="color:#512598">cloudy</span><span style="color:#010409">(sky, radius </span><span style="color:#A0111F">=</span><span style="color:#023B95"> 8</span><span style="color:#010409">.dp).</span><span style="color:#512598">cloudy</span><span style="color:#010409">(sky, texture </span><span style="color:#A0111F">=</span><span style="color:#010409"> Ripple)</span></span></code></pre>
+<p>To blur the result of a texture, put a <a href="/Cloudy/effects/content-blur/">content blur</a> before it. That also blurs the content of the composable, so use an empty <code>Box</code> and lay the content over it. The blur spreads over the edge, so clip it:</p>
+<pre class="astro-code github-light-high-contrast" style="background-color:#ffffff;color:#010409; overflow-x: auto;" tabindex="0" data-language="kotlin"><code><span class="line"><span style="color:#010409">Modifier</span></span>
+<span class="line"><span style="color:#010409">  .</span><span style="color:#512598">clip</span><span style="color:#010409">(</span><span style="color:#512598">RoundedCornerShape</span><span style="color:#010409">(</span><span style="color:#023B95">24</span><span style="color:#010409">.dp))</span></span>
+<span class="line"><span style="color:#010409">  .</span><span style="color:#512598">cloudy</span><span style="color:#010409">(radius </span><span style="color:#A0111F">=</span><span style="color:#023B95"> 6</span><span style="color:#010409">.dp)</span></span>
+<span class="line"><span style="color:#010409">  .</span><span style="color:#512598">cloudy</span><span style="color:#010409">(sky, texture </span><span style="color:#A0111F">=</span><span style="color:#010409"> Ripple)</span></span></code></pre>
+<blockquote>
+<p><strong>Android 11 (API 30) and older:</strong> do this only on a composable outside the one with <code>Modifier.sky(sky)</code>, as a sibling over it. Inside it, the blur would blur its own last result again and again.</p>
+</blockquote>
+<h2 id="when-a-texture-cannot-be-drawn">When a texture cannot be drawn</h2>
+<p><code>fallback</code> is the color in place of the texture, under the <code>tint</code>. It shows where the device cannot run the shader, and in every frame without a result yet. It also lies under a texture that is transparent in places, such as one that reads <a href="/Cloudy/shaders/first-shader/#outside-the-content">outside the content</a>, and where the <code>sky</code> itself is transparent. That happens when a parent of the <code>Modifier.sky</code> paints the background: set <code>fallback</code> to the color of that background. The default is an opaque <code>tint</code>, or black without a <code>tint</code>.</p>
+<p>Keep it opaque for a texture that has to hide the background. A translucent color lets the background show through.</p>
+<p>The color also shows for a moment when a texture appears:</p>
+<ul>
+<li><strong>Android 10 to 12L</strong>, until the first result is ready, also for an item that scrolls into a list.</li>
+<li><strong>iOS, macOS, desktop and the web</strong>, for two frames, if a layer lies between the texture and its <code>sky</code>, such as <code>Modifier.clip</code> or an item of a <code>LazyColumn</code>.</li>
+</ul>
+<p>A black panel that flashes is easy to notice. If the texture does not have to hide the background, let the background show instead:</p>
+<pre class="astro-code github-light-high-contrast" style="background-color:#ffffff;color:#010409; overflow-x: auto;" tabindex="0" data-language="kotlin"><code><span class="line"><span style="color:#010409">Modifier.</span><span style="color:#512598">cloudy</span><span style="color:#010409">(</span></span>
+<span class="line"><span style="color:#010409">  sky </span><span style="color:#A0111F">=</span><span style="color:#010409"> sky,</span></span>
+<span class="line"><span style="color:#010409">  texture </span><span style="color:#A0111F">=</span><span style="color:#010409"> Ripple,</span></span>
+<span class="line"><span style="color:#010409">  tint </span><span style="color:#A0111F">=</span><span style="color:#010409"> Color.Black.</span><span style="color:#512598">copy</span><span style="color:#010409">(alpha </span><span style="color:#A0111F">=</span><span style="color:#023B95"> 0.55f</span><span style="color:#010409">),</span></span>
+<span class="line"><span style="color:#010409">  fallback </span><span style="color:#A0111F">=</span><span style="color:#010409"> Color.Transparent,</span></span>
+<span class="line"><span style="color:#010409">)</span></span></code></pre>
+<p>The background then also shows, for good, where the device cannot run the shader. The <code>tint</code> keeps text readable there: with 55% black, white text has a contrast of at least 4.5:1 over any background. Do not use a transparent <code>fallback</code> for a texture that has to hide something, such as a mosaic.</p>
+<h2 id="texture-or-mirage">Texture or mirage</h2>
+<p>Use <code>cloudy(sky, texture = …)</code> for one look over the background. Use <a href="/Cloudy/shaders/mirage/"><code>Modifier.mirage</code></a> for several shaders, overlays, a clock of your own, or an effect on the composable’s own content. The same shader works in both, but the block goes to another place:</p>
+<pre class="astro-code github-light-high-contrast" style="background-color:#ffffff;color:#010409; overflow-x: auto;" tabindex="0" data-language="kotlin"><code><span class="line"><span style="color:#010409">Modifier.</span><span style="color:#512598">cloudy</span><span style="color:#010409">(sky, texture </span><span style="color:#A0111F">=</span><span style="color:#512598"> Ripple</span><span style="color:#010409"> { </span><span style="color:#512598">strength</span><span style="color:#010409">(</span><span style="color:#023B95">12f</span><span style="color:#010409">) })</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#010409">Modifier.</span><span style="color:#512598">mirage</span><span style="color:#010409">(sky) { </span><span style="color:#512598">filter</span><span style="color:#010409">(Ripple) { </span><span style="color:#512598">strength</span><span style="color:#010409">(</span><span style="color:#023B95">12f</span><span style="color:#010409">) } }</span></span></code></pre>
+<blockquote>
+<p><strong>Do not leave out <code>filter</code>:</strong> <code>mirage(sky) { Ripple { strength(12f) } }</code> compiles, but it only makes a texture and draws nothing.</p>
+</blockquote>
+<h2 id="parameters">Parameters</h2>
+<pre class="astro-code github-light-high-contrast" style="background-color:#ffffff;color:#010409; overflow-x: auto;" tabindex="0" data-language="kotlin"><code><span class="line"><span style="color:#702C00">@ExperimentalMirage</span></span>
+<span class="line"><span style="color:#A0111F">fun</span><span style="color:#702C00"> Modifier</span><span style="color:#010409">.</span><span style="color:#512598">cloudy</span><span style="color:#010409">(</span></span>
+<span class="line"><span style="color:#010409">  sky: </span><span style="color:#702C00">Sky</span><span style="color:#010409">,</span></span>
+<span class="line"><span style="color:#010409">  texture: </span><span style="color:#702C00">CloudyTexture</span><span style="color:#010409">,</span></span>
+<span class="line"><span style="color:#010409">  tint: </span><span style="color:#702C00">Color</span><span style="color:#A0111F"> =</span><span style="color:#010409"> Color.Transparent,</span></span>
+<span class="line"><span style="color:#010409">  enabled: </span><span style="color:#702C00">Boolean</span><span style="color:#A0111F"> =</span><span style="color:#023B95"> true</span><span style="color:#010409">,</span></span>
+<span class="line"><span style="color:#010409">  fallback: </span><span style="color:#702C00">Color</span><span style="color:#A0111F"> =</span><span style="color:#010409"> tint.</span><span style="color:#512598">copy</span><span style="color:#010409">(alpha </span><span style="color:#A0111F">=</span><span style="color:#023B95"> 1f</span><span style="color:#010409">),</span></span>
+<span class="line"><span style="color:#010409">  shape: </span><span style="color:#702C00">Shape</span><span style="color:#A0111F"> =</span><span style="color:#010409"> RectangleShape,</span></span>
+<span class="line"><span style="color:#010409">): </span><span style="color:#702C00">Modifier</span></span></code></pre>
+<table>
+<thead>
+<tr>
+<th>Parameter</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>sky</code></td>
+<td>required</td>
+<td>The <code>Sky</code> that holds the captured background</td>
+</tr>
+<tr>
+<td><code>texture</code></td>
+<td>required</td>
+<td>The look to draw the background with. Not an image</td>
+</tr>
+<tr>
+<td><code>tint</code></td>
+<td><code>Color.Transparent</code></td>
+<td>Color drawn over the texture</td>
+</tr>
+<tr>
+<td><code>enabled</code></td>
+<td><code>true</code></td>
+<td><code>false</code> draws only the composable’s own content, without the background</td>
+</tr>
+<tr>
+<td><code>fallback</code></td>
+<td>an opaque <code>tint</code>, or black</td>
+<td>Color in place of the texture where it cannot be drawn</td>
+</tr>
+<tr>
+<td><code>shape</code></td>
+<td><code>RectangleShape</code></td>
+<td>Clips the background. The composable’s own content is not clipped: add <code>Modifier.clip</code> for that</td>
+</tr>
+</tbody>
+</table>
+<p>There is no <code>radius</code> and no <code>progressive</code>, because the texture takes the place of the blur.</p>
+<h2 id="platform-support">Platform support</h2>
+<table>
+<thead>
+<tr>
+<th>Platform</th>
+<th>Textures</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Android 13 (API 33) and newer</td>
+<td>All</td>
+</tr>
+<tr>
+<td>Android 10 to 12L (API 29–32)</td>
+<td>All except raw shaders and shaders that read <code>mirageTime</code> or an image. A color filter with a <code>colorMatrix</code> draws even then. The first result arrives a few frames late</td>
+</tr>
+<tr>
+<td>Android 6 to 9 (API 23–28)</td>
+<td>Only color filters with a <a href="/Cloudy/shaders/first-shader/#color-filters-on-older-android"><code>colorMatrix</code></a></td>
+</tr>
+<tr>
+<td>iOS, macOS, desktop, web</td>
+<td>All</td>
+</tr>
+</tbody>
+</table>
+</main><footer><section><h2>Start</h2><ul><li><a href="/Cloudy/start/quick-start/">Quick start</a></li><li><a href="/Cloudy/start/choose/">Which effect?</a></li></ul></section><section><h2>Effects</h2><ul><li><a href="/Cloudy/effects/content-blur/">Content blur</a></li><li><a href="/Cloudy/effects/backdrop-blur/">Backdrop blur</a></li><li><a href="/Cloudy/effects/liquid-glass/">Liquid glass</a></li><li><a href="/Cloudy/effects/texture/">Texture</a></li><li><a href="/Cloudy/effects/texture-gallery/">Texture gallery</a></li></ul></section><section><h2>Shaders</h2><ul><li><a href="/Cloudy/shaders/getting-started/">Getting started</a></li><li><a href="/Cloudy/shaders/coordinates-and-colors/">Coordinates &amp; Colors</a></li><li><a href="/Cloudy/shaders/uniforms/">Uniforms</a></li><li><a href="/Cloudy/shaders/animation/">Animation</a></li><li><a href="/Cloudy/shaders/texture-recipes/">Texture recipes</a></li><li><a href="/Cloudy/shaders/shader-recipes/">Shader recipes</a></li><li><a href="/Cloudy/shaders/language/">Language reference</a></li><li><a href="/Cloudy/shaders/mirage/">Shader effects</a></li><li><a href="/Cloudy/shaders/first-shader/">Your first shader</a></li><li><a href="/Cloudy/shaders/landscapes/">Landscapes</a></li></ul></section><section><h2>Reference</h2><ul><li><a href="/Cloudy/reference/platforms/">Platform support</a></li><li><a href="/Cloudy/reference/migrate/">Migrate from 0.7.x</a></li><li><a href="/Cloudy/reference/migrate-alpha01/">Migrate from 1.0.0-alpha01</a></li><li><a href="/Cloudy/reference/license/">License and credits</a></li></ul></section><section><h2>Elsewhere</h2><ul><li><a href="https://github.com/skydoves/Cloudy">GitHub</a></li><li><a href="/Cloudy/llms.txt">llms.txt</a></li></ul></section></footer><dialog id="search" aria-label="Search the documentation"><form><input type="search" placeholder="Search" aria-label="Search" autocomplete="off"><button type="button">Close</button></form><p role="status"></p><ul></ul></dialog><script type="module" src="/Cloudy/_astro/Page.astro_astro_type_script_index_0_lang.BY2MZFEj.js"></script></body></html>

@@ -1,0 +1,2718 @@
+# Quick start
+
+> Add Cloudy to a project and put a frosted card over a picture.
+
+Page: https://skydoves.github.io/Cloudy/start/quick-start/
+
+## Add the dependency
+
+Enable Maven Central in your project to resolve `com.github.skydoves:cloudy`.
+
+In a Kotlin Multiplatform module, add it to `commonMain` in `build.gradle.kts`:
+
+```kotlin gradle
+kotlin {
+  sourceSets {
+    commonMain.dependencies {
+      implementation("com.github.skydoves:cloudy:1.0.0")
+    }
+  }
+}
+```
+
+In an Android module, add it to `dependencies`:
+
+```kotlin gradle
+dependencies {
+  implementation("com.github.skydoves:cloudy:1.0.0")
+}
+```
+
+With a version catalog, add these lines to `libs.versions.toml`, then use `implementation(libs.cloudy)` in either place:
+
+```toml
+[versions]
+cloudy = "1.0.0"
+
+[libraries]
+cloudy = { module = "com.github.skydoves:cloudy", version.ref = "cloudy" }
+```
+
+## Requirements
+
+| Target | Needs |
+| --- | --- |
+| All | Kotlin 2.4.0 or newer, Compose Multiplatform 1.11.1 or newer |
+| Android | `minSdk` 23, `compileSdk` 35 or newer |
+| iOS | iOS 15 or newer, arm64 |
+| macOS | macOS 12 or newer, Apple silicon |
+| Desktop | JVM 11 or newer |
+| Web | A browser with WebAssembly garbage collection |
+
+For Android, we recommend Android Gradle Plugin (AGP) 9.1.0. If you use AGP 8.6.0, replace its bundled D8 and R8 with version 9.1.31 of both tools.
+
+Upgrading to 1.0.0? Follow the guide for [0.7.1](https://skydoves.github.io/Cloudy/reference/migrate.md) or [1.0.0-alpha01](https://skydoves.github.io/Cloudy/reference/migrate-alpha01.md) before rebuilding your app.
+
+## Blur a composable
+
+`Modifier.cloudy()` blurs the content of the composable it is on:
+
+```kotlin
+Box(
+  modifier = Modifier
+    .size(200.dp)
+    .cloudy(radius = 6.dp),
+) {
+  Image(
+    painter = painterResource(Res.drawable.image),
+    contentDescription = null,
+  )
+}
+```
+
+## Blur what is behind it
+
+For a frosted card, mark the background with `Modifier.sky(sky)`, and give the same `sky` to `Modifier.cloudy` on the card:
+
+```kotlin
+val sky = rememberSky()
+
+Box {
+  Image(
+    painter = painterResource(Res.drawable.background),
+    contentDescription = null,
+    modifier = Modifier
+      .fillMaxSize()
+      .sky(sky),
+  )
+
+  Card(
+    modifier = Modifier
+      .align(Alignment.Center)
+      .cloudy(sky = sky, radius = 10.dp),
+    // An opaque card would hide the blur, which is behind its content
+    colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+  ) {
+    Text("Frosted card")
+  }
+}
+```
+
+Next, read [Which effect?](https://skydoves.github.io/Cloudy/start/choose.md) to see all four effects side by side.
+
+---
+
+# Which effect?
+
+> Cloudy has five effects. Pick one by what it should change.
+
+Page: https://skydoves.github.io/Cloudy/start/choose/
+
+Cloudy is a library of surface effects for Compose Multiplatform. It draws them on the GPU, with a fallback for older Android devices. It started as a backport of Compose blur, and now also has liquid glass and shaders.
+
+| You want to | Use | Page |
+| --- | --- | --- |
+| Blur a composable's own content | `Modifier.cloudy(radius = …)` | [Content blur](https://skydoves.github.io/Cloudy/effects/content-blur.md) |
+| Blur what is behind a composable, for frosted glass | `Modifier.cloudy(sky = …)` | [Backdrop blur](https://skydoves.github.io/Cloudy/effects/backdrop-blur.md) |
+| Draw what is behind a composable with a shader, for ribbed glass and similar surfaces | `Modifier.cloudy(sky, texture = …)` | [Texture](https://skydoves.github.io/Cloudy/effects/texture.md) |
+| Bend the content like a glass lens | `Modifier.liquidGlass(…)` | [Liquid glass](https://skydoves.github.io/Cloudy/effects/liquid-glass.md) |
+| Run a shader, a ready-made one or your own | `Modifier.mirage { }` | [Shader effects](https://skydoves.github.io/Cloudy/shaders/mirage.md) |
+
+## Combine effects
+
+The effects do not depend on each other, so you can put several on one composable. Only effects over the same `sky` do not mix: each draws the background anew, and the last one covers the others. `liquidGlass` does not blur. For a blurred picture under glass, use both:
+
+```kotlin
+// Blur only
+Modifier.cloudy(radius = 8.dp)
+
+// Lens only
+Modifier.liquidGlass(lensCenter = lensCenter)
+
+// Both
+Modifier
+  .cloudy(radius = 6.dp)
+  .liquidGlass(lensCenter = lensCenter)
+```
+
+## Experimental parts
+
+`Modifier.mirage`, textures and the light sources that follow motion are experimental. They need an opt-in, and they can change between versions. See [Shader effects](https://skydoves.github.io/Cloudy/shaders/mirage.md#opt-in) and [Moving light](https://skydoves.github.io/Cloudy/effects/liquid-glass.md#moving-light).
+
+## Older Android devices
+
+Every effect has a different limit on old Android versions. See [Platform support](https://skydoves.github.io/Cloudy/reference/platforms.md).
+
+---
+
+# Content blur
+
+> Blur a composable's own content, on every platform.
+
+API: `Modifier.cloudy(radius)`  
+Status: stable  
+Page: https://skydoves.github.io/Cloudy/effects/content-blur/
+
+```kotlin
+Text(
+  text = "This text is blurred",
+  modifier = Modifier.cloudy(),
+)
+```
+
+```kotlin
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.skydoves.cloudy.cloudy
+
+Covers(
+  Modifier.cloudy(
+    radius = 8.dp,
+    enabled = true,
+  ),
+)
+```
+
+To blur what is *behind* a composable instead, use [Backdrop blur](https://skydoves.github.io/Cloudy/effects/backdrop-blur.md).
+
+## Change the strength
+
+`radius` sets the strength. The modifier blurs everything inside the composable:
+
+```kotlin
+Column(
+  modifier = Modifier.cloudy(radius = 6.dp),
+) {
+  Image(painter = painterResource(posterModel.image), contentDescription = null)
+
+  Text(
+    modifier = Modifier
+      .fillMaxWidth()
+      .padding(8.dp),
+    text = posterModel.name,
+    fontSize = 40.sp,
+    color = MaterialTheme.colorScheme.onBackground,
+    textAlign = TextAlign.Center,
+  )
+
+  Text(
+    modifier = Modifier
+      .fillMaxWidth()
+      .padding(8.dp),
+    text = posterModel.description,
+    color = MaterialTheme.colorScheme.onBackground,
+    textAlign = TextAlign.Center,
+  )
+}
+```
+
+## Parameters
+
+```kotlin signature
+fun Modifier.cloudy(
+  radius: Dp = CloudyDefaults.ContentBlurRadius,
+  enabled: Boolean = true,
+  onStateChanged: (CloudyState) -> Unit = {},
+): Modifier
+```
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `radius` | `Dp` | `4.dp` (`CloudyDefaults.ContentBlurRadius`) | Blur radius. Must not be negative |
+| `enabled` | `Boolean` | `true` | `false` turns the blur off |
+| `onStateChanged` | `(CloudyState) -> Unit` | `{}` | Called when the state of the blur changes |
+
+On the GPU, the radius becomes a Gaussian sigma of `0.57735 * radius + 0.5`, in pixels.
+
+## Follow the state
+
+`onStateChanged` tells how the blur was drawn. [Backdrop blur](https://skydoves.github.io/Cloudy/effects/backdrop-blur.md) reports the same states.
+
+```kotlin
+var blurState by remember { mutableStateOf<CloudyState>(CloudyState.Idle) }
+
+Box(
+  modifier = Modifier.cloudy(
+    radius = 6.dp,
+    onStateChanged = { blurState = it },
+  ),
+) {
+  Image(painter = painter, contentDescription = null)
+}
+
+when (val state = blurState) {
+  CloudyState.Idle -> {
+    // Not started
+  }
+  CloudyState.Loading -> CircularProgressIndicator()
+  CloudyState.Success.Applied -> {
+    // Drawn on the GPU. There is no bitmap
+  }
+  is CloudyState.Success.Captured -> {
+    // Drawn on the CPU
+    val blurredBitmap = state.bitmap
+  }
+  CloudyState.Success.ColorOverlay -> {
+    // Only a backdrop blur reports this
+  }
+  is CloudyState.Error -> Text("Blur failed: ${state.throwable.message}")
+  else -> {
+    // A state added in a later version
+  }
+}
+```
+
+| State | Meaning | When | Bitmap |
+| --- | --- | --- | --- |
+| `Idle` | No blur has started | The first state | No |
+| `Loading` | The blur is being made | Mostly with a CPU blur | No |
+| `Success.Applied` | The GPU blurred while drawing. No bitmap is read back, because that is slow | Android 12 (API 31) and newer, iOS, macOS, desktop, web | No |
+| `Success.Captured` | The CPU made a blurred bitmap | Android 11 (API 30) and older | `state.bitmap` |
+| `Success.ColorOverlay` | A color was drawn over the sharp background instead of a blur | Backdrop blur only, on Android 11 (API 30) and older with `BlurFallback.ColorOverlay` | No |
+| `Error` | The blur failed. The reason is in `state.throwable` | An unexpected error | No |
+
+You can keep `state.bitmap` and draw it later, even after a newer state. Do not change or recycle it, because the blur may still draw it.
+
+Only Cloudy defines states, and a later version can add more. Give a `when` an `else` branch:
+
+```kotlin signature
+abstract class CloudyState internal constructor() {
+  data object Idle : CloudyState()
+  data object Loading : CloudyState()
+
+  abstract class Success internal constructor() : CloudyState() {
+    data object Applied : Success()
+    data class Captured(val bitmap: PlatformBitmap) : Success()
+    data object ColorOverlay : Success()
+  }
+
+  data class Error(val throwable: Throwable) : CloudyState()
+}
+```
+
+## Lists and changing layouts
+
+On Android 11 (API 30) and older, `Modifier.cloudy` captures a bitmap of the composable and blurs that. It also works on items of a lazy layout:
+
+```kotlin
+@Composable
+fun Posters(posters: List<Poster>) {
+  LazyVerticalGrid(columns = GridCells.Fixed(2)) {
+    items(posters, key = { it.id }) { poster ->
+      AsyncImage(
+        model = poster.imageUrl,
+        contentDescription = poster.name,
+        modifier = Modifier
+          .cloudy(radius = 6.dp)
+          .aspectRatio(0.8f),
+      )
+    }
+  }
+}
+```
+
+## Images from the network
+
+[Landscapist](https://github.com/skydoves/landscapist) loads images with Glide, Coil or Fresco, and can blur them as they load. See its [Transformation](https://github.com/skydoves/landscapist#transformation) section.
+
+## Defaults
+
+`CloudyDefaults` holds the defaults of both blurs:
+
+| Constant | Value | Used for |
+| --- | --- | --- |
+| `ContentBlurRadius` | `4.dp` | `radius` of a content blur |
+| `BackgroundBlurRadius` | `8.dp` | `radius` of a backdrop blur |
+| `PROGRESSIVE_FADE_END` | `0.5f` | Where a progressive blur ends |
+| `EDGES_FADE_DISTANCE` | `0.2f` | How far `CloudyProgressive.Edges` reaches in |
+| `DefaultScrimColor` | `Color.Black.copy(alpha = 0.3f)` | Color of `BlurFallback.ColorOverlay()` without a `tint` |
+
+## Platform support
+
+| Platform | Drawn with | State |
+| --- | --- | --- |
+| Android 12 (API 31) and newer | `RenderEffect` on the GPU | `Success.Applied` |
+| Android 6 to 11 (API 23–30) | C++ on the CPU, with NEON or SIMD | `Success.Captured` |
+| iOS | Skia `BlurEffect` on the GPU (Metal) | `Success.Applied` |
+| macOS | Skia `BlurEffect` on the GPU (Metal) | `Success.Applied` |
+| Desktop (JVM) | Skia `BlurEffect` on the GPU | `Success.Applied` |
+| Web (Wasm) | Skia `BlurEffect` on the GPU (WebGL) | `Success.Applied` |
+
+The CPU blurs a capture that is scaled down to as little as a quarter of its size. It can be slow on a weak device. A content blur never falls back to a color.
+
+---
+
+# Backdrop blur
+
+> Blur what is behind a composable. Use it for app bars, sheets and cards that look like frosted glass.
+
+API: `Modifier.cloudy(sky)`  
+Status: stable  
+Page: https://skydoves.github.io/Cloudy/effects/backdrop-blur/
+
+```kotlin
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import com.skydoves.cloudy.CloudyProgressive
+import com.skydoves.cloudy.cloudy
+import com.skydoves.cloudy.rememberSky
+import com.skydoves.cloudy.sky
+
+val sky = rememberSky()
+
+Box(contentAlignment = Alignment.BottomCenter) {
+  Covers(Modifier.sky(sky))
+  PlayerBar(
+    Modifier
+      .padding(16.dp)
+      .cloudy(
+        sky = sky,
+        radius = 14.dp,
+        tint = Color.White.copy(alpha = 0.55f),
+        shape = RoundedCornerShape(24.dp),
+        progressive = CloudyProgressive.None,
+      ),
+  )
+}
+```
+
+A backdrop blur has three parts:
+
+| API | Role |
+| --- | --- |
+| `rememberSky()` | Creates a `Sky`, which holds the captured background |
+| `Modifier.sky(sky)` | Marks the background to capture |
+| `Modifier.cloudy(sky = sky, …)` | Draws the captured background behind its own content, blurred and clipped to its bounds |
+
+Put `Modifier.sky(sky)` on the background, and `Modifier.cloudy(sky = sky)` on the surface over it:
+
+```kotlin
+val sky = rememberSky()
+
+Box(modifier = Modifier.fillMaxSize()) {
+  // The background to blur
+  LazyVerticalGrid(
+    columns = GridCells.Fixed(2),
+    modifier = Modifier.sky(sky),
+  ) {
+    items(posters) { poster -> GridPosterItem(poster) }
+  }
+
+  // The glass over it
+  Box(
+    modifier = Modifier
+      .fillMaxWidth()
+      .height(56.dp)
+      .cloudy(
+        sky = sky,
+        radius = 8.dp,
+        tint = MaterialTheme.colorScheme.surface.copy(alpha = 0.3f),
+      ),
+  ) {
+    Text("Frosted app bar")
+  }
+}
+```
+
+To blur the composable's *own* content instead, use [Content blur](https://skydoves.github.io/Cloudy/effects/content-blur.md).
+
+## Shape
+
+The blur fills a rectangle by default. Pass the `shape` of the surface, so that no square corner shows around a round one:
+
+```kotlin
+val barShape = RoundedCornerShape(36.dp)
+
+Row(
+  modifier = Modifier
+    .clip(barShape)
+    .cloudy(sky = sky, radius = 10.dp, shape = barShape)
+    .background(Color.White.copy(alpha = 0.15f)),
+) {
+  // tabs
+}
+```
+
+## Fade the blur out
+
+`progressive` makes the blur weaker across the surface. Use it for the edge of a scrolling list, or for a vignette:
+
+```kotlin
+// Strongest at the top, clear toward the bottom
+Modifier.cloudy(
+  sky = sky,
+  radius = 10.dp,
+  progressive = CloudyProgressive.TopToBottom(),
+)
+```
+
+| Mode | Effect |
+| --- | --- |
+| `CloudyProgressive.None` | The same blur everywhere. The default |
+| `CloudyProgressive.TopToBottom(start, end, easing)` | Fades from the top to the bottom |
+| `CloudyProgressive.BottomToTop(start, end, easing)` | Fades from the bottom to the top |
+| `CloudyProgressive.Edges(fadeDistance, easing)` | Blurs all four edges and leaves the center clear |
+
+Positions go from `0f` at the top to `1f` at the bottom. The blur is full at `start` and gone at `end`:
+
+| Parameter | Default | Allowed |
+| --- | --- | --- |
+| `TopToBottom.start` | `0f` | 0 to 1, less than `end` |
+| `TopToBottom.end` | `0.5f` | 0 to 1 |
+| `BottomToTop.start` | `1f` | 0 to 1, greater than `end` |
+| `BottomToTop.end` | `0.5f` | 0 to 1 |
+| `Edges.fadeDistance` | `0.2f` | 0 to 0.5, as a fraction of the width or height. `0f` blurs nothing |
+| `easing`, in all three | `FastOutSlowInEasing` | Any `Easing` |
+
+```kotlin
+// Full blur down to 20%, clear from 80% down
+CloudyProgressive.TopToBottom(start = 0.2f, end = 0.8f, easing = FastOutSlowInEasing)
+
+// Full blur up to 80%, clear from 20% up
+CloudyProgressive.BottomToTop(start = 0.8f, end = 0.2f, easing = FastOutSlowInEasing)
+
+// Fade over 30% from each edge
+CloudyProgressive.Edges(fadeDistance = 0.3f, easing = LinearEasing)
+```
+
+On Android 11 (API 30) and older, this needs `fallback = BlurFallback.CpuBlur`. A color overlay ignores it.
+
+## Refresh the blur
+
+By default, `rememberSky()` follows changes to the background. It is equivalent to `rememberSky(followsContent = true)`.
+
+On Android, `rememberSky(followsContent = false)` holds the last capture until a scroll gesture, a resize, a new backdrop or overlay, or a call to `sky.invalidate()`. Live layers still update. The flag has no effect on iOS, macOS, desktop or web. Changing the flag keeps the same `Sky`.
+
+Call `invalidate()` for the changes it cannot see:
+
+- Content that redraws without a Compose state, such as a video in an `AndroidView`.
+- On Android, content where only a render effect or a shadow changes, such as an animated `Modifier.blur` or `liquidGlass`.
+- On Android, a dash effect or a color matrix that a draw block makes from a value it does not read from a state itself, such as a parameter of the composable.
+- On Android, a background with a draw block that draws something else each time it runs, such as random particles, unless a state that a draw block reads changes too.
+- On iOS, macOS, desktop and web, a glass inside the sky with a layer in between, such as a `cloudy(sky)` item of a `LazyColumn` in the sky. Only scroll gestures refresh it.
+
+On Android with `followsContent = false`, `sky.invalidate()` requests one new capture. For an animation, pass its duration in milliseconds.
+
+```kotlin
+sky.invalidate(durationMillis = 240)
+```
+
+> **Cost on Android with the default refresh behavior:** some glasses draw a capture of the background. These are `cloudy(sky)` on Android 11 (API 30) and older, `mirage(sky)` on every version, and `cloudy(sky)` on Android 12 (API 31) and newer with a layer between it and its sky. They capture once or more for each frame in which the background changes, which can drop frames on a slow device. While the background stands still nothing is captured, even if something on the glass moves. Exceptions are the first seconds after a scroll of the background, the frame after an animation, and a background with an AGSL `RuntimeShader`: there, every frame in which any state of the app changed counts. To tell, Cloudy runs the drawing of the background once or twice more after a frame in which any state of the app changed. Keep side effects and large allocations out of its draw blocks.
+
+## Older Android devices
+
+Android 11 (API 30) and older cannot blur while drawing. By default they show a color over the sharp background, which costs almost nothing, and report `CloudyState.Success.ColorOverlay`. Choose what they show with `fallback`:
+
+```kotlin
+// The tint, or CloudyDefaults.DefaultScrimColor without one. The default
+Modifier.cloudy(sky = sky, tint = tint)
+
+// This color instead of the tint, for example a more opaque one that keeps text readable
+Modifier.cloudy(sky = sky, tint = tint, fallback = BlurFallback.ColorOverlay(Color.White.copy(alpha = 0.8f)))
+
+// A real blur on the CPU, with the tint over it
+Modifier.cloudy(sky = sky, tint = tint, fallback = BlurFallback.CpuBlur)
+```
+
+`CpuBlur` costs more, above all for a large area or radius, and can be a few frames behind a moving background.
+
+## Add a highlight
+
+`light` draws a highlight over the blur, from the same light sources as liquid glass. Only motion-driven sources require the experimental opt-in. See [Moving light](https://skydoves.github.io/Cloudy/effects/liquid-glass.md#moving-light).
+
+```kotlin
+@OptIn(ExperimentalLiquidGlassMotion::class)
+@Composable
+fun GlassBar(sky: Sky) {
+  val light = rememberGyroLightSource()
+
+  Box(
+    modifier = Modifier.cloudy(
+      sky = sky,
+      radius = 8.dp,
+      light = light,
+    ),
+  ) { /* ... */ }
+}
+```
+
+## Parameters
+
+```kotlin signature
+@Composable
+fun rememberSky(): Sky
+
+@Composable
+fun rememberSky(followsContent: Boolean): Sky
+
+fun Modifier.sky(sky: Sky): Modifier
+
+fun Modifier.cloudy(
+  sky: Sky,
+  radius: Dp = CloudyDefaults.BackgroundBlurRadius,
+  progressive: CloudyProgressive = CloudyProgressive.None,
+  tint: Color = Color.Transparent,
+  light: LiquidGlassLight? = null,
+  enabled: Boolean = true,
+  fallback: BlurFallback = BlurFallback.ColorOverlay(),
+  shape: Shape = RectangleShape,
+  onStateChanged: (CloudyState) -> Unit = {},
+): Modifier
+```
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `sky` | required | The `Sky` that holds the captured background |
+| `radius` | `8.dp` (`CloudyDefaults.BackgroundBlurRadius`) | Blur radius. Must not be negative. `0.dp` draws the background sharp, without a color overlay. The CPU blur gets no stronger above about 290 pixels |
+| `progressive` | `CloudyProgressive.None` | Where the blur fades. A color overlay ignores it |
+| `tint` | `Color.Transparent` | Color drawn over the blur, and the color of the default `fallback` |
+| `light` | `null` | Highlight over the blur. A color overlay ignores it. Motion from the gyroscope needs Android 13 (API 33) |
+| `enabled` | `true` | `false` draws only the composable's own content, without the background |
+| `fallback` | `BlurFallback.ColorOverlay()` | What Android 11 (API 30) and older show: a color, or `BlurFallback.CpuBlur` |
+| `shape` | `RectangleShape` | Clips the blurred background |
+| `onStateChanged` | `{}` | Called when the [state](https://skydoves.github.io/Cloudy/effects/content-blur.md#follow-the-state) changes |
+
+## Platform support
+
+| Platform | Drawn with | Progressive blur |
+| --- | --- | --- |
+| Android 12 (API 31) and newer | `RenderEffect` on the GPU | Yes |
+| Android 6 to 11 (API 23–30) | A color overlay, or the CPU with `BlurFallback.CpuBlur` | With `BlurFallback.CpuBlur` |
+| iOS, macOS, desktop, web | Skia `BlurEffect` on the GPU | Yes |
+
+---
+
+# Liquid glass
+
+> A glass lens that bends the content under it, with a lit edge and optional color fringes.
+
+API: `Modifier.liquidGlass`  
+Status: stable  
+Page: https://skydoves.github.io/Cloudy/effects/liquid-glass/
+
+```kotlin
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
+import com.skydoves.cloudy.liquidGlass
+
+var size by remember { mutableStateOf(IntSize.Zero) }
+
+Covers(
+  Modifier
+    .onSizeChanged { size = it }
+    .liquidGlass(
+      lensCenter = Offset(
+        x = size.width * 0.4f,
+        y = size.height * 0.5f,
+      ),
+      lensSize = DpSize(220.dp, 140.dp),
+      cornerRadius = 48.dp,
+      refractionHeight = 0.5f,
+      refractionAmount = 0.5f,
+      dispersion = 0.3f,
+    ),
+)
+```
+
+`Modifier.liquidGlass` draws a lens over the composable's own content. Move `lensCenter` with the pointer to make it interactive:
+
+```kotlin
+var lensCenter by remember { mutableStateOf(Offset(100f, 100f)) }
+
+Box(
+  modifier = Modifier
+    .fillMaxSize()
+    .pointerInput(Unit) {
+      detectDragGestures { change, _ ->
+        lensCenter = change.position
+      }
+    }
+    .cloudy(radius = 6.dp) // Optional blur
+    .liquidGlass(lensCenter = lensCenter),
+) {
+  Image(
+    painter = painterResource(Res.drawable.photo),
+    contentDescription = null,
+    modifier = Modifier.fillMaxSize(),
+  )
+}
+```
+
+The lens does not blur. Add `Modifier.cloudy()` for that, as above. The two work on their own or [together](https://skydoves.github.io/Cloudy/start/choose.md#combine-effects).
+
+The lens changes everything inside the composable. Keep labels and buttons that should stay as they are in a separate layer.
+
+## Shape the lens
+
+```kotlin
+Modifier.liquidGlass(
+  lensCenter = lensCenter,
+  lensSize = DpSize(130.dp, 130.dp), // Size of the lens
+  cornerRadius = 20.dp,         // Rounded corners
+  refractionHeight = 0.25f,     // Width of the refracting band along the edge
+  refractionAmount = 0.25f,     // Displacement at the edge
+  dispersion = 0.0f,            // Color fringes
+  saturation = 1.0f,
+  contrast = 1.0f,
+  tint = Color.Transparent,
+  rimWidth = 1.5.dp,            // Width of the lit rim
+)
+```
+
+For a round lens, set `cornerRadius` to half of `lensSize`.
+
+## Parameters
+
+```kotlin signature
+fun Modifier.liquidGlass(
+  lensCenter: Offset,
+  lensSize: DpSize = LiquidGlassDefaults.LensSize,
+  cornerRadius: Dp = LiquidGlassDefaults.CornerRadius,
+  refractionHeight: Float = LiquidGlassDefaults.REFRACTION_HEIGHT,
+  refractionAmount: Float = LiquidGlassDefaults.REFRACTION_AMOUNT,
+  dispersion: Float = LiquidGlassDefaults.DISPERSION,
+  saturation: Float = LiquidGlassDefaults.SATURATION,
+  contrast: Float = LiquidGlassDefaults.CONTRAST,
+  tint: Color = LiquidGlassDefaults.TINT,
+  rimWidth: Dp = LiquidGlassDefaults.RimWidth,
+  light: LiquidGlassLight = LiquidGlassDefaults.Light,
+  specular: LiquidGlassSpecular = LiquidGlassDefaults.Specular,
+  enabled: Boolean = true,
+  zoom: Float = LiquidGlassDefaults.ZOOM,
+): Modifier
+```
+
+The last column tells whether the parameter works on Android 6 to 12L (API 23–32), which have no runtime shaders.
+
+| Parameter | Default | Description | Android 12L and older |
+| --- | --- | --- | --- |
+| `lensCenter` | required | Center of the lens, in pixels, like a pointer position | Yes |
+| `lensSize` | `DpSize(130.dp, 130.dp)` | Width and height of the lens | Yes |
+| `cornerRadius` | `20.dp` | Corner radius of the lens | Yes |
+| `refractionHeight` | `0.25f` | Width of the band along the edge that bends the content, as a fraction of half the shorter side. `0` turns refraction off, and `1` reaches the center | No |
+| `refractionAmount` | `0.25f` | How far the content moves at the edge, as a fraction of half the shorter side. It falls to 0 across `refractionHeight` | No |
+| `dispersion` | `0.0f` | How far red, green and blue separate, as in a prism | No |
+| `saturation` | `1.0f` | Color saturation. `1` changes nothing | Approximate |
+| `contrast` | `1.0f` | Contrast. `1` changes nothing | Approximate |
+| `tint` | `Color.Transparent` | Color over the lens | Yes |
+| `rimWidth` | `1.5.dp` | Width of the lit rim, which fades out inward. `specular` sets its brightness. `0.dp` draws no rim | As a translucent white stroke of this width |
+| `light` | `LiquidGlassDefaults.Light`, a fixed light | Where the light comes from. See [Moving light](https://skydoves.github.io/Cloudy/effects/liquid-glass.md#moving-light) | No |
+| `specular` | `LiquidGlassDefaults.Specular` | Brightness and focus of the highlight. See [Highlight](https://skydoves.github.io/Cloudy/effects/liquid-glass.md#highlight) | No |
+| `enabled` | `true` | `false` turns the lens off | Yes |
+| `zoom` | `0f`, automatic | Magnification around `lensCenter`. See [Zoom](https://skydoves.github.io/Cloudy/effects/liquid-glass.md#zoom) | Yes |
+
+`LiquidGlassDefaults` holds the defaults: `LensSize`, `CornerRadius`, `REFRACTION_HEIGHT`, `REFRACTION_AMOUNT`, `DISPERSION`, `SATURATION`, `CONTRAST`, `TINT`, `RimWidth`, `ZOOM`, `SPECULAR_INTENSITY` (`0.7f`) and `SPECULAR_SHARPNESS` (`10.0f`).
+
+## Zoom
+
+`zoom` scales the content seen through the lens. It does not scale the outline or the light.
+
+- `0f` is automatic: 1.03x on Android 12L (API 32) and older, and 1x elsewhere.
+- `1f` does not scale. Pass it to keep the content at its size on older Android versions too.
+- A value below 1 zooms out, and can show transparent pixels from outside the content.
+
+> **Performance on Android 12 and 12L (API 31–32):** this applies when a `liquidGlass` inside a `Modifier.sky` container has a `Modifier.cloudy(sky = …)` in its own content. Any zoom other than 1, also the automatic one, then moves every overlay of that `sky` from the live GPU blur to a bitmap capture. Pass `zoom = 1f` to avoid it. Another overlay of that `sky` inside a clip or a `graphicsLayer` has the same effect.
+
+## Highlight
+
+`specular` takes two values: `intensity` is the brightness, and `sharpness` is the focus.
+
+```kotlin
+Modifier.liquidGlass(
+  lensCenter = lensCenter,
+  specular = LiquidGlassSpecular(intensity = 0.5f, sharpness = 10f),
+)
+```
+
+`LiquidGlassDefaults.NoSpecular` removes the highlight. `rimWidth = 0.dp` alone removes only the rim.
+
+## Moving light
+
+The light has a fixed direction by default. Two light sources move it, so that the highlight sweeps over the glass. Both are experimental and need `@OptIn(ExperimentalLiquidGlassMotion::class)`. They change only the direction of the light, not how the highlight is drawn.
+
+### With the device
+
+`rememberGyroLightSource` follows the tilt of the device:
+
+```kotlin
+@OptIn(ExperimentalLiquidGlassMotion::class)
+@Composable
+fun GlassCard() {
+  // One call registers one sensor. In a list, call it once above the list
+  val light = rememberGyroLightSource(enabled = true)
+
+  Box(
+    modifier = Modifier.liquidGlass(
+      lensCenter = lensCenter,
+      light = light,
+    ),
+  ) { /* ... */ }
+}
+```
+
+> **iOS:** the `Info.plist` of the app must declare `NSMotionUsageDescription`. Without it, recent iOS versions end the app the first time it reads the motion of the device.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `enabled` | `true` | `false` keeps the light at `base` and registers no sensor |
+| `hz` | `30` | Updates per second, at most |
+| `base` | `LiquidGlassDefaults.LIGHT_DIR` | Direction of the light when the device lies flat, or when there is no motion to read |
+| `tiltGain` | `1.2f` | How far a tilt moves the light. Higher moves it more |
+
+- Tilting moves the light from `base` toward the side of the screen that points up, in portrait and in landscape.
+- On desktop, on the web and on devices without a motion sensor, the light stays at `base`.
+- With reduced motion on (an animator scale of 0 on Android, Reduce Motion on iOS), the light stays at `base` and no sensor is registered. A change of the setting works at once.
+- Liquid glass needs Android 13 (API 33) for the light. Older versions ignore it.
+- Over a [backdrop blur](https://skydoves.github.io/Cloudy/effects/backdrop-blur.md#add-a-highlight), Android 12L (API 32) and older still draw a highlight, but it stays at `base`. On Android 11 (API 30) and older, that needs `fallback = BlurFallback.CpuBlur`, because a color overlay draws no highlight.
+
+### With the composable's own rotation
+
+`rememberTransformLightSource` reads the `rotationX` and `rotationY` that you give to `Modifier.graphicsLayer`. It uses no sensor and works on every platform. Turn the glass to move its highlight:
+
+```kotlin
+import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.center
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.toOffset
+import com.skydoves.cloudy.ExperimentalLiquidGlassMotion
+import com.skydoves.cloudy.LiquidGlassSpecular
+import com.skydoves.cloudy.liquidGlass
+import com.skydoves.cloudy.rememberTransformLightSource
+
+var size by remember { mutableStateOf(IntSize.Zero) }
+val turnX by rememberUpdatedState(12f)
+val turnY by rememberUpdatedState(-18f)
+val light = rememberTransformLightSource(
+  rotationX = { turnX },
+  rotationY = { turnY },
+)
+
+Box(contentAlignment = Alignment.Center) {
+  Covers(
+    Modifier
+      .onSizeChanged { size = it }
+      .graphicsLayer {
+        rotationX = turnX
+        rotationY = turnY
+        cameraDistance = 12f * density
+      }
+      .liquidGlass(
+        lensCenter = size.center.toOffset(),
+        lensSize = DpSize(220.dp, 140.dp),
+        cornerRadius = 48.dp,
+        rimWidth = 3.dp,
+        light = light,
+        specular = LiquidGlassSpecular(intensity = 1f),
+      ),
+  )
+}
+```
+
+In your own code, the rotations usually come from state:
+
+```kotlin
+@OptIn(ExperimentalLiquidGlassMotion::class)
+@Composable
+fun TiltCard() {
+  var rx by remember { mutableFloatStateOf(0f) }
+  var ry by remember { mutableFloatStateOf(0f) }
+  val light = rememberTransformLightSource(rotationX = { rx }, rotationY = { ry })
+
+  Box(
+    modifier = Modifier
+      .graphicsLayer { rotationX = rx; rotationY = ry; cameraDistance = 12f * density }
+      .liquidGlass(lensCenter = lensCenter, light = light),
+  ) { /* ... */ }
+}
+```
+
+The rotations are lambdas, so a new value redraws the glass without a recomposition.
+
+### Light your own drawing
+
+`direction` is where a light stands now. Read it while drawing, and your own shapes and shaders follow the same light as the glass.
+
+```kotlin
+@OptIn(ExperimentalLiquidGlassMotion::class)
+@Composable
+fun LightMarker() {
+  val light = rememberGyroLightSource()
+
+  Canvas(Modifier.size(200.dp)) {
+    val length = light.direction.getDistance()
+    if (length > 0f) {
+      val toLight = light.direction / length
+      drawCircle(Color.White, radius = 8.dp.toPx(), center = center + toLight * 80.dp.toPx())
+    }
+  }
+}
+```
+
+The value points toward the light in screen space, with y pointing down. Its length has no meaning, so normalize it first, unless it is zero. A light from `rememberGyroLightSource` stays at `base` when it reads no sensor: below Android 13, on desktop and web, with reduced motion, when it is disabled, or without the sensor.
+
+### Signatures
+
+```kotlin signature
+class LiquidGlassLight {
+  // From the surface toward the light, in screen space, with y pointing down
+  val direction: Offset
+}
+
+// A fixed light. The direction is in screen space, with y pointing down
+fun LiquidGlassLight(direction: Offset): LiquidGlassLight
+
+@ExperimentalLiquidGlassMotion
+@Composable
+fun rememberGyroLightSource(
+  enabled: Boolean = true,
+  hz: Int = 30,
+  base: Offset = LiquidGlassDefaults.LIGHT_DIR,
+  tiltGain: Float = 1.2f,
+): LiquidGlassLight
+
+@ExperimentalLiquidGlassMotion
+@Composable
+fun rememberTransformLightSource(
+  rotationX: () -> Float,
+  rotationY: () -> Float,
+  base: Offset = LiquidGlassDefaults.LIGHT_DIR,
+  gain: Float = 1.2f,
+): LiquidGlassLight
+```
+
+## Platform support
+
+| Platform | Drawn with | Result |
+| --- | --- | --- |
+| Android 13 (API 33) and newer | `RuntimeShader` (AGSL) | Full effect |
+| Android 6 to 12L (API 23–32) | Fallback without a shader | Zoom, tint, rim and shape. No refraction |
+| iOS, macOS, desktop, web | Skia `RuntimeEffect` (SkSL) | Full effect |
+
+---
+
+# Texture
+
+> Draw what is behind a composable with a shader instead of a blur, for a surface such as ribbed glass.
+
+API: `Modifier.cloudy(sky, texture)`  
+Status: experimental  
+Page: https://skydoves.github.io/Cloudy/effects/texture/
+
+![Upright colored bars, twice. On the left they are straight. On the right a dark panel with round corners and the words Rippled glass lies over them, and the bars behind it bend into waves.](https://skydoves.github.io/Cloudy/pictures/texture.png)
+
+A texture is the look of a surface. It takes the place of the blur in a [backdrop blur](https://skydoves.github.io/Cloudy/effects/backdrop-blur.md), and needs the same `sky`:
+
+```kotlin
+class RippleUniforms : ShaderUniforms() {
+  val strength by uniform(6f)
+}
+
+val Ripple = MirageShader.imageFilter("ripple", ::RippleUniforms) { content, xy ->
+  val from = xy + float2(sin(xy.y * 0.05f) * strength, 0f)
+  // Stay inside the panel: outside it, the content is transparent
+  content.eval(clamp(from, float2(0.5f, 0.5f), mirageResolution - 0.5f))
+}
+
+@OptIn(ExperimentalMirage::class)
+@Composable
+fun RipplePanel(sky: Sky) {
+  Box(
+    modifier = Modifier.cloudy(
+      sky = sky,
+      texture = Ripple { strength(10f) },
+      tint = Color.Black.copy(alpha = 0.4f),
+      shape = RoundedCornerShape(24.dp),
+    ),
+    contentAlignment = Alignment.Center,
+  ) {
+    Text("Rippled glass", color = Color.White)
+  }
+}
+```
+
+The [Cloudy Textures](https://skydoves.github.io/Cloudy/effects/texture-gallery.md) package has ready-made ones, such as ribbed glass and a mosaic. Every shader from `MirageShader.imageFilter`, `colorFilter` or `raw` is a texture. So is a [`MirageFilter`](https://skydoves.github.io/Cloudy/shaders/first-shader.md#a-shader-as-a-value), which brings its own values and takes no block. [Your first shader](https://skydoves.github.io/Cloudy/shaders/first-shader.md) shows how to write one.
+
+## Set the values
+
+`Ripple` alone has the default values. The block after it sets others, and the result is a value like any other, so you can choose between textures or keep one in a theme:
+
+```kotlin
+val texture = if (selected) Ripple { strength(12f) } else Ripple
+
+Modifier.cloudy(sky, texture = texture)
+```
+
+The block belongs to the texture, not to `cloudy`. It runs again for each draw. State that you read there redraws the texture without a recomposition.
+
+## A texture is not an image
+
+In graphics, a texture is often a bitmap. Cloudy has both, under similar names:
+
+| | `CloudyTexture` | `UniformTexture` and `ShaderTexture`, from `texture` in a shader |
+| --- | --- | --- |
+| What it is | The look of a surface | An image that a shader reads, such as noise or a mask |
+| Where it goes | `Modifier.cloudy(sky, texture = …)` | A property of `ShaderUniforms`, or `texture { … }` in the lambda of a shader |
+| What you pass | A shader | An `ImageBitmap` |
+
+This texture reads an image. `grain` is the image, and `Grain` is the look:
+
+```kotlin
+class GrainUniforms : ShaderUniforms() {
+  // An image that the shader reads
+  val grain by texture(tileMode = TileMode.Repeated)
+}
+
+val Grain = MirageShader.imageFilter("grain", ::GrainUniforms) { content, xy ->
+  content.eval(xy) * grain.eval(xy).r
+}
+
+@OptIn(ExperimentalMirage::class)
+fun Modifier.grain(sky: Sky, noise: ImageBitmap): Modifier =
+  cloudy(sky, texture = Grain { grain(noise) })
+```
+
+An image in the place of the look does not compile. For `cloudy(sky, texture = noise)`, the compiler says:
+
+```text
+Argument type mismatch: actual type is 'ImageBitmap',
+but 'CloudyTexture' was expected.
+```
+
+## Round corners
+
+Pass the shape of the panel as `shape`, not as a `Modifier.clip` around it:
+
+```kotlin
+Modifier.cloudy(sky, texture = Ripple, shape = RoundedCornerShape(24.dp))
+```
+
+A `clip` smooths the edge of the texture and the edge of the `fallback` under it one after the other, so a thin line of the `fallback` can show around the panel. It can also show if the panel is rotated or scaled. `shape` smooths both at once.
+
+## Together with a blur
+
+Two `cloudy(sky)` on one composable do not mix. Each draws the background anew, so the last one covers the other:
+
+```kotlin
+// Shows only the texture
+Modifier.cloudy(sky, radius = 8.dp).cloudy(sky, texture = Ripple)
+```
+
+To blur the result of a texture, put a [content blur](https://skydoves.github.io/Cloudy/effects/content-blur.md) before it. That also blurs the content of the composable, so use an empty `Box` and lay the content over it. The blur spreads over the edge, so clip it:
+
+```kotlin
+Modifier
+  .clip(RoundedCornerShape(24.dp))
+  .cloudy(radius = 6.dp)
+  .cloudy(sky, texture = Ripple)
+```
+
+> **Android 11 (API 30) and older:** do this only on a composable outside the one with `Modifier.sky(sky)`, as a sibling over it. Inside it, the blur would blur its own last result again and again.
+
+## When a texture cannot be drawn
+
+`fallback` is the color in place of the texture, under the `tint`. It shows where the device cannot run the shader, and in every frame without a result yet. It also lies under a texture that is transparent in places, such as one that reads [outside the content](https://skydoves.github.io/Cloudy/shaders/first-shader.md#outside-the-content), and where the `sky` itself is transparent. That happens when a parent of the `Modifier.sky` paints the background: set `fallback` to the color of that background. The default is an opaque `tint`, or black without a `tint`.
+
+Keep it opaque for a texture that has to hide the background. A translucent color lets the background show through.
+
+The color also shows for a moment when a texture appears:
+
+- **Android 10 to 12L**, until the first result is ready, also for an item that scrolls into a list.
+- **iOS, macOS, desktop and the web**, for two frames, if a layer lies between the texture and its `sky`, such as `Modifier.clip` or an item of a `LazyColumn`.
+
+A black panel that flashes is easy to notice. If the texture does not have to hide the background, let the background show instead:
+
+```kotlin
+Modifier.cloudy(
+  sky = sky,
+  texture = Ripple,
+  tint = Color.Black.copy(alpha = 0.55f),
+  fallback = Color.Transparent,
+)
+```
+
+The background then also shows, for good, where the device cannot run the shader. The `tint` keeps text readable there: with 55% black, white text has a contrast of at least 4.5:1 over any background. Do not use a transparent `fallback` for a texture that has to hide something, such as a mosaic.
+
+## Texture or mirage
+
+Use `cloudy(sky, texture = …)` for one look over the background. Use [`Modifier.mirage`](https://skydoves.github.io/Cloudy/shaders/mirage.md) for several shaders, overlays, a clock of your own, or an effect on the composable's own content. The same shader works in both, but the block goes to another place:
+
+```kotlin
+Modifier.cloudy(sky, texture = Ripple { strength(12f) })
+
+Modifier.mirage(sky) { filter(Ripple) { strength(12f) } }
+```
+
+> **Do not leave out `filter`:** `mirage(sky) { Ripple { strength(12f) } }` compiles, but it only makes a texture and draws nothing.
+
+## Parameters
+
+```kotlin signature
+@ExperimentalMirage
+fun Modifier.cloudy(
+  sky: Sky,
+  texture: CloudyTexture,
+  tint: Color = Color.Transparent,
+  enabled: Boolean = true,
+  fallback: Color = tint.copy(alpha = 1f),
+  shape: Shape = RectangleShape,
+): Modifier
+```
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `sky` | required | The `Sky` that holds the captured background |
+| `texture` | required | The look to draw the background with. Not an image |
+| `tint` | `Color.Transparent` | Color drawn over the texture |
+| `enabled` | `true` | `false` draws only the composable's own content, without the background |
+| `fallback` | an opaque `tint`, or black | Color in place of the texture where it cannot be drawn |
+| `shape` | `RectangleShape` | Clips the background. The composable's own content is not clipped: add `Modifier.clip` for that |
+
+There is no `radius` and no `progressive`, because the texture takes the place of the blur.
+
+## Platform support
+
+| Platform | Textures |
+| --- | --- |
+| Android 13 (API 33) and newer | All |
+| Android 10 to 12L (API 29–32) | All except raw shaders and shaders that read `mirageTime` or an image. A color filter with a `colorMatrix` draws even then. The first result arrives a few frames late |
+| Android 6 to 9 (API 23–28) | Only color filters with a [`colorMatrix`](https://skydoves.github.io/Cloudy/shaders/first-shader.md#color-filters-on-older-android) |
+| iOS, macOS, desktop, web | All |
+
+---
+
+# Texture gallery
+
+> Ready-made textures for a panel over a moving background, from reeded glass to a duotone.
+
+API: `CloudyTextures`  
+Status: experimental  
+Page: https://skydoves.github.io/Cloudy/effects/texture-gallery/
+
+`CloudyTextures` has four looks for a panel that lies over a photo, a video or any other moving background. Each one is a [texture](https://skydoves.github.io/Cloudy/effects/texture.md), so it goes into `Modifier.cloudy(sky, texture)`. That page explains the `tint`, the `shape` and the `fallback`.
+
+They are in a package of their own. Always use the same version of both:
+
+```kotlin gradle
+implementation("com.github.skydoves:cloudy:1.0.0")
+implementation("com.github.skydoves:cloudy-shaders:1.0.0")
+```
+
+```kotlin
+Modifier.cloudy(
+  sky = sky,
+  texture = CloudyTextures.Reeded { ribWidth(24.dp) },
+  tint = Color.Black.copy(alpha = 0.4f),
+  shape = RoundedCornerShape(24.dp),
+)
+```
+
+Lengths are in `dp`. Every texture has an `amount` from `0`, the plain background, to `1`, so an animation can fade it in.
+
+## Reeded glass
+
+A row of glass ribs splits the background into stripes. It is also called fluted or ribbed glass.
+
+```kotlin
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.skydoves.cloudy.ExperimentalMirage
+import com.skydoves.cloudy.cloudy
+import com.skydoves.cloudy.rememberSky
+import com.skydoves.cloudy.shaders.CloudyTextures
+import com.skydoves.cloudy.sky
+
+val sky = rememberSky()
+
+Box(contentAlignment = Alignment.Center) {
+  Covers(Modifier.sky(sky))
+  Box(
+    Modifier
+      .size(260.dp, 200.dp)
+      .cloudy(
+        sky = sky,
+        texture = CloudyTextures.Reeded {
+          ribWidth(24.dp)
+          angle(0f)
+          refraction(1.6f)
+        },
+        shape = RoundedCornerShape(24.dp),
+      ),
+  )
+}
+```
+
+[Build a reeded panel](https://skydoves.github.io/Cloudy/shaders/texture-recipes.md) with a gradient and no image assets.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `ribWidth` | `24.dp` | Width of one rib |
+| `angle` | `0f` | How far the ribs are turned clockwise, in degrees. At `0` they are vertical |
+| `refraction` | `1.6f` | How far a rib shifts the background at its edges, in rib widths |
+| `softness` | `12.dp` | How far the background is spread within a rib |
+| `shading` | `0.35f` | Strength of the dark groove and the bright line of each rib |
+| `amount` | `1f` | Strength of the whole texture |
+
+## Frosted glass
+
+Sand-blasted glass: a blur that keeps a fine grain.
+
+```kotlin
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.skydoves.cloudy.ExperimentalMirage
+import com.skydoves.cloudy.cloudy
+import com.skydoves.cloudy.rememberSky
+import com.skydoves.cloudy.shaders.CloudyTextures
+import com.skydoves.cloudy.sky
+
+val sky = rememberSky()
+
+Box(contentAlignment = Alignment.Center) {
+  Covers(Modifier.sky(sky))
+  Box(
+    Modifier
+      .size(260.dp, 200.dp)
+      .cloudy(
+        sky = sky,
+        texture = CloudyTextures.Frosted {
+          softness(24.dp)
+        },
+        shape = RoundedCornerShape(24.dp),
+      ),
+  )
+}
+```
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `softness` | `24.dp` | How far the background is spread |
+| `amount` | `1f` | Strength of the whole texture |
+
+## Mosaic
+
+Flat cells tell that something is there without showing it.
+
+```kotlin
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.skydoves.cloudy.ExperimentalMirage
+import com.skydoves.cloudy.cloudy
+import com.skydoves.cloudy.rememberSky
+import com.skydoves.cloudy.shaders.CloudyTextures
+import com.skydoves.cloudy.sky
+
+val sky = rememberSky()
+
+Box(contentAlignment = Alignment.Center) {
+  Covers(Modifier.sky(sky))
+  Box(
+    Modifier
+      .size(260.dp, 200.dp)
+      .cloudy(
+        sky = sky,
+        texture = CloudyTextures.Mosaic {
+          cellSize(24.dp)
+        },
+        shape = RoundedCornerShape(24.dp),
+      ),
+  )
+}
+```
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `cellSize` | `24.dp` | Width and height of a cell. Text stays readable when the cells are smaller than its letters |
+| `amount` | `1f` | Strength of the whole texture. Below `1` the background shows through |
+
+> **This is not a security feature.** Text under a mosaic can be recovered. Do not put anything on the screen that its viewer may not see: show a placeholder instead.
+
+- **Keep the `fallback` opaque**, as it is by default. It covers the background in every frame that cannot draw the mosaic.
+- **Keep `amount` at `1`** where the background has to stay covered. On Android 10 to 12L the background still shows for a moment after `amount` rises to `1`.
+- **Use it in `cloudy(sky, texture)`.** A `mirage(sky)` of your own does not cover the background by itself.
+- **Make the cells larger than a line of the text behind them.** Smaller cells still change their color a lot while the text scrolls fast.
+- **It costs more than the others while the background moves**, because it blurs the background first to keep the cells steady. On an Android 14 emulator that takes about half as much GPU time again. No real device has been measured. It costs nothing while the background stands still.
+
+## Duotone
+
+Two colors replace all others: dark parts take one, and bright parts the other. Any photo fits the colors of a brand that way.
+
+```kotlin
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import com.skydoves.cloudy.ExperimentalMirage
+import com.skydoves.cloudy.cloudy
+import com.skydoves.cloudy.rememberSky
+import com.skydoves.cloudy.shaders.CloudyTextures
+import com.skydoves.cloudy.sky
+
+val sky = rememberSky()
+
+Box(contentAlignment = Alignment.Center) {
+  Covers(Modifier.sky(sky))
+  Box(
+    Modifier
+      .size(260.dp, 200.dp)
+      .cloudy(
+        sky = sky,
+        texture = CloudyTextures.Duotone {
+          shadow(Color(0xFF1B1B3A))
+          highlight(Color(0xFFFFE8C7))
+          amount(1f)
+        },
+        shape = RoundedCornerShape(24.dp),
+      ),
+  )
+}
+```
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `shadow` | `Color(0xFF1B1B3A)` | The color that black turns into |
+| `highlight` | `Color(0xFFFFE8C7)` | The color that white turns into |
+| `amount` | `1f` | Strength of the whole texture |
+
+## Combine effects
+
+The effects of a modifier also change what is inside its composable. So the glass is a layer of its own here, behind the text. In your app, put your own content in the place of `Covers` and `PlayerBar`.
+
+### Liquid glass over reeded glass
+
+The lens bends the ribs along the edge of the panel.
+
+```kotlin
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.center
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.toSize
+import com.skydoves.cloudy.ExperimentalMirage
+import com.skydoves.cloudy.cloudy
+import com.skydoves.cloudy.liquidGlass
+import com.skydoves.cloudy.rememberSky
+import com.skydoves.cloudy.shaders.CloudyTextures
+import com.skydoves.cloudy.sky
+
+val sky = rememberSky()
+// The glass rejects an empty size
+var size by remember { mutableStateOf(Size(1f, 1f)) }
+val lensSize = with(LocalDensity.current) { size.toDpSize() }
+
+Box(contentAlignment = Alignment.BottomCenter) {
+  Covers(Modifier.sky(sky))
+  Box(Modifier.padding(16.dp)) {
+    Box(
+      Modifier
+        .matchParentSize()
+        .onSizeChanged { size = it.toSize() }
+        .clip(RoundedCornerShape(24.dp))
+        .liquidGlass(
+          lensCenter = size.center,
+          lensSize = lensSize,
+          cornerRadius = 24.dp,
+          refractionHeight = 0.45f,
+          refractionAmount = 0.5f,
+        )
+        .cloudy(
+          sky = sky,
+          texture = CloudyTextures.Reeded,
+          tint = Color.White.copy(alpha = 0.5f),
+        ),
+    )
+    PlayerBar()
+  }
+}
+```
+
+### Reeded glass over a blur
+
+The blur makes the background smooth before the ribs split it, so the ribs need no `softness` of their own.
+
+```kotlin
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import com.skydoves.cloudy.ExperimentalMirage
+import com.skydoves.cloudy.cloudy
+import com.skydoves.cloudy.mirage
+import com.skydoves.cloudy.rememberSky
+import com.skydoves.cloudy.shaders.CloudyTextures
+import com.skydoves.cloudy.sky
+
+val sky = rememberSky()
+
+Box(contentAlignment = Alignment.BottomCenter) {
+  Covers(Modifier.sky(sky))
+  Box(Modifier.padding(16.dp)) {
+    Box(
+      Modifier
+        .matchParentSize()
+        .clip(RoundedCornerShape(24.dp))
+        .mirage { filter(CloudyTextures.Reeded) { softness(0.dp) } }
+        .cloudy(sky = sky, radius = 8.dp)
+        .background(Color.White.copy(alpha = 0.5f)),
+    )
+    PlayerBar()
+  }
+}
+```
+
+## Platform support
+
+iOS, macOS, desktop and the web draw everything on this page in full. Android depends on the version:
+
+| Android | Reeded, Frosted, Mosaic | Duotone | Liquid glass over reeded glass | Reeded glass over a blur |
+| --- | --- | --- | --- | --- |
+| 13 (API 33) and newer | Full effect | Full effect | Full effect | Full effect |
+| 10 to 12L (API 29–32) | Full effect. `fallback` for a few frames when the panel appears or changes its size | Full effect | Reeded glass. The lens does not refract | Only the [backdrop blur](https://skydoves.github.io/Cloudy/effects/backdrop-blur.md#older-android-devices) |
+| 6 to 9 (API 23–28) | `fallback`, a plain color | Full effect | `fallback`, a plain color | Only the [backdrop blur](https://skydoves.github.io/Cloudy/effects/backdrop-blur.md#older-android-devices) |
+
+---
+
+# Getting started
+
+> Paint a Compose Box red with a Kotlin shader.
+
+Status: experimental  
+Page: https://skydoves.github.io/Cloudy/shaders/getting-started/
+
+A shader chooses a color for each pixel. Start with the same color everywhere. Then use the pixel position, a value from your app and finally a clock.
+
+## Set up Compose
+
+Follow [Quick start](https://skydoves.github.io/Cloudy/start/quick-start.md#requirements) for the project requirements. Add Cloudy to your Android dependencies or to `commonMain.dependencies`.
+
+```kotlin gradle
+implementation("com.github.skydoves:cloudy:1.0.0")
+```
+
+This covers the Kotlin shader DSL and `Modifier.mirage`. The [ready-made textures](https://skydoves.github.io/Cloudy/effects/texture-gallery.md) also need `cloudy-shaders` at the same version. Both paths require `@OptIn(ExperimentalMirage::class)`.
+
+Run the overlay lessons on Android 13 (API 33) or newer, iOS, macOS, desktop or web. Older Android versions skip overlays, so an empty box stays empty. See [platform support](https://skydoves.github.io/Cloudy/shaders/mirage.md#platform-support) for filters.
+
+## Paint one color
+
+Import `Box` and `size` from `androidx.compose.foundation.layout`, `Composable` from `androidx.compose.runtime`, `Modifier` from `androidx.compose.ui` and `dp` from `androidx.compose.ui.unit`. Import `ExperimentalMirage` and `mirage` from `com.skydoves.cloudy`.
+
+```kotlin
+@OptIn(ExperimentalMirage::class)
+@Composable
+fun Swatch() {
+  Box(
+    Modifier.size(240.dp, 160.dp).mirage {
+      overlay { half4(1f, 0f, 0f, 1f) }
+    },
+  )
+}
+```
+
+Call `Swatch()` from a composable. The size gives the shader a rectangle to paint. Kotlin records the calculation in `overlay`. The GPU evaluates it for each pixel.
+
+The four channels are red, green, blue and alpha. Change the third value to `1f`. Red and blue together make magenta.
+
+## Choose what to draw
+
+An overlay draws over your composable. An opaque overlay covers its contents. To change existing pixels, try the [vignette and dots](https://skydoves.github.io/Cloudy/shaders/first-shader.md). To work on the background behind a panel, use a [captured background](https://skydoves.github.io/Cloudy/shaders/mirage.md#over-the-background).
+
+Next, turn the swatch into a gradient in [Coordinates & Colors](https://skydoves.github.io/Cloudy/shaders/coordinates-and-colors.md).
+
+---
+
+# Coordinates & Colors
+
+> Turn pixel positions into a red and green gradient that fits the box.
+
+Status: experimental  
+Page: https://skydoves.github.io/Cloudy/shaders/coordinates-and-colors/
+
+Replace the modifier in [Swatch](https://skydoves.github.io/Cloudy/shaders/getting-started.md#paint-one-color) with this one.
+
+```kotlin
+Modifier.size(240.dp, 160.dp).mirage {
+  overlay {
+    val uv = xy / resolution
+    half4(uv.x, uv.y, 0f, 1f)
+  }
+}
+```
+
+## Read a pixel position
+
+`xy` gives the pixel position from the top left. The x coordinate increases to the right and y increases downward. `resolution` holds the width and height in pixels. Division works component by component, so `uv` runs from about 0 to 1 on each axis.
+
+Red increases to the right. Green increases toward the bottom. Look for black at the top left, red at the top right, green at the bottom left and yellow at the bottom right.
+
+## Change the shape
+
+Change the width from `240.dp` to `120.dp`. The same colors still reach the corners. A circle measured in these coordinates would stretch with the box. The [sunset recipe](https://skydoves.github.io/Cloudy/shaders/shader-recipes.md) uses the height for both axes to keep a glow round.
+
+For translucent colors, multiply the color channels by alpha too. For example, `half4(uv.x, uv.y, 0f, 1f) * 0.5f` halves all four channels. See [premultiplied colors](https://skydoves.github.io/Cloudy/shaders/first-shader.md#colors).
+
+Next, control the missing blue channel with [Uniforms](https://skydoves.github.io/Cloudy/shaders/uniforms.md).
+
+---
+
+# Uniforms
+
+> Let the app control the blue channel without changing the shader calculation.
+
+Status: experimental  
+Page: https://skydoves.github.io/Cloudy/shaders/uniforms/
+
+A uniform has the same value for every pixel in a draw. In the [gradient](https://skydoves.github.io/Cloudy/shaders/coordinates-and-colors.md), red and green depend on position. Supply blue from Compose.
+
+```kotlin
+@OptIn(ExperimentalMirage::class)
+fun Modifier.gradient(blue: () -> Float) = mirage {
+  overlay {
+    val uv = xy / resolution
+    half4(uv.x, uv.y, uniform(blue), 1f)
+  }
+}
+```
+
+Use the extension in place of the modifier in [Swatch](https://skydoves.github.io/Cloudy/shaders/getting-started.md#paint-one-color).
+
+```kotlin
+Box(Modifier.size(240.dp, 160.dp).gradient { 0.5f })
+```
+
+Change `0.5f` to `1f`. The top left becomes blue and the yellow corner becomes white.
+
+## Read state at draw time
+
+If a slider updates a Compose `State<Float>`, read it inside the lambda, as in `gradient { slider.value }`. Cloudy reads the value on each draw. A change redraws the gradient without recomposing the box for that read.
+
+Use `uniform(value)` when composition already supplies the value. A new value needs recomposition. Both forms reuse the shader. See [Bring in values](https://skydoves.github.io/Cloudy/shaders/first-shader.md#bring-in-values) for colors, lengths, arrays and images.
+
+Next, let the clock supply blue in [Animation](https://skydoves.github.io/Cloudy/shaders/animation.md).
+
+---
+
+# Animation
+
+> Make the gradient pulse and freeze it at a known time.
+
+Status: experimental  
+Page: https://skydoves.github.io/Cloudy/shaders/animation/
+
+Replace the [uniform from the app](https://skydoves.github.io/Cloudy/shaders/uniforms.md) with `mirageTime`, the number of seconds on the effect clock. Use the same imports as [Swatch](https://skydoves.github.io/Cloudy/shaders/getting-started.md#paint-one-color).
+
+```kotlin
+@OptIn(ExperimentalMirage::class)
+@Composable
+fun PulsingGradient() {
+  Box(
+    Modifier.size(240.dp, 160.dp).mirage {
+      overlay {
+        val uv = xy / resolution
+        val blue = 0.5f + 0.5f * sin(mirageTime * 2f)
+        half4(uv.x, uv.y, blue, 1f)
+      }
+    },
+  )
+}
+```
+
+Call `PulsingGradient()` in a Compose layout. The sine ranges from −1 to 1. Scaling and shifting it keeps blue between 0 and 1. Change `2f` to `4f` to double the pulse rate.
+
+## Inspect one frame
+
+The default clock runs when a shader reads time. Change `.mirage {` to `.mirage(clock = MirageClock.Fixed(seconds = 0f)) {` and import `com.skydoves.cloudy.MirageClock`. Blue stays at 0.5. Use [Paused](https://skydoves.github.io/Cloudy/shaders/mirage.md#clock) to hold the last frame instead.
+
+The Android guides show how to [animate a shader](https://developer.android.com/develop/ui/views/graphics/agsl/using-agsl) and [draw with a brush](https://developer.android.com/develop/ui/compose/graphics/draw/brush). Here the modifier supplies the drawing size and clock, so you can keep the calculation in common Kotlin.
+
+Next, apply a texture behind a Compose panel in [Texture recipes](https://skydoves.github.io/Cloudy/shaders/texture-recipes.md).
+
+---
+
+# Texture recipes
+
+> Place a pane of reeded glass over a gradient and change the width of its ribs.
+
+Status: experimental  
+Page: https://skydoves.github.io/Cloudy/shaders/texture-recipes/
+
+The [Reeded glass gallery example](https://skydoves.github.io/Cloudy/effects/texture-gallery.md#reeded-glass) bends a moving row of covers. This version uses a Compose gradient so you can run it without images.
+
+## Add the ready-made textures
+
+Use the same version of both libraries in your [Compose project](https://skydoves.github.io/Cloudy/start/quick-start.md#add-the-dependency).
+
+```kotlin gradle
+implementation("com.github.skydoves:cloudy:1.0.0")
+implementation("com.github.skydoves:cloudy-shaders:1.0.0")
+```
+
+## Build the panel
+
+1. Create a `Sky` with `rememberSky()`. Both layers need the same instance.
+2. Place `sky(sky)` before `background(paint)` so the capture includes the gradient.
+3. Draw a smaller sibling above it. Pass the capture and `CloudyTextures.Reeded` to `cloudy`. The panel leaves a border of untouched color for comparison.
+
+```kotlin
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import com.skydoves.cloudy.ExperimentalMirage
+import com.skydoves.cloudy.cloudy
+import com.skydoves.cloudy.rememberSky
+import com.skydoves.cloudy.shaders.CloudyTextures
+import com.skydoves.cloudy.sky
+
+@OptIn(ExperimentalMirage::class)
+@Composable
+fun GlassPanel() {
+  val sky = rememberSky()
+  val paint = Brush.linearGradient(
+    listOf(
+      Color(0xFF252052),
+      Color(0xFFFF805C),
+      Color(0xFFFFEB96),
+    ),
+  )
+  Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+    Box(Modifier.matchParentSize().sky(sky).background(paint))
+    Box(
+      Modifier
+        .size(240.dp, 160.dp)
+        .cloudy(
+          sky = sky,
+          texture = CloudyTextures.Reeded {
+            ribWidth(24.dp)
+          },
+          shape = RoundedCornerShape(24.dp),
+        ),
+    )
+  }
+}
+```
+
+Call `GlassPanel()` inside a sized `Box`. The example fills that box. Change **Rib width** from `24.dp` to `48.dp`. Across the 240 dp panel you should see about five ribs instead of ten.
+
+## Take it back to the gallery
+
+Replace the gradient layer with your image and put `Modifier.sky(sky)` on it. Try [angle and refraction](https://skydoves.github.io/Cloudy/effects/texture-gallery.md#reeded-glass) on the moving covers.
+
+On Android 10 to 12L, a [fallback color](https://skydoves.github.io/Cloudy/effects/texture.md#when-a-texture-cannot-be-drawn) can appear while the first result loads. On Android 6 to 9 it remains visible. [Duotone](https://skydoves.github.io/Cloudy/effects/texture-gallery.md#duotone) works there through a color matrix.
+
+Next, draw light directly in [Shader recipes](https://skydoves.github.io/Cloudy/shaders/shader-recipes.md).
+
+---
+
+# Shader recipes
+
+> Isolate the sky and the glow of the sun from Wheat at sunset.
+
+Status: experimental  
+Page: https://skydoves.github.io/Cloudy/shaders/shader-recipes/
+
+Open [Wheat at sunset](https://skydoves.github.io/Cloudy/shaders/landscapes/?landscape=WheatAtSunset) at full size and watch the sun drift automatically. The scene stays still if you prefer reduced motion. This smaller shader keeps the sky gradient and distance calculation. It leaves out the wheat, clouds and wind.
+
+## Draw the sky
+
+Use the [Cloudy dependency](https://skydoves.github.io/Cloudy/shaders/getting-started.md#set-up-compose) alone. This overlay runs on Android 13 and newer, iOS, macOS, desktop and web.
+
+1. Divide both coordinates by the height. The panel now runs from 0 to `wide` horizontally and from 0 to 1 vertically.
+2. Position the sun at `sunX * wide` and 35% of the height. Measure each pixel’s distance from that point with `length`.
+3. Use `smoothstep` to blend the dark sky into orange. Mix in pale yellow with `glow`. Its weight starts at 1 at the sun and falls with distance.
+
+```kotlin
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import com.skydoves.cloudy.ExperimentalMirage
+import com.skydoves.cloudy.mirage
+
+@OptIn(ExperimentalMirage::class)
+@Composable
+fun SunsetSky() {
+  Box(
+    Modifier
+      .fillMaxSize()
+      .mirage {
+        overlay {
+          val p = xy / resolution.y
+          val wide = resolution.x / resolution.y
+          val sunX = uniform { 0.75f }
+          val at = float2(sunX * wide, 0.35f)
+          val glow = exp(-length(p - at) * 2.6f)
+          val sky = mix(
+            float3(0.10f, 0.15f, 0.28f),
+            float3(0.85f, 0.40f, 0.19f),
+            smoothstep(-0.15f, 0.45f, p.y),
+          )
+          val light = mix(sky, float3(1f, 0.95f, 0.65f), glow)
+          half4(half3(light), 1f)
+        }
+      },
+  )
+}
+```
+
+Call `SunsetSky()` inside a sized `Box`. The example fills that box. Move the **Sun x** slider from `0.75f` to `0.25f`. The brightest point moves from three quarters of the width to one quarter at the same height.
+
+## Read the full shader
+
+In [WheatAtSunset.kt](https://github.com/skydoves/Cloudy/blob/c8e8aebf64cedf8fad0dc288f3c9cc8d47e4e94e/docs-examples/src/wasmJsMain/kotlin/landscapes/WheatAtSunset.kt), find `val at` and `val glow`. The [gallery](https://skydoves.github.io/Cloudy/shaders/landscapes.md) calculates both coordinates of `scene.finger` from elapsed time. The shader uses that position to light the clouds.
+
+Continue to the [Language reference](https://skydoves.github.io/Cloudy/shaders/language.md) for functions, branches and loops.
+
+---
+
+# Language reference
+
+> Conditions, loops, functions, source text and errors in a shader.
+
+API: `MirageShader`  
+Status: experimental  
+Page: https://skydoves.github.io/Cloudy/shaders/language/
+
+Start with [a solid color](https://skydoves.github.io/Cloudy/shaders/getting-started.md) or [a filter over an image](https://skydoves.github.io/Cloudy/shaders/first-shader.md). See [Shader recipes](https://skydoves.github.io/Cloudy/shaders/shader-recipes.md) for a complete overlay.
+
+## Conditions and loops
+
+A Kotlin `if` cannot test a shader value, because the value is known only when the shader runs. Use these instead:
+
+| To | Write |
+| --- | --- |
+| Choose between two values | `select(xy.x lessThan 10f, a, b)`, or `branch(…) { a } Else { b }` when a value is expensive |
+| Choose between more values | `When { … then { a }; otherwise { b } }` |
+| Run statements only for some pixels | `If(…) { … } Else { … }`, which change variables declared with `var c by local(…)` |
+| Repeat statements a fixed number of times | A Kotlin `for`. An ordinary `var` can add up its results, unless the `for` is in a block of `If`, `branch`, `When` or `loop` |
+| Repeat statements as often as a shader value says | `loop(count, maxIterations) { i -> … }`. The index also reads an array uniform: `weights[i]` |
+
+For the same reason:
+
+- Compare with `equalTo`, not with `==`. Every comparison is also a function: `lessThan(a, b)` is `a lessThan b`.
+- Use a uniform itself, not its `value`, in the body of a shader with a `ShaderUniforms` class.
+
+Both mistakes throw a `MirageShaderException`. The exception is `==` after the body has put shader values in a set or a map, which goes unnoticed.
+
+## Functions
+
+Use `shaderFunction` for code that the shader calls in more than one place. List the types of the parameters, and then the type of the result:
+
+```kotlin
+val ring by shaderFunction(Float2, Float1, Float1) { p, radius ->
+  abs(length(p) - radius)
+}
+```
+
+A `shaderFunction` cannot use `xy` or a `local` of the shader. Pass the value as a parameter. Each shader records the body once, at the first call, so a Kotlin variable that it reads keeps the value of that moment. Pass a `uniform` or a number that differs between two calls as a parameter too.
+
+Usually an ordinary Kotlin function is enough. Make it an extension of the scope of the body, `ShaderScope` for every kind of shader or `ImageFilterScope` for one that reads the content:
+
+```kotlin
+fun ImageFilterScope.shifted(p: Float2): Half4 = content(p + float2(4f, 0f))
+```
+
+In the body of a shader with a `ShaderUniforms` class, a function that reads the content takes it as an argument, as `content: ContentScope`.
+
+## Scope and effects
+
+- **A value keeps the color it was read with.** After `val old = pixel`, a later `pixel = …` does not change `old`.
+- **`If` and `loop` need an effect.** A block must write to a `local` from outside it, or have a `guard`. Otherwise it throws. An ordinary Kotlin variable does not count. Its assignment runs once, while the shader is recorded, whatever the condition or the number of iterations is. It goes unnoticed in a block that also changes a `local` or has a `guard`, and in a `branch` or a `When`.
+- **A value stays in its block and function.**
+- **Add up many steps in a `local`.** A Kotlin `var` that a `for` changes again and again becomes one long expression. On a thread with a small stack, a few hundred operations in a row can throw a `StackOverflowError`. Declare it as `var v by local(…)`, and each step becomes a statement of its own.
+
+## Built-in values
+
+| Name | Value |
+| --- | --- |
+| `resolution` | Size of the content, in pixels. `mirageResolution` in source text and with a `ShaderUniforms` class |
+| `mirageTime` | Seconds from the [clock](https://skydoves.github.io/Cloudy/shaders/mirage.md#clock) |
+| `mirageDensity` | Pixels per `dp` |
+
+They exist in the compiled shader only if it uses them.
+
+In a `ShaderUniforms` class, an integer uniform is a `UniformInt1`. Read it in the body as a number with `toFloat1()`.
+
+## Source text
+
+The factories that take a `ShaderUniforms` class also take the shader as a string, for one that you already have. AGSL, which Android uses, and SkSL, which the other platforms use, are the same text for most shaders. One string is then enough:
+
+```kotlin
+@OptIn(ExperimentalMirage::class)
+class TintVignetteUniforms : ShaderUniforms() {
+  // The name of the property is the name in the shader
+  val tint by uniformColor(Color(0xFF5C6BC0))
+  val amount by uniform(0.4f)
+  val vignette by uniform(0.6f)
+}
+
+@OptIn(ExperimentalMirage::class)
+val TintVignette = MirageShader.imageFilter(
+  name = "tint-vignette",
+  uniformsFactory = ::TintVignetteUniforms,
+  agsl = TINT_VIGNETTE,
+)
+
+private const val TINT_VIGNETTE = """
+half4 main(float2 xy) {
+    half4 src = content.eval(xy);
+    // Mix a flat tint into the content, premultiplied like the content
+    half3 tinted = mix(src.rgb, tint.rgb * src.a, half(amount));
+    // Darken toward the edges
+    float2 uv = xy / mirageResolution;
+    float d = distance(uv, float2(0.5));
+    float v = 1.0 - vignette * smoothstep(0.3, 0.75, d);
+    return half4(tinted * half(v), src.a);
+}
+"""
+```
+
+```kotlin
+Modifier.mirage {
+  filter(TintVignette) {
+    tint(Color(0xFF7E57C2))
+    amount(0.5f)
+  }
+}
+```
+
+- The compiler declares the uniforms and the built-in values for you.
+- A `colorFilter` defines `half4 kernel(float2 p, half4 src)` instead of `main`, and reads the content only through `src`. An overlay must not name `content`.
+- `MirageShader.raw` takes your source without any change, so declare the uniforms in it.
+- Derivative functions (`fwidth`, `dFdx`, `dFdy`), preprocessor directives (`#`) and `sk_FragCoord` are rejected, because no runtime shader has them.
+
+To repeat the color of the edge [outside the content](https://skydoves.github.io/Cloudy/shaders/first-shader.md#outside-the-content):
+
+```glsl
+half4 color = content.eval(clamp(p, float2(0.5), mirageResolution - 0.5));
+```
+
+## Errors
+
+A mistake that the library finds throws a `MirageShaderException`, which is an `IllegalArgumentException`. Its `code` tells what is wrong, and its `hint` tells how to fix it.
+
+| Mistake | When it throws |
+| --- | --- |
+| In a Kotlin body | Where you create the shader. Only a `shaderFunction` outside of a body throws where you declare it, for a name that the shader language reserves or cannot read |
+| A forbidden word in source text, or `content` where there is none | When the shader is compiled for drawing |
+| A syntax error in source text | When the platform compiles it, with the platform's own exception. Android 12L and older skip the shader instead |
+
+A Kotlin body also throws for:
+
+- `==` between two different shader values or int uniforms, or the `value` of a uniform
+- a number that is NaN or infinite, or a division by the number 0, in the body of a shader with a `ShaderUniforms` class. The body of a lambda calculates with the numbers of the moment, such as a width before the first layout, so it does not throw. The pixels that use such a number are not defined
+- a uniform of another `ShaderUniforms` object, or one that the body of another shader declared
+- a uniform or a `shaderFunction` whose name is taken, such as `sign` or `distance`, or has other characters than A to Z, digits and `_`
+- an index outside of an array uniform
+- a `loop` whose `maxIterations` is not from 1 to 99,999. A `count` outside that range is fine: it is known only when the shader runs, and `maxIterations` limits it
+- a `guard` in a shader function that does not return a `Half4`
+
+Other mistakes compile and draw a wrong picture, such as a color that is not multiplied by its alpha, a position from 0 to 1 where pixels are expected, or a large number in a `half`, which has only about three digits on many phones, although it can look right on a desktop. A few, such as blocks nested more than about 14 levels deep, fail when the shader is drawn. A `When` inside the second or a later case of another `When` gets there sooner, after 3 to 7 levels.
+
+---
+
+# Shader effects
+
+> Run shaders over a composable or over its background, ready-made ones or your own.
+
+API: `Modifier.mirage`  
+Status: experimental  
+Page: https://skydoves.github.io/Cloudy/shaders/mirage/
+
+`Modifier.mirage { }` takes a list of shaders and runs them in order. A shader is a piece of GPU code together with the values it reads, which are called uniforms.
+
+To write an overlay from scratch, start with [Getting started](https://skydoves.github.io/Cloudy/shaders/getting-started.md). For a ready-made filter, see [Texture recipes](https://skydoves.github.io/Cloudy/shaders/texture-recipes.md).
+
+```kotlin
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import com.skydoves.cloudy.ExperimentalMirage
+import com.skydoves.cloudy.MirageShader
+import com.skydoves.cloudy.ShaderUniforms
+import com.skydoves.cloudy.edsl.a
+import com.skydoves.cloudy.edsl.half4
+import com.skydoves.cloudy.edsl.luma
+import com.skydoves.cloudy.edsl.minus
+import com.skydoves.cloudy.edsl.mix
+import com.skydoves.cloudy.edsl.plus
+import com.skydoves.cloudy.edsl.rgb
+import com.skydoves.cloudy.edsl.times
+import com.skydoves.cloudy.mirage
+
+class TwoInksUniforms : ShaderUniforms() {
+  val ink by uniformColor(Color(0xFF1A0A3C))
+  val paper by uniformColor(Color(0xFFF3EFE4))
+  val amount by uniform(1f)
+}
+
+val TwoInks = MirageShader.colorFilter("two-inks", ::TwoInksUniforms) { src ->
+  val printed = ink.rgb * src.a + (paper.rgb - ink.rgb) * luma(src.rgb)
+  half4(mix(src.rgb, printed, amount), src.a)
+}
+
+Covers(
+  Modifier.mirage {
+    filter(TwoInks) {
+      ink(Color(0xFF1A0A3C))
+      paper(Color(0xFFF3EFE4))
+      amount(1f)
+    }
+    dots(11.dp)
+  },
+)
+```
+
+`TwoInks` turns the picture into two colors, and then `dots` draws the result as dots. Both are shaders of this site. `TwoInks` is a value with uniforms, and `dots` is written in place. [Your first shader](https://skydoves.github.io/Cloudy/shaders/first-shader.md) shows how `dots` is written.
+
+## Opt in
+
+`mirage` is experimental. It can change between versions and is not part of the stable binary interface. Every use needs an opt-in:
+
+```kotlin
+@OptIn(ExperimentalMirage::class)
+@Composable
+fun Poster() {
+  Box(
+    modifier = Modifier.mirage {
+      filter(CloudyTextures.Duotone)
+    },
+  ) {
+    Image(painter = painterResource(Res.drawable.photo), contentDescription = null)
+  }
+}
+```
+
+## Set the values
+
+A block after the shader sets its uniforms:
+
+```kotlin
+Modifier.mirage {
+  filter(CloudyTextures.Duotone) {
+    shadow(Color(0xFF1B1B3A))
+    highlight(Color(0xFFFFE8C7))
+  }
+}
+```
+
+The outer block runs when the modifier is made, and its list of shaders is then fixed. The block of a shader runs again for each draw. State that you read there redraws the effect without a recomposition, and never compiles the shader again.
+
+The uniforms of a shader in the shape of a lens extend `MirageLensUniforms`, which has a `lensCenter` and a `lensSize` in pixels of the content. By default the lens is in the center and covers the whole composable.
+
+## Ready-made shaders
+
+`CloudyTextures` has reeded glass, frosted glass, a mosaic and a duotone. They are in a package of their own, see the [texture gallery](https://skydoves.github.io/Cloudy/effects/texture-gallery.md).
+
+For a lit glass edge, use [Liquid glass](https://skydoves.github.io/Cloudy/effects/liquid-glass.md). To write a shader, read [Your first shader](https://skydoves.github.io/Cloudy/shaders/first-shader.md).
+
+## Filters and overlays
+
+A `filter` changes the content. An `overlay` draws something new on top. Filters run in the order you declare them. The overlays are then drawn over the result, also in order, wherever they stand in the block. Here the light is an overlay:
+
+```kotlin
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import com.skydoves.cloudy.ExperimentalMirage
+import com.skydoves.cloudy.MirageScope
+import com.skydoves.cloudy.mirage
+
+// A band of light across the content
+fun MirageScope.glint(at: () -> Float, spread: () -> Float) = overlay {
+  val along = (xy.x + xy.y) / (resolution.x + resolution.y)
+  val light = 1f - smoothstep(0f, uniform(spread), abs(along - uniform(at)))
+  half4(light * 0.8f) // White, premultiplied
+}
+
+Covers(
+  Modifier.mirage {
+    filter(TwoInks)
+    glint(
+      at = { 0.5f },
+      spread = { 0.2f },
+    )
+  },
+)
+```
+
+Shaders can share values, such as the lens that both of these draw in:
+
+```kotlin
+class VignetteUniforms : ShaderUniforms() {
+  val amount by uniform(0.6f)
+}
+
+val Vignette = MirageShader.generate("vignette", ::VignetteUniforms) { xy ->
+  val d = distance(xy / mirageResolution, float2(0.5f, 0.5f))
+  half4(half3(0f), half(smoothstep(0.4f, 0.75f, d) * amount))
+}
+```
+
+```kotlin
+Modifier.mirage {
+  filter(CloudyTextures.Duotone)
+  overlay(Vignette)
+}
+```
+
+## Over the background
+
+Pass a `sky` to run the shaders on what is *behind* the composable, as in a [backdrop blur](https://skydoves.github.io/Cloudy/effects/backdrop-blur.md). The composable's own content is drawn on top, unchanged:
+
+```kotlin
+Modifier.mirage(sky = sky) {
+  filter(CloudyTextures.Duotone)
+}
+```
+
+## Clock
+
+`clock` drives `mirageTime`, the seconds since the effect appeared. Shaders that move read it. All shaders of one `mirage` share one clock.
+
+| Clock | Time |
+| --- | --- |
+| `MirageClock.Auto` | Runs, but only if a shader reads `mirageTime`. Starts again from 0 after an hour. The default |
+| `MirageClock.Paused` | Stays at its last value |
+| `MirageClock.Fixed(seconds)` | Is always this value, for screenshot tests |
+
+```kotlin
+Modifier.mirage(clock = MirageClock.Fixed(seconds = 1.5f)) { /* ... */ }
+```
+
+## When a shader cannot run
+
+A shader that the device cannot run is skipped, and the content stays as it is. On Android, Cloudy logs a warning with the tag `Mirage` once for each shader that a drawn effect skips. When a `fallback` replaces the whole effect, a skipped shader may not be logged.
+
+To draw something else when *no* shader can run, pass a modifier as `fallback`:
+
+```kotlin
+Modifier.mirage(
+  fallback = MirageFallback.Content(Modifier.background(Color.White.copy(alpha = 0.2f))),
+) {
+  filter(MyLens)
+}
+```
+
+For one shader over the background, [`Modifier.cloudy(sky, texture = …)`](https://skydoves.github.io/Cloudy/effects/texture.md) is shorter and always covers the background with a color.
+
+With a `sky`, the background shows sharp whenever the effect cannot be drawn. Pass an opaque color to show that instead:
+
+```kotlin
+Modifier.mirage(sky = sky, fallback = MirageFallback.Solid(Color.DarkGray)) {
+  filter(CloudyTextures.Reeded)
+}
+```
+
+The color also shows on a device that can run the shader, while there is no result yet: on Android 10 to 12L before the first result and after a change of size, and anywhere without a capture of the background. It does not lie under a drawn effect, so for a mosaic that has to hide the background use `Modifier.cloudy(sky, texture = …)`.
+
+## Signatures
+
+```kotlin signature
+@ExperimentalMirage
+fun Modifier.mirage(
+  clock: MirageClock = MirageClock.Auto,
+  enabled: Boolean = true,
+  fallback: MirageFallback = MirageFallback.None,
+  pipeline: MirageScope.() -> Unit,
+): Modifier
+
+@ExperimentalMirage
+fun Modifier.mirage(
+  sky: Sky,
+  clock: MirageClock = MirageClock.Auto,
+  enabled: Boolean = true,
+  fallback: MirageFallback = MirageFallback.None,
+  pipeline: MirageScope.() -> Unit,
+): Modifier
+
+sealed interface MirageScope {
+  fun imageFilter(body: ImageFilterScope.() -> Half4)
+
+  fun colorFilter(
+    colorMatrix: (() -> ColorMatrix)? = null,
+    body: ColorFilterScope.() -> Half4,
+  )
+
+  fun overlay(blendMode: BlendMode = BlendMode.SrcOver, body: OverlayScope.() -> Half4)
+
+  fun filter(filter: MirageFilter)
+
+  fun <P : ShaderUniforms> filter(shader: FilterShader<P>, uniforms: (P.() -> Unit)? = null)
+
+  fun <P : ShaderUniforms> overlay(
+    shader: GeneratorShader<P>,
+    blendMode: BlendMode = BlendMode.SrcOver,
+    uniforms: (P.() -> Unit)? = null,
+  )
+}
+```
+
+`enabled = false` turns every shader off and draws the content unchanged. Compiled shaders are kept for the whole process, so turning them on again does not compile them again.
+
+## Platform support
+
+| Platform | Drawn with | Result |
+| --- | --- | --- |
+| Android 13 (API 33) and newer | `RuntimeShader` (AGSL) | Full effect |
+| Android 10 to 12L (API 29–32) | OpenGL ES 3.0, `ColorMatrix` | For `Modifier.mirage(sky = …)`, one filter. No overlays, no raw shaders, and no shaders that read `mirageTime` or a texture other than the content. Without a `sky`, only color filters with a `colorMatrix`, such as `Duotone` |
+| Android 6 to 9 (API 23–28) | `ColorMatrix` | Only color filters with a [`colorMatrix`](https://skydoves.github.io/Cloudy/shaders/first-shader.md#color-filters-on-older-android), such as `Duotone` |
+| iOS, macOS, desktop, web | Skia `RuntimeEffect` (SkSL) | Full effect |
+
+---
+
+# Your first shader
+
+> Write a shader in Kotlin, next to the code that uses it, and bring your values in.
+
+API: `MirageShader`  
+Status: experimental  
+Page: https://skydoves.github.io/Cloudy/shaders/first-shader/
+
+New to shaders? [Start with a single color](https://skydoves.github.io/Cloudy/shaders/getting-started.md) before reading pixels from an image.
+
+This shader darkens the content toward its edges:
+
+```kotlin
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import com.skydoves.cloudy.ExperimentalMirage
+import com.skydoves.cloudy.mirage
+
+@OptIn(ExperimentalMirage::class)
+fun Modifier.vignette(strength: () -> Float) = mirage {
+  imageFilter {
+    val fromCenter = length(xy / resolution - 0.5f)
+    val shade = 1f - uniform(strength) * smoothstep(0.3f, 0.75f, fromCenter)
+    val src = content(xy)
+    src.copy(rgb = src.rgb * shade)
+  }
+}
+
+Covers(Modifier.vignette { 0.8f })
+```
+
+1. `xy` is the position of the pixel to draw, and the last line of the body is its color.
+2. `content(xy)` reads the content at a position. `resolution` is the size of the content. Both are in pixels.
+3. `uniform` brings a value of the app into the shader. The lambda is read for each draw, so a state in it redraws the shader without a recomposition.
+
+The body is ordinary Kotlin that records a calculation, and the GPU runs that recording for each pixel. The functions in it, such as `smoothstep`, need no import. Android 12L and older run only a part of the shaders, or none: see [Platform support](https://skydoves.github.io/Cloudy/shaders/mirage.md#platform-support).
+
+## A shader that reads around a pixel
+
+The line at the top of this page is drawn with this shader. It splits the content into cells, reads the middle of each cell, and draws a dot there:
+
+```kotlin
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.skydoves.cloudy.ExperimentalMirage
+import com.skydoves.cloudy.MirageScope
+import com.skydoves.cloudy.mirage
+
+// One dot for each cell.
+// It is large where the content is opaque
+@OptIn(ExperimentalMirage::class)
+fun MirageScope.dots(cell: Dp) = imageFilter {
+  val side = uniform(cell)
+  val middle = (floor(xy / side) + 0.5f) * side
+  val ink = content(middle)
+  val reach = length(xy - middle) / side
+  ink * (1f - smoothstep(-0.06f, 0.06f, reach - float1(ink.a) * 0.6f))
+}
+
+Lines(Modifier.mirage { dots(11.dp) })
+```
+
+A `Dp` in a `uniform` arrives in the shader in pixels.
+
+## Pick a kind
+
+Each kind is a function of the `mirage` block:
+
+| Function | The body gets | Use |
+| --- | --- | --- |
+| `imageFilter { … }` | `content` and `xy` | Reads any part of the content with `content(position)` |
+| `colorFilter { … }` | `src`, the color of the pixel | Changes the color of each pixel by itself |
+| `overlay { … }` | `xy` | Draws over the content without reading it |
+
+`content` exists only in an `imageFilter`. A color filter or an overlay that reads the content does not compile.
+
+## Bring in values
+
+| Write | For |
+| --- | --- |
+| `uniform { … }` or `uniform(lambda)` | A value that changes often, such as an animation. Read for each draw |
+| `uniform(value)` | A value of the composition. A new one needs a recomposition, but does not compile the shader again |
+| `uniformArray(size) { … }` | `size` numbers as a `FloatArray` |
+| `texture { … }` | An `ImageBitmap`, such as noise or a mask. `mask(position)` reads it |
+
+A value is a `Float`, `Int`, `Dp`, `Offset`, `Size` or `Color`. It belongs to the body that calls `uniform`: another body that uses it throws.
+
+A number that the body uses without `uniform` works too. When it changes, Cloudy compiles one more shader and then treats the number like `uniform(value)`.
+
+An Android device may draw nothing when a shader has too many values. OpenGL ES guarantees room for 224, and Cloudy can use a few of them itself, so stay at 221 or less. Each `uniform` counts as one, and so does each element of a `uniformArray`. Above that, Cloudy logs a warning for a shader written as a lambda. Use a smaller array, or bring in the few values that the numbers come from with `uniform`, and calculate with those in the body. A shader with a `ShaderUniforms` class has the same limit, but no warning.
+
+The body runs whenever the modifier is made. That does not compile the shader again, because Cloudy recognizes a body that records the same. So a `remember` is not needed, and it would keep the values of the first composition.
+
+## Colors
+
+Colors are premultiplied: red, green and blue are already multiplied by alpha. To make a pixel more transparent, scale all of it:
+
+```kotlin
+src * 0.5f
+```
+
+To change only one part, use `copy`. It does not multiply `rgb` by a new `a`:
+
+```kotlin
+src.copy(rgb = src.rgb * tint.rgb)
+```
+
+## Color filters on older Android
+
+A color filter can also run where its shader cannot: on Android 6 to 9, and on the content of the composable itself on Android 10 to 12L. Pass a `colorMatrix` that gives the same colors:
+
+```kotlin
+fun Modifier.gray(amount: () -> Float) = mirage {
+  colorFilter(
+    colorMatrix = { ColorMatrix().apply { setToSaturation(1f - amount()) } },
+  ) {
+    src.copy(rgb = mix(src.rgb, half3(luma(src.rgb)), uniform(amount)))
+  }
+}
+```
+
+The matrix works on colors that are not multiplied by alpha. To match it on translucent pixels, multiply what the body adds to a color by `src.a`.
+
+## Outside the content
+
+`content` reads transparent outside the content, on every platform. The edge fades over half a pixel to each side, so a position just outside can still have some color. Parts that a parent clips away can read transparent too, so do not rely on their color.
+
+To repeat the color of the edge instead, limit the position to the centers of the outermost pixels:
+
+```kotlin
+content(clamp(p, float2(0.5f), resolution - 0.5f))
+```
+
+## A shader as a value
+
+`MirageShader.imageFilter` and `colorFilter` take the same body and return a `MirageFilter`. Pass it to `filter`, or use it as the [texture](https://skydoves.github.io/Cloudy/effects/texture.md) of a surface:
+
+```kotlin
+fun dim(amount: () -> Float): MirageFilter =
+  MirageShader.imageFilter { content(xy) * uniform(amount) }
+
+fun Modifier.dimmed(sky: Sky): Modifier = cloudy(sky, texture = dim { 0.5f })
+```
+
+> **Do not leave out `filter`:** `mirage { dim { 0.5f } }` compiles, but it only makes a filter and draws nothing. Write `mirage { filter(dim { 0.5f }) }`.
+
+## A shader for others
+
+For a shader that you publish, or one with many values, list the values in a `ShaderUniforms` class. Whoever uses the shader sets only some of them by name, and a new value does not break apps that are already compiled:
+
+```kotlin
+class TintUniforms : ShaderUniforms() {
+  val tint by uniformColor(Color(0xFF5C6BC0))
+  val amount by uniform(0.4f)
+}
+
+val Tint = MirageShader.imageFilter("tint", ::TintUniforms) { content, xy ->
+  val src = content.eval(xy)
+  src.copy(rgb = mix(src.rgb, tint.rgb * src.a, amount))
+}
+
+fun Modifier.tinted(amount: () -> Float) = mirage {
+  filter(Tint) { amount(amount()) }
+}
+```
+
+- Each value needs a default. `amount(0.8f)` sets it, in a block that runs again for each draw.
+- The body runs once, when the shader is created, so the shader is a `val`. The name is for error messages.
+- The factories are `imageFilter` with `{ content, xy -> … }`, `colorFilter` with `{ src -> … }`, and `generate` with `{ xy -> … }` for an overlay. The functions need an import from `com.skydoves.cloudy.edsl`. There, `resolution` is called `mirageResolution`, and `content(xy)` can also be written `content.eval(xy)`.
+
+## Reading a large area
+
+A shader that reads a few points out of a large area, such as a mosaic, hits and misses the strokes of a text. Its colors jump while the content scrolls. Write such a shader with a class, as above, and pass `contentBlur` to blur the content before the shader reads it. Each point then stands for the area around it:
+
+```kotlin
+class CellUniforms : ShaderUniforms() {
+  val cell by uniform(24f) // in dp
+}
+
+val Cells = MirageShader.imageFilter(
+  name = "cells",
+  uniformsFactory = ::CellUniforms,
+  contentBlur = { (cell.value / 2).dp },
+) { content, xy ->
+  val size = cell * mirageDensity
+  val middle = (floor(xy / size) + 0.5f) * size
+  content.eval(clamp(middle, float2(0.5f), mirageResolution - 0.5f))
+}
+```
+
+A shader that is only a lambda has no `contentBlur`.
+
+The block gives a radius in `dp` on the same scale as `cloudy(radius)`, and runs for each draw. It does not know the density of the screen, so keep the size that it depends on in `dp`, and let the body turn it into pixels. About half the distance between two points is a good start. A radius that is not above `0` does not blur, and the largest is 920 px. The blur costs GPU time in every frame that draws the filter again.
+
+When you reuse a modifier, its nodes can share the same `ShaderUniforms` instance. For independent instances initialized from an array, pass `snapshotUniforms(weights, ::Kernel)` directly as `uniformsFactory`. Here `weights` is a nonempty `FloatArray` and `Kernel` is your `ShaderUniforms` class with a constructor that takes that array. The factory copies the defaults when created and gives each instance a fresh copy. Wrapping the factory in a lambda restores sharing. To change the array length, create a new factory and shader.
+
+Next, read [Language reference](https://skydoves.github.io/Cloudy/shaders/language.md) for conditions, loops, functions and errors.
+
+---
+
+# Landscapes
+
+> Open a landscape to see it at full size.
+
+Page: https://skydoves.github.io/Cloudy/shaders/landscapes/
+
+Each picture is drawn by a Cloudy shader. Try the [Wheat at sunset recipe](https://skydoves.github.io/Cloudy/shaders/shader-recipes.md) to move the sun with the **Sun x** slider.
+
+- [Far thunderstorm](https://skydoves.github.io/Cloudy/shaders/landscapes/?landscape=FarThunderstorm) — A storm cloud at the end of a plain. The lightning stays inside it and lights it like a lantern.
+- [Fog at dawn](https://skydoves.github.io/Cloudy/shaders/landscapes/?landscape=FogAtDawn) — Seven ridges, each a little darker than the one behind it. The fog collects between them.
+- [Night bus window](https://skydoves.github.io/Cloudy/shaders/landscapes/?landscape=NightBusWindow) — The city passes behind a cold window. It is sharp only in the drops, upside down.
+- [Noon at the shore](https://skydoves.github.io/Cloudy/shaders/landscapes/?landscape=NoonAtTheShore) — A beach from straight above. Each wave wets the sand, and the sun draws a net on the ground.
+- [Snow under a lamp](https://skydoves.github.io/Cloudy/shaders/landscapes/?landscape=SnowUnderALamp) — One light in a dark street. A flake is bright only while it falls through the light.
+- [Wheat at sunset](https://skydoves.github.io/Cloudy/shaders/landscapes/?landscape=WheatAtSunset) — Standing in a field with the sun low behind the ears. The wind goes through it in waves.
+
+---
+
+# Platform support
+
+> What each effect does on each platform and Android version.
+
+Page: https://skydoves.github.io/Cloudy/reference/platforms/
+
+Cloudy runs on Android, iOS, macOS, desktop (JVM) and the web (Wasm). iOS, macOS, desktop and the web draw every effect in full. Android depends on the version:
+
+| Android | [Content blur](https://skydoves.github.io/Cloudy/effects/content-blur.md) | [Backdrop blur](https://skydoves.github.io/Cloudy/effects/backdrop-blur.md) | [Liquid glass](https://skydoves.github.io/Cloudy/effects/liquid-glass.md) | [Shader effects](https://skydoves.github.io/Cloudy/shaders/mirage.md) |
+| --- | --- | --- | --- | --- |
+| 13 (API 33) and newer | GPU | GPU | Full effect | Full effect |
+| 12 and 12L (API 31–32) | GPU | GPU | Zoom, tint and rim. No refraction | Over a `sky`, one filter. Otherwise color filters with a `colorMatrix` |
+| 10 and 11 (API 29–30) | CPU | Color, or CPU if you choose it | Zoom, tint and rim. No refraction | Over a `sky`, one filter. Otherwise color filters with a `colorMatrix` |
+| 6 to 9 (API 23–28) | CPU | Color, or CPU if you choose it | Zoom, tint and rim. No refraction | Color filters with a `colorMatrix`, such as `Duotone` |
+
+## What draws the effects
+
+| Platform | Blur | Liquid glass and shaders |
+| --- | --- | --- |
+| Android | `RenderEffect` from Android 12 (API 31). C++ with NEON or SIMD before that | `RuntimeShader` (AGSL) from Android 13 (API 33). Shaders use OpenGL ES 3.0 or `ColorMatrix` on API 29–32 and `ColorMatrix` on API 23–28 |
+| iOS, macOS, desktop, web | Skia `BlurEffect` | Skia `RuntimeEffect` (SkSL) |
+
+Cloudy does not use the deprecated `RenderScript`.
+
+## Details for each effect
+
+- [Content blur](https://skydoves.github.io/Cloudy/effects/content-blur.md#platform-support): the state that each platform reports
+- [Backdrop blur](https://skydoves.github.io/Cloudy/effects/backdrop-blur.md#older-android-devices): choose what Android 11 and older show
+- [Progressive blur](https://skydoves.github.io/Cloudy/effects/backdrop-blur.md#fade-the-blur-out): needs `BlurFallback.CpuBlur` on Android 11 and older
+- [Texture](https://skydoves.github.io/Cloudy/effects/texture.md#platform-support): the shaders that older Android versions can run over a background
+- [Liquid glass](https://skydoves.github.io/Cloudy/effects/liquid-glass.md#parameters): the parameters that work without a shader
+- [Moving light](https://skydoves.github.io/Cloudy/effects/liquid-glass.md#moving-light): sensors and reduced motion
+- [Shader effects](https://skydoves.github.io/Cloudy/shaders/mirage.md#platform-support): the shaders that older Android versions can run
+
+For the versions of Kotlin, Compose and the operating systems, see [Requirements](https://skydoves.github.io/Cloudy/start/quick-start.md#requirements).
+
+---
+
+# Migrate from 0.7.x
+
+> Lengths, names and shader code to change when you move from 0.7.x to 1.0.
+
+Page: https://skydoves.github.io/Cloudy/reference/migrate/
+
+This page is for apps on 0.7.x. If you already use `1.0.0-alpha01`, start with [Migrate from 1.0.0-alpha01](https://skydoves.github.io/Cloudy/reference/migrate-alpha01.md).
+
+Lengths are now in `Dp`, so an effect looks the same on every screen density, and `Modifier.liquidGlass` uses the usual graphics terms. `Modifier.sky`, `Modifier.cloudy` and `Modifier.liquidGlass` are no longer `@Composable`, except for the deprecated pixel versions.
+
+## Lengths in Dp
+
+| 0.7.x | 1.0 | Old form |
+| --- | --- | --- |
+| `cloudy(radius = 20)`, `cloudy(sky, radius = 20)` | `radius = 8.dp` | Deprecated |
+| `CloudyDefaults.BACKGROUND_RADIUS` | `CloudyDefaults.BackgroundBlurRadius` | Deprecated |
+| `liquidGlass(lensSize = Size(350f, 350f), cornerRadius = 50f)` | `lensSize = DpSize(130.dp, 130.dp)`, `cornerRadius = 20.dp` | Deprecated |
+| `LiquidGlassDefaults.LENS_SIZE`, `CORNER_RADIUS` | `LensSize`, `CornerRadius` | Deprecated |
+
+Calls with pixel values still compile, with a deprecation warning. One exception is a call that passes a current argument, such as `rimWidth` or `specular`, together with a pixel `cornerRadius` or `rimWidth` but without `lensSize`. Convert its lengths to `Dp`.
+
+To keep the exact size, convert the pixel value with the density: `with(LocalDensity.current) { 350f.toDp() }`. `lensCenter` is still in pixels, like pointer positions.
+
+A call that passes no length now takes the `Dp` default. The defaults match the old pixel values at a density of about 2.6, so the effect is smaller in pixels on a lower density, such as a desktop at 1x, and larger on a higher one.
+
+## Blur on Android 11 and lower
+
+| 0.7.x | 1.0 | Old form |
+| --- | --- | --- |
+| `cloudy(sky, cpuBlurEnabled = true)` | `cloudy(sky, fallback = BlurFallback.CpuBlur)` | Deprecated together with the pixel `radius`; without a `radius`, replace it |
+| `cloudy(sky, cpuBlurEnabled = false)` | `cloudy(sky, fallback = BlurFallback.ColorOverlay())`, the default | Same as above |
+| `CloudyDefaults.CPP_BLUR_ENABLED` | `BlurFallback.ColorOverlay()` | Deprecated |
+
+To choose the color on those devices, pass it: `BlurFallback.ColorOverlay(color)` draws `color` instead of `tint`.
+
+## Blur states
+
+| 0.7.x | 1.0 | Old form |
+| --- | --- | --- |
+| `CloudyState.Success.Scrim` | `CloudyState.Success.ColorOverlay` | Deprecated |
+| `CloudyState.Nothing` | `CloudyState.Idle` | Deprecated |
+
+The old names are the same objects as the new ones, so `is`, `==` and `when` match them as before. They need Kotlin 2.3 or newer. The text of a state follows its new name: `toString()` returns `Idle` and `ColorOverlay`, so check code that compares or logs it.
+
+`CloudyState` is no longer sealed, because a later version can add states. A `when` that returns a value now needs an `else` branch, and so does one over `CloudyState.Success`. One that returns nothing compiles as before, but the compiler no longer tells you about a state it misses. Kotlin code can no longer implement either type.
+
+`state.bitmap` of `CloudyState.Success.Captured` now stays valid for as long as you keep it. In 0.7.x a backdrop blur recycled it as soon as the next blur was ready, and when it left the screen. A copy made only to avoid that is no longer needed. Do not change or recycle the bitmap.
+
+## Liquid glass names
+
+The refraction and specular renames do not change the rendering of a call that also passes its lengths. A call without `lensSize` or `cornerRadius` moves from the pixel defaults of the old names to the `Dp` defaults of the new ones, so its lens changes size. To keep the size, convert 350 and 50 pixels to `Dp` and pass them. The rim changes too if you do not pass `edge`: it was 4 pixels wide where the shader does not run and 12 pixels elsewhere, and is now `1.5.dp`.
+
+On Android 12L and older, the lens now magnifies its content by 1.03x. Pass `zoom = 1f` for the previous look, also in a call with the old names.
+
+| 0.7.x name | 1.0 name | Old name |
+| --- | --- | --- |
+| `refraction` argument | `refractionHeight` | Deprecated |
+| `curve` argument | `refractionAmount` | Deprecated |
+| `glow` argument | `specular` | Deprecated |
+| `edge` argument | `rimWidth` | Deprecated: multiply the value by 20 for the width in pixels, then convert it to `Dp` |
+| `LiquidGlassGlow` | `LiquidGlassSpecular` | Deprecated |
+| `LiquidGlassDefaults.REFRACTION`, `CURVE` | `REFRACTION_HEIGHT`, `REFRACTION_AMOUNT` | Deprecated |
+| `LiquidGlassDefaults.EDGE` | `RimWidth` | Deprecated |
+| `LiquidGlassDefaults.Glow`, `NoGlow` | `Specular`, `NoSpecular` | Deprecated |
+| `LiquidGlassDefaults.GLOW_INTENSITY`, `GLOW_SHARPNESS` | `SPECULAR_INTENSITY`, `SPECULAR_SHARPNESS` | Deprecated |
+
+The older `Modifier.liquidGlassTuned` is deprecated too. Pass `specular` to `Modifier.liquidGlass` instead.
+
+The highlight itself is also drawn in a new way, so it looks different from 0.7.x on purpose. The fixed light keeps its direction.
+
+```kotlin old
+// 0.7.x
+Modifier.liquidGlass(
+  lensCenter = center,
+  refraction = 0.3f,
+  curve = 0.2f,
+  glow = LiquidGlassGlow(intensity = 0.5f),
+)
+```
+
+```kotlin
+// 1.0
+Modifier.liquidGlass(
+  lensCenter = center,
+  refractionHeight = 0.3f,
+  refractionAmount = 0.2f,
+  specular = LiquidGlassSpecular(intensity = 0.5f),
+)
+```
+
+`edge` was only an on/off switch on every platform with a shader. `rimWidth` is a real width everywhere:
+
+- The default is about as wide as before on Android 23–32 at a density of about 2.6, and narrower on a lower one. On the other platforms the rim is narrower than before (1.5.dp instead of a fixed 12 pixels), which is a slight difference. Pass 12 pixels converted to `Dp` for the previous look.
+- `edge = 0f` also removed the whole highlight. Use `rimWidth = 0.dp` with `specular = LiquidGlassDefaults.NoSpecular` for that.
+- On Android 23–32 the stroke opacity is now fixed at 10%. It used to grow with `edge`.
+
+Calls that use the 0.7.x argument names still compile, with a deprecation warning. `edge` is multiplied by 20 for you, and `edge = 0f` still removes the whole highlight. Two kinds of call need a manual change:
+
+- **`edge` passed by position**, when `glow` is not passed: the value is now read as `rimWidth`, in pixels. This is the tenth argument, after `tint`. The deprecation warning is about the change to `Dp`; it does not find these calls for you. Multiply it by 20, and for 0 also pass `specular = LiquidGlassDefaults.NoSpecular`.
+- **Old and new names in one call**, such as `refraction` with `specular`: this does not compile. Rename all the arguments of the call.
+
+## Compiled libraries
+
+When upgrading from 0.7.1 or 1.0.0-alpha01, update and rebuild each library that calls `sky` or `cloudy` (both lost `@Composable`), uses `CloudyState.Nothing` or `CloudyState.Success.Scrim`, or calls `Modifier.mirage`. For Mirage, follow the shader changes for [0.7.x](https://skydoves.github.io/Cloudy/reference/migrate.md#shader-api) or [1.0.0-alpha01](https://skydoves.github.io/Cloudy/reference/migrate-alpha01.md#shader-api-names).
+
+Rebuild the app against the updated libraries. If a dependency comes from another team, request a build for Cloudy 1.0.0. A 0.7.x library that calls only `liquidGlass` retains binary compatibility.
+
+`LiquidGlassShaderSource` is deprecated, because it is the source that the library runs and not an API. Its text can change, but it keeps its uniform names (`refraction`, `curve`, `specStrength`, `specPower`). To change the glass, copy the source into your own project.
+
+## Shader API
+
+This part is only for code that uses `Modifier.mirage`. The shader API is experimental, so the old names are gone and not deprecated. Update the imports too.
+
+| 0.7.x | 1.0 |
+| --- | --- |
+| `MirageOptics` | Removed: see [Moving from MirageShaders](https://skydoves.github.io/Cloudy/reference/migrate.md#moving-from-mirageshaders) |
+| `Optic`, `FilterOptic` | `MirageShader`, `FilterShader` |
+| `Optic.composite`, `CompositeOptic` | `MirageShader.imageFilter`, `ImageFilterShader` |
+| `Optic.colorize`, `ColorizeOptic` | `MirageShader.colorFilter`, `ColorFilterShader` |
+| `Optic.generate`, `GenerateOptic` | `MirageShader.generate`, `GeneratorShader` |
+| `Optic.raw` | `MirageShader.raw` |
+| `optic` and `params` arguments of `filter` and `overlay` | `shader`, `uniforms` |
+| `plan` argument of `Modifier.mirage` | `pipeline` |
+| `mirage(sky, clock, enabled, { … })`, with the block inside the parentheses | Write the block after them. `fallback` now comes before it |
+| `MirageParams`, `MirageLensParams` | `ShaderUniforms`, `MirageLensUniforms` |
+| `paramsFactory` argument | `uniformsFactory` |
+| `UFloat`, `UOffset`, `USize` | `UniformFloat`, `UniformOffset`, `UniformSize` |
+| `UInt1`, `UVec3`, `UVec4` | `UniformInt1`, `UniformVec3`, `UniformVec4` |
+| `UFloatArray`, `UColor`, `UTexture` | `UniformFloatArray`, `UniformColor`, `UniformTexture` |
+| `iLight` uniform | `lightDir` |
+| `chromatic*` uniforms | `thinFilm*`, in the [ThinFilm example](https://github.com/skydoves/Cloudy/blob/main/docs/src/wasmJsMain/kotlin/docs/example/ThinFilm.kt) |
+
+`lensCenter` and `lensSize` keep their names.
+
+`MirageScope` is now a sealed interface. An app that implements it no longer compiles; call `Modifier.mirage` and use the scope of its block instead.
+
+In the source text of a shader:
+
+- `boxRoundedSDF` is now `sdRoundedBox`.
+- Rename `iLight` if your shader reads it from `MirageLensParams`.
+- One string is enough when AGSL and SkSL are the same, because `sksl` now defaults to `agsl`.
+
+You can now also write a shader in Kotlin instead of source text. See [Your first shader](https://skydoves.github.io/Cloudy/shaders/first-shader.md).
+
+A forbidden word in source text, or `content` where there is none, still throws an `IllegalArgumentException` when the shader is compiled for drawing. It is now a public `MirageShaderException`, with a `code` and a `hint`, see [Errors](https://skydoves.github.io/Cloudy/shaders/language.md#errors). An array uniform now needs at least one element.
+
+### Edges on Android 10 to 14
+
+On Android 10 to 14, `content.eval` used to repeat the color of the edge outside the content. It now reads transparent, as on Android 15 and the other platforms. A shader that moves or spreads the content can look different along the edges there. To keep the old picture, limit the coordinates as shown for [source text](https://skydoves.github.io/Cloudy/shaders/language.md#source-text) or for [a Kotlin body](https://skydoves.github.io/Cloudy/shaders/first-shader.md#outside-the-content).
+
+## Moving from MirageShaders
+
+`MirageShaders`, which was `MirageOptics` in 0.7.x, is gone. Only `Duotone` moved to the [Cloudy Textures](https://skydoves.github.io/Cloudy/effects/texture-gallery.md) package, and the core library has no ready-made shaders any more. Shaders of your own that extend `ShaderUniforms` or `MirageLensUniforms` need no new dependency.
+
+| Before | Now |
+| --- | --- |
+| `Duotone`, `DuotoneParams` | `CloudyTextures.Duotone` and `DuotoneUniforms` in `com.skydoves.cloudy.shaders` |
+| `Chromatic`, `ChromaticParams` | Removed: copy the [ThinFilm example](https://github.com/skydoves/Cloudy/blob/main/docs/src/wasmJsMain/kotlin/docs/example/ThinFilm.kt) into your app |
+| `OilSlick`, `SoapBubble`, `MetallicFoil`, `Pearl` | Removed: the same example, with the values below |
+| `Specular`, `SpecularParams` | Removed: use `Modifier.liquidGlass` with a `LiquidGlassSpecular`. The picture is not the same |
+| `Foil`, `FoilParams` | Removed, with no replacement |
+
+On translucent pixels `Duotone` is now a little darker, because the shadow color is scaled by the alpha. Android 6 to 9 always did that. On opaque content, and over a `sky` whose content is opaque, it looks the same. On Android 6 to 9, a `shadow` or `highlight` that is not in sRGB now has the same color as everywhere else.
+
+To replace `Specular` over a backdrop, lay an empty glass panel over it. It needs no `sky`. On Android 12L and older a glass has no such highlight, only a fixed translucent rim:
+
+```kotlin
+val size = DpSize(260.dp, 220.dp)
+val center = with(LocalDensity.current) { Offset(size.width.toPx() / 2, size.height.toPx() / 2) }
+
+Box(
+  Modifier
+    .size(size)
+    .liquidGlass(
+      lensCenter = center,
+      lensSize = size,
+      cornerRadius = 24.dp,
+      refractionAmount = 0f, // Only the highlight
+      specular = LiquidGlassSpecular(intensity = 0.5f),
+    ),
+)
+```
+
+The ThinFilm example has the look of `Chromatic`. For the other looks, set these uniforms in the block of `filter(ThinFilm)`. `thinFilmKRGB` takes a fourth value, which is not used: `thinFilmKRGB(1f, 1.30f, 1.72f, 0f)`.
+
+| Look | `thinFilmGain` | `thinFilmKRGB` | `thinFilmFloor` | `thinFilmWashout` | `thinFilmModulate` | `thinFilmRimBoost` |
+| --- | --- | --- | --- | --- | --- | --- |
+| `OilSlick` | 5.5 | 1, 1.30, 1.72 | 0.05 | 0.07 | 0.75 | 0 |
+| `SoapBubble` | 1.7 | 1, 1.11, 1.26 | 0.22 | 0.50 | 0.22 | 0 |
+| `MetallicFoil` | 3.6 | 1, 1.26, 1.62 | 0.03 | 0.05 | 0.82 | 0.45 |
+| `Pearl` | 2.4 | 1, 1.07, 1.18 | 0.46 | 0.58 | 0.20 | 0.45 |
+
+---
+
+# Migrate from 1.0.0-alpha01
+
+> What to change when you move from 1.0.0-alpha01 to 1.0.0.
+
+Page: https://skydoves.github.io/Cloudy/reference/migrate-alpha01/
+
+Upgrade directly to 1.0.0. [Rebuild affected libraries](https://skydoves.github.io/Cloudy/reference/migrate.md#compiled-libraries) before rebuilding your app.
+
+## Blur and liquid glass
+
+Outside the shader API, `1.0.0-alpha01` still has the names and pixel lengths of 0.7.x. So you change the same things as someone who comes from 0.7.x:
+
+- [Lengths in Dp](https://skydoves.github.io/Cloudy/reference/migrate.md#lengths-in-dp)
+- [Blur on Android 11 and lower](https://skydoves.github.io/Cloudy/reference/migrate.md#blur-on-android-11-and-lower)
+- [Blur states](https://skydoves.github.io/Cloudy/reference/migrate.md#blur-states)
+- [Liquid glass names](https://skydoves.github.io/Cloudy/reference/migrate.md#liquid-glass-names)
+
+The rest of this page is only for code that uses `Modifier.mirage`. The shader API is experimental, so the old names are gone and not deprecated.
+
+## Shader API names
+
+Update the imports too.
+
+| 1.0.0-alpha01 | Now |
+| --- | --- |
+| `MirageShader.composite`, `CompositeShader` | `MirageShader.imageFilter`, `ImageFilterShader` |
+| `MirageShader.colorize`, `ColorizeShader` | `MirageShader.colorFilter`, `ColorFilterShader` |
+| `MirageShaders` | Removed: see [Moving from MirageShaders](https://skydoves.github.io/Cloudy/reference/migrate.md#moving-from-mirageshaders) |
+| `RainyWindowOptic`, `RainyWindowParams` | Removed, with no replacement |
+| `MirageParams`, `MirageLensParams` | `ShaderUniforms`, `MirageLensUniforms` |
+| `paramsFactory` argument | `uniformsFactory` |
+| `params` argument of `filter` and `overlay` | `uniforms` |
+| `mirage(sky, clock, enabled, { … })`, with the block inside the parentheses | Write the block after them. `fallback` now comes before it |
+| `UFloat`, `UOffset`, `USize` | `UniformFloat`, `UniformOffset`, `UniformSize` |
+| `UInt1`, `UVec3`, `UVec4` | `UniformInt1`, `UniformVec3`, `UniformVec4` |
+| `UFloatArray`, `UColor`, `UTexture` | `UniformFloatArray`, `UniformColor`, `UniformTexture` |
+| `iLight` uniform | `lightDir` |
+| `chromatic*` uniforms | `thinFilm*`, in the [ThinFilm example](https://github.com/skydoves/Cloudy/blob/main/docs/src/wasmJsMain/kotlin/docs/example/ThinFilm.kt) |
+| `MirageDiagnosticCode.CONTENT_IN_COLORIZE` | `CONTENT_NOT_AVAILABLE` |
+
+`lensCenter` and `lensSize` keep their names. In the source text of a shader, `boxRoundedSDF` is now `sdRoundedBox`.
+
+`MirageScope` is now a sealed interface. An app that implements it no longer compiles; call `Modifier.mirage` and use the scope of its block instead.
+
+## Shaders written in Kotlin
+
+You can now write a shader as a lambda inside `mirage { }`, which brings its own values and needs no class. See [Your first shader](https://skydoves.github.io/Cloudy/shaders/first-shader.md). The form with a class stays, and the rest of this section is about it.
+
+These names changed for the body of a shader:
+
+| 1.0.0-alpha01 | Now |
+| --- | --- |
+| `{ xy -> sampleContent(xy) }` | `{ content, xy -> content.eval(xy) }` |
+| `color.rgb = …`, `color.a = …` | `color = color.copy(rgb = …)`, `color = color.copy(a = …)` |
+| `UBool` | `Bool` |
+| `LocalFloat1`, `LocalFloat2`, `LocalHalf4` | `ShaderLocal` |
+| `Float1Type`, `Half4Type` and the other type tokens | `Float1`, `Half4` and so on |
+| `ShaderFunction1` to `ShaderFunction5` | A Kotlin function type, such as `(Float1) -> Half4` |
+| `boxRoundedSDF` | `sdRoundedBox` |
+| `signSelect(v)` | `select(v.greaterThanEqual(0f), float1(1f), float1(-1f))` |
+| `processColor`, `lensNormalDirection`, `foilHash` | Removed: copy the code that you need into a `shaderFunction` |
+
+If one assignment reads the result of the one before it, such as `color.rgb = …` and then `color.a = color.rgb.r`, use two `copy` calls. A helper that changed its `Half4` argument now has to return the new color.
+
+A body that you pass in a variable now needs its name, because `contentBlur` and `colorMatrix` come before it. Write `body = body` in `MirageShader.imageFilter("name", ::Uniforms, body = body)`, and the same in `colorFilter`. For an `imageFilter`, the type of the variable is now `Uniforms.(ContentScope, Float2) -> Half4`. A body in braces after the call stays as it is.
+
+A helper that reads the content takes it as an argument:
+
+```kotlin
+fun shifted(content: ContentScope, xy: Float2): Half4 = content.eval(xy + float2(4f, 0f))
+```
+
+In a shader body, `clamp` of a `Half1` now returns a `Half1` instead of a `Float1`. Write `float1(clamp(v, 0f, 1f))` where you need a `Float1`.
+
+### Changes that the compiler does not find
+
+- **A value keeps the color it was read with.** After `val old = pixel`, a later `pixel = …` no longer changes `old`. A shader that relied on the change draws another picture.
+- **`If` and `loop` need an effect.** A block that neither writes to a `local` from outside it nor has a `guard` now throws. It usually assigned to an ordinary Kotlin variable, which ignored the condition: declare the variable with `var c by local(…)`.
+- **A value stays in its block and function.** A `shaderFunction` that uses `xy` or a `local` of the shader now throws with an explanation. Before, the shader failed to compile on the device. Pass the value as a parameter.
+
+### Mistakes that throw now
+
+A mistake that the library finds throws a public `MirageShaderException`, which is still an `IllegalArgumentException`. [Errors](https://skydoves.github.io/Cloudy/shaders/language.md#errors) lists all of them and when they throw. These used to draw a wrong picture, or failed only when the shader was drawn:
+
+- **Uniforms of another object.** A body reads only the uniforms of its receiver. Those of another `ShaderUniforms` object, even one of the same class, were read as whichever uniform has the same position.
+- **A division by the number 0**, in any component, such as `xy / float2(1f, 0f)`. Arithmetic on numbers counts too. Another divisor that turns out to be zero, such as `max(0f, 0f)`, is not checked.
+- **A number that is NaN or infinite.**
+- **`==` between two shader values or int uniforms.** It compared the Kotlin objects. Use `equalTo`, for int uniforms on their `toFloat1()`.
+- **The `value` of a uniform in a body.** Use the uniform itself.
+- **Names that the shader languages cannot read:** a uniform or a `shaderFunction` with letters other than A to Z, a name in backticks with a space, `sk_FragCoord`, or two uniforms with one name. A private property of a superclass counts as well.
+- **Two different shader functions with one name.** The second one was ignored.
+- **A `loop` whose `maxIterations` is not from 1 to 99,999,** and a `guard` in a shader function that does not return a `Half4`.
+
+More names are reserved now: those that the shader language already uses, such as `distance` or `sign`, and `_mirageContentSize` and `_mirageReadContent`, which Cloudy uses on Android 13 and 14. Rename a uniform or a `shaderFunction` that has one.
+
+An array uniform without elements now throws an `IllegalArgumentException` too.
+
+## Edges on Android 10 to 14
+
+A shader that reads outside the content can look different there. See [Edges on Android 10 to 14](https://skydoves.github.io/Cloudy/reference/migrate.md#edges-on-android-10-to-14).
+
+---
+
+# License and credits
+
+> Cloudy is free to use under the Apache License 2.0.
+
+Page: https://skydoves.github.io/Cloudy/reference/license/
+
+## Credits
+
+The liquid glass shader was inspired by [FletchMcKee/liquid](https://github.com/FletchMcKee/liquid).
+
+If Cloudy is useful to you, [star it on GitHub](https://github.com/skydoves/Cloudy), or [follow skydoves](https://github.com/skydoves) for more libraries.
+
+## License
+
+```text
+Designed and developed by 2022 skydoves (Jaewoong Eum)
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+   http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.
+```

@@ -1,0 +1,282 @@
+<!DOCTYPE html><html lang="en" data-base="/Cloudy/"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Content blur · Cloudy</title><meta name="description" content="Blur a composable's own content, on every platform."><meta name="theme-color" content="#1a0a3c"><link rel="canonical" href="https://skydoves.github.io/Cloudy/effects/content-blur/"><link rel="icon" href="/Cloudy/favicon.svg" type="image/svg+xml"><link rel="preload" href="/Cloudy/fonts/martian.woff2" as="font" type="font/woff2" crossorigin><link rel="describedby" type="text/plain" href="/Cloudy/llms.txt"><link rel="alternate" type="text/markdown" href="/Cloudy/effects/content-blur.md"><style>.landscapes[data-astro-cid-vhzvjpwf]{grid-template-columns:repeat(2,minmax(0,1fr));gap:1.5rem 1rem;display:grid}[data-astro-cid-vhzvjpwf][data-landscape]{position:relative}[data-astro-cid-vhzvjpwf][data-landscape]:not(.expanded) a[data-astro-cid-vhzvjpwf]:after{content:"";position:absolute;inset:0}.expanded[data-astro-cid-vhzvjpwf]{grid-column:1/-1}.expanded[data-astro-cid-vhzvjpwf] a[data-astro-cid-vhzvjpwf]{margin-left:1rem}.picture[data-astro-cid-vhzvjpwf]{aspect-ratio:3/2;margin-bottom:.5rem;position:relative;overflow:hidden}.host[data-astro-cid-vhzvjpwf]{transform-origin:0 0}p[data-astro-cid-vhzvjpwf]{margin:.3rem 0 0;font-size:.95rem}
+</style><link rel="stylesheet" href="/Cloudy/_astro/bands.BsKn2IEi.css"></head><body><a class="skip" href="#main">Skip to content</a><header class="top"><a class="logo" href="/Cloudy/"><img src="/Cloudy/logo_dark.svg" alt="Cloudy" width="118" height="26"></a><nav aria-label="Main"><a href="/Cloudy/start/quick-start/">Quick start</a><details class="menu"><summary>Docs</summary><div><section><h2>Start</h2><ul><li><a href="/Cloudy/start/quick-start/">Quick start</a></li><li><a href="/Cloudy/start/choose/">Which effect?</a></li></ul></section><section><h2>Effects</h2><ul><li><a href="/Cloudy/effects/content-blur/" aria-current="page">Content blur</a></li><li><a href="/Cloudy/effects/backdrop-blur/">Backdrop blur</a></li><li><a href="/Cloudy/effects/liquid-glass/">Liquid glass</a></li><li><a href="/Cloudy/effects/texture/">Texture</a></li><li><a href="/Cloudy/effects/texture-gallery/">Texture gallery</a></li></ul></section><section><h2>Shaders</h2><ul><li><a href="/Cloudy/shaders/getting-started/">Getting started</a></li><li><a href="/Cloudy/shaders/coordinates-and-colors/">Coordinates &amp; Colors</a></li><li><a href="/Cloudy/shaders/uniforms/">Uniforms</a></li><li><a href="/Cloudy/shaders/animation/">Animation</a></li><li><a href="/Cloudy/shaders/texture-recipes/">Texture recipes</a></li><li><a href="/Cloudy/shaders/shader-recipes/">Shader recipes</a></li><li><a href="/Cloudy/shaders/language/">Language reference</a></li><li><a href="/Cloudy/shaders/mirage/">Shader effects</a></li><li><a href="/Cloudy/shaders/first-shader/">Your first shader</a></li><li><a href="/Cloudy/shaders/landscapes/">Landscapes</a></li></ul></section><section><h2>Reference</h2><ul><li><a href="/Cloudy/reference/platforms/">Platform support</a></li><li><a href="/Cloudy/reference/migrate/">Migrate from 0.7.x</a></li><li><a href="/Cloudy/reference/migrate-alpha01/">Migrate from 1.0.0-alpha01</a></li><li><a href="/Cloudy/reference/license/">License and credits</a></li></ul></section></div></details><a class="wide" href="https://github.com/skydoves/Cloudy">GitHub</a><button type="button" data-search aria-keyshortcuts="/">Search</button></nav></header><nav class="strips" aria-label="Effects"><div class="band open" data-band="0" data-stage="Bands"><a href="/Cloudy/effects/content-blur/" aria-current="page"><b>Content blur</b> <span>Blurs what a composable draws</span></a><div class="host" id="bands" data-values="{&quot;only&quot;:0,&quot;v0&quot;:8}" inert></div><svg class="line" viewBox="-14.145077720207269 -91.6 808.2901554404145 121.3" preserveAspectRatio="none" aria-hidden="true"><text>.cloudy(<tspan data-show="radius">8</tspan>.dp)</text></svg><input class="drag" type="range" min="0" max="40" step="1" value="8" aria-label="Blur radius" data-key="radius"><p class="notice" data-notice role="status" hidden><span></span> <button type="button">Try again</button></p></div><div class="band" data-band="1"><a href="/Cloudy/effects/backdrop-blur/"><b>Backdrop blur</b> <span>Blurs what is behind it</span></a></div><div class="band" data-band="2"><a href="/Cloudy/effects/liquid-glass/"><b>Liquid glass</b> <span>Bends it through a lens</span></a></div><div class="band" data-band="3"><a href="/Cloudy/shaders/getting-started/"><b>Shaders</b> <span>Draws it with your own code</span></a></div></nav><main id="main" class="prose" data-pagefind-body><header class="head"><div><h1>Content blur</h1><p class="lead">Blur a composable&#39;s own content, on every platform.</p></div><div class="side" data-pagefind-ignore><nav class="parts" aria-label="On this page"><a href="#change-the-strength">Change the strength</a><a href="#parameters">Parameters</a><a href="#follow-the-state">Follow the state</a><a href="#lists-and-changing-layouts">Lists and changing layouts</a><a href="#images-from-the-network">Images from the network</a><a href="#defaults">Defaults</a><a href="#platform-support">Platform support</a></nav><p class="facts"><code>Modifier.cloudy(radius)</code><a href="/Cloudy/effects/content-blur.md">View as Markdown</a><button type="button" data-copy-page="/Cloudy/effects/content-blur.md">Copy as Markdown</button></p></div></header><pre class="astro-code github-light-high-contrast" style="background-color:#ffffff;color:#010409; overflow-x: auto;" tabindex="0" data-language="kotlin"><code><span class="line"><span style="color:#512598">Text</span><span style="color:#010409">(</span></span>
+<span class="line"><span style="color:#010409">  text </span><span style="color:#A0111F">=</span><span style="color:#032563"> "This text is blurred"</span><span style="color:#010409">,</span></span>
+<span class="line"><span style="color:#010409">  modifier </span><span style="color:#A0111F">=</span><span style="color:#010409"> Modifier.</span><span style="color:#512598">cloudy</span><span style="color:#010409">(),</span></span>
+<span class="line"><span style="color:#010409">)</span></span></code></pre>
+<section class="example" aria-label="Live example: Content blur" data-places="[{&quot;key&quot;:&quot;radius&quot;,&quot;start&quot;:40,&quot;end&quot;:44,&quot;kind&quot;:&quot;number&quot;,&quot;unit&quot;:&quot;dp&quot;},{&quot;key&quot;:&quot;enabled&quot;,&quot;start&quot;:60,&quot;end&quot;:64,&quot;kind&quot;:&quot;flag&quot;,&quot;unit&quot;:&quot;&quot;}]">
+<div class="view" data-stage="ContentBlur"><div class="host" id="example-ContentBlur" data-values="{&quot;radius&quot;:&quot;8&quot;,&quot;enabled&quot;:&quot;true&quot;}" inert></div><p class="notice" data-notice role="status" hidden><span></span> <button type="button">Try again</button></p><noscript><p class="notice">The live example needs JavaScript.</p></noscript></div>
+<div class="source">
+<div class="controls"><label><span>Radius</span><input type="range" min="0" max="40" step="1" value="8" data-key="radius"><output data-show="radius" data-unit="dp">8.dp</output></label><label><span>Enabled</span><input type="checkbox" data-key="enabled" checked></label></div>
+<pre class="astro-code github-light-high-contrast" style="background-color:#ffffff;color:#010409; overflow-x: auto;" tabindex="0" data-language="kotlin"><code><span class="line"><span style="color:#512598">Covers</span><span style="color:#010409">(</span></span>
+<span class="line"><span style="color:#010409">  Modifier.</span><span style="color:#512598">cloudy</span><span style="color:#010409">(</span></span>
+<span class="line"><span style="color:#010409">    radius </span><span style="color:#A0111F">=</span><span style="color:#023B95"> 8</span><span style="color:#010409">.dp,</span></span>
+<span class="line"><span style="color:#010409">    enabled </span><span style="color:#A0111F">=</span><span style="color:#023B95"> true</span><span style="color:#010409">,</span></span>
+<span class="line"><span style="color:#010409">  ),</span></span>
+<span class="line"><span style="color:#010409">)</span></span></code></pre>
+<details class="imports" data-pagefind-ignore><summary>Imports</summary>
+<pre class="astro-code github-light-high-contrast" style="background-color:#ffffff;color:#010409; overflow-x: auto;" tabindex="0" data-language="kotlin"><code><span class="line"><span style="color:#A0111F">import</span><span style="color:#702C00"> androidx.compose.runtime.Composable</span></span>
+<span class="line"><span style="color:#A0111F">import</span><span style="color:#702C00"> androidx.compose.ui.Modifier</span></span>
+<span class="line"><span style="color:#A0111F">import</span><span style="color:#702C00"> androidx.compose.ui.unit.dp</span></span>
+<span class="line"><span style="color:#A0111F">import</span><span style="color:#702C00"> com.skydoves.cloudy.cloudy</span></span></code></pre>
+</details>
+</div>
+</section>
+<p>To blur what is <em>behind</em> a composable instead, use <a href="/Cloudy/effects/backdrop-blur/">Backdrop blur</a>.</p>
+<h2 id="change-the-strength">Change the strength</h2>
+<p><code>radius</code> sets the strength. The modifier blurs everything inside the composable:</p>
+<pre class="astro-code github-light-high-contrast" style="background-color:#ffffff;color:#010409; overflow-x: auto;" tabindex="0" data-language="kotlin"><code><span class="line"><span style="color:#512598">Column</span><span style="color:#010409">(</span></span>
+<span class="line"><span style="color:#010409">  modifier </span><span style="color:#A0111F">=</span><span style="color:#010409"> Modifier.</span><span style="color:#512598">cloudy</span><span style="color:#010409">(radius </span><span style="color:#A0111F">=</span><span style="color:#023B95"> 6</span><span style="color:#010409">.dp),</span></span>
+<span class="line"><span style="color:#010409">) {</span></span>
+<span class="line"><span style="color:#512598">  Image</span><span style="color:#010409">(painter </span><span style="color:#A0111F">=</span><span style="color:#512598"> painterResource</span><span style="color:#010409">(posterModel.image), contentDescription </span><span style="color:#A0111F">=</span><span style="color:#023B95"> null</span><span style="color:#010409">)</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#512598">  Text</span><span style="color:#010409">(</span></span>
+<span class="line"><span style="color:#010409">    modifier </span><span style="color:#A0111F">=</span><span style="color:#010409"> Modifier</span></span>
+<span class="line"><span style="color:#010409">      .</span><span style="color:#512598">fillMaxWidth</span><span style="color:#010409">()</span></span>
+<span class="line"><span style="color:#010409">      .</span><span style="color:#512598">padding</span><span style="color:#010409">(</span><span style="color:#023B95">8</span><span style="color:#010409">.dp),</span></span>
+<span class="line"><span style="color:#010409">    text </span><span style="color:#A0111F">=</span><span style="color:#010409"> posterModel.name,</span></span>
+<span class="line"><span style="color:#010409">    fontSize </span><span style="color:#A0111F">=</span><span style="color:#023B95"> 40</span><span style="color:#010409">.sp,</span></span>
+<span class="line"><span style="color:#010409">    color </span><span style="color:#A0111F">=</span><span style="color:#010409"> MaterialTheme.colorScheme.onBackground,</span></span>
+<span class="line"><span style="color:#010409">    textAlign </span><span style="color:#A0111F">=</span><span style="color:#010409"> TextAlign.Center,</span></span>
+<span class="line"><span style="color:#010409">  )</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#512598">  Text</span><span style="color:#010409">(</span></span>
+<span class="line"><span style="color:#010409">    modifier </span><span style="color:#A0111F">=</span><span style="color:#010409"> Modifier</span></span>
+<span class="line"><span style="color:#010409">      .</span><span style="color:#512598">fillMaxWidth</span><span style="color:#010409">()</span></span>
+<span class="line"><span style="color:#010409">      .</span><span style="color:#512598">padding</span><span style="color:#010409">(</span><span style="color:#023B95">8</span><span style="color:#010409">.dp),</span></span>
+<span class="line"><span style="color:#010409">    text </span><span style="color:#A0111F">=</span><span style="color:#010409"> posterModel.description,</span></span>
+<span class="line"><span style="color:#010409">    color </span><span style="color:#A0111F">=</span><span style="color:#010409"> MaterialTheme.colorScheme.onBackground,</span></span>
+<span class="line"><span style="color:#010409">    textAlign </span><span style="color:#A0111F">=</span><span style="color:#010409"> TextAlign.Center,</span></span>
+<span class="line"><span style="color:#010409">  )</span></span>
+<span class="line"><span style="color:#010409">}</span></span></code></pre>
+<h2 id="parameters">Parameters</h2>
+<pre class="astro-code github-light-high-contrast" style="background-color:#ffffff;color:#010409; overflow-x: auto;" tabindex="0" data-language="kotlin"><code><span class="line"><span style="color:#A0111F">fun</span><span style="color:#702C00"> Modifier</span><span style="color:#010409">.</span><span style="color:#512598">cloudy</span><span style="color:#010409">(</span></span>
+<span class="line"><span style="color:#010409">  radius: </span><span style="color:#702C00">Dp</span><span style="color:#A0111F"> =</span><span style="color:#010409"> CloudyDefaults.ContentBlurRadius,</span></span>
+<span class="line"><span style="color:#010409">  enabled: </span><span style="color:#702C00">Boolean</span><span style="color:#A0111F"> =</span><span style="color:#023B95"> true</span><span style="color:#010409">,</span></span>
+<span class="line"><span style="color:#010409">  onStateChanged: (</span><span style="color:#702C00">CloudyState</span><span style="color:#010409">) -&gt; </span><span style="color:#702C00">Unit</span><span style="color:#A0111F"> =</span><span style="color:#010409"> {},</span></span>
+<span class="line"><span style="color:#010409">): </span><span style="color:#702C00">Modifier</span></span></code></pre>
+<table>
+<thead>
+<tr>
+<th>Parameter</th>
+<th>Type</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>radius</code></td>
+<td><code>Dp</code></td>
+<td><code>4.dp</code> (<code>CloudyDefaults.ContentBlurRadius</code>)</td>
+<td>Blur radius. Must not be negative</td>
+</tr>
+<tr>
+<td><code>enabled</code></td>
+<td><code>Boolean</code></td>
+<td><code>true</code></td>
+<td><code>false</code> turns the blur off</td>
+</tr>
+<tr>
+<td><code>onStateChanged</code></td>
+<td><code>(CloudyState) -&gt; Unit</code></td>
+<td><code>{}</code></td>
+<td>Called when the state of the blur changes</td>
+</tr>
+</tbody>
+</table>
+<p>On the GPU, the radius becomes a Gaussian sigma of <code>0.57735 * radius + 0.5</code>, in pixels.</p>
+<h2 id="follow-the-state">Follow the state</h2>
+<p><code>onStateChanged</code> tells how the blur was drawn. <a href="/Cloudy/effects/backdrop-blur/">Backdrop blur</a> reports the same states.</p>
+<pre class="astro-code github-light-high-contrast" style="background-color:#ffffff;color:#010409; overflow-x: auto;" tabindex="0" data-language="kotlin"><code><span class="line"><span style="color:#A0111F">var</span><span style="color:#010409"> blurState </span><span style="color:#A0111F">by</span><span style="color:#512598"> remember</span><span style="color:#010409"> { </span><span style="color:#512598">mutableStateOf</span><span style="color:#010409">&lt;</span><span style="color:#702C00">CloudyState</span><span style="color:#010409">&gt;(CloudyState.Idle) }</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#512598">Box</span><span style="color:#010409">(</span></span>
+<span class="line"><span style="color:#010409">  modifier </span><span style="color:#A0111F">=</span><span style="color:#010409"> Modifier.</span><span style="color:#512598">cloudy</span><span style="color:#010409">(</span></span>
+<span class="line"><span style="color:#010409">    radius </span><span style="color:#A0111F">=</span><span style="color:#023B95"> 6</span><span style="color:#010409">.dp,</span></span>
+<span class="line"><span style="color:#010409">    onStateChanged </span><span style="color:#A0111F">=</span><span style="color:#010409"> { blurState </span><span style="color:#A0111F">=</span><span style="color:#010409"> it },</span></span>
+<span class="line"><span style="color:#010409">  ),</span></span>
+<span class="line"><span style="color:#010409">) {</span></span>
+<span class="line"><span style="color:#512598">  Image</span><span style="color:#010409">(painter </span><span style="color:#A0111F">=</span><span style="color:#010409"> painter, contentDescription </span><span style="color:#A0111F">=</span><span style="color:#023B95"> null</span><span style="color:#010409">)</span></span>
+<span class="line"><span style="color:#010409">}</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#A0111F">when</span><span style="color:#010409"> (</span><span style="color:#A0111F">val</span><span style="color:#010409"> state </span><span style="color:#A0111F">=</span><span style="color:#010409"> blurState) {</span></span>
+<span class="line"><span style="color:#010409">  CloudyState.Idle </span><span style="color:#A0111F">-&gt;</span><span style="color:#010409"> {</span></span>
+<span class="line"><span style="color:#59636E">    // Not started</span></span>
+<span class="line"><span style="color:#010409">  }</span></span>
+<span class="line"><span style="color:#010409">  CloudyState.Loading </span><span style="color:#A0111F">-&gt;</span><span style="color:#512598"> CircularProgressIndicator</span><span style="color:#010409">()</span></span>
+<span class="line"><span style="color:#010409">  CloudyState.Success.Applied </span><span style="color:#A0111F">-&gt;</span><span style="color:#010409"> {</span></span>
+<span class="line"><span style="color:#59636E">    // Drawn on the GPU. There is no bitmap</span></span>
+<span class="line"><span style="color:#010409">  }</span></span>
+<span class="line"><span style="color:#A0111F">  is</span><span style="color:#010409"> CloudyState.Success.Captured </span><span style="color:#A0111F">-&gt;</span><span style="color:#010409"> {</span></span>
+<span class="line"><span style="color:#59636E">    // Drawn on the CPU</span></span>
+<span class="line"><span style="color:#A0111F">    val</span><span style="color:#010409"> blurredBitmap </span><span style="color:#A0111F">=</span><span style="color:#010409"> state.bitmap</span></span>
+<span class="line"><span style="color:#010409">  }</span></span>
+<span class="line"><span style="color:#010409">  CloudyState.Success.ColorOverlay </span><span style="color:#A0111F">-&gt;</span><span style="color:#010409"> {</span></span>
+<span class="line"><span style="color:#59636E">    // Only a backdrop blur reports this</span></span>
+<span class="line"><span style="color:#010409">  }</span></span>
+<span class="line"><span style="color:#A0111F">  is</span><span style="color:#010409"> CloudyState.Error </span><span style="color:#A0111F">-&gt;</span><span style="color:#512598"> Text</span><span style="color:#010409">(</span><span style="color:#032563">"Blur failed: ${state.throwable.message}"</span><span style="color:#010409">)</span></span>
+<span class="line"><span style="color:#A0111F">  else</span><span style="color:#A0111F"> -&gt;</span><span style="color:#010409"> {</span></span>
+<span class="line"><span style="color:#59636E">    // A state added in a later version</span></span>
+<span class="line"><span style="color:#010409">  }</span></span>
+<span class="line"><span style="color:#010409">}</span></span></code></pre>
+<table>
+<thead>
+<tr>
+<th>State</th>
+<th>Meaning</th>
+<th>When</th>
+<th>Bitmap</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Idle</code></td>
+<td>No blur has started</td>
+<td>The first state</td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>Loading</code></td>
+<td>The blur is being made</td>
+<td>Mostly with a CPU blur</td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>Success.Applied</code></td>
+<td>The GPU blurred while drawing. No bitmap is read back, because that is slow</td>
+<td>Android 12 (API 31) and newer, iOS, macOS, desktop, web</td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>Success.Captured</code></td>
+<td>The CPU made a blurred bitmap</td>
+<td>Android 11 (API 30) and older</td>
+<td><code>state.bitmap</code></td>
+</tr>
+<tr>
+<td><code>Success.ColorOverlay</code></td>
+<td>A color was drawn over the sharp background instead of a blur</td>
+<td>Backdrop blur only, on Android 11 (API 30) and older with <code>BlurFallback.ColorOverlay</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>Error</code></td>
+<td>The blur failed. The reason is in <code>state.throwable</code></td>
+<td>An unexpected error</td>
+<td>No</td>
+</tr>
+</tbody>
+</table>
+<p>You can keep <code>state.bitmap</code> and draw it later, even after a newer state. Do not change or recycle it, because the blur may still draw it.</p>
+<p>Only Cloudy defines states, and a later version can add more. Give a <code>when</code> an <code>else</code> branch:</p>
+<pre class="astro-code github-light-high-contrast" style="background-color:#ffffff;color:#010409; overflow-x: auto;" tabindex="0" data-language="kotlin"><code><span class="line"><span style="color:#A0111F">abstract</span><span style="color:#A0111F"> class</span><span style="color:#702C00"> CloudyState</span><span style="color:#A0111F"> internal</span><span style="color:#512598"> constructor</span><span style="color:#010409">() {</span></span>
+<span class="line"><span style="color:#A0111F">  data</span><span style="color:#A0111F"> object</span><span style="color:#702C00"> Idle</span><span style="color:#010409"> : </span><span style="color:#702C00">CloudyState</span><span style="color:#010409">()</span></span>
+<span class="line"><span style="color:#A0111F">  data</span><span style="color:#A0111F"> object</span><span style="color:#702C00"> Loading</span><span style="color:#010409"> : </span><span style="color:#702C00">CloudyState</span><span style="color:#010409">()</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#A0111F">  abstract</span><span style="color:#A0111F"> class</span><span style="color:#702C00"> Success</span><span style="color:#A0111F"> internal</span><span style="color:#512598"> constructor</span><span style="color:#010409">() : </span><span style="color:#702C00">CloudyState</span><span style="color:#010409">() {</span></span>
+<span class="line"><span style="color:#A0111F">    data</span><span style="color:#A0111F"> object</span><span style="color:#702C00"> Applied</span><span style="color:#010409"> : </span><span style="color:#702C00">Success</span><span style="color:#010409">()</span></span>
+<span class="line"><span style="color:#A0111F">    data</span><span style="color:#A0111F"> class</span><span style="color:#702C00"> Captured</span><span style="color:#010409">(</span><span style="color:#A0111F">val</span><span style="color:#010409"> bitmap: </span><span style="color:#702C00">PlatformBitmap</span><span style="color:#010409">) : </span><span style="color:#702C00">Success</span><span style="color:#010409">()</span></span>
+<span class="line"><span style="color:#A0111F">    data</span><span style="color:#A0111F"> object</span><span style="color:#702C00"> ColorOverlay</span><span style="color:#010409"> : </span><span style="color:#702C00">Success</span><span style="color:#010409">()</span></span>
+<span class="line"><span style="color:#010409">  }</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#A0111F">  data</span><span style="color:#A0111F"> class</span><span style="color:#702C00"> Error</span><span style="color:#010409">(</span><span style="color:#A0111F">val</span><span style="color:#010409"> throwable: </span><span style="color:#702C00">Throwable</span><span style="color:#010409">) : </span><span style="color:#702C00">CloudyState</span><span style="color:#010409">()</span></span>
+<span class="line"><span style="color:#010409">}</span></span></code></pre>
+<h2 id="lists-and-changing-layouts">Lists and changing layouts</h2>
+<p>On Android 11 (API 30) and older, <code>Modifier.cloudy</code> captures a bitmap of the composable and blurs that. It also works on items of a lazy layout:</p>
+<pre class="astro-code github-light-high-contrast" style="background-color:#ffffff;color:#010409; overflow-x: auto;" tabindex="0" data-language="kotlin"><code><span class="line"><span style="color:#702C00">@Composable</span></span>
+<span class="line"><span style="color:#A0111F">fun</span><span style="color:#512598"> Posters</span><span style="color:#010409">(posters: </span><span style="color:#702C00">List</span><span style="color:#010409">&lt;</span><span style="color:#702C00">Poster</span><span style="color:#010409">&gt;) {</span></span>
+<span class="line"><span style="color:#512598">  LazyVerticalGrid</span><span style="color:#010409">(columns </span><span style="color:#A0111F">=</span><span style="color:#010409"> GridCells.</span><span style="color:#512598">Fixed</span><span style="color:#010409">(</span><span style="color:#023B95">2</span><span style="color:#010409">)) {</span></span>
+<span class="line"><span style="color:#512598">    items</span><span style="color:#010409">(posters, key </span><span style="color:#A0111F">=</span><span style="color:#010409"> { it.id }) { poster </span><span style="color:#A0111F">-&gt;</span></span>
+<span class="line"><span style="color:#512598">      AsyncImage</span><span style="color:#010409">(</span></span>
+<span class="line"><span style="color:#010409">        model </span><span style="color:#A0111F">=</span><span style="color:#010409"> poster.imageUrl,</span></span>
+<span class="line"><span style="color:#010409">        contentDescription </span><span style="color:#A0111F">=</span><span style="color:#010409"> poster.name,</span></span>
+<span class="line"><span style="color:#010409">        modifier </span><span style="color:#A0111F">=</span><span style="color:#010409"> Modifier</span></span>
+<span class="line"><span style="color:#010409">          .</span><span style="color:#512598">cloudy</span><span style="color:#010409">(radius </span><span style="color:#A0111F">=</span><span style="color:#023B95"> 6</span><span style="color:#010409">.dp)</span></span>
+<span class="line"><span style="color:#010409">          .</span><span style="color:#512598">aspectRatio</span><span style="color:#010409">(</span><span style="color:#023B95">0.8f</span><span style="color:#010409">),</span></span>
+<span class="line"><span style="color:#010409">      )</span></span>
+<span class="line"><span style="color:#010409">    }</span></span>
+<span class="line"><span style="color:#010409">  }</span></span>
+<span class="line"><span style="color:#010409">}</span></span></code></pre>
+<h2 id="images-from-the-network">Images from the network</h2>
+<p><a href="https://github.com/skydoves/landscapist">Landscapist</a> loads images with Glide, Coil or Fresco, and can blur them as they load. See its <a href="https://github.com/skydoves/landscapist#transformation">Transformation</a> section.</p>
+<h2 id="defaults">Defaults</h2>
+<p><code>CloudyDefaults</code> holds the defaults of both blurs:</p>
+<table>
+<thead>
+<tr>
+<th>Constant</th>
+<th>Value</th>
+<th>Used for</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ContentBlurRadius</code></td>
+<td><code>4.dp</code></td>
+<td><code>radius</code> of a content blur</td>
+</tr>
+<tr>
+<td><code>BackgroundBlurRadius</code></td>
+<td><code>8.dp</code></td>
+<td><code>radius</code> of a backdrop blur</td>
+</tr>
+<tr>
+<td><code>PROGRESSIVE_FADE_END</code></td>
+<td><code>0.5f</code></td>
+<td>Where a progressive blur ends</td>
+</tr>
+<tr>
+<td><code>EDGES_FADE_DISTANCE</code></td>
+<td><code>0.2f</code></td>
+<td>How far <code>CloudyProgressive.Edges</code> reaches in</td>
+</tr>
+<tr>
+<td><code>DefaultScrimColor</code></td>
+<td><code>Color.Black.copy(alpha = 0.3f)</code></td>
+<td>Color of <code>BlurFallback.ColorOverlay()</code> without a <code>tint</code></td>
+</tr>
+</tbody>
+</table>
+<h2 id="platform-support">Platform support</h2>
+<table>
+<thead>
+<tr>
+<th>Platform</th>
+<th>Drawn with</th>
+<th>State</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Android 12 (API 31) and newer</td>
+<td><code>RenderEffect</code> on the GPU</td>
+<td><code>Success.Applied</code></td>
+</tr>
+<tr>
+<td>Android 6 to 11 (API 23–30)</td>
+<td>C++ on the CPU, with NEON or SIMD</td>
+<td><code>Success.Captured</code></td>
+</tr>
+<tr>
+<td>iOS</td>
+<td>Skia <code>BlurEffect</code> on the GPU (Metal)</td>
+<td><code>Success.Applied</code></td>
+</tr>
+<tr>
+<td>macOS</td>
+<td>Skia <code>BlurEffect</code> on the GPU (Metal)</td>
+<td><code>Success.Applied</code></td>
+</tr>
+<tr>
+<td>Desktop (JVM)</td>
+<td>Skia <code>BlurEffect</code> on the GPU</td>
+<td><code>Success.Applied</code></td>
+</tr>
+<tr>
+<td>Web (Wasm)</td>
+<td>Skia <code>BlurEffect</code> on the GPU (WebGL)</td>
+<td><code>Success.Applied</code></td>
+</tr>
+</tbody>
+</table>
+<p>The CPU blurs a capture that is scaled down to as little as a quarter of its size. It can be slow on a weak device. A content blur never falls back to a color.</p>
+</main><footer><section><h2>Start</h2><ul><li><a href="/Cloudy/start/quick-start/">Quick start</a></li><li><a href="/Cloudy/start/choose/">Which effect?</a></li></ul></section><section><h2>Effects</h2><ul><li><a href="/Cloudy/effects/content-blur/">Content blur</a></li><li><a href="/Cloudy/effects/backdrop-blur/">Backdrop blur</a></li><li><a href="/Cloudy/effects/liquid-glass/">Liquid glass</a></li><li><a href="/Cloudy/effects/texture/">Texture</a></li><li><a href="/Cloudy/effects/texture-gallery/">Texture gallery</a></li></ul></section><section><h2>Shaders</h2><ul><li><a href="/Cloudy/shaders/getting-started/">Getting started</a></li><li><a href="/Cloudy/shaders/coordinates-and-colors/">Coordinates &amp; Colors</a></li><li><a href="/Cloudy/shaders/uniforms/">Uniforms</a></li><li><a href="/Cloudy/shaders/animation/">Animation</a></li><li><a href="/Cloudy/shaders/texture-recipes/">Texture recipes</a></li><li><a href="/Cloudy/shaders/shader-recipes/">Shader recipes</a></li><li><a href="/Cloudy/shaders/language/">Language reference</a></li><li><a href="/Cloudy/shaders/mirage/">Shader effects</a></li><li><a href="/Cloudy/shaders/first-shader/">Your first shader</a></li><li><a href="/Cloudy/shaders/landscapes/">Landscapes</a></li></ul></section><section><h2>Reference</h2><ul><li><a href="/Cloudy/reference/platforms/">Platform support</a></li><li><a href="/Cloudy/reference/migrate/">Migrate from 0.7.x</a></li><li><a href="/Cloudy/reference/migrate-alpha01/">Migrate from 1.0.0-alpha01</a></li><li><a href="/Cloudy/reference/license/">License and credits</a></li></ul></section><section><h2>Elsewhere</h2><ul><li><a href="https://github.com/skydoves/Cloudy">GitHub</a></li><li><a href="/Cloudy/llms.txt">llms.txt</a></li></ul></section></footer><dialog id="search" aria-label="Search the documentation"><form><input type="search" placeholder="Search" aria-label="Search" autocomplete="off"><button type="button">Close</button></form><p role="status"></p><ul></ul></dialog><script type="module" src="/Cloudy/_astro/Page.astro_astro_type_script_index_0_lang.BY2MZFEj.js"></script></body></html>

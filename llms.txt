@@ -1,0 +1,41 @@
+# Cloudy
+
+> Blur, liquid glass and shader effects for Compose Multiplatform.
+
+- Dependency: `com.github.skydoves:cloudy:1.0.0`. Package: `com.skydoves.cloudy`.
+- `Modifier.cloudy(radius)` blurs a composable's own content. `Modifier.cloudy(sky)` blurs what is behind it.
+- Radii and lens sizes are in `Dp`. `lensCenter` is in pixels.
+- All pages in one file: https://skydoves.github.io/Cloudy/llms-full.txt
+
+## Start
+
+- [Quick start](https://skydoves.github.io/Cloudy/start/quick-start.md): Add Cloudy to a project and put a frosted card over a picture.
+- [Which effect?](https://skydoves.github.io/Cloudy/start/choose.md): Cloudy has five effects. Pick one by what it should change.
+
+## Effects
+
+- [Content blur](https://skydoves.github.io/Cloudy/effects/content-blur.md): Blur a composable's own content, on every platform.
+- [Backdrop blur](https://skydoves.github.io/Cloudy/effects/backdrop-blur.md): Blur what is behind a composable. Use it for app bars, sheets and cards that look like frosted glass.
+- [Liquid glass](https://skydoves.github.io/Cloudy/effects/liquid-glass.md): A glass lens that bends the content under it, with a lit edge and optional color fringes.
+- [Texture](https://skydoves.github.io/Cloudy/effects/texture.md): Draw what is behind a composable with a shader instead of a blur, for a surface such as ribbed glass.
+- [Texture gallery](https://skydoves.github.io/Cloudy/effects/texture-gallery.md): Ready-made textures for a panel over a moving background, from reeded glass to a duotone.
+
+## Shaders
+
+- [Getting started](https://skydoves.github.io/Cloudy/shaders/getting-started.md): Paint a Compose Box red with a Kotlin shader.
+- [Coordinates & Colors](https://skydoves.github.io/Cloudy/shaders/coordinates-and-colors.md): Turn pixel positions into a red and green gradient that fits the box.
+- [Uniforms](https://skydoves.github.io/Cloudy/shaders/uniforms.md): Let the app control the blue channel without changing the shader calculation.
+- [Animation](https://skydoves.github.io/Cloudy/shaders/animation.md): Make the gradient pulse and freeze it at a known time.
+- [Texture recipes](https://skydoves.github.io/Cloudy/shaders/texture-recipes.md): Place a pane of reeded glass over a gradient and change the width of its ribs.
+- [Shader recipes](https://skydoves.github.io/Cloudy/shaders/shader-recipes.md): Isolate the sky and the glow of the sun from Wheat at sunset.
+- [Language reference](https://skydoves.github.io/Cloudy/shaders/language.md): Conditions, loops, functions, source text and errors in a shader.
+- [Shader effects](https://skydoves.github.io/Cloudy/shaders/mirage.md): Run shaders over a composable or over its background, ready-made ones or your own.
+- [Your first shader](https://skydoves.github.io/Cloudy/shaders/first-shader.md): Write a shader in Kotlin, next to the code that uses it, and bring your values in.
+- [Landscapes](https://skydoves.github.io/Cloudy/shaders/landscapes.md): Open a landscape to see it at full size.
+
+## Reference
+
+- [Platform support](https://skydoves.github.io/Cloudy/reference/platforms.md): What each effect does on each platform and Android version.
+- [Migrate from 0.7.x](https://skydoves.github.io/Cloudy/reference/migrate.md): Lengths, names and shader code to change when you move from 0.7.x to 1.0.
+- [Migrate from 1.0.0-alpha01](https://skydoves.github.io/Cloudy/reference/migrate-alpha01.md): What to change when you move from 1.0.0-alpha01 to 1.0.0.
+- [License and credits](https://skydoves.github.io/Cloudy/reference/license.md): Cloudy is free to use under the Apache License 2.0.

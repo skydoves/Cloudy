@@ -1,0 +1,158 @@
+<!DOCTYPE html><html lang="en" data-base="/Cloudy/"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Migrate from 1.0.0-alpha01 · Cloudy</title><meta name="description" content="What to change when you move from 1.0.0-alpha01 to 1.0.0."><meta name="theme-color" content="#1a0a3c"><link rel="canonical" href="https://skydoves.github.io/Cloudy/reference/migrate-alpha01/"><link rel="icon" href="/Cloudy/favicon.svg" type="image/svg+xml"><link rel="preload" href="/Cloudy/fonts/martian.woff2" as="font" type="font/woff2" crossorigin><link rel="describedby" type="text/plain" href="/Cloudy/llms.txt"><link rel="alternate" type="text/markdown" href="/Cloudy/reference/migrate-alpha01.md"><style>.landscapes[data-astro-cid-vhzvjpwf]{grid-template-columns:repeat(2,minmax(0,1fr));gap:1.5rem 1rem;display:grid}[data-astro-cid-vhzvjpwf][data-landscape]{position:relative}[data-astro-cid-vhzvjpwf][data-landscape]:not(.expanded) a[data-astro-cid-vhzvjpwf]:after{content:"";position:absolute;inset:0}.expanded[data-astro-cid-vhzvjpwf]{grid-column:1/-1}.expanded[data-astro-cid-vhzvjpwf] a[data-astro-cid-vhzvjpwf]{margin-left:1rem}.picture[data-astro-cid-vhzvjpwf]{aspect-ratio:3/2;margin-bottom:.5rem;position:relative;overflow:hidden}.host[data-astro-cid-vhzvjpwf]{transform-origin:0 0}p[data-astro-cid-vhzvjpwf]{margin:.3rem 0 0;font-size:.95rem}
+</style><link rel="stylesheet" href="/Cloudy/_astro/bands.BsKn2IEi.css"></head><body><a class="skip" href="#main">Skip to content</a><header class="top"><a class="logo" href="/Cloudy/"><img src="/Cloudy/logo_dark.svg" alt="Cloudy" width="118" height="26"></a><nav aria-label="Main"><a href="/Cloudy/start/quick-start/">Quick start</a><details class="menu"><summary>Docs</summary><div><section><h2>Start</h2><ul><li><a href="/Cloudy/start/quick-start/">Quick start</a></li><li><a href="/Cloudy/start/choose/">Which effect?</a></li></ul></section><section><h2>Effects</h2><ul><li><a href="/Cloudy/effects/content-blur/">Content blur</a></li><li><a href="/Cloudy/effects/backdrop-blur/">Backdrop blur</a></li><li><a href="/Cloudy/effects/liquid-glass/">Liquid glass</a></li><li><a href="/Cloudy/effects/texture/">Texture</a></li><li><a href="/Cloudy/effects/texture-gallery/">Texture gallery</a></li></ul></section><section><h2>Shaders</h2><ul><li><a href="/Cloudy/shaders/getting-started/">Getting started</a></li><li><a href="/Cloudy/shaders/coordinates-and-colors/">Coordinates &amp; Colors</a></li><li><a href="/Cloudy/shaders/uniforms/">Uniforms</a></li><li><a href="/Cloudy/shaders/animation/">Animation</a></li><li><a href="/Cloudy/shaders/texture-recipes/">Texture recipes</a></li><li><a href="/Cloudy/shaders/shader-recipes/">Shader recipes</a></li><li><a href="/Cloudy/shaders/language/">Language reference</a></li><li><a href="/Cloudy/shaders/mirage/">Shader effects</a></li><li><a href="/Cloudy/shaders/first-shader/">Your first shader</a></li><li><a href="/Cloudy/shaders/landscapes/">Landscapes</a></li></ul></section><section><h2>Reference</h2><ul><li><a href="/Cloudy/reference/platforms/">Platform support</a></li><li><a href="/Cloudy/reference/migrate/">Migrate from 0.7.x</a></li><li><a href="/Cloudy/reference/migrate-alpha01/" aria-current="page">Migrate from 1.0.0-alpha01</a></li><li><a href="/Cloudy/reference/license/">License and credits</a></li></ul></section></div></details><a class="wide" href="https://github.com/skydoves/Cloudy">GitHub</a><button type="button" data-search aria-keyshortcuts="/">Search</button></nav></header><nav class="strips" aria-label="Effects"><div class="band" data-band="0"><a href="/Cloudy/effects/content-blur/"><b>Content blur</b> <span>Blurs what a composable draws</span></a></div><div class="band" data-band="1"><a href="/Cloudy/effects/backdrop-blur/"><b>Backdrop blur</b> <span>Blurs what is behind it</span></a></div><div class="band" data-band="2"><a href="/Cloudy/effects/liquid-glass/"><b>Liquid glass</b> <span>Bends it through a lens</span></a></div><div class="band" data-band="3"><a href="/Cloudy/shaders/getting-started/"><b>Shaders</b> <span>Draws it with your own code</span></a></div></nav><main id="main" class="prose" data-pagefind-body><header class="head"><div><h1>Migrate from 1.0.0-alpha01</h1><p class="lead">What to change when you move from 1.0.0-alpha01 to 1.0.0.</p></div><div class="side" data-pagefind-ignore><nav class="parts" aria-label="On this page"><a href="#blur-and-liquid-glass">Blur and liquid glass</a><a href="#shader-api-names">Shader API names</a><a href="#shaders-written-in-kotlin">Shaders written in Kotlin</a><a href="#edges-on-android-10-to-14">Edges on Android 10 to 14</a></nav><p class="facts"><a href="/Cloudy/reference/migrate-alpha01.md">View as Markdown</a><button type="button" data-copy-page="/Cloudy/reference/migrate-alpha01.md">Copy as Markdown</button></p></div></header><p>Upgrade directly to 1.0.0. <a href="/Cloudy/reference/migrate/#compiled-libraries">Rebuild affected libraries</a> before rebuilding your app.</p>
+<h2 id="blur-and-liquid-glass">Blur and liquid glass</h2>
+<p>Outside the shader API, <code>1.0.0-alpha01</code> still has the names and pixel lengths of 0.7.x. So you change the same things as someone who comes from 0.7.x:</p>
+<ul>
+<li><a href="/Cloudy/reference/migrate/#lengths-in-dp">Lengths in Dp</a></li>
+<li><a href="/Cloudy/reference/migrate/#blur-on-android-11-and-lower">Blur on Android 11 and lower</a></li>
+<li><a href="/Cloudy/reference/migrate/#blur-states">Blur states</a></li>
+<li><a href="/Cloudy/reference/migrate/#liquid-glass-names">Liquid glass names</a></li>
+</ul>
+<p>The rest of this page is only for code that uses <code>Modifier.mirage</code>. The shader API is experimental, so the old names are gone and not deprecated.</p>
+<h2 id="shader-api-names">Shader API names</h2>
+<p>Update the imports too.</p>
+<table>
+<thead>
+<tr>
+<th>1.0.0-alpha01</th>
+<th>Now</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>MirageShader.composite</code>, <code>CompositeShader</code></td>
+<td><code>MirageShader.imageFilter</code>, <code>ImageFilterShader</code></td>
+</tr>
+<tr>
+<td><code>MirageShader.colorize</code>, <code>ColorizeShader</code></td>
+<td><code>MirageShader.colorFilter</code>, <code>ColorFilterShader</code></td>
+</tr>
+<tr>
+<td><code>MirageShaders</code></td>
+<td>Removed: see <a href="/Cloudy/reference/migrate/#moving-from-mirageshaders">Moving from MirageShaders</a></td>
+</tr>
+<tr>
+<td><code>RainyWindowOptic</code>, <code>RainyWindowParams</code></td>
+<td>Removed, with no replacement</td>
+</tr>
+<tr>
+<td><code>MirageParams</code>, <code>MirageLensParams</code></td>
+<td><code>ShaderUniforms</code>, <code>MirageLensUniforms</code></td>
+</tr>
+<tr>
+<td><code>paramsFactory</code> argument</td>
+<td><code>uniformsFactory</code></td>
+</tr>
+<tr>
+<td><code>params</code> argument of <code>filter</code> and <code>overlay</code></td>
+<td><code>uniforms</code></td>
+</tr>
+<tr>
+<td><code>mirage(sky, clock, enabled, { … })</code>, with the block inside the parentheses</td>
+<td>Write the block after them. <code>fallback</code> now comes before it</td>
+</tr>
+<tr>
+<td><code>UFloat</code>, <code>UOffset</code>, <code>USize</code></td>
+<td><code>UniformFloat</code>, <code>UniformOffset</code>, <code>UniformSize</code></td>
+</tr>
+<tr>
+<td><code>UInt1</code>, <code>UVec3</code>, <code>UVec4</code></td>
+<td><code>UniformInt1</code>, <code>UniformVec3</code>, <code>UniformVec4</code></td>
+</tr>
+<tr>
+<td><code>UFloatArray</code>, <code>UColor</code>, <code>UTexture</code></td>
+<td><code>UniformFloatArray</code>, <code>UniformColor</code>, <code>UniformTexture</code></td>
+</tr>
+<tr>
+<td><code>iLight</code> uniform</td>
+<td><code>lightDir</code></td>
+</tr>
+<tr>
+<td><code>chromatic*</code> uniforms</td>
+<td><code>thinFilm*</code>, in the <a href="https://github.com/skydoves/Cloudy/blob/main/docs/src/wasmJsMain/kotlin/docs/example/ThinFilm.kt">ThinFilm example</a></td>
+</tr>
+<tr>
+<td><code>MirageDiagnosticCode.CONTENT_IN_COLORIZE</code></td>
+<td><code>CONTENT_NOT_AVAILABLE</code></td>
+</tr>
+</tbody>
+</table>
+<p><code>lensCenter</code> and <code>lensSize</code> keep their names. In the source text of a shader, <code>boxRoundedSDF</code> is now <code>sdRoundedBox</code>.</p>
+<p><code>MirageScope</code> is now a sealed interface. An app that implements it no longer compiles; call <code>Modifier.mirage</code> and use the scope of its block instead.</p>
+<h2 id="shaders-written-in-kotlin">Shaders written in Kotlin</h2>
+<p>You can now write a shader as a lambda inside <code>mirage { }</code>, which brings its own values and needs no class. See <a href="/Cloudy/shaders/first-shader/">Your first shader</a>. The form with a class stays, and the rest of this section is about it.</p>
+<p>These names changed for the body of a shader:</p>
+<table>
+<thead>
+<tr>
+<th>1.0.0-alpha01</th>
+<th>Now</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>{ xy -&gt; sampleContent(xy) }</code></td>
+<td><code>{ content, xy -&gt; content.eval(xy) }</code></td>
+</tr>
+<tr>
+<td><code>color.rgb = …</code>, <code>color.a = …</code></td>
+<td><code>color = color.copy(rgb = …)</code>, <code>color = color.copy(a = …)</code></td>
+</tr>
+<tr>
+<td><code>UBool</code></td>
+<td><code>Bool</code></td>
+</tr>
+<tr>
+<td><code>LocalFloat1</code>, <code>LocalFloat2</code>, <code>LocalHalf4</code></td>
+<td><code>ShaderLocal</code></td>
+</tr>
+<tr>
+<td><code>Float1Type</code>, <code>Half4Type</code> and the other type tokens</td>
+<td><code>Float1</code>, <code>Half4</code> and so on</td>
+</tr>
+<tr>
+<td><code>ShaderFunction1</code> to <code>ShaderFunction5</code></td>
+<td>A Kotlin function type, such as <code>(Float1) -&gt; Half4</code></td>
+</tr>
+<tr>
+<td><code>boxRoundedSDF</code></td>
+<td><code>sdRoundedBox</code></td>
+</tr>
+<tr>
+<td><code>signSelect(v)</code></td>
+<td><code>select(v.greaterThanEqual(0f), float1(1f), float1(-1f))</code></td>
+</tr>
+<tr>
+<td><code>processColor</code>, <code>lensNormalDirection</code>, <code>foilHash</code></td>
+<td>Removed: copy the code that you need into a <code>shaderFunction</code></td>
+</tr>
+</tbody>
+</table>
+<p>If one assignment reads the result of the one before it, such as <code>color.rgb = …</code> and then <code>color.a = color.rgb.r</code>, use two <code>copy</code> calls. A helper that changed its <code>Half4</code> argument now has to return the new color.</p>
+<p>A body that you pass in a variable now needs its name, because <code>contentBlur</code> and <code>colorMatrix</code> come before it. Write <code>body = body</code> in <code>MirageShader.imageFilter("name", ::Uniforms, body = body)</code>, and the same in <code>colorFilter</code>. For an <code>imageFilter</code>, the type of the variable is now <code>Uniforms.(ContentScope, Float2) -&gt; Half4</code>. A body in braces after the call stays as it is.</p>
+<p>A helper that reads the content takes it as an argument:</p>
+<pre class="astro-code github-light-high-contrast" style="background-color:#ffffff;color:#010409; overflow-x: auto;" tabindex="0" data-language="kotlin"><code><span class="line"><span style="color:#A0111F">fun</span><span style="color:#512598"> shifted</span><span style="color:#010409">(content: </span><span style="color:#702C00">ContentScope</span><span style="color:#010409">, xy: </span><span style="color:#702C00">Float2</span><span style="color:#010409">): </span><span style="color:#702C00">Half4</span><span style="color:#A0111F"> =</span><span style="color:#010409"> content.</span><span style="color:#512598">eval</span><span style="color:#010409">(xy </span><span style="color:#A0111F">+</span><span style="color:#512598"> float2</span><span style="color:#010409">(</span><span style="color:#023B95">4f</span><span style="color:#010409">, </span><span style="color:#023B95">0f</span><span style="color:#010409">))</span></span></code></pre>
+<p>In a shader body, <code>clamp</code> of a <code>Half1</code> now returns a <code>Half1</code> instead of a <code>Float1</code>. Write <code>float1(clamp(v, 0f, 1f))</code> where you need a <code>Float1</code>.</p>
+<h3 id="changes-that-the-compiler-does-not-find">Changes that the compiler does not find</h3>
+<ul>
+<li><strong>A value keeps the color it was read with.</strong> After <code>val old = pixel</code>, a later <code>pixel = …</code> no longer changes <code>old</code>. A shader that relied on the change draws another picture.</li>
+<li><strong><code>If</code> and <code>loop</code> need an effect.</strong> A block that neither writes to a <code>local</code> from outside it nor has a <code>guard</code> now throws. It usually assigned to an ordinary Kotlin variable, which ignored the condition: declare the variable with <code>var c by local(…)</code>.</li>
+<li><strong>A value stays in its block and function.</strong> A <code>shaderFunction</code> that uses <code>xy</code> or a <code>local</code> of the shader now throws with an explanation. Before, the shader failed to compile on the device. Pass the value as a parameter.</li>
+</ul>
+<h3 id="mistakes-that-throw-now">Mistakes that throw now</h3>
+<p>A mistake that the library finds throws a public <code>MirageShaderException</code>, which is still an <code>IllegalArgumentException</code>. <a href="/Cloudy/shaders/language/#errors">Errors</a> lists all of them and when they throw. These used to draw a wrong picture, or failed only when the shader was drawn:</p>
+<ul>
+<li><strong>Uniforms of another object.</strong> A body reads only the uniforms of its receiver. Those of another <code>ShaderUniforms</code> object, even one of the same class, were read as whichever uniform has the same position.</li>
+<li><strong>A division by the number 0</strong>, in any component, such as <code>xy / float2(1f, 0f)</code>. Arithmetic on numbers counts too. Another divisor that turns out to be zero, such as <code>max(0f, 0f)</code>, is not checked.</li>
+<li><strong>A number that is NaN or infinite.</strong></li>
+<li><strong><code>==</code> between two shader values or int uniforms.</strong> It compared the Kotlin objects. Use <code>equalTo</code>, for int uniforms on their <code>toFloat1()</code>.</li>
+<li><strong>The <code>value</code> of a uniform in a body.</strong> Use the uniform itself.</li>
+<li><strong>Names that the shader languages cannot read:</strong> a uniform or a <code>shaderFunction</code> with letters other than A to Z, a name in backticks with a space, <code>sk_FragCoord</code>, or two uniforms with one name. A private property of a superclass counts as well.</li>
+<li><strong>Two different shader functions with one name.</strong> The second one was ignored.</li>
+<li><strong>A <code>loop</code> whose <code>maxIterations</code> is not from 1 to 99,999,</strong> and a <code>guard</code> in a shader function that does not return a <code>Half4</code>.</li>
+</ul>
+<p>More names are reserved now: those that the shader language already uses, such as <code>distance</code> or <code>sign</code>, and <code>_mirageContentSize</code> and <code>_mirageReadContent</code>, which Cloudy uses on Android 13 and 14. Rename a uniform or a <code>shaderFunction</code> that has one.</p>
+<p>An array uniform without elements now throws an <code>IllegalArgumentException</code> too.</p>
+<h2 id="edges-on-android-10-to-14">Edges on Android 10 to 14</h2>
+<p>A shader that reads outside the content can look different there. See <a href="/Cloudy/reference/migrate/#edges-on-android-10-to-14">Edges on Android 10 to 14</a>.</p>
+</main><footer><section><h2>Start</h2><ul><li><a href="/Cloudy/start/quick-start/">Quick start</a></li><li><a href="/Cloudy/start/choose/">Which effect?</a></li></ul></section><section><h2>Effects</h2><ul><li><a href="/Cloudy/effects/content-blur/">Content blur</a></li><li><a href="/Cloudy/effects/backdrop-blur/">Backdrop blur</a></li><li><a href="/Cloudy/effects/liquid-glass/">Liquid glass</a></li><li><a href="/Cloudy/effects/texture/">Texture</a></li><li><a href="/Cloudy/effects/texture-gallery/">Texture gallery</a></li></ul></section><section><h2>Shaders</h2><ul><li><a href="/Cloudy/shaders/getting-started/">Getting started</a></li><li><a href="/Cloudy/shaders/coordinates-and-colors/">Coordinates &amp; Colors</a></li><li><a href="/Cloudy/shaders/uniforms/">Uniforms</a></li><li><a href="/Cloudy/shaders/animation/">Animation</a></li><li><a href="/Cloudy/shaders/texture-recipes/">Texture recipes</a></li><li><a href="/Cloudy/shaders/shader-recipes/">Shader recipes</a></li><li><a href="/Cloudy/shaders/language/">Language reference</a></li><li><a href="/Cloudy/shaders/mirage/">Shader effects</a></li><li><a href="/Cloudy/shaders/first-shader/">Your first shader</a></li><li><a href="/Cloudy/shaders/landscapes/">Landscapes</a></li></ul></section><section><h2>Reference</h2><ul><li><a href="/Cloudy/reference/platforms/">Platform support</a></li><li><a href="/Cloudy/reference/migrate/">Migrate from 0.7.x</a></li><li><a href="/Cloudy/reference/migrate-alpha01/">Migrate from 1.0.0-alpha01</a></li><li><a href="/Cloudy/reference/license/">License and credits</a></li></ul></section><section><h2>Elsewhere</h2><ul><li><a href="https://github.com/skydoves/Cloudy">GitHub</a></li><li><a href="/Cloudy/llms.txt">llms.txt</a></li></ul></section></footer><dialog id="search" aria-label="Search the documentation"><form><input type="search" placeholder="Search" aria-label="Search" autocomplete="off"><button type="button">Close</button></form><p role="status"></p><ul></ul></dialog><script type="module" src="/Cloudy/_astro/Page.astro_astro_type_script_index_0_lang.BY2MZFEj.js"></script></body></html>

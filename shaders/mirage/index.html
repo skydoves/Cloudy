@@ -1,0 +1,235 @@
+<!DOCTYPE html><html lang="en" data-base="/Cloudy/"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Shader effects · Cloudy</title><meta name="description" content="Run shaders over a composable or over its background, ready-made ones or your own."><meta name="theme-color" content="#1a0a3c"><link rel="canonical" href="https://skydoves.github.io/Cloudy/shaders/mirage/"><link rel="icon" href="/Cloudy/favicon.svg" type="image/svg+xml"><link rel="preload" href="/Cloudy/fonts/martian.woff2" as="font" type="font/woff2" crossorigin><link rel="describedby" type="text/plain" href="/Cloudy/llms.txt"><link rel="alternate" type="text/markdown" href="/Cloudy/shaders/mirage.md"><style>.landscapes[data-astro-cid-vhzvjpwf]{grid-template-columns:repeat(2,minmax(0,1fr));gap:1.5rem 1rem;display:grid}[data-astro-cid-vhzvjpwf][data-landscape]{position:relative}[data-astro-cid-vhzvjpwf][data-landscape]:not(.expanded) a[data-astro-cid-vhzvjpwf]:after{content:"";position:absolute;inset:0}.expanded[data-astro-cid-vhzvjpwf]{grid-column:1/-1}.expanded[data-astro-cid-vhzvjpwf] a[data-astro-cid-vhzvjpwf]{margin-left:1rem}.picture[data-astro-cid-vhzvjpwf]{aspect-ratio:3/2;margin-bottom:.5rem;position:relative;overflow:hidden}.host[data-astro-cid-vhzvjpwf]{transform-origin:0 0}p[data-astro-cid-vhzvjpwf]{margin:.3rem 0 0;font-size:.95rem}
+</style><link rel="stylesheet" href="/Cloudy/_astro/bands.BsKn2IEi.css"></head><body><a class="skip" href="#main">Skip to content</a><header class="top"><a class="logo" href="/Cloudy/"><img src="/Cloudy/logo_dark.svg" alt="Cloudy" width="118" height="26"></a><nav aria-label="Main"><a href="/Cloudy/start/quick-start/">Quick start</a><details class="menu"><summary>Docs</summary><div><section><h2>Start</h2><ul><li><a href="/Cloudy/start/quick-start/">Quick start</a></li><li><a href="/Cloudy/start/choose/">Which effect?</a></li></ul></section><section><h2>Effects</h2><ul><li><a href="/Cloudy/effects/content-blur/">Content blur</a></li><li><a href="/Cloudy/effects/backdrop-blur/">Backdrop blur</a></li><li><a href="/Cloudy/effects/liquid-glass/">Liquid glass</a></li><li><a href="/Cloudy/effects/texture/">Texture</a></li><li><a href="/Cloudy/effects/texture-gallery/">Texture gallery</a></li></ul></section><section><h2>Shaders</h2><ul><li><a href="/Cloudy/shaders/getting-started/">Getting started</a></li><li><a href="/Cloudy/shaders/coordinates-and-colors/">Coordinates &amp; Colors</a></li><li><a href="/Cloudy/shaders/uniforms/">Uniforms</a></li><li><a href="/Cloudy/shaders/animation/">Animation</a></li><li><a href="/Cloudy/shaders/texture-recipes/">Texture recipes</a></li><li><a href="/Cloudy/shaders/shader-recipes/">Shader recipes</a></li><li><a href="/Cloudy/shaders/language/">Language reference</a></li><li><a href="/Cloudy/shaders/mirage/" aria-current="page">Shader effects</a></li><li><a href="/Cloudy/shaders/first-shader/">Your first shader</a></li><li><a href="/Cloudy/shaders/landscapes/">Landscapes</a></li></ul></section><section><h2>Reference</h2><ul><li><a href="/Cloudy/reference/platforms/">Platform support</a></li><li><a href="/Cloudy/reference/migrate/">Migrate from 0.7.x</a></li><li><a href="/Cloudy/reference/migrate-alpha01/">Migrate from 1.0.0-alpha01</a></li><li><a href="/Cloudy/reference/license/">License and credits</a></li></ul></section></div></details><a class="wide" href="https://github.com/skydoves/Cloudy">GitHub</a><button type="button" data-search aria-keyshortcuts="/">Search</button></nav></header><nav class="strips" aria-label="Effects"><div class="band" data-band="0"><a href="/Cloudy/effects/content-blur/"><b>Content blur</b> <span>Blurs what a composable draws</span></a></div><div class="band" data-band="1"><a href="/Cloudy/effects/backdrop-blur/"><b>Backdrop blur</b> <span>Blurs what is behind it</span></a></div><div class="band" data-band="2"><a href="/Cloudy/effects/liquid-glass/"><b>Liquid glass</b> <span>Bends it through a lens</span></a></div><div class="band open" data-band="3" data-stage="Bands"><a href="/Cloudy/shaders/getting-started/" aria-current="true"><b>Shaders</b> <span>Draws it with your own code</span></a><div class="host" id="bands" data-values="{&quot;only&quot;:3,&quot;v3&quot;:11}" inert></div><svg class="line" viewBox="-21.761658031088132 -91.6 1243.5233160621763 121.3" preserveAspectRatio="none" aria-hidden="true"><text>.mirage{dots(<tspan data-show="cell">11</tspan>.dp)}</text></svg><input class="drag" type="range" min="2" max="32" step="1" value="11" aria-label="Dot size" data-key="cell" data-narrow="3"><p class="notice" data-notice role="status" hidden><span></span> <button type="button">Try again</button></p></div></nav><main id="main" class="prose" data-pagefind-body><header class="head"><div><h1>Shader effects</h1><p class="lead">Run shaders over a composable or over its background, ready-made ones or your own.</p></div><div class="side" data-pagefind-ignore><nav class="parts" aria-label="On this page"><a href="#opt-in">Opt in</a><a href="#set-the-values">Set the values</a><a href="#ready-made-shaders">Ready-made shaders</a><a href="#filters-and-overlays">Filters and overlays</a><a href="#over-the-background">Over the background</a><a href="#clock">Clock</a><a href="#when-a-shader-cannot-run">When a shader cannot run</a><a href="#signatures">Signatures</a><a href="#platform-support">Platform support</a></nav><p class="facts"><code>Modifier.mirage</code><span>Experimental</span><a href="/Cloudy/shaders/mirage.md">View as Markdown</a><button type="button" data-copy-page="/Cloudy/shaders/mirage.md">Copy as Markdown</button></p></div></header><p><code>Modifier.mirage { }</code> takes a list of shaders and runs them in order. A shader is a piece of GPU code together with the values it reads, which are called uniforms.</p>
+<p>To write an overlay from scratch, start with <a href="/Cloudy/shaders/getting-started/">Getting started</a>. For a ready-made filter, see <a href="/Cloudy/shaders/texture-recipes/">Texture recipes</a>.</p>
+<section class="example" aria-label="Live example: Halftone" data-places="[{&quot;key&quot;:&quot;ink&quot;,&quot;start&quot;:426,&quot;end&quot;:443,&quot;kind&quot;:&quot;color&quot;,&quot;unit&quot;:&quot;&quot;},{&quot;key&quot;:&quot;paper&quot;,&quot;start&quot;:457,&quot;end&quot;:474,&quot;kind&quot;:&quot;color&quot;,&quot;unit&quot;:&quot;&quot;},{&quot;key&quot;:&quot;amount&quot;,&quot;start&quot;:489,&quot;end&quot;:491,&quot;kind&quot;:&quot;number&quot;,&quot;unit&quot;:&quot;&quot;},{&quot;key&quot;:&quot;cell&quot;,&quot;start&quot;:508,&quot;end&quot;:513,&quot;kind&quot;:&quot;number&quot;,&quot;unit&quot;:&quot;dp&quot;}]">
+<div class="view" data-stage="Halftone"><div class="host" id="example-Halftone" data-values="{&quot;ink&quot;:&quot;0xFF1A0A3C&quot;,&quot;paper&quot;:&quot;0xFFF3EFE4&quot;,&quot;amount&quot;:&quot;1&quot;,&quot;cell&quot;:&quot;11&quot;}" inert></div><p class="notice" data-notice role="status" hidden><span></span> <button type="button">Try again</button></p><noscript><p class="notice">The live example needs JavaScript.</p></noscript></div>
+<div class="source">
+<div class="controls"><label><span>Ink</span><input type="color" value="#1a0a3c" data-key="ink"></label><label><span>Paper</span><input type="color" value="#f3efe4" data-key="paper"></label><label><span>Amount</span><input type="range" min="0" max="1" step="0.01" value="1" data-key="amount"><output data-show="amount" data-unit="">1f</output></label><label><span>Cell</span><input type="range" min="2" max="32" step="1" value="11" data-key="cell"><output data-show="cell" data-unit="dp">11.dp</output></label></div>
+<pre class="astro-code github-light-high-contrast" style="background-color:#ffffff;color:#010409; overflow-x: auto;" tabindex="0" data-language="kotlin"><code><span class="line"><span style="color:#A0111F">class</span><span style="color:#702C00"> TwoInksUniforms</span><span style="color:#010409"> : </span><span style="color:#702C00">ShaderUniforms</span><span style="color:#010409">() {</span></span>
+<span class="line"><span style="color:#A0111F">  val</span><span style="color:#010409"> ink </span><span style="color:#A0111F">by</span><span style="color:#512598"> uniformColor</span><span style="color:#010409">(</span><span style="color:#512598">Color</span><span style="color:#010409">(</span><span style="color:#023B95">0xFF1A0A3C</span><span style="color:#010409">))</span></span>
+<span class="line"><span style="color:#A0111F">  val</span><span style="color:#010409"> paper </span><span style="color:#A0111F">by</span><span style="color:#512598"> uniformColor</span><span style="color:#010409">(</span><span style="color:#512598">Color</span><span style="color:#010409">(</span><span style="color:#023B95">0xFFF3EFE4</span><span style="color:#010409">))</span></span>
+<span class="line"><span style="color:#A0111F">  val</span><span style="color:#010409"> amount </span><span style="color:#A0111F">by</span><span style="color:#512598"> uniform</span><span style="color:#010409">(</span><span style="color:#023B95">1f</span><span style="color:#010409">)</span></span>
+<span class="line"><span style="color:#010409">}</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#A0111F">val</span><span style="color:#010409"> TwoInks </span><span style="color:#A0111F">=</span><span style="color:#010409"> MirageShader.</span><span style="color:#512598">colorFilter</span><span style="color:#010409">(</span><span style="color:#032563">"two-inks"</span><span style="color:#010409">, ::</span><span style="color:#512598">TwoInksUniforms</span><span style="color:#010409">) { src </span><span style="color:#A0111F">-&gt;</span></span>
+<span class="line"><span style="color:#A0111F">  val</span><span style="color:#010409"> printed </span><span style="color:#A0111F">=</span><span style="color:#010409"> ink.rgb </span><span style="color:#A0111F">*</span><span style="color:#010409"> src.a </span><span style="color:#A0111F">+</span><span style="color:#010409"> (paper.rgb </span><span style="color:#A0111F">-</span><span style="color:#010409"> ink.rgb) </span><span style="color:#A0111F">*</span><span style="color:#512598"> luma</span><span style="color:#010409">(src.rgb)</span></span>
+<span class="line"><span style="color:#512598">  half4</span><span style="color:#010409">(</span><span style="color:#512598">mix</span><span style="color:#010409">(src.rgb, printed, amount), src.a)</span></span>
+<span class="line"><span style="color:#010409">}</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#512598">Covers</span><span style="color:#010409">(</span></span>
+<span class="line"><span style="color:#010409">  Modifier.</span><span style="color:#512598">mirage</span><span style="color:#010409"> {</span></span>
+<span class="line"><span style="color:#512598">    filter</span><span style="color:#010409">(TwoInks) {</span></span>
+<span class="line"><span style="color:#512598">      ink</span><span style="color:#010409">(</span><span style="color:#512598">Color</span><span style="color:#010409">(</span><span style="color:#023B95">0xFF1A0A3C</span><span style="color:#010409">))</span></span>
+<span class="line"><span style="color:#512598">      paper</span><span style="color:#010409">(</span><span style="color:#512598">Color</span><span style="color:#010409">(</span><span style="color:#023B95">0xFFF3EFE4</span><span style="color:#010409">))</span></span>
+<span class="line"><span style="color:#512598">      amount</span><span style="color:#010409">(</span><span style="color:#023B95">1f</span><span style="color:#010409">)</span></span>
+<span class="line"><span style="color:#010409">    }</span></span>
+<span class="line"><span style="color:#512598">    dots</span><span style="color:#010409">(</span><span style="color:#023B95">11</span><span style="color:#010409">.dp)</span></span>
+<span class="line"><span style="color:#010409">  },</span></span>
+<span class="line"><span style="color:#010409">)</span></span></code></pre>
+<details class="imports" data-pagefind-ignore><summary>Imports</summary>
+<pre class="astro-code github-light-high-contrast" style="background-color:#ffffff;color:#010409; overflow-x: auto;" tabindex="0" data-language="kotlin"><code><span class="line"><span style="color:#A0111F">import</span><span style="color:#702C00"> androidx.compose.runtime.Composable</span></span>
+<span class="line"><span style="color:#A0111F">import</span><span style="color:#702C00"> androidx.compose.ui.Modifier</span></span>
+<span class="line"><span style="color:#A0111F">import</span><span style="color:#702C00"> androidx.compose.ui.graphics.Color</span></span>
+<span class="line"><span style="color:#A0111F">import</span><span style="color:#702C00"> androidx.compose.ui.unit.dp</span></span>
+<span class="line"><span style="color:#A0111F">import</span><span style="color:#702C00"> com.skydoves.cloudy.ExperimentalMirage</span></span>
+<span class="line"><span style="color:#A0111F">import</span><span style="color:#702C00"> com.skydoves.cloudy.MirageShader</span></span>
+<span class="line"><span style="color:#A0111F">import</span><span style="color:#702C00"> com.skydoves.cloudy.ShaderUniforms</span></span>
+<span class="line"><span style="color:#A0111F">import</span><span style="color:#702C00"> com.skydoves.cloudy.edsl.a</span></span>
+<span class="line"><span style="color:#A0111F">import</span><span style="color:#702C00"> com.skydoves.cloudy.edsl.half4</span></span>
+<span class="line"><span style="color:#A0111F">import</span><span style="color:#702C00"> com.skydoves.cloudy.edsl.luma</span></span>
+<span class="line"><span style="color:#A0111F">import</span><span style="color:#702C00"> com.skydoves.cloudy.edsl.minus</span></span>
+<span class="line"><span style="color:#A0111F">import</span><span style="color:#702C00"> com.skydoves.cloudy.edsl.mix</span></span>
+<span class="line"><span style="color:#A0111F">import</span><span style="color:#702C00"> com.skydoves.cloudy.edsl.plus</span></span>
+<span class="line"><span style="color:#A0111F">import</span><span style="color:#702C00"> com.skydoves.cloudy.edsl.rgb</span></span>
+<span class="line"><span style="color:#A0111F">import</span><span style="color:#702C00"> com.skydoves.cloudy.edsl.times</span></span>
+<span class="line"><span style="color:#A0111F">import</span><span style="color:#702C00"> com.skydoves.cloudy.mirage</span></span></code></pre>
+</details>
+</div>
+</section>
+<p><code>TwoInks</code> turns the picture into two colors, and then <code>dots</code> draws the result as dots. Both are shaders of this site. <code>TwoInks</code> is a value with uniforms, and <code>dots</code> is written in place. <a href="/Cloudy/shaders/first-shader/">Your first shader</a> shows how <code>dots</code> is written.</p>
+<h2 id="opt-in">Opt in</h2>
+<p><code>mirage</code> is experimental. It can change between versions and is not part of the stable binary interface. Every use needs an opt-in:</p>
+<pre class="astro-code github-light-high-contrast" style="background-color:#ffffff;color:#010409; overflow-x: auto;" tabindex="0" data-language="kotlin"><code><span class="line"><span style="color:#702C00">@OptIn</span><span style="color:#010409">(ExperimentalMirage::</span><span style="color:#512598">class</span><span style="color:#010409">)</span></span>
+<span class="line"><span style="color:#702C00">@Composable</span></span>
+<span class="line"><span style="color:#A0111F">fun</span><span style="color:#512598"> Poster</span><span style="color:#010409">() {</span></span>
+<span class="line"><span style="color:#512598">  Box</span><span style="color:#010409">(</span></span>
+<span class="line"><span style="color:#010409">    modifier </span><span style="color:#A0111F">=</span><span style="color:#010409"> Modifier.</span><span style="color:#512598">mirage</span><span style="color:#010409"> {</span></span>
+<span class="line"><span style="color:#512598">      filter</span><span style="color:#010409">(CloudyTextures.Duotone)</span></span>
+<span class="line"><span style="color:#010409">    },</span></span>
+<span class="line"><span style="color:#010409">  ) {</span></span>
+<span class="line"><span style="color:#512598">    Image</span><span style="color:#010409">(painter </span><span style="color:#A0111F">=</span><span style="color:#512598"> painterResource</span><span style="color:#010409">(Res.drawable.photo), contentDescription </span><span style="color:#A0111F">=</span><span style="color:#023B95"> null</span><span style="color:#010409">)</span></span>
+<span class="line"><span style="color:#010409">  }</span></span>
+<span class="line"><span style="color:#010409">}</span></span></code></pre>
+<h2 id="set-the-values">Set the values</h2>
+<p>A block after the shader sets its uniforms:</p>
+<pre class="astro-code github-light-high-contrast" style="background-color:#ffffff;color:#010409; overflow-x: auto;" tabindex="0" data-language="kotlin"><code><span class="line"><span style="color:#010409">Modifier.</span><span style="color:#512598">mirage</span><span style="color:#010409"> {</span></span>
+<span class="line"><span style="color:#512598">  filter</span><span style="color:#010409">(CloudyTextures.Duotone) {</span></span>
+<span class="line"><span style="color:#512598">    shadow</span><span style="color:#010409">(</span><span style="color:#512598">Color</span><span style="color:#010409">(</span><span style="color:#023B95">0xFF1B1B3A</span><span style="color:#010409">))</span></span>
+<span class="line"><span style="color:#512598">    highlight</span><span style="color:#010409">(</span><span style="color:#512598">Color</span><span style="color:#010409">(</span><span style="color:#023B95">0xFFFFE8C7</span><span style="color:#010409">))</span></span>
+<span class="line"><span style="color:#010409">  }</span></span>
+<span class="line"><span style="color:#010409">}</span></span></code></pre>
+<p>The outer block runs when the modifier is made, and its list of shaders is then fixed. The block of a shader runs again for each draw. State that you read there redraws the effect without a recomposition, and never compiles the shader again.</p>
+<p>The uniforms of a shader in the shape of a lens extend <code>MirageLensUniforms</code>, which has a <code>lensCenter</code> and a <code>lensSize</code> in pixels of the content. By default the lens is in the center and covers the whole composable.</p>
+<h2 id="ready-made-shaders">Ready-made shaders</h2>
+<p><code>CloudyTextures</code> has reeded glass, frosted glass, a mosaic and a duotone. They are in a package of their own, see the <a href="/Cloudy/effects/texture-gallery/">texture gallery</a>.</p>
+<p>For a lit glass edge, use <a href="/Cloudy/effects/liquid-glass/">Liquid glass</a>. To write a shader, read <a href="/Cloudy/shaders/first-shader/">Your first shader</a>.</p>
+<h2 id="filters-and-overlays">Filters and overlays</h2>
+<p>A <code>filter</code> changes the content. An <code>overlay</code> draws something new on top. Filters run in the order you declare them. The overlays are then drawn over the result, also in order, wherever they stand in the block. Here the light is an overlay:</p>
+<section class="example" aria-label="Live example: Glint" data-places="[{&quot;key&quot;:&quot;position&quot;,&quot;start&quot;:368,&quot;end&quot;:372,&quot;kind&quot;:&quot;number&quot;,&quot;unit&quot;:&quot;&quot;},{&quot;key&quot;:&quot;spread&quot;,&quot;start&quot;:393,&quot;end&quot;:397,&quot;kind&quot;:&quot;number&quot;,&quot;unit&quot;:&quot;&quot;}]">
+<div class="view" data-stage="Glint"><div class="host" id="example-Glint" data-values="{&quot;position&quot;:&quot;0.5&quot;,&quot;spread&quot;:&quot;0.2&quot;}" inert></div><p class="notice" data-notice role="status" hidden><span></span> <button type="button">Try again</button></p><noscript><p class="notice">The live example needs JavaScript.</p></noscript></div>
+<div class="source">
+<div class="controls"><label><span>Position</span><input type="range" min="0" max="1" step="0.01" value="0.5" data-key="position"><output data-show="position" data-unit="">0.5f</output></label><label><span>Spread</span><input type="range" min="0.02" max="0.5" step="0.01" value="0.2" data-key="spread"><output data-show="spread" data-unit="">0.2f</output></label></div>
+<pre class="astro-code github-light-high-contrast" style="background-color:#ffffff;color:#010409; overflow-x: auto;" tabindex="0" data-language="kotlin"><code><span class="line"><span style="color:#59636E">// A band of light across the content</span></span>
+<span class="line"><span style="color:#A0111F">fun</span><span style="color:#702C00"> MirageScope</span><span style="color:#010409">.</span><span style="color:#512598">glint</span><span style="color:#010409">(at: () </span><span style="color:#A0111F">-&gt;</span><span style="color:#010409"> Float, spread: () </span><span style="color:#A0111F">-&gt;</span><span style="color:#010409"> Float) </span><span style="color:#A0111F">=</span><span style="color:#512598"> overlay</span><span style="color:#010409"> {</span></span>
+<span class="line"><span style="color:#A0111F">  val</span><span style="color:#010409"> along </span><span style="color:#A0111F">=</span><span style="color:#010409"> (xy.x </span><span style="color:#A0111F">+</span><span style="color:#010409"> xy.y) </span><span style="color:#A0111F">/</span><span style="color:#010409"> (resolution.x </span><span style="color:#A0111F">+</span><span style="color:#010409"> resolution.y)</span></span>
+<span class="line"><span style="color:#A0111F">  val</span><span style="color:#010409"> light </span><span style="color:#A0111F">=</span><span style="color:#023B95"> 1f</span><span style="color:#A0111F"> -</span><span style="color:#512598"> smoothstep</span><span style="color:#010409">(</span><span style="color:#023B95">0f</span><span style="color:#010409">, </span><span style="color:#512598">uniform</span><span style="color:#010409">(spread), </span><span style="color:#512598">abs</span><span style="color:#010409">(along </span><span style="color:#A0111F">-</span><span style="color:#512598"> uniform</span><span style="color:#010409">(at)))</span></span>
+<span class="line"><span style="color:#512598">  half4</span><span style="color:#010409">(light </span><span style="color:#A0111F">*</span><span style="color:#023B95"> 0.8f</span><span style="color:#010409">) </span><span style="color:#59636E">// White, premultiplied</span></span>
+<span class="line"><span style="color:#010409">}</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#512598">Covers</span><span style="color:#010409">(</span></span>
+<span class="line"><span style="color:#010409">  Modifier.</span><span style="color:#512598">mirage</span><span style="color:#010409"> {</span></span>
+<span class="line"><span style="color:#512598">    filter</span><span style="color:#010409">(TwoInks)</span></span>
+<span class="line"><span style="color:#512598">    glint</span><span style="color:#010409">(</span></span>
+<span class="line"><span style="color:#010409">      at </span><span style="color:#A0111F">=</span><span style="color:#010409"> { </span><span style="color:#023B95">0.5f</span><span style="color:#010409"> },</span></span>
+<span class="line"><span style="color:#010409">      spread </span><span style="color:#A0111F">=</span><span style="color:#010409"> { </span><span style="color:#023B95">0.2f</span><span style="color:#010409"> },</span></span>
+<span class="line"><span style="color:#010409">    )</span></span>
+<span class="line"><span style="color:#010409">  },</span></span>
+<span class="line"><span style="color:#010409">)</span></span></code></pre>
+<details class="imports" data-pagefind-ignore><summary>Imports</summary>
+<pre class="astro-code github-light-high-contrast" style="background-color:#ffffff;color:#010409; overflow-x: auto;" tabindex="0" data-language="kotlin"><code><span class="line"><span style="color:#A0111F">import</span><span style="color:#702C00"> androidx.compose.runtime.Composable</span></span>
+<span class="line"><span style="color:#A0111F">import</span><span style="color:#702C00"> androidx.compose.ui.Modifier</span></span>
+<span class="line"><span style="color:#A0111F">import</span><span style="color:#702C00"> com.skydoves.cloudy.ExperimentalMirage</span></span>
+<span class="line"><span style="color:#A0111F">import</span><span style="color:#702C00"> com.skydoves.cloudy.MirageScope</span></span>
+<span class="line"><span style="color:#A0111F">import</span><span style="color:#702C00"> com.skydoves.cloudy.mirage</span></span></code></pre>
+</details>
+</div>
+</section>
+<p>Shaders can share values, such as the lens that both of these draw in:</p>
+<pre class="astro-code github-light-high-contrast" style="background-color:#ffffff;color:#010409; overflow-x: auto;" tabindex="0" data-language="kotlin"><code><span class="line"><span style="color:#A0111F">class</span><span style="color:#702C00"> VignetteUniforms</span><span style="color:#010409"> : </span><span style="color:#702C00">ShaderUniforms</span><span style="color:#010409">() {</span></span>
+<span class="line"><span style="color:#A0111F">  val</span><span style="color:#010409"> amount </span><span style="color:#A0111F">by</span><span style="color:#512598"> uniform</span><span style="color:#010409">(</span><span style="color:#023B95">0.6f</span><span style="color:#010409">)</span></span>
+<span class="line"><span style="color:#010409">}</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#A0111F">val</span><span style="color:#010409"> Vignette </span><span style="color:#A0111F">=</span><span style="color:#010409"> MirageShader.</span><span style="color:#512598">generate</span><span style="color:#010409">(</span><span style="color:#032563">"vignette"</span><span style="color:#010409">, ::</span><span style="color:#512598">VignetteUniforms</span><span style="color:#010409">) { xy </span><span style="color:#A0111F">-&gt;</span></span>
+<span class="line"><span style="color:#A0111F">  val</span><span style="color:#010409"> d </span><span style="color:#A0111F">=</span><span style="color:#512598"> distance</span><span style="color:#010409">(xy </span><span style="color:#A0111F">/</span><span style="color:#010409"> mirageResolution, </span><span style="color:#512598">float2</span><span style="color:#010409">(</span><span style="color:#023B95">0.5f</span><span style="color:#010409">, </span><span style="color:#023B95">0.5f</span><span style="color:#010409">))</span></span>
+<span class="line"><span style="color:#512598">  half4</span><span style="color:#010409">(</span><span style="color:#512598">half3</span><span style="color:#010409">(</span><span style="color:#023B95">0f</span><span style="color:#010409">), </span><span style="color:#512598">half</span><span style="color:#010409">(</span><span style="color:#512598">smoothstep</span><span style="color:#010409">(</span><span style="color:#023B95">0.4f</span><span style="color:#010409">, </span><span style="color:#023B95">0.75f</span><span style="color:#010409">, d) </span><span style="color:#A0111F">*</span><span style="color:#010409"> amount))</span></span>
+<span class="line"><span style="color:#010409">}</span></span></code></pre>
+<pre class="astro-code github-light-high-contrast" style="background-color:#ffffff;color:#010409; overflow-x: auto;" tabindex="0" data-language="kotlin"><code><span class="line"><span style="color:#010409">Modifier.</span><span style="color:#512598">mirage</span><span style="color:#010409"> {</span></span>
+<span class="line"><span style="color:#512598">  filter</span><span style="color:#010409">(CloudyTextures.Duotone)</span></span>
+<span class="line"><span style="color:#512598">  overlay</span><span style="color:#010409">(Vignette)</span></span>
+<span class="line"><span style="color:#010409">}</span></span></code></pre>
+<h2 id="over-the-background">Over the background</h2>
+<p>Pass a <code>sky</code> to run the shaders on what is <em>behind</em> the composable, as in a <a href="/Cloudy/effects/backdrop-blur/">backdrop blur</a>. The composable’s own content is drawn on top, unchanged:</p>
+<pre class="astro-code github-light-high-contrast" style="background-color:#ffffff;color:#010409; overflow-x: auto;" tabindex="0" data-language="kotlin"><code><span class="line"><span style="color:#010409">Modifier.</span><span style="color:#512598">mirage</span><span style="color:#010409">(sky </span><span style="color:#A0111F">=</span><span style="color:#010409"> sky) {</span></span>
+<span class="line"><span style="color:#512598">  filter</span><span style="color:#010409">(CloudyTextures.Duotone)</span></span>
+<span class="line"><span style="color:#010409">}</span></span></code></pre>
+<h2 id="clock">Clock</h2>
+<p><code>clock</code> drives <code>mirageTime</code>, the seconds since the effect appeared. Shaders that move read it. All shaders of one <code>mirage</code> share one clock.</p>
+<table>
+<thead>
+<tr>
+<th>Clock</th>
+<th>Time</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>MirageClock.Auto</code></td>
+<td>Runs, but only if a shader reads <code>mirageTime</code>. Starts again from 0 after an hour. The default</td>
+</tr>
+<tr>
+<td><code>MirageClock.Paused</code></td>
+<td>Stays at its last value</td>
+</tr>
+<tr>
+<td><code>MirageClock.Fixed(seconds)</code></td>
+<td>Is always this value, for screenshot tests</td>
+</tr>
+</tbody>
+</table>
+<pre class="astro-code github-light-high-contrast" style="background-color:#ffffff;color:#010409; overflow-x: auto;" tabindex="0" data-language="kotlin"><code><span class="line"><span style="color:#010409">Modifier.</span><span style="color:#512598">mirage</span><span style="color:#010409">(clock </span><span style="color:#A0111F">=</span><span style="color:#010409"> MirageClock.</span><span style="color:#512598">Fixed</span><span style="color:#010409">(seconds </span><span style="color:#A0111F">=</span><span style="color:#023B95"> 1.5f</span><span style="color:#010409">)) { </span><span style="color:#59636E">/* ... */</span><span style="color:#010409"> }</span></span></code></pre>
+<h2 id="when-a-shader-cannot-run">When a shader cannot run</h2>
+<p>A shader that the device cannot run is skipped, and the content stays as it is. On Android, Cloudy logs a warning with the tag <code>Mirage</code> once for each shader that a drawn effect skips. When a <code>fallback</code> replaces the whole effect, a skipped shader may not be logged.</p>
+<p>To draw something else when <em>no</em> shader can run, pass a modifier as <code>fallback</code>:</p>
+<pre class="astro-code github-light-high-contrast" style="background-color:#ffffff;color:#010409; overflow-x: auto;" tabindex="0" data-language="kotlin"><code><span class="line"><span style="color:#010409">Modifier.</span><span style="color:#512598">mirage</span><span style="color:#010409">(</span></span>
+<span class="line"><span style="color:#010409">  fallback </span><span style="color:#A0111F">=</span><span style="color:#010409"> MirageFallback.</span><span style="color:#512598">Content</span><span style="color:#010409">(Modifier.</span><span style="color:#512598">background</span><span style="color:#010409">(Color.White.</span><span style="color:#512598">copy</span><span style="color:#010409">(alpha </span><span style="color:#A0111F">=</span><span style="color:#023B95"> 0.2f</span><span style="color:#010409">))),</span></span>
+<span class="line"><span style="color:#010409">) {</span></span>
+<span class="line"><span style="color:#512598">  filter</span><span style="color:#010409">(MyLens)</span></span>
+<span class="line"><span style="color:#010409">}</span></span></code></pre>
+<p>For one shader over the background, <a href="/Cloudy/effects/texture/"><code>Modifier.cloudy(sky, texture = …)</code></a> is shorter and always covers the background with a color.</p>
+<p>With a <code>sky</code>, the background shows sharp whenever the effect cannot be drawn. Pass an opaque color to show that instead:</p>
+<pre class="astro-code github-light-high-contrast" style="background-color:#ffffff;color:#010409; overflow-x: auto;" tabindex="0" data-language="kotlin"><code><span class="line"><span style="color:#010409">Modifier.</span><span style="color:#512598">mirage</span><span style="color:#010409">(sky </span><span style="color:#A0111F">=</span><span style="color:#010409"> sky, fallback </span><span style="color:#A0111F">=</span><span style="color:#010409"> MirageFallback.</span><span style="color:#512598">Solid</span><span style="color:#010409">(Color.DarkGray)) {</span></span>
+<span class="line"><span style="color:#512598">  filter</span><span style="color:#010409">(CloudyTextures.Reeded)</span></span>
+<span class="line"><span style="color:#010409">}</span></span></code></pre>
+<p>The color also shows on a device that can run the shader, while there is no result yet: on Android 10 to 12L before the first result and after a change of size, and anywhere without a capture of the background. It does not lie under a drawn effect, so for a mosaic that has to hide the background use <code>Modifier.cloudy(sky, texture = …)</code>.</p>
+<h2 id="signatures">Signatures</h2>
+<pre class="astro-code github-light-high-contrast" style="background-color:#ffffff;color:#010409; overflow-x: auto;" tabindex="0" data-language="kotlin"><code><span class="line"><span style="color:#702C00">@ExperimentalMirage</span></span>
+<span class="line"><span style="color:#A0111F">fun</span><span style="color:#702C00"> Modifier</span><span style="color:#010409">.</span><span style="color:#512598">mirage</span><span style="color:#010409">(</span></span>
+<span class="line"><span style="color:#010409">  clock: </span><span style="color:#702C00">MirageClock</span><span style="color:#A0111F"> =</span><span style="color:#010409"> MirageClock.Auto,</span></span>
+<span class="line"><span style="color:#010409">  enabled: </span><span style="color:#702C00">Boolean</span><span style="color:#A0111F"> =</span><span style="color:#023B95"> true</span><span style="color:#010409">,</span></span>
+<span class="line"><span style="color:#010409">  fallback: </span><span style="color:#702C00">MirageFallback</span><span style="color:#A0111F"> =</span><span style="color:#010409"> MirageFallback.None,</span></span>
+<span class="line"><span style="color:#010409">  pipeline: </span><span style="color:#702C00">MirageScope</span><span style="color:#010409">.() </span><span style="color:#A0111F">-&gt;</span><span style="color:#010409"> Unit,</span></span>
+<span class="line"><span style="color:#010409">): </span><span style="color:#702C00">Modifier</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#702C00">@ExperimentalMirage</span></span>
+<span class="line"><span style="color:#A0111F">fun</span><span style="color:#702C00"> Modifier</span><span style="color:#010409">.</span><span style="color:#512598">mirage</span><span style="color:#010409">(</span></span>
+<span class="line"><span style="color:#010409">  sky: </span><span style="color:#702C00">Sky</span><span style="color:#010409">,</span></span>
+<span class="line"><span style="color:#010409">  clock: </span><span style="color:#702C00">MirageClock</span><span style="color:#A0111F"> =</span><span style="color:#010409"> MirageClock.Auto,</span></span>
+<span class="line"><span style="color:#010409">  enabled: </span><span style="color:#702C00">Boolean</span><span style="color:#A0111F"> =</span><span style="color:#023B95"> true</span><span style="color:#010409">,</span></span>
+<span class="line"><span style="color:#010409">  fallback: </span><span style="color:#702C00">MirageFallback</span><span style="color:#A0111F"> =</span><span style="color:#010409"> MirageFallback.None,</span></span>
+<span class="line"><span style="color:#010409">  pipeline: </span><span style="color:#702C00">MirageScope</span><span style="color:#010409">.() </span><span style="color:#A0111F">-&gt;</span><span style="color:#010409"> Unit,</span></span>
+<span class="line"><span style="color:#010409">): </span><span style="color:#702C00">Modifier</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#A0111F">sealed</span><span style="color:#A0111F"> interface</span><span style="color:#702C00"> MirageScope</span><span style="color:#010409"> {</span></span>
+<span class="line"><span style="color:#A0111F">  fun</span><span style="color:#512598"> imageFilter</span><span style="color:#010409">(body: </span><span style="color:#702C00">ImageFilterScope</span><span style="color:#010409">.() </span><span style="color:#A0111F">-&gt;</span><span style="color:#010409"> Half4)</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#A0111F">  fun</span><span style="color:#512598"> colorFilter</span><span style="color:#010409">(</span></span>
+<span class="line"><span style="color:#010409">    colorMatrix: (() </span><span style="color:#A0111F">-&gt;</span><span style="color:#010409"> ColorMatrix)? </span><span style="color:#A0111F">=</span><span style="color:#023B95"> null</span><span style="color:#010409">,</span></span>
+<span class="line"><span style="color:#010409">    body: </span><span style="color:#702C00">ColorFilterScope</span><span style="color:#010409">.() </span><span style="color:#A0111F">-&gt;</span><span style="color:#010409"> Half4,</span></span>
+<span class="line"><span style="color:#010409">  )</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#A0111F">  fun</span><span style="color:#512598"> overlay</span><span style="color:#010409">(blendMode: </span><span style="color:#702C00">BlendMode</span><span style="color:#A0111F"> =</span><span style="color:#010409"> BlendMode.SrcOver, body: </span><span style="color:#702C00">OverlayScope</span><span style="color:#010409">.() </span><span style="color:#A0111F">-&gt;</span><span style="color:#010409"> Half4)</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#A0111F">  fun</span><span style="color:#512598"> filter</span><span style="color:#010409">(filter: </span><span style="color:#702C00">MirageFilter</span><span style="color:#010409">)</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#A0111F">  fun</span><span style="color:#010409"> &lt;</span><span style="color:#702C00">P</span><span style="color:#010409"> : </span><span style="color:#702C00">ShaderUniforms</span><span style="color:#010409">&gt; </span><span style="color:#512598">filter</span><span style="color:#010409">(shader: </span><span style="color:#702C00">FilterShader</span><span style="color:#010409">&lt;</span><span style="color:#702C00">P</span><span style="color:#010409">&gt;, uniforms: (P.() </span><span style="color:#A0111F">-&gt;</span><span style="color:#010409"> Unit)? </span><span style="color:#A0111F">=</span><span style="color:#023B95"> null</span><span style="color:#010409">)</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#A0111F">  fun</span><span style="color:#010409"> &lt;</span><span style="color:#702C00">P</span><span style="color:#010409"> : </span><span style="color:#702C00">ShaderUniforms</span><span style="color:#010409">&gt; </span><span style="color:#512598">overlay</span><span style="color:#010409">(</span></span>
+<span class="line"><span style="color:#010409">    shader: </span><span style="color:#702C00">GeneratorShader</span><span style="color:#010409">&lt;</span><span style="color:#702C00">P</span><span style="color:#010409">&gt;,</span></span>
+<span class="line"><span style="color:#010409">    blendMode: </span><span style="color:#702C00">BlendMode</span><span style="color:#A0111F"> =</span><span style="color:#010409"> BlendMode.SrcOver,</span></span>
+<span class="line"><span style="color:#010409">    uniforms: (P.() </span><span style="color:#A0111F">-&gt;</span><span style="color:#010409"> Unit)? </span><span style="color:#A0111F">=</span><span style="color:#023B95"> null</span><span style="color:#010409">,</span></span>
+<span class="line"><span style="color:#010409">  )</span></span>
+<span class="line"><span style="color:#010409">}</span></span></code></pre>
+<p><code>enabled = false</code> turns every shader off and draws the content unchanged. Compiled shaders are kept for the whole process, so turning them on again does not compile them again.</p>
+<h2 id="platform-support">Platform support</h2>
+<table>
+<thead>
+<tr>
+<th>Platform</th>
+<th>Drawn with</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Android 13 (API 33) and newer</td>
+<td><code>RuntimeShader</code> (AGSL)</td>
+<td>Full effect</td>
+</tr>
+<tr>
+<td>Android 10 to 12L (API 29–32)</td>
+<td>OpenGL ES 3.0, <code>ColorMatrix</code></td>
+<td>For <code>Modifier.mirage(sky = …)</code>, one filter. No overlays, no raw shaders, and no shaders that read <code>mirageTime</code> or a texture other than the content. Without a <code>sky</code>, only color filters with a <code>colorMatrix</code>, such as <code>Duotone</code></td>
+</tr>
+<tr>
+<td>Android 6 to 9 (API 23–28)</td>
+<td><code>ColorMatrix</code></td>
+<td>Only color filters with a <a href="/Cloudy/shaders/first-shader/#color-filters-on-older-android"><code>colorMatrix</code></a>, such as <code>Duotone</code></td>
+</tr>
+<tr>
+<td>iOS, macOS, desktop, web</td>
+<td>Skia <code>RuntimeEffect</code> (SkSL)</td>
+<td>Full effect</td>
+</tr>
+</tbody>
+</table>
+</main><footer><section><h2>Start</h2><ul><li><a href="/Cloudy/start/quick-start/">Quick start</a></li><li><a href="/Cloudy/start/choose/">Which effect?</a></li></ul></section><section><h2>Effects</h2><ul><li><a href="/Cloudy/effects/content-blur/">Content blur</a></li><li><a href="/Cloudy/effects/backdrop-blur/">Backdrop blur</a></li><li><a href="/Cloudy/effects/liquid-glass/">Liquid glass</a></li><li><a href="/Cloudy/effects/texture/">Texture</a></li><li><a href="/Cloudy/effects/texture-gallery/">Texture gallery</a></li></ul></section><section><h2>Shaders</h2><ul><li><a href="/Cloudy/shaders/getting-started/">Getting started</a></li><li><a href="/Cloudy/shaders/coordinates-and-colors/">Coordinates &amp; Colors</a></li><li><a href="/Cloudy/shaders/uniforms/">Uniforms</a></li><li><a href="/Cloudy/shaders/animation/">Animation</a></li><li><a href="/Cloudy/shaders/texture-recipes/">Texture recipes</a></li><li><a href="/Cloudy/shaders/shader-recipes/">Shader recipes</a></li><li><a href="/Cloudy/shaders/language/">Language reference</a></li><li><a href="/Cloudy/shaders/mirage/">Shader effects</a></li><li><a href="/Cloudy/shaders/first-shader/">Your first shader</a></li><li><a href="/Cloudy/shaders/landscapes/">Landscapes</a></li></ul></section><section><h2>Reference</h2><ul><li><a href="/Cloudy/reference/platforms/">Platform support</a></li><li><a href="/Cloudy/reference/migrate/">Migrate from 0.7.x</a></li><li><a href="/Cloudy/reference/migrate-alpha01/">Migrate from 1.0.0-alpha01</a></li><li><a href="/Cloudy/reference/license/">License and credits</a></li></ul></section><section><h2>Elsewhere</h2><ul><li><a href="https://github.com/skydoves/Cloudy">GitHub</a></li><li><a href="/Cloudy/llms.txt">llms.txt</a></li></ul></section></footer><dialog id="search" aria-label="Search the documentation"><form><input type="search" placeholder="Search" aria-label="Search" autocomplete="off"><button type="button">Close</button></form><p role="status"></p><ul></ul></dialog><script type="module" src="/Cloudy/_astro/Page.astro_astro_type_script_index_0_lang.BY2MZFEj.js"></script></body></html>

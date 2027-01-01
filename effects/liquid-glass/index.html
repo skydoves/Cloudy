@@ -1,0 +1,406 @@
+<!DOCTYPE html><html lang="en" data-base="/Cloudy/"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Liquid glass · Cloudy</title><meta name="description" content="A glass lens that bends the content under it, with a lit edge and optional color fringes."><meta name="theme-color" content="#1a0a3c"><link rel="canonical" href="https://skydoves.github.io/Cloudy/effects/liquid-glass/"><link rel="icon" href="/Cloudy/favicon.svg" type="image/svg+xml"><link rel="preload" href="/Cloudy/fonts/martian.woff2" as="font" type="font/woff2" crossorigin><link rel="describedby" type="text/plain" href="/Cloudy/llms.txt"><link rel="alternate" type="text/markdown" href="/Cloudy/effects/liquid-glass.md"><style>.landscapes[data-astro-cid-vhzvjpwf]{grid-template-columns:repeat(2,minmax(0,1fr));gap:1.5rem 1rem;display:grid}[data-astro-cid-vhzvjpwf][data-landscape]{position:relative}[data-astro-cid-vhzvjpwf][data-landscape]:not(.expanded) a[data-astro-cid-vhzvjpwf]:after{content:"";position:absolute;inset:0}.expanded[data-astro-cid-vhzvjpwf]{grid-column:1/-1}.expanded[data-astro-cid-vhzvjpwf] a[data-astro-cid-vhzvjpwf]{margin-left:1rem}.picture[data-astro-cid-vhzvjpwf]{aspect-ratio:3/2;margin-bottom:.5rem;position:relative;overflow:hidden}.host[data-astro-cid-vhzvjpwf]{transform-origin:0 0}p[data-astro-cid-vhzvjpwf]{margin:.3rem 0 0;font-size:.95rem}
+</style><link rel="stylesheet" href="/Cloudy/_astro/bands.BsKn2IEi.css"></head><body><a class="skip" href="#main">Skip to content</a><header class="top"><a class="logo" href="/Cloudy/"><img src="/Cloudy/logo_dark.svg" alt="Cloudy" width="118" height="26"></a><nav aria-label="Main"><a href="/Cloudy/start/quick-start/">Quick start</a><details class="menu"><summary>Docs</summary><div><section><h2>Start</h2><ul><li><a href="/Cloudy/start/quick-start/">Quick start</a></li><li><a href="/Cloudy/start/choose/">Which effect?</a></li></ul></section><section><h2>Effects</h2><ul><li><a href="/Cloudy/effects/content-blur/">Content blur</a></li><li><a href="/Cloudy/effects/backdrop-blur/">Backdrop blur</a></li><li><a href="/Cloudy/effects/liquid-glass/" aria-current="page">Liquid glass</a></li><li><a href="/Cloudy/effects/texture/">Texture</a></li><li><a href="/Cloudy/effects/texture-gallery/">Texture gallery</a></li></ul></section><section><h2>Shaders</h2><ul><li><a href="/Cloudy/shaders/getting-started/">Getting started</a></li><li><a href="/Cloudy/shaders/coordinates-and-colors/">Coordinates &amp; Colors</a></li><li><a href="/Cloudy/shaders/uniforms/">Uniforms</a></li><li><a href="/Cloudy/shaders/animation/">Animation</a></li><li><a href="/Cloudy/shaders/texture-recipes/">Texture recipes</a></li><li><a href="/Cloudy/shaders/shader-recipes/">Shader recipes</a></li><li><a href="/Cloudy/shaders/language/">Language reference</a></li><li><a href="/Cloudy/shaders/mirage/">Shader effects</a></li><li><a href="/Cloudy/shaders/first-shader/">Your first shader</a></li><li><a href="/Cloudy/shaders/landscapes/">Landscapes</a></li></ul></section><section><h2>Reference</h2><ul><li><a href="/Cloudy/reference/platforms/">Platform support</a></li><li><a href="/Cloudy/reference/migrate/">Migrate from 0.7.x</a></li><li><a href="/Cloudy/reference/migrate-alpha01/">Migrate from 1.0.0-alpha01</a></li><li><a href="/Cloudy/reference/license/">License and credits</a></li></ul></section></div></details><a class="wide" href="https://github.com/skydoves/Cloudy">GitHub</a><button type="button" data-search aria-keyshortcuts="/">Search</button></nav></header><nav class="strips" aria-label="Effects"><div class="band" data-band="0"><a href="/Cloudy/effects/content-blur/"><b>Content blur</b> <span>Blurs what a composable draws</span></a></div><div class="band" data-band="1"><a href="/Cloudy/effects/backdrop-blur/"><b>Backdrop blur</b> <span>Blurs what is behind it</span></a></div><div class="band open" data-band="2" data-stage="Bands"><a href="/Cloudy/effects/liquid-glass/" aria-current="page"><b>Liquid glass</b> <span>Bends it through a lens</span></a><div class="host" id="bands" data-values="{&quot;only&quot;:2,&quot;v2&quot;:0.4}" inert></div><svg class="line" viewBox="-21.761658031088132 -91.6 1243.5233160621763 121.3" preserveAspectRatio="none" aria-hidden="true"><text>.liquidGlass(center)</text></svg><input class="drag" type="range" min="0" max="1" step="0.01" value="0.4" aria-label="Lens position" data-key="x" data-narrow="0.78"><p class="notice" data-notice role="status" hidden><span></span> <button type="button">Try again</button></p></div><div class="band" data-band="3"><a href="/Cloudy/shaders/getting-started/"><b>Shaders</b> <span>Draws it with your own code</span></a></div></nav><main id="main" class="prose" data-pagefind-body><header class="head"><div><h1>Liquid glass</h1><p class="lead">A glass lens that bends the content under it, with a lit edge and optional color fringes.</p></div><div class="side" data-pagefind-ignore><nav class="parts" aria-label="On this page"><a href="#shape-the-lens">Shape the lens</a><a href="#parameters">Parameters</a><a href="#zoom">Zoom</a><a href="#highlight">Highlight</a><a href="#moving-light">Moving light</a><a href="#platform-support">Platform support</a></nav><p class="facts"><code>Modifier.liquidGlass</code><a href="/Cloudy/effects/liquid-glass.md">View as Markdown</a><button type="button" data-copy-page="/Cloudy/effects/liquid-glass.md">Copy as Markdown</button></p></div></header><section class="example" aria-label="Live example: Liquid glass" data-places="[{&quot;key&quot;:&quot;x&quot;,&quot;start&quot;:177,&quot;end&quot;:181,&quot;kind&quot;:&quot;number&quot;,&quot;unit&quot;:&quot;&quot;},{&quot;key&quot;:&quot;y&quot;,&quot;start&quot;:209,&quot;end&quot;:213,&quot;kind&quot;:&quot;number&quot;,&quot;unit&quot;:&quot;&quot;},{&quot;key&quot;:&quot;corner&quot;,&quot;start&quot;:286,&quot;end&quot;:291,&quot;kind&quot;:&quot;number&quot;,&quot;unit&quot;:&quot;dp&quot;},{&quot;key&quot;:&quot;refractionHeight&quot;,&quot;start&quot;:318,&quot;end&quot;:322,&quot;kind&quot;:&quot;number&quot;,&quot;unit&quot;:&quot;&quot;},{&quot;key&quot;:&quot;refractionAmount&quot;,&quot;start&quot;:349,&quot;end&quot;:353,&quot;kind&quot;:&quot;number&quot;,&quot;unit&quot;:&quot;&quot;},{&quot;key&quot;:&quot;dispersion&quot;,&quot;start&quot;:374,&quot;end&quot;:378,&quot;kind&quot;:&quot;number&quot;,&quot;unit&quot;:&quot;&quot;}]">
+<div class="view" data-stage="LiquidGlass"><div class="host" id="example-LiquidGlass" data-values="{&quot;x&quot;:&quot;0.4&quot;,&quot;y&quot;:&quot;0.5&quot;,&quot;corner&quot;:&quot;48&quot;,&quot;refractionHeight&quot;:&quot;0.5&quot;,&quot;refractionAmount&quot;:&quot;0.5&quot;,&quot;dispersion&quot;:&quot;0.3&quot;}" inert></div><p class="notice" data-notice role="status" hidden><span></span> <button type="button">Try again</button></p><noscript><p class="notice">The live example needs JavaScript.</p></noscript></div>
+<div class="source">
+<div class="controls"><label><span>X</span><input type="range" min="0" max="1" step="0.01" value="0.4" data-key="x"><output data-show="x" data-unit="">0.4f</output></label><label><span>Y</span><input type="range" min="0" max="1" step="0.01" value="0.5" data-key="y"><output data-show="y" data-unit="">0.5f</output></label><label><span>Corner</span><input type="range" min="0" max="70" step="1" value="48" data-key="corner"><output data-show="corner" data-unit="dp">48.dp</output></label><label><span>Refraction height</span><input type="range" min="0" max="1" step="0.01" value="0.5" data-key="refractionHeight"><output data-show="refractionHeight" data-unit="">0.5f</output></label><label><span>Refraction amount</span><input type="range" min="0" max="1" step="0.01" value="0.5" data-key="refractionAmount"><output data-show="refractionAmount" data-unit="">0.5f</output></label><label><span>Dispersion</span><input type="range" min="0" max="1" step="0.01" value="0.3" data-key="dispersion"><output data-show="dispersion" data-unit="">0.3f</output></label></div>
+<pre class="astro-code github-light-high-contrast" style="background-color:#ffffff;color:#010409; overflow-x: auto;" tabindex="0" data-language="kotlin"><code><span class="line"><span style="color:#A0111F">var</span><span style="color:#010409"> size </span><span style="color:#A0111F">by</span><span style="color:#512598"> remember</span><span style="color:#010409"> { </span><span style="color:#512598">mutableStateOf</span><span style="color:#010409">(IntSize.Zero) }</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#512598">Covers</span><span style="color:#010409">(</span></span>
+<span class="line"><span style="color:#010409">  Modifier</span></span>
+<span class="line"><span style="color:#010409">    .</span><span style="color:#512598">onSizeChanged</span><span style="color:#010409"> { size </span><span style="color:#A0111F">=</span><span style="color:#010409"> it }</span></span>
+<span class="line"><span style="color:#010409">    .</span><span style="color:#512598">liquidGlass</span><span style="color:#010409">(</span></span>
+<span class="line"><span style="color:#010409">      lensCenter </span><span style="color:#A0111F">=</span><span style="color:#512598"> Offset</span><span style="color:#010409">(</span></span>
+<span class="line"><span style="color:#010409">        x </span><span style="color:#A0111F">=</span><span style="color:#010409"> size.width </span><span style="color:#A0111F">*</span><span style="color:#023B95"> 0.4f</span><span style="color:#010409">,</span></span>
+<span class="line"><span style="color:#010409">        y </span><span style="color:#A0111F">=</span><span style="color:#010409"> size.height </span><span style="color:#A0111F">*</span><span style="color:#023B95"> 0.5f</span><span style="color:#010409">,</span></span>
+<span class="line"><span style="color:#010409">      ),</span></span>
+<span class="line"><span style="color:#010409">      lensSize </span><span style="color:#A0111F">=</span><span style="color:#512598"> DpSize</span><span style="color:#010409">(</span><span style="color:#023B95">220</span><span style="color:#010409">.dp, </span><span style="color:#023B95">140</span><span style="color:#010409">.dp),</span></span>
+<span class="line"><span style="color:#010409">      cornerRadius </span><span style="color:#A0111F">=</span><span style="color:#023B95"> 48</span><span style="color:#010409">.dp,</span></span>
+<span class="line"><span style="color:#010409">      refractionHeight </span><span style="color:#A0111F">=</span><span style="color:#023B95"> 0.5f</span><span style="color:#010409">,</span></span>
+<span class="line"><span style="color:#010409">      refractionAmount </span><span style="color:#A0111F">=</span><span style="color:#023B95"> 0.5f</span><span style="color:#010409">,</span></span>
+<span class="line"><span style="color:#010409">      dispersion </span><span style="color:#A0111F">=</span><span style="color:#023B95"> 0.3f</span><span style="color:#010409">,</span></span>
+<span class="line"><span style="color:#010409">    ),</span></span>
+<span class="line"><span style="color:#010409">)</span></span></code></pre>
+<details class="imports" data-pagefind-ignore><summary>Imports</summary>
+<pre class="astro-code github-light-high-contrast" style="background-color:#ffffff;color:#010409; overflow-x: auto;" tabindex="0" data-language="kotlin"><code><span class="line"><span style="color:#A0111F">import</span><span style="color:#702C00"> androidx.compose.runtime.Composable</span></span>
+<span class="line"><span style="color:#A0111F">import</span><span style="color:#702C00"> androidx.compose.runtime.getValue</span></span>
+<span class="line"><span style="color:#A0111F">import</span><span style="color:#702C00"> androidx.compose.runtime.mutableStateOf</span></span>
+<span class="line"><span style="color:#A0111F">import</span><span style="color:#702C00"> androidx.compose.runtime.remember</span></span>
+<span class="line"><span style="color:#A0111F">import</span><span style="color:#702C00"> androidx.compose.runtime.setValue</span></span>
+<span class="line"><span style="color:#A0111F">import</span><span style="color:#702C00"> androidx.compose.ui.Modifier</span></span>
+<span class="line"><span style="color:#A0111F">import</span><span style="color:#702C00"> androidx.compose.ui.geometry.Offset</span></span>
+<span class="line"><span style="color:#A0111F">import</span><span style="color:#702C00"> androidx.compose.ui.layout.onSizeChanged</span></span>
+<span class="line"><span style="color:#A0111F">import</span><span style="color:#702C00"> androidx.compose.ui.unit.DpSize</span></span>
+<span class="line"><span style="color:#A0111F">import</span><span style="color:#702C00"> androidx.compose.ui.unit.IntSize</span></span>
+<span class="line"><span style="color:#A0111F">import</span><span style="color:#702C00"> androidx.compose.ui.unit.dp</span></span>
+<span class="line"><span style="color:#A0111F">import</span><span style="color:#702C00"> com.skydoves.cloudy.liquidGlass</span></span></code></pre>
+</details>
+</div>
+</section>
+<p><code>Modifier.liquidGlass</code> draws a lens over the composable’s own content. Move <code>lensCenter</code> with the pointer to make it interactive:</p>
+<pre class="astro-code github-light-high-contrast" style="background-color:#ffffff;color:#010409; overflow-x: auto;" tabindex="0" data-language="kotlin"><code><span class="line"><span style="color:#A0111F">var</span><span style="color:#010409"> lensCenter </span><span style="color:#A0111F">by</span><span style="color:#512598"> remember</span><span style="color:#010409"> { </span><span style="color:#512598">mutableStateOf</span><span style="color:#010409">(</span><span style="color:#512598">Offset</span><span style="color:#010409">(</span><span style="color:#023B95">100f</span><span style="color:#010409">, </span><span style="color:#023B95">100f</span><span style="color:#010409">)) }</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#512598">Box</span><span style="color:#010409">(</span></span>
+<span class="line"><span style="color:#010409">  modifier </span><span style="color:#A0111F">=</span><span style="color:#010409"> Modifier</span></span>
+<span class="line"><span style="color:#010409">    .</span><span style="color:#512598">fillMaxSize</span><span style="color:#010409">()</span></span>
+<span class="line"><span style="color:#010409">    .</span><span style="color:#512598">pointerInput</span><span style="color:#010409">(Unit) {</span></span>
+<span class="line"><span style="color:#512598">      detectDragGestures</span><span style="color:#010409"> { change, _ </span><span style="color:#A0111F">-&gt;</span></span>
+<span class="line"><span style="color:#010409">        lensCenter </span><span style="color:#A0111F">=</span><span style="color:#010409"> change.position</span></span>
+<span class="line"><span style="color:#010409">      }</span></span>
+<span class="line"><span style="color:#010409">    }</span></span>
+<span class="line"><span style="color:#010409">    .</span><span style="color:#512598">cloudy</span><span style="color:#010409">(radius </span><span style="color:#A0111F">=</span><span style="color:#023B95"> 6</span><span style="color:#010409">.dp) </span><span style="color:#59636E">// Optional blur</span></span>
+<span class="line"><span style="color:#010409">    .</span><span style="color:#512598">liquidGlass</span><span style="color:#010409">(lensCenter </span><span style="color:#A0111F">=</span><span style="color:#010409"> lensCenter),</span></span>
+<span class="line"><span style="color:#010409">) {</span></span>
+<span class="line"><span style="color:#512598">  Image</span><span style="color:#010409">(</span></span>
+<span class="line"><span style="color:#010409">    painter </span><span style="color:#A0111F">=</span><span style="color:#512598"> painterResource</span><span style="color:#010409">(Res.drawable.photo),</span></span>
+<span class="line"><span style="color:#010409">    contentDescription </span><span style="color:#A0111F">=</span><span style="color:#023B95"> null</span><span style="color:#010409">,</span></span>
+<span class="line"><span style="color:#010409">    modifier </span><span style="color:#A0111F">=</span><span style="color:#010409"> Modifier.</span><span style="color:#512598">fillMaxSize</span><span style="color:#010409">(),</span></span>
+<span class="line"><span style="color:#010409">  )</span></span>
+<span class="line"><span style="color:#010409">}</span></span></code></pre>
+<p>The lens does not blur. Add <code>Modifier.cloudy()</code> for that, as above. The two work on their own or <a href="/Cloudy/start/choose/#combine-effects">together</a>.</p>
+<p>The lens changes everything inside the composable. Keep labels and buttons that should stay as they are in a separate layer.</p>
+<h2 id="shape-the-lens">Shape the lens</h2>
+<pre class="astro-code github-light-high-contrast" style="background-color:#ffffff;color:#010409; overflow-x: auto;" tabindex="0" data-language="kotlin"><code><span class="line"><span style="color:#010409">Modifier.</span><span style="color:#512598">liquidGlass</span><span style="color:#010409">(</span></span>
+<span class="line"><span style="color:#010409">  lensCenter </span><span style="color:#A0111F">=</span><span style="color:#010409"> lensCenter,</span></span>
+<span class="line"><span style="color:#010409">  lensSize </span><span style="color:#A0111F">=</span><span style="color:#512598"> DpSize</span><span style="color:#010409">(</span><span style="color:#023B95">130</span><span style="color:#010409">.dp, </span><span style="color:#023B95">130</span><span style="color:#010409">.dp), </span><span style="color:#59636E">// Size of the lens</span></span>
+<span class="line"><span style="color:#010409">  cornerRadius </span><span style="color:#A0111F">=</span><span style="color:#023B95"> 20</span><span style="color:#010409">.dp,         </span><span style="color:#59636E">// Rounded corners</span></span>
+<span class="line"><span style="color:#010409">  refractionHeight </span><span style="color:#A0111F">=</span><span style="color:#023B95"> 0.25f</span><span style="color:#010409">,     </span><span style="color:#59636E">// Width of the refracting band along the edge</span></span>
+<span class="line"><span style="color:#010409">  refractionAmount </span><span style="color:#A0111F">=</span><span style="color:#023B95"> 0.25f</span><span style="color:#010409">,     </span><span style="color:#59636E">// Displacement at the edge</span></span>
+<span class="line"><span style="color:#010409">  dispersion </span><span style="color:#A0111F">=</span><span style="color:#023B95"> 0.0f</span><span style="color:#010409">,            </span><span style="color:#59636E">// Color fringes</span></span>
+<span class="line"><span style="color:#010409">  saturation </span><span style="color:#A0111F">=</span><span style="color:#023B95"> 1.0f</span><span style="color:#010409">,</span></span>
+<span class="line"><span style="color:#010409">  contrast </span><span style="color:#A0111F">=</span><span style="color:#023B95"> 1.0f</span><span style="color:#010409">,</span></span>
+<span class="line"><span style="color:#010409">  tint </span><span style="color:#A0111F">=</span><span style="color:#010409"> Color.Transparent,</span></span>
+<span class="line"><span style="color:#010409">  rimWidth </span><span style="color:#A0111F">=</span><span style="color:#023B95"> 1.5</span><span style="color:#010409">.dp,            </span><span style="color:#59636E">// Width of the lit rim</span></span>
+<span class="line"><span style="color:#010409">)</span></span></code></pre>
+<p>For a round lens, set <code>cornerRadius</code> to half of <code>lensSize</code>.</p>
+<h2 id="parameters">Parameters</h2>
+<pre class="astro-code github-light-high-contrast" style="background-color:#ffffff;color:#010409; overflow-x: auto;" tabindex="0" data-language="kotlin"><code><span class="line"><span style="color:#A0111F">fun</span><span style="color:#702C00"> Modifier</span><span style="color:#010409">.</span><span style="color:#512598">liquidGlass</span><span style="color:#010409">(</span></span>
+<span class="line"><span style="color:#010409">  lensCenter: </span><span style="color:#702C00">Offset</span><span style="color:#010409">,</span></span>
+<span class="line"><span style="color:#010409">  lensSize: </span><span style="color:#702C00">DpSize</span><span style="color:#A0111F"> =</span><span style="color:#010409"> LiquidGlassDefaults.LensSize,</span></span>
+<span class="line"><span style="color:#010409">  cornerRadius: </span><span style="color:#702C00">Dp</span><span style="color:#A0111F"> =</span><span style="color:#010409"> LiquidGlassDefaults.CornerRadius,</span></span>
+<span class="line"><span style="color:#010409">  refractionHeight: </span><span style="color:#702C00">Float</span><span style="color:#A0111F"> =</span><span style="color:#010409"> LiquidGlassDefaults.REFRACTION_HEIGHT,</span></span>
+<span class="line"><span style="color:#010409">  refractionAmount: </span><span style="color:#702C00">Float</span><span style="color:#A0111F"> =</span><span style="color:#010409"> LiquidGlassDefaults.REFRACTION_AMOUNT,</span></span>
+<span class="line"><span style="color:#010409">  dispersion: </span><span style="color:#702C00">Float</span><span style="color:#A0111F"> =</span><span style="color:#010409"> LiquidGlassDefaults.DISPERSION,</span></span>
+<span class="line"><span style="color:#010409">  saturation: </span><span style="color:#702C00">Float</span><span style="color:#A0111F"> =</span><span style="color:#010409"> LiquidGlassDefaults.SATURATION,</span></span>
+<span class="line"><span style="color:#010409">  contrast: </span><span style="color:#702C00">Float</span><span style="color:#A0111F"> =</span><span style="color:#010409"> LiquidGlassDefaults.CONTRAST,</span></span>
+<span class="line"><span style="color:#010409">  tint: </span><span style="color:#702C00">Color</span><span style="color:#A0111F"> =</span><span style="color:#010409"> LiquidGlassDefaults.TINT,</span></span>
+<span class="line"><span style="color:#010409">  rimWidth: </span><span style="color:#702C00">Dp</span><span style="color:#A0111F"> =</span><span style="color:#010409"> LiquidGlassDefaults.RimWidth,</span></span>
+<span class="line"><span style="color:#010409">  light: </span><span style="color:#702C00">LiquidGlassLight</span><span style="color:#A0111F"> =</span><span style="color:#010409"> LiquidGlassDefaults.Light,</span></span>
+<span class="line"><span style="color:#010409">  specular: </span><span style="color:#702C00">LiquidGlassSpecular</span><span style="color:#A0111F"> =</span><span style="color:#010409"> LiquidGlassDefaults.Specular,</span></span>
+<span class="line"><span style="color:#010409">  enabled: </span><span style="color:#702C00">Boolean</span><span style="color:#A0111F"> =</span><span style="color:#023B95"> true</span><span style="color:#010409">,</span></span>
+<span class="line"><span style="color:#010409">  zoom: </span><span style="color:#702C00">Float</span><span style="color:#A0111F"> =</span><span style="color:#010409"> LiquidGlassDefaults.ZOOM,</span></span>
+<span class="line"><span style="color:#010409">): </span><span style="color:#702C00">Modifier</span></span></code></pre>
+<p>The last column tells whether the parameter works on Android 6 to 12L (API 23–32), which have no runtime shaders.</p>
+<table>
+<thead>
+<tr>
+<th>Parameter</th>
+<th>Default</th>
+<th>Description</th>
+<th>Android 12L and older</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>lensCenter</code></td>
+<td>required</td>
+<td>Center of the lens, in pixels, like a pointer position</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td><code>lensSize</code></td>
+<td><code>DpSize(130.dp, 130.dp)</code></td>
+<td>Width and height of the lens</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td><code>cornerRadius</code></td>
+<td><code>20.dp</code></td>
+<td>Corner radius of the lens</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td><code>refractionHeight</code></td>
+<td><code>0.25f</code></td>
+<td>Width of the band along the edge that bends the content, as a fraction of half the shorter side. <code>0</code> turns refraction off, and <code>1</code> reaches the center</td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>refractionAmount</code></td>
+<td><code>0.25f</code></td>
+<td>How far the content moves at the edge, as a fraction of half the shorter side. It falls to 0 across <code>refractionHeight</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>dispersion</code></td>
+<td><code>0.0f</code></td>
+<td>How far red, green and blue separate, as in a prism</td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>saturation</code></td>
+<td><code>1.0f</code></td>
+<td>Color saturation. <code>1</code> changes nothing</td>
+<td>Approximate</td>
+</tr>
+<tr>
+<td><code>contrast</code></td>
+<td><code>1.0f</code></td>
+<td>Contrast. <code>1</code> changes nothing</td>
+<td>Approximate</td>
+</tr>
+<tr>
+<td><code>tint</code></td>
+<td><code>Color.Transparent</code></td>
+<td>Color over the lens</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td><code>rimWidth</code></td>
+<td><code>1.5.dp</code></td>
+<td>Width of the lit rim, which fades out inward. <code>specular</code> sets its brightness. <code>0.dp</code> draws no rim</td>
+<td>As a translucent white stroke of this width</td>
+</tr>
+<tr>
+<td><code>light</code></td>
+<td><code>LiquidGlassDefaults.Light</code>, a fixed light</td>
+<td>Where the light comes from. See <a href="/Cloudy/effects/liquid-glass/#moving-light">Moving light</a></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>specular</code></td>
+<td><code>LiquidGlassDefaults.Specular</code></td>
+<td>Brightness and focus of the highlight. See <a href="/Cloudy/effects/liquid-glass/#highlight">Highlight</a></td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>enabled</code></td>
+<td><code>true</code></td>
+<td><code>false</code> turns the lens off</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td><code>zoom</code></td>
+<td><code>0f</code>, automatic</td>
+<td>Magnification around <code>lensCenter</code>. See <a href="/Cloudy/effects/liquid-glass/#zoom">Zoom</a></td>
+<td>Yes</td>
+</tr>
+</tbody>
+</table>
+<p><code>LiquidGlassDefaults</code> holds the defaults: <code>LensSize</code>, <code>CornerRadius</code>, <code>REFRACTION_HEIGHT</code>, <code>REFRACTION_AMOUNT</code>, <code>DISPERSION</code>, <code>SATURATION</code>, <code>CONTRAST</code>, <code>TINT</code>, <code>RimWidth</code>, <code>ZOOM</code>, <code>SPECULAR_INTENSITY</code> (<code>0.7f</code>) and <code>SPECULAR_SHARPNESS</code> (<code>10.0f</code>).</p>
+<h2 id="zoom">Zoom</h2>
+<p><code>zoom</code> scales the content seen through the lens. It does not scale the outline or the light.</p>
+<ul>
+<li><code>0f</code> is automatic: 1.03x on Android 12L (API 32) and older, and 1x elsewhere.</li>
+<li><code>1f</code> does not scale. Pass it to keep the content at its size on older Android versions too.</li>
+<li>A value below 1 zooms out, and can show transparent pixels from outside the content.</li>
+</ul>
+<blockquote>
+<p><strong>Performance on Android 12 and 12L (API 31–32):</strong> this applies when a <code>liquidGlass</code> inside a <code>Modifier.sky</code> container has a <code>Modifier.cloudy(sky = …)</code> in its own content. Any zoom other than 1, also the automatic one, then moves every overlay of that <code>sky</code> from the live GPU blur to a bitmap capture. Pass <code>zoom = 1f</code> to avoid it. Another overlay of that <code>sky</code> inside a clip or a <code>graphicsLayer</code> has the same effect.</p>
+</blockquote>
+<h2 id="highlight">Highlight</h2>
+<p><code>specular</code> takes two values: <code>intensity</code> is the brightness, and <code>sharpness</code> is the focus.</p>
+<pre class="astro-code github-light-high-contrast" style="background-color:#ffffff;color:#010409; overflow-x: auto;" tabindex="0" data-language="kotlin"><code><span class="line"><span style="color:#010409">Modifier.</span><span style="color:#512598">liquidGlass</span><span style="color:#010409">(</span></span>
+<span class="line"><span style="color:#010409">  lensCenter </span><span style="color:#A0111F">=</span><span style="color:#010409"> lensCenter,</span></span>
+<span class="line"><span style="color:#010409">  specular </span><span style="color:#A0111F">=</span><span style="color:#512598"> LiquidGlassSpecular</span><span style="color:#010409">(intensity </span><span style="color:#A0111F">=</span><span style="color:#023B95"> 0.5f</span><span style="color:#010409">, sharpness </span><span style="color:#A0111F">=</span><span style="color:#023B95"> 10f</span><span style="color:#010409">),</span></span>
+<span class="line"><span style="color:#010409">)</span></span></code></pre>
+<p><code>LiquidGlassDefaults.NoSpecular</code> removes the highlight. <code>rimWidth = 0.dp</code> alone removes only the rim.</p>
+<h2 id="moving-light">Moving light</h2>
+<p>The light has a fixed direction by default. Two light sources move it, so that the highlight sweeps over the glass. Both are experimental and need <code>@OptIn(ExperimentalLiquidGlassMotion::class)</code>. They change only the direction of the light, not how the highlight is drawn.</p>
+<h3 id="with-the-device">With the device</h3>
+<p><code>rememberGyroLightSource</code> follows the tilt of the device:</p>
+<pre class="astro-code github-light-high-contrast" style="background-color:#ffffff;color:#010409; overflow-x: auto;" tabindex="0" data-language="kotlin"><code><span class="line"><span style="color:#702C00">@OptIn</span><span style="color:#010409">(ExperimentalLiquidGlassMotion::</span><span style="color:#512598">class</span><span style="color:#010409">)</span></span>
+<span class="line"><span style="color:#702C00">@Composable</span></span>
+<span class="line"><span style="color:#A0111F">fun</span><span style="color:#512598"> GlassCard</span><span style="color:#010409">() {</span></span>
+<span class="line"><span style="color:#59636E">  // One call registers one sensor. In a list, call it once above the list</span></span>
+<span class="line"><span style="color:#A0111F">  val</span><span style="color:#010409"> light </span><span style="color:#A0111F">=</span><span style="color:#512598"> rememberGyroLightSource</span><span style="color:#010409">(enabled </span><span style="color:#A0111F">=</span><span style="color:#023B95"> true</span><span style="color:#010409">)</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#512598">  Box</span><span style="color:#010409">(</span></span>
+<span class="line"><span style="color:#010409">    modifier </span><span style="color:#A0111F">=</span><span style="color:#010409"> Modifier.</span><span style="color:#512598">liquidGlass</span><span style="color:#010409">(</span></span>
+<span class="line"><span style="color:#010409">      lensCenter </span><span style="color:#A0111F">=</span><span style="color:#010409"> lensCenter,</span></span>
+<span class="line"><span style="color:#010409">      light </span><span style="color:#A0111F">=</span><span style="color:#010409"> light,</span></span>
+<span class="line"><span style="color:#010409">    ),</span></span>
+<span class="line"><span style="color:#010409">  ) { </span><span style="color:#59636E">/* ... */</span><span style="color:#010409"> }</span></span>
+<span class="line"><span style="color:#010409">}</span></span></code></pre>
+<blockquote>
+<p><strong>iOS:</strong> the <code>Info.plist</code> of the app must declare <code>NSMotionUsageDescription</code>. Without it, recent iOS versions end the app the first time it reads the motion of the device.</p>
+</blockquote>
+<table>
+<thead>
+<tr>
+<th>Parameter</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>enabled</code></td>
+<td><code>true</code></td>
+<td><code>false</code> keeps the light at <code>base</code> and registers no sensor</td>
+</tr>
+<tr>
+<td><code>hz</code></td>
+<td><code>30</code></td>
+<td>Updates per second, at most</td>
+</tr>
+<tr>
+<td><code>base</code></td>
+<td><code>LiquidGlassDefaults.LIGHT_DIR</code></td>
+<td>Direction of the light when the device lies flat, or when there is no motion to read</td>
+</tr>
+<tr>
+<td><code>tiltGain</code></td>
+<td><code>1.2f</code></td>
+<td>How far a tilt moves the light. Higher moves it more</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>Tilting moves the light from <code>base</code> toward the side of the screen that points up, in portrait and in landscape.</li>
+<li>On desktop, on the web and on devices without a motion sensor, the light stays at <code>base</code>.</li>
+<li>With reduced motion on (an animator scale of 0 on Android, Reduce Motion on iOS), the light stays at <code>base</code> and no sensor is registered. A change of the setting works at once.</li>
+<li>Liquid glass needs Android 13 (API 33) for the light. Older versions ignore it.</li>
+<li>Over a <a href="/Cloudy/effects/backdrop-blur/#add-a-highlight">backdrop blur</a>, Android 12L (API 32) and older still draw a highlight, but it stays at <code>base</code>. On Android 11 (API 30) and older, that needs <code>fallback = BlurFallback.CpuBlur</code>, because a color overlay draws no highlight.</li>
+</ul>
+<h3 id="with-the-composables-own-rotation">With the composable’s own rotation</h3>
+<p><code>rememberTransformLightSource</code> reads the <code>rotationX</code> and <code>rotationY</code> that you give to <code>Modifier.graphicsLayer</code>. It uses no sensor and works on every platform. Turn the glass to move its highlight:</p>
+<section class="example" aria-label="Live example: Tilt light" data-places="[{&quot;key&quot;:&quot;rotationX&quot;,&quot;start&quot;:88,&quot;end&quot;:91,&quot;kind&quot;:&quot;number&quot;,&quot;unit&quot;:&quot;&quot;},{&quot;key&quot;:&quot;rotationY&quot;,&quot;start&quot;:127,&quot;end&quot;:131,&quot;kind&quot;:&quot;number&quot;,&quot;unit&quot;:&quot;&quot;}]">
+<div class="view" data-stage="TiltLight"><div class="host" id="example-TiltLight" data-values="{&quot;rotationX&quot;:&quot;12&quot;,&quot;rotationY&quot;:&quot;-18&quot;}" inert></div><p class="notice" data-notice role="status" hidden><span></span> <button type="button">Try again</button></p><noscript><p class="notice">The live example needs JavaScript.</p></noscript></div>
+<div class="source">
+<div class="controls"><label><span>Rotation x</span><input type="range" min="-40" max="40" step="1" value="12" data-key="rotationX"><output data-show="rotationX" data-unit="">12f</output></label><label><span>Rotation y</span><input type="range" min="-40" max="40" step="1" value="-18" data-key="rotationY"><output data-show="rotationY" data-unit="">-18f</output></label></div>
+<pre class="astro-code github-light-high-contrast" style="background-color:#ffffff;color:#010409; overflow-x: auto;" tabindex="0" data-language="kotlin"><code><span class="line"><span style="color:#A0111F">var</span><span style="color:#010409"> size </span><span style="color:#A0111F">by</span><span style="color:#512598"> remember</span><span style="color:#010409"> { </span><span style="color:#512598">mutableStateOf</span><span style="color:#010409">(IntSize.Zero) }</span></span>
+<span class="line"><span style="color:#A0111F">val</span><span style="color:#010409"> turnX </span><span style="color:#A0111F">by</span><span style="color:#512598"> rememberUpdatedState</span><span style="color:#010409">(</span><span style="color:#023B95">12f</span><span style="color:#010409">)</span></span>
+<span class="line"><span style="color:#A0111F">val</span><span style="color:#010409"> turnY </span><span style="color:#A0111F">by</span><span style="color:#512598"> rememberUpdatedState</span><span style="color:#010409">(</span><span style="color:#A0111F">-</span><span style="color:#023B95">18f</span><span style="color:#010409">)</span></span>
+<span class="line"><span style="color:#A0111F">val</span><span style="color:#010409"> light </span><span style="color:#A0111F">=</span><span style="color:#512598"> rememberTransformLightSource</span><span style="color:#010409">(</span></span>
+<span class="line"><span style="color:#010409">  rotationX </span><span style="color:#A0111F">=</span><span style="color:#010409"> { turnX },</span></span>
+<span class="line"><span style="color:#010409">  rotationY </span><span style="color:#A0111F">=</span><span style="color:#010409"> { turnY },</span></span>
+<span class="line"><span style="color:#010409">)</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#512598">Box</span><span style="color:#010409">(contentAlignment </span><span style="color:#A0111F">=</span><span style="color:#010409"> Alignment.Center) {</span></span>
+<span class="line"><span style="color:#512598">  Covers</span><span style="color:#010409">(</span></span>
+<span class="line"><span style="color:#010409">    Modifier</span></span>
+<span class="line"><span style="color:#010409">      .</span><span style="color:#512598">onSizeChanged</span><span style="color:#010409"> { size </span><span style="color:#A0111F">=</span><span style="color:#010409"> it }</span></span>
+<span class="line"><span style="color:#010409">      .</span><span style="color:#512598">graphicsLayer</span><span style="color:#010409"> {</span></span>
+<span class="line"><span style="color:#010409">        rotationX </span><span style="color:#A0111F">=</span><span style="color:#010409"> turnX</span></span>
+<span class="line"><span style="color:#010409">        rotationY </span><span style="color:#A0111F">=</span><span style="color:#010409"> turnY</span></span>
+<span class="line"><span style="color:#010409">        cameraDistance </span><span style="color:#A0111F">=</span><span style="color:#023B95"> 12f</span><span style="color:#A0111F"> *</span><span style="color:#010409"> density</span></span>
+<span class="line"><span style="color:#010409">      }</span></span>
+<span class="line"><span style="color:#010409">      .</span><span style="color:#512598">liquidGlass</span><span style="color:#010409">(</span></span>
+<span class="line"><span style="color:#010409">        lensCenter </span><span style="color:#A0111F">=</span><span style="color:#010409"> size.center.</span><span style="color:#512598">toOffset</span><span style="color:#010409">(),</span></span>
+<span class="line"><span style="color:#010409">        lensSize </span><span style="color:#A0111F">=</span><span style="color:#512598"> DpSize</span><span style="color:#010409">(</span><span style="color:#023B95">220</span><span style="color:#010409">.dp, </span><span style="color:#023B95">140</span><span style="color:#010409">.dp),</span></span>
+<span class="line"><span style="color:#010409">        cornerRadius </span><span style="color:#A0111F">=</span><span style="color:#023B95"> 48</span><span style="color:#010409">.dp,</span></span>
+<span class="line"><span style="color:#010409">        rimWidth </span><span style="color:#A0111F">=</span><span style="color:#023B95"> 3</span><span style="color:#010409">.dp,</span></span>
+<span class="line"><span style="color:#010409">        light </span><span style="color:#A0111F">=</span><span style="color:#010409"> light,</span></span>
+<span class="line"><span style="color:#010409">        specular </span><span style="color:#A0111F">=</span><span style="color:#512598"> LiquidGlassSpecular</span><span style="color:#010409">(intensity </span><span style="color:#A0111F">=</span><span style="color:#023B95"> 1f</span><span style="color:#010409">),</span></span>
+<span class="line"><span style="color:#010409">      ),</span></span>
+<span class="line"><span style="color:#010409">  )</span></span>
+<span class="line"><span style="color:#010409">}</span></span></code></pre>
+<details class="imports" data-pagefind-ignore><summary>Imports</summary>
+<pre class="astro-code github-light-high-contrast" style="background-color:#ffffff;color:#010409; overflow-x: auto;" tabindex="0" data-language="kotlin"><code><span class="line"><span style="color:#A0111F">import</span><span style="color:#702C00"> androidx.compose.foundation.layout.Box</span></span>
+<span class="line"><span style="color:#A0111F">import</span><span style="color:#702C00"> androidx.compose.runtime.Composable</span></span>
+<span class="line"><span style="color:#A0111F">import</span><span style="color:#702C00"> androidx.compose.runtime.getValue</span></span>
+<span class="line"><span style="color:#A0111F">import</span><span style="color:#702C00"> androidx.compose.runtime.mutableStateOf</span></span>
+<span class="line"><span style="color:#A0111F">import</span><span style="color:#702C00"> androidx.compose.runtime.remember</span></span>
+<span class="line"><span style="color:#A0111F">import</span><span style="color:#702C00"> androidx.compose.runtime.rememberUpdatedState</span></span>
+<span class="line"><span style="color:#A0111F">import</span><span style="color:#702C00"> androidx.compose.runtime.setValue</span></span>
+<span class="line"><span style="color:#A0111F">import</span><span style="color:#702C00"> androidx.compose.ui.Alignment</span></span>
+<span class="line"><span style="color:#A0111F">import</span><span style="color:#702C00"> androidx.compose.ui.Modifier</span></span>
+<span class="line"><span style="color:#A0111F">import</span><span style="color:#702C00"> androidx.compose.ui.graphics.graphicsLayer</span></span>
+<span class="line"><span style="color:#A0111F">import</span><span style="color:#702C00"> androidx.compose.ui.layout.onSizeChanged</span></span>
+<span class="line"><span style="color:#A0111F">import</span><span style="color:#702C00"> androidx.compose.ui.unit.DpSize</span></span>
+<span class="line"><span style="color:#A0111F">import</span><span style="color:#702C00"> androidx.compose.ui.unit.IntSize</span></span>
+<span class="line"><span style="color:#A0111F">import</span><span style="color:#702C00"> androidx.compose.ui.unit.center</span></span>
+<span class="line"><span style="color:#A0111F">import</span><span style="color:#702C00"> androidx.compose.ui.unit.dp</span></span>
+<span class="line"><span style="color:#A0111F">import</span><span style="color:#702C00"> androidx.compose.ui.unit.toOffset</span></span>
+<span class="line"><span style="color:#A0111F">import</span><span style="color:#702C00"> com.skydoves.cloudy.ExperimentalLiquidGlassMotion</span></span>
+<span class="line"><span style="color:#A0111F">import</span><span style="color:#702C00"> com.skydoves.cloudy.LiquidGlassSpecular</span></span>
+<span class="line"><span style="color:#A0111F">import</span><span style="color:#702C00"> com.skydoves.cloudy.liquidGlass</span></span>
+<span class="line"><span style="color:#A0111F">import</span><span style="color:#702C00"> com.skydoves.cloudy.rememberTransformLightSource</span></span></code></pre>
+</details>
+</div>
+</section>
+<p>In your own code, the rotations usually come from state:</p>
+<pre class="astro-code github-light-high-contrast" style="background-color:#ffffff;color:#010409; overflow-x: auto;" tabindex="0" data-language="kotlin"><code><span class="line"><span style="color:#702C00">@OptIn</span><span style="color:#010409">(ExperimentalLiquidGlassMotion::</span><span style="color:#512598">class</span><span style="color:#010409">)</span></span>
+<span class="line"><span style="color:#702C00">@Composable</span></span>
+<span class="line"><span style="color:#A0111F">fun</span><span style="color:#512598"> TiltCard</span><span style="color:#010409">() {</span></span>
+<span class="line"><span style="color:#A0111F">  var</span><span style="color:#010409"> rx </span><span style="color:#A0111F">by</span><span style="color:#512598"> remember</span><span style="color:#010409"> { </span><span style="color:#512598">mutableFloatStateOf</span><span style="color:#010409">(</span><span style="color:#023B95">0f</span><span style="color:#010409">) }</span></span>
+<span class="line"><span style="color:#A0111F">  var</span><span style="color:#010409"> ry </span><span style="color:#A0111F">by</span><span style="color:#512598"> remember</span><span style="color:#010409"> { </span><span style="color:#512598">mutableFloatStateOf</span><span style="color:#010409">(</span><span style="color:#023B95">0f</span><span style="color:#010409">) }</span></span>
+<span class="line"><span style="color:#A0111F">  val</span><span style="color:#010409"> light </span><span style="color:#A0111F">=</span><span style="color:#512598"> rememberTransformLightSource</span><span style="color:#010409">(rotationX </span><span style="color:#A0111F">=</span><span style="color:#010409"> { rx }, rotationY </span><span style="color:#A0111F">=</span><span style="color:#010409"> { ry })</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#512598">  Box</span><span style="color:#010409">(</span></span>
+<span class="line"><span style="color:#010409">    modifier </span><span style="color:#A0111F">=</span><span style="color:#010409"> Modifier</span></span>
+<span class="line"><span style="color:#010409">      .</span><span style="color:#512598">graphicsLayer</span><span style="color:#010409"> { rotationX </span><span style="color:#A0111F">=</span><span style="color:#010409"> rx; rotationY </span><span style="color:#A0111F">=</span><span style="color:#010409"> ry; cameraDistance </span><span style="color:#A0111F">=</span><span style="color:#023B95"> 12f</span><span style="color:#A0111F"> *</span><span style="color:#010409"> density }</span></span>
+<span class="line"><span style="color:#010409">      .</span><span style="color:#512598">liquidGlass</span><span style="color:#010409">(lensCenter </span><span style="color:#A0111F">=</span><span style="color:#010409"> lensCenter, light </span><span style="color:#A0111F">=</span><span style="color:#010409"> light),</span></span>
+<span class="line"><span style="color:#010409">  ) { </span><span style="color:#59636E">/* ... */</span><span style="color:#010409"> }</span></span>
+<span class="line"><span style="color:#010409">}</span></span></code></pre>
+<p>The rotations are lambdas, so a new value redraws the glass without a recomposition.</p>
+<h3 id="light-your-own-drawing">Light your own drawing</h3>
+<p><code>direction</code> is where a light stands now. Read it while drawing, and your own shapes and shaders follow the same light as the glass.</p>
+<pre class="astro-code github-light-high-contrast" style="background-color:#ffffff;color:#010409; overflow-x: auto;" tabindex="0" data-language="kotlin"><code><span class="line"><span style="color:#702C00">@OptIn</span><span style="color:#010409">(ExperimentalLiquidGlassMotion::</span><span style="color:#512598">class</span><span style="color:#010409">)</span></span>
+<span class="line"><span style="color:#702C00">@Composable</span></span>
+<span class="line"><span style="color:#A0111F">fun</span><span style="color:#512598"> LightMarker</span><span style="color:#010409">() {</span></span>
+<span class="line"><span style="color:#A0111F">  val</span><span style="color:#010409"> light </span><span style="color:#A0111F">=</span><span style="color:#512598"> rememberGyroLightSource</span><span style="color:#010409">()</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#512598">  Canvas</span><span style="color:#010409">(Modifier.</span><span style="color:#512598">size</span><span style="color:#010409">(</span><span style="color:#023B95">200</span><span style="color:#010409">.dp)) {</span></span>
+<span class="line"><span style="color:#A0111F">    val</span><span style="color:#010409"> length </span><span style="color:#A0111F">=</span><span style="color:#010409"> light.direction.</span><span style="color:#512598">getDistance</span><span style="color:#010409">()</span></span>
+<span class="line"><span style="color:#A0111F">    if</span><span style="color:#010409"> (length </span><span style="color:#A0111F">&gt;</span><span style="color:#023B95"> 0f</span><span style="color:#010409">) {</span></span>
+<span class="line"><span style="color:#A0111F">      val</span><span style="color:#010409"> toLight </span><span style="color:#A0111F">=</span><span style="color:#010409"> light.direction </span><span style="color:#A0111F">/</span><span style="color:#010409"> length</span></span>
+<span class="line"><span style="color:#512598">      drawCircle</span><span style="color:#010409">(Color.White, radius </span><span style="color:#A0111F">=</span><span style="color:#023B95"> 8</span><span style="color:#010409">.dp.</span><span style="color:#512598">toPx</span><span style="color:#010409">(), center </span><span style="color:#A0111F">=</span><span style="color:#010409"> center </span><span style="color:#A0111F">+</span><span style="color:#010409"> toLight </span><span style="color:#A0111F">*</span><span style="color:#023B95"> 80</span><span style="color:#010409">.dp.</span><span style="color:#512598">toPx</span><span style="color:#010409">())</span></span>
+<span class="line"><span style="color:#010409">    }</span></span>
+<span class="line"><span style="color:#010409">  }</span></span>
+<span class="line"><span style="color:#010409">}</span></span></code></pre>
+<p>The value points toward the light in screen space, with y pointing down. Its length has no meaning, so normalize it first, unless it is zero. A light from <code>rememberGyroLightSource</code> stays at <code>base</code> when it reads no sensor: below Android 13, on desktop and web, with reduced motion, when it is disabled, or without the sensor.</p>
+<h3 id="signatures">Signatures</h3>
+<pre class="astro-code github-light-high-contrast" style="background-color:#ffffff;color:#010409; overflow-x: auto;" tabindex="0" data-language="kotlin"><code><span class="line"><span style="color:#A0111F">class</span><span style="color:#702C00"> LiquidGlassLight</span><span style="color:#010409"> {</span></span>
+<span class="line"><span style="color:#59636E">  // From the surface toward the light, in screen space, with y pointing down</span></span>
+<span class="line"><span style="color:#A0111F">  val</span><span style="color:#010409"> direction: </span><span style="color:#702C00">Offset</span></span>
+<span class="line"><span style="color:#010409">}</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#59636E">// A fixed light. The direction is in screen space, with y pointing down</span></span>
+<span class="line"><span style="color:#A0111F">fun</span><span style="color:#512598"> LiquidGlassLight</span><span style="color:#010409">(direction: </span><span style="color:#702C00">Offset</span><span style="color:#010409">): </span><span style="color:#702C00">LiquidGlassLight</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#702C00">@ExperimentalLiquidGlassMotion</span></span>
+<span class="line"><span style="color:#702C00">@Composable</span></span>
+<span class="line"><span style="color:#A0111F">fun</span><span style="color:#512598"> rememberGyroLightSource</span><span style="color:#010409">(</span></span>
+<span class="line"><span style="color:#010409">  enabled: </span><span style="color:#702C00">Boolean</span><span style="color:#A0111F"> =</span><span style="color:#023B95"> true</span><span style="color:#010409">,</span></span>
+<span class="line"><span style="color:#010409">  hz: </span><span style="color:#702C00">Int</span><span style="color:#A0111F"> =</span><span style="color:#023B95"> 30</span><span style="color:#010409">,</span></span>
+<span class="line"><span style="color:#010409">  base: </span><span style="color:#702C00">Offset</span><span style="color:#A0111F"> =</span><span style="color:#010409"> LiquidGlassDefaults.LIGHT_DIR,</span></span>
+<span class="line"><span style="color:#010409">  tiltGain: </span><span style="color:#702C00">Float</span><span style="color:#A0111F"> =</span><span style="color:#023B95"> 1.2f</span><span style="color:#010409">,</span></span>
+<span class="line"><span style="color:#010409">): </span><span style="color:#702C00">LiquidGlassLight</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#702C00">@ExperimentalLiquidGlassMotion</span></span>
+<span class="line"><span style="color:#702C00">@Composable</span></span>
+<span class="line"><span style="color:#A0111F">fun</span><span style="color:#512598"> rememberTransformLightSource</span><span style="color:#010409">(</span></span>
+<span class="line"><span style="color:#010409">  rotationX: () </span><span style="color:#A0111F">-&gt;</span><span style="color:#010409"> Float,</span></span>
+<span class="line"><span style="color:#010409">  rotationY: () </span><span style="color:#A0111F">-&gt;</span><span style="color:#010409"> Float,</span></span>
+<span class="line"><span style="color:#010409">  base: </span><span style="color:#702C00">Offset</span><span style="color:#A0111F"> =</span><span style="color:#010409"> LiquidGlassDefaults.LIGHT_DIR,</span></span>
+<span class="line"><span style="color:#010409">  gain: </span><span style="color:#702C00">Float</span><span style="color:#A0111F"> =</span><span style="color:#023B95"> 1.2f</span><span style="color:#010409">,</span></span>
+<span class="line"><span style="color:#010409">): </span><span style="color:#702C00">LiquidGlassLight</span></span></code></pre>
+<h2 id="platform-support">Platform support</h2>
+<table>
+<thead>
+<tr>
+<th>Platform</th>
+<th>Drawn with</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Android 13 (API 33) and newer</td>
+<td><code>RuntimeShader</code> (AGSL)</td>
+<td>Full effect</td>
+</tr>
+<tr>
+<td>Android 6 to 12L (API 23–32)</td>
+<td>Fallback without a shader</td>
+<td>Zoom, tint, rim and shape. No refraction</td>
+</tr>
+<tr>
+<td>iOS, macOS, desktop, web</td>
+<td>Skia <code>RuntimeEffect</code> (SkSL)</td>
+<td>Full effect</td>
+</tr>
+</tbody>
+</table>
+</main><footer><section><h2>Start</h2><ul><li><a href="/Cloudy/start/quick-start/">Quick start</a></li><li><a href="/Cloudy/start/choose/">Which effect?</a></li></ul></section><section><h2>Effects</h2><ul><li><a href="/Cloudy/effects/content-blur/">Content blur</a></li><li><a href="/Cloudy/effects/backdrop-blur/">Backdrop blur</a></li><li><a href="/Cloudy/effects/liquid-glass/">Liquid glass</a></li><li><a href="/Cloudy/effects/texture/">Texture</a></li><li><a href="/Cloudy/effects/texture-gallery/">Texture gallery</a></li></ul></section><section><h2>Shaders</h2><ul><li><a href="/Cloudy/shaders/getting-started/">Getting started</a></li><li><a href="/Cloudy/shaders/coordinates-and-colors/">Coordinates &amp; Colors</a></li><li><a href="/Cloudy/shaders/uniforms/">Uniforms</a></li><li><a href="/Cloudy/shaders/animation/">Animation</a></li><li><a href="/Cloudy/shaders/texture-recipes/">Texture recipes</a></li><li><a href="/Cloudy/shaders/shader-recipes/">Shader recipes</a></li><li><a href="/Cloudy/shaders/language/">Language reference</a></li><li><a href="/Cloudy/shaders/mirage/">Shader effects</a></li><li><a href="/Cloudy/shaders/first-shader/">Your first shader</a></li><li><a href="/Cloudy/shaders/landscapes/">Landscapes</a></li></ul></section><section><h2>Reference</h2><ul><li><a href="/Cloudy/reference/platforms/">Platform support</a></li><li><a href="/Cloudy/reference/migrate/">Migrate from 0.7.x</a></li><li><a href="/Cloudy/reference/migrate-alpha01/">Migrate from 1.0.0-alpha01</a></li><li><a href="/Cloudy/reference/license/">License and credits</a></li></ul></section><section><h2>Elsewhere</h2><ul><li><a href="https://github.com/skydoves/Cloudy">GitHub</a></li><li><a href="/Cloudy/llms.txt">llms.txt</a></li></ul></section></footer><dialog id="search" aria-label="Search the documentation"><form><input type="search" placeholder="Search" aria-label="Search" autocomplete="off"><button type="button">Close</button></form><p role="status"></p><ul></ul></dialog><script type="module" src="/Cloudy/_astro/Page.astro_astro_type_script_index_0_lang.BY2MZFEj.js"></script></body></html>

@@ -1,0 +1,370 @@
+<!DOCTYPE html><html lang="en" data-base="/Cloudy/"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Migrate from 0.7.x · Cloudy</title><meta name="description" content="Lengths, names and shader code to change when you move from 0.7.x to 1.0."><meta name="theme-color" content="#1a0a3c"><link rel="canonical" href="https://skydoves.github.io/Cloudy/reference/migrate/"><link rel="icon" href="/Cloudy/favicon.svg" type="image/svg+xml"><link rel="preload" href="/Cloudy/fonts/martian.woff2" as="font" type="font/woff2" crossorigin><link rel="describedby" type="text/plain" href="/Cloudy/llms.txt"><link rel="alternate" type="text/markdown" href="/Cloudy/reference/migrate.md"><style>.landscapes[data-astro-cid-vhzvjpwf]{grid-template-columns:repeat(2,minmax(0,1fr));gap:1.5rem 1rem;display:grid}[data-astro-cid-vhzvjpwf][data-landscape]{position:relative}[data-astro-cid-vhzvjpwf][data-landscape]:not(.expanded) a[data-astro-cid-vhzvjpwf]:after{content:"";position:absolute;inset:0}.expanded[data-astro-cid-vhzvjpwf]{grid-column:1/-1}.expanded[data-astro-cid-vhzvjpwf] a[data-astro-cid-vhzvjpwf]{margin-left:1rem}.picture[data-astro-cid-vhzvjpwf]{aspect-ratio:3/2;margin-bottom:.5rem;position:relative;overflow:hidden}.host[data-astro-cid-vhzvjpwf]{transform-origin:0 0}p[data-astro-cid-vhzvjpwf]{margin:.3rem 0 0;font-size:.95rem}
+</style><link rel="stylesheet" href="/Cloudy/_astro/bands.BsKn2IEi.css"></head><body><a class="skip" href="#main">Skip to content</a><header class="top"><a class="logo" href="/Cloudy/"><img src="/Cloudy/logo_dark.svg" alt="Cloudy" width="118" height="26"></a><nav aria-label="Main"><a href="/Cloudy/start/quick-start/">Quick start</a><details class="menu"><summary>Docs</summary><div><section><h2>Start</h2><ul><li><a href="/Cloudy/start/quick-start/">Quick start</a></li><li><a href="/Cloudy/start/choose/">Which effect?</a></li></ul></section><section><h2>Effects</h2><ul><li><a href="/Cloudy/effects/content-blur/">Content blur</a></li><li><a href="/Cloudy/effects/backdrop-blur/">Backdrop blur</a></li><li><a href="/Cloudy/effects/liquid-glass/">Liquid glass</a></li><li><a href="/Cloudy/effects/texture/">Texture</a></li><li><a href="/Cloudy/effects/texture-gallery/">Texture gallery</a></li></ul></section><section><h2>Shaders</h2><ul><li><a href="/Cloudy/shaders/getting-started/">Getting started</a></li><li><a href="/Cloudy/shaders/coordinates-and-colors/">Coordinates &amp; Colors</a></li><li><a href="/Cloudy/shaders/uniforms/">Uniforms</a></li><li><a href="/Cloudy/shaders/animation/">Animation</a></li><li><a href="/Cloudy/shaders/texture-recipes/">Texture recipes</a></li><li><a href="/Cloudy/shaders/shader-recipes/">Shader recipes</a></li><li><a href="/Cloudy/shaders/language/">Language reference</a></li><li><a href="/Cloudy/shaders/mirage/">Shader effects</a></li><li><a href="/Cloudy/shaders/first-shader/">Your first shader</a></li><li><a href="/Cloudy/shaders/landscapes/">Landscapes</a></li></ul></section><section><h2>Reference</h2><ul><li><a href="/Cloudy/reference/platforms/">Platform support</a></li><li><a href="/Cloudy/reference/migrate/" aria-current="page">Migrate from 0.7.x</a></li><li><a href="/Cloudy/reference/migrate-alpha01/">Migrate from 1.0.0-alpha01</a></li><li><a href="/Cloudy/reference/license/">License and credits</a></li></ul></section></div></details><a class="wide" href="https://github.com/skydoves/Cloudy">GitHub</a><button type="button" data-search aria-keyshortcuts="/">Search</button></nav></header><nav class="strips" aria-label="Effects"><div class="band" data-band="0"><a href="/Cloudy/effects/content-blur/"><b>Content blur</b> <span>Blurs what a composable draws</span></a></div><div class="band" data-band="1"><a href="/Cloudy/effects/backdrop-blur/"><b>Backdrop blur</b> <span>Blurs what is behind it</span></a></div><div class="band" data-band="2"><a href="/Cloudy/effects/liquid-glass/"><b>Liquid glass</b> <span>Bends it through a lens</span></a></div><div class="band" data-band="3"><a href="/Cloudy/shaders/getting-started/"><b>Shaders</b> <span>Draws it with your own code</span></a></div></nav><main id="main" class="prose" data-pagefind-body><header class="head"><div><h1>Migrate from 0.7.x</h1><p class="lead">Lengths, names and shader code to change when you move from 0.7.x to 1.0.</p></div><div class="side" data-pagefind-ignore><nav class="parts" aria-label="On this page"><a href="#lengths-in-dp">Lengths in Dp</a><a href="#blur-on-android-11-and-lower">Blur on Android 11 and lower</a><a href="#blur-states">Blur states</a><a href="#liquid-glass-names">Liquid glass names</a><a href="#compiled-libraries">Compiled libraries</a><a href="#shader-api">Shader API</a><a href="#moving-from-mirageshaders">Moving from MirageShaders</a></nav><p class="facts"><a href="/Cloudy/reference/migrate.md">View as Markdown</a><button type="button" data-copy-page="/Cloudy/reference/migrate.md">Copy as Markdown</button></p></div></header><p>This page is for apps on 0.7.x. If you already use <code>1.0.0-alpha01</code>, start with <a href="/Cloudy/reference/migrate-alpha01/">Migrate from 1.0.0-alpha01</a>.</p>
+<p>Lengths are now in <code>Dp</code>, so an effect looks the same on every screen density, and <code>Modifier.liquidGlass</code> uses the usual graphics terms. <code>Modifier.sky</code>, <code>Modifier.cloudy</code> and <code>Modifier.liquidGlass</code> are no longer <code>@Composable</code>, except for the deprecated pixel versions.</p>
+<h2 id="lengths-in-dp">Lengths in Dp</h2>
+<table>
+<thead>
+<tr>
+<th>0.7.x</th>
+<th>1.0</th>
+<th>Old form</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>cloudy(radius = 20)</code>, <code>cloudy(sky, radius = 20)</code></td>
+<td><code>radius = 8.dp</code></td>
+<td>Deprecated</td>
+</tr>
+<tr>
+<td><code>CloudyDefaults.BACKGROUND_RADIUS</code></td>
+<td><code>CloudyDefaults.BackgroundBlurRadius</code></td>
+<td>Deprecated</td>
+</tr>
+<tr>
+<td><code>liquidGlass(lensSize = Size(350f, 350f), cornerRadius = 50f)</code></td>
+<td><code>lensSize = DpSize(130.dp, 130.dp)</code>, <code>cornerRadius = 20.dp</code></td>
+<td>Deprecated</td>
+</tr>
+<tr>
+<td><code>LiquidGlassDefaults.LENS_SIZE</code>, <code>CORNER_RADIUS</code></td>
+<td><code>LensSize</code>, <code>CornerRadius</code></td>
+<td>Deprecated</td>
+</tr>
+</tbody>
+</table>
+<p>Calls with pixel values still compile, with a deprecation warning. One exception is a call that passes a current argument, such as <code>rimWidth</code> or <code>specular</code>, together with a pixel <code>cornerRadius</code> or <code>rimWidth</code> but without <code>lensSize</code>. Convert its lengths to <code>Dp</code>.</p>
+<p>To keep the exact size, convert the pixel value with the density: <code>with(LocalDensity.current) { 350f.toDp() }</code>. <code>lensCenter</code> is still in pixels, like pointer positions.</p>
+<p>A call that passes no length now takes the <code>Dp</code> default. The defaults match the old pixel values at a density of about 2.6, so the effect is smaller in pixels on a lower density, such as a desktop at 1x, and larger on a higher one.</p>
+<h2 id="blur-on-android-11-and-lower">Blur on Android 11 and lower</h2>
+<table>
+<thead>
+<tr>
+<th>0.7.x</th>
+<th>1.0</th>
+<th>Old form</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>cloudy(sky, cpuBlurEnabled = true)</code></td>
+<td><code>cloudy(sky, fallback = BlurFallback.CpuBlur)</code></td>
+<td>Deprecated together with the pixel <code>radius</code>; without a <code>radius</code>, replace it</td>
+</tr>
+<tr>
+<td><code>cloudy(sky, cpuBlurEnabled = false)</code></td>
+<td><code>cloudy(sky, fallback = BlurFallback.ColorOverlay())</code>, the default</td>
+<td>Same as above</td>
+</tr>
+<tr>
+<td><code>CloudyDefaults.CPP_BLUR_ENABLED</code></td>
+<td><code>BlurFallback.ColorOverlay()</code></td>
+<td>Deprecated</td>
+</tr>
+</tbody>
+</table>
+<p>To choose the color on those devices, pass it: <code>BlurFallback.ColorOverlay(color)</code> draws <code>color</code> instead of <code>tint</code>.</p>
+<h2 id="blur-states">Blur states</h2>
+<table>
+<thead>
+<tr>
+<th>0.7.x</th>
+<th>1.0</th>
+<th>Old form</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>CloudyState.Success.Scrim</code></td>
+<td><code>CloudyState.Success.ColorOverlay</code></td>
+<td>Deprecated</td>
+</tr>
+<tr>
+<td><code>CloudyState.Nothing</code></td>
+<td><code>CloudyState.Idle</code></td>
+<td>Deprecated</td>
+</tr>
+</tbody>
+</table>
+<p>The old names are the same objects as the new ones, so <code>is</code>, <code>==</code> and <code>when</code> match them as before. They need Kotlin 2.3 or newer. The text of a state follows its new name: <code>toString()</code> returns <code>Idle</code> and <code>ColorOverlay</code>, so check code that compares or logs it.</p>
+<p><code>CloudyState</code> is no longer sealed, because a later version can add states. A <code>when</code> that returns a value now needs an <code>else</code> branch, and so does one over <code>CloudyState.Success</code>. One that returns nothing compiles as before, but the compiler no longer tells you about a state it misses. Kotlin code can no longer implement either type.</p>
+<p><code>state.bitmap</code> of <code>CloudyState.Success.Captured</code> now stays valid for as long as you keep it. In 0.7.x a backdrop blur recycled it as soon as the next blur was ready, and when it left the screen. A copy made only to avoid that is no longer needed. Do not change or recycle the bitmap.</p>
+<h2 id="liquid-glass-names">Liquid glass names</h2>
+<p>The refraction and specular renames do not change the rendering of a call that also passes its lengths. A call without <code>lensSize</code> or <code>cornerRadius</code> moves from the pixel defaults of the old names to the <code>Dp</code> defaults of the new ones, so its lens changes size. To keep the size, convert 350 and 50 pixels to <code>Dp</code> and pass them. The rim changes too if you do not pass <code>edge</code>: it was 4 pixels wide where the shader does not run and 12 pixels elsewhere, and is now <code>1.5.dp</code>.</p>
+<p>On Android 12L and older, the lens now magnifies its content by 1.03x. Pass <code>zoom = 1f</code> for the previous look, also in a call with the old names.</p>
+<table>
+<thead>
+<tr>
+<th>0.7.x name</th>
+<th>1.0 name</th>
+<th>Old name</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>refraction</code> argument</td>
+<td><code>refractionHeight</code></td>
+<td>Deprecated</td>
+</tr>
+<tr>
+<td><code>curve</code> argument</td>
+<td><code>refractionAmount</code></td>
+<td>Deprecated</td>
+</tr>
+<tr>
+<td><code>glow</code> argument</td>
+<td><code>specular</code></td>
+<td>Deprecated</td>
+</tr>
+<tr>
+<td><code>edge</code> argument</td>
+<td><code>rimWidth</code></td>
+<td>Deprecated: multiply the value by 20 for the width in pixels, then convert it to <code>Dp</code></td>
+</tr>
+<tr>
+<td><code>LiquidGlassGlow</code></td>
+<td><code>LiquidGlassSpecular</code></td>
+<td>Deprecated</td>
+</tr>
+<tr>
+<td><code>LiquidGlassDefaults.REFRACTION</code>, <code>CURVE</code></td>
+<td><code>REFRACTION_HEIGHT</code>, <code>REFRACTION_AMOUNT</code></td>
+<td>Deprecated</td>
+</tr>
+<tr>
+<td><code>LiquidGlassDefaults.EDGE</code></td>
+<td><code>RimWidth</code></td>
+<td>Deprecated</td>
+</tr>
+<tr>
+<td><code>LiquidGlassDefaults.Glow</code>, <code>NoGlow</code></td>
+<td><code>Specular</code>, <code>NoSpecular</code></td>
+<td>Deprecated</td>
+</tr>
+<tr>
+<td><code>LiquidGlassDefaults.GLOW_INTENSITY</code>, <code>GLOW_SHARPNESS</code></td>
+<td><code>SPECULAR_INTENSITY</code>, <code>SPECULAR_SHARPNESS</code></td>
+<td>Deprecated</td>
+</tr>
+</tbody>
+</table>
+<p>The older <code>Modifier.liquidGlassTuned</code> is deprecated too. Pass <code>specular</code> to <code>Modifier.liquidGlass</code> instead.</p>
+<p>The highlight itself is also drawn in a new way, so it looks different from 0.7.x on purpose. The fixed light keeps its direction.</p>
+<pre class="astro-code github-light-high-contrast" style="background-color:#ffffff;color:#010409; overflow-x: auto;" tabindex="0" data-language="kotlin"><code><span class="line"><span style="color:#59636E">// 0.7.x</span></span>
+<span class="line"><span style="color:#010409">Modifier.</span><span style="color:#512598">liquidGlass</span><span style="color:#010409">(</span></span>
+<span class="line"><span style="color:#010409">  lensCenter </span><span style="color:#A0111F">=</span><span style="color:#010409"> center,</span></span>
+<span class="line"><span style="color:#010409">  refraction </span><span style="color:#A0111F">=</span><span style="color:#023B95"> 0.3f</span><span style="color:#010409">,</span></span>
+<span class="line"><span style="color:#010409">  curve </span><span style="color:#A0111F">=</span><span style="color:#023B95"> 0.2f</span><span style="color:#010409">,</span></span>
+<span class="line"><span style="color:#010409">  glow </span><span style="color:#A0111F">=</span><span style="color:#512598"> LiquidGlassGlow</span><span style="color:#010409">(intensity </span><span style="color:#A0111F">=</span><span style="color:#023B95"> 0.5f</span><span style="color:#010409">),</span></span>
+<span class="line"><span style="color:#010409">)</span></span></code></pre>
+<pre class="astro-code github-light-high-contrast" style="background-color:#ffffff;color:#010409; overflow-x: auto;" tabindex="0" data-language="kotlin"><code><span class="line"><span style="color:#59636E">// 1.0</span></span>
+<span class="line"><span style="color:#010409">Modifier.</span><span style="color:#512598">liquidGlass</span><span style="color:#010409">(</span></span>
+<span class="line"><span style="color:#010409">  lensCenter </span><span style="color:#A0111F">=</span><span style="color:#010409"> center,</span></span>
+<span class="line"><span style="color:#010409">  refractionHeight </span><span style="color:#A0111F">=</span><span style="color:#023B95"> 0.3f</span><span style="color:#010409">,</span></span>
+<span class="line"><span style="color:#010409">  refractionAmount </span><span style="color:#A0111F">=</span><span style="color:#023B95"> 0.2f</span><span style="color:#010409">,</span></span>
+<span class="line"><span style="color:#010409">  specular </span><span style="color:#A0111F">=</span><span style="color:#512598"> LiquidGlassSpecular</span><span style="color:#010409">(intensity </span><span style="color:#A0111F">=</span><span style="color:#023B95"> 0.5f</span><span style="color:#010409">),</span></span>
+<span class="line"><span style="color:#010409">)</span></span></code></pre>
+<p><code>edge</code> was only an on/off switch on every platform with a shader. <code>rimWidth</code> is a real width everywhere:</p>
+<ul>
+<li>The default is about as wide as before on Android 23–32 at a density of about 2.6, and narrower on a lower one. On the other platforms the rim is narrower than before (1.5.dp instead of a fixed 12 pixels), which is a slight difference. Pass 12 pixels converted to <code>Dp</code> for the previous look.</li>
+<li><code>edge = 0f</code> also removed the whole highlight. Use <code>rimWidth = 0.dp</code> with <code>specular = LiquidGlassDefaults.NoSpecular</code> for that.</li>
+<li>On Android 23–32 the stroke opacity is now fixed at 10%. It used to grow with <code>edge</code>.</li>
+</ul>
+<p>Calls that use the 0.7.x argument names still compile, with a deprecation warning. <code>edge</code> is multiplied by 20 for you, and <code>edge = 0f</code> still removes the whole highlight. Two kinds of call need a manual change:</p>
+<ul>
+<li><strong><code>edge</code> passed by position</strong>, when <code>glow</code> is not passed: the value is now read as <code>rimWidth</code>, in pixels. This is the tenth argument, after <code>tint</code>. The deprecation warning is about the change to <code>Dp</code>; it does not find these calls for you. Multiply it by 20, and for 0 also pass <code>specular = LiquidGlassDefaults.NoSpecular</code>.</li>
+<li><strong>Old and new names in one call</strong>, such as <code>refraction</code> with <code>specular</code>: this does not compile. Rename all the arguments of the call.</li>
+</ul>
+<h2 id="compiled-libraries">Compiled libraries</h2>
+<p>When upgrading from 0.7.1 or 1.0.0-alpha01, update and rebuild each library that calls <code>sky</code> or <code>cloudy</code> (both lost <code>@Composable</code>), uses <code>CloudyState.Nothing</code> or <code>CloudyState.Success.Scrim</code>, or calls <code>Modifier.mirage</code>. For Mirage, follow the shader changes for <a href="/Cloudy/reference/migrate/#shader-api">0.7.x</a> or <a href="/Cloudy/reference/migrate-alpha01/#shader-api-names">1.0.0-alpha01</a>.</p>
+<p>Rebuild the app against the updated libraries. If a dependency comes from another team, request a build for Cloudy 1.0.0. A 0.7.x library that calls only <code>liquidGlass</code> retains binary compatibility.</p>
+<p><code>LiquidGlassShaderSource</code> is deprecated, because it is the source that the library runs and not an API. Its text can change, but it keeps its uniform names (<code>refraction</code>, <code>curve</code>, <code>specStrength</code>, <code>specPower</code>). To change the glass, copy the source into your own project.</p>
+<h2 id="shader-api">Shader API</h2>
+<p>This part is only for code that uses <code>Modifier.mirage</code>. The shader API is experimental, so the old names are gone and not deprecated. Update the imports too.</p>
+<table>
+<thead>
+<tr>
+<th>0.7.x</th>
+<th>1.0</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>MirageOptics</code></td>
+<td>Removed: see <a href="/Cloudy/reference/migrate/#moving-from-mirageshaders">Moving from MirageShaders</a></td>
+</tr>
+<tr>
+<td><code>Optic</code>, <code>FilterOptic</code></td>
+<td><code>MirageShader</code>, <code>FilterShader</code></td>
+</tr>
+<tr>
+<td><code>Optic.composite</code>, <code>CompositeOptic</code></td>
+<td><code>MirageShader.imageFilter</code>, <code>ImageFilterShader</code></td>
+</tr>
+<tr>
+<td><code>Optic.colorize</code>, <code>ColorizeOptic</code></td>
+<td><code>MirageShader.colorFilter</code>, <code>ColorFilterShader</code></td>
+</tr>
+<tr>
+<td><code>Optic.generate</code>, <code>GenerateOptic</code></td>
+<td><code>MirageShader.generate</code>, <code>GeneratorShader</code></td>
+</tr>
+<tr>
+<td><code>Optic.raw</code></td>
+<td><code>MirageShader.raw</code></td>
+</tr>
+<tr>
+<td><code>optic</code> and <code>params</code> arguments of <code>filter</code> and <code>overlay</code></td>
+<td><code>shader</code>, <code>uniforms</code></td>
+</tr>
+<tr>
+<td><code>plan</code> argument of <code>Modifier.mirage</code></td>
+<td><code>pipeline</code></td>
+</tr>
+<tr>
+<td><code>mirage(sky, clock, enabled, { … })</code>, with the block inside the parentheses</td>
+<td>Write the block after them. <code>fallback</code> now comes before it</td>
+</tr>
+<tr>
+<td><code>MirageParams</code>, <code>MirageLensParams</code></td>
+<td><code>ShaderUniforms</code>, <code>MirageLensUniforms</code></td>
+</tr>
+<tr>
+<td><code>paramsFactory</code> argument</td>
+<td><code>uniformsFactory</code></td>
+</tr>
+<tr>
+<td><code>UFloat</code>, <code>UOffset</code>, <code>USize</code></td>
+<td><code>UniformFloat</code>, <code>UniformOffset</code>, <code>UniformSize</code></td>
+</tr>
+<tr>
+<td><code>UInt1</code>, <code>UVec3</code>, <code>UVec4</code></td>
+<td><code>UniformInt1</code>, <code>UniformVec3</code>, <code>UniformVec4</code></td>
+</tr>
+<tr>
+<td><code>UFloatArray</code>, <code>UColor</code>, <code>UTexture</code></td>
+<td><code>UniformFloatArray</code>, <code>UniformColor</code>, <code>UniformTexture</code></td>
+</tr>
+<tr>
+<td><code>iLight</code> uniform</td>
+<td><code>lightDir</code></td>
+</tr>
+<tr>
+<td><code>chromatic*</code> uniforms</td>
+<td><code>thinFilm*</code>, in the <a href="https://github.com/skydoves/Cloudy/blob/main/docs/src/wasmJsMain/kotlin/docs/example/ThinFilm.kt">ThinFilm example</a></td>
+</tr>
+</tbody>
+</table>
+<p><code>lensCenter</code> and <code>lensSize</code> keep their names.</p>
+<p><code>MirageScope</code> is now a sealed interface. An app that implements it no longer compiles; call <code>Modifier.mirage</code> and use the scope of its block instead.</p>
+<p>In the source text of a shader:</p>
+<ul>
+<li><code>boxRoundedSDF</code> is now <code>sdRoundedBox</code>.</li>
+<li>Rename <code>iLight</code> if your shader reads it from <code>MirageLensParams</code>.</li>
+<li>One string is enough when AGSL and SkSL are the same, because <code>sksl</code> now defaults to <code>agsl</code>.</li>
+</ul>
+<p>You can now also write a shader in Kotlin instead of source text. See <a href="/Cloudy/shaders/first-shader/">Your first shader</a>.</p>
+<p>A forbidden word in source text, or <code>content</code> where there is none, still throws an <code>IllegalArgumentException</code> when the shader is compiled for drawing. It is now a public <code>MirageShaderException</code>, with a <code>code</code> and a <code>hint</code>, see <a href="/Cloudy/shaders/language/#errors">Errors</a>. An array uniform now needs at least one element.</p>
+<h3 id="edges-on-android-10-to-14">Edges on Android 10 to 14</h3>
+<p>On Android 10 to 14, <code>content.eval</code> used to repeat the color of the edge outside the content. It now reads transparent, as on Android 15 and the other platforms. A shader that moves or spreads the content can look different along the edges there. To keep the old picture, limit the coordinates as shown for <a href="/Cloudy/shaders/language/#source-text">source text</a> or for <a href="/Cloudy/shaders/first-shader/#outside-the-content">a Kotlin body</a>.</p>
+<h2 id="moving-from-mirageshaders">Moving from MirageShaders</h2>
+<p><code>MirageShaders</code>, which was <code>MirageOptics</code> in 0.7.x, is gone. Only <code>Duotone</code> moved to the <a href="/Cloudy/effects/texture-gallery/">Cloudy Textures</a> package, and the core library has no ready-made shaders any more. Shaders of your own that extend <code>ShaderUniforms</code> or <code>MirageLensUniforms</code> need no new dependency.</p>
+<table>
+<thead>
+<tr>
+<th>Before</th>
+<th>Now</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Duotone</code>, <code>DuotoneParams</code></td>
+<td><code>CloudyTextures.Duotone</code> and <code>DuotoneUniforms</code> in <code>com.skydoves.cloudy.shaders</code></td>
+</tr>
+<tr>
+<td><code>Chromatic</code>, <code>ChromaticParams</code></td>
+<td>Removed: copy the <a href="https://github.com/skydoves/Cloudy/blob/main/docs/src/wasmJsMain/kotlin/docs/example/ThinFilm.kt">ThinFilm example</a> into your app</td>
+</tr>
+<tr>
+<td><code>OilSlick</code>, <code>SoapBubble</code>, <code>MetallicFoil</code>, <code>Pearl</code></td>
+<td>Removed: the same example, with the values below</td>
+</tr>
+<tr>
+<td><code>Specular</code>, <code>SpecularParams</code></td>
+<td>Removed: use <code>Modifier.liquidGlass</code> with a <code>LiquidGlassSpecular</code>. The picture is not the same</td>
+</tr>
+<tr>
+<td><code>Foil</code>, <code>FoilParams</code></td>
+<td>Removed, with no replacement</td>
+</tr>
+</tbody>
+</table>
+<p>On translucent pixels <code>Duotone</code> is now a little darker, because the shadow color is scaled by the alpha. Android 6 to 9 always did that. On opaque content, and over a <code>sky</code> whose content is opaque, it looks the same. On Android 6 to 9, a <code>shadow</code> or <code>highlight</code> that is not in sRGB now has the same color as everywhere else.</p>
+<p>To replace <code>Specular</code> over a backdrop, lay an empty glass panel over it. It needs no <code>sky</code>. On Android 12L and older a glass has no such highlight, only a fixed translucent rim:</p>
+<pre class="astro-code github-light-high-contrast" style="background-color:#ffffff;color:#010409; overflow-x: auto;" tabindex="0" data-language="kotlin"><code><span class="line"><span style="color:#A0111F">val</span><span style="color:#010409"> size </span><span style="color:#A0111F">=</span><span style="color:#512598"> DpSize</span><span style="color:#010409">(</span><span style="color:#023B95">260</span><span style="color:#010409">.dp, </span><span style="color:#023B95">220</span><span style="color:#010409">.dp)</span></span>
+<span class="line"><span style="color:#A0111F">val</span><span style="color:#010409"> center </span><span style="color:#A0111F">=</span><span style="color:#512598"> with</span><span style="color:#010409">(LocalDensity.current) { </span><span style="color:#512598">Offset</span><span style="color:#010409">(size.width.</span><span style="color:#512598">toPx</span><span style="color:#010409">() </span><span style="color:#A0111F">/</span><span style="color:#023B95"> 2</span><span style="color:#010409">, size.height.</span><span style="color:#512598">toPx</span><span style="color:#010409">() </span><span style="color:#A0111F">/</span><span style="color:#023B95"> 2</span><span style="color:#010409">) }</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#512598">Box</span><span style="color:#010409">(</span></span>
+<span class="line"><span style="color:#010409">  Modifier</span></span>
+<span class="line"><span style="color:#010409">    .</span><span style="color:#512598">size</span><span style="color:#010409">(size)</span></span>
+<span class="line"><span style="color:#010409">    .</span><span style="color:#512598">liquidGlass</span><span style="color:#010409">(</span></span>
+<span class="line"><span style="color:#010409">      lensCenter </span><span style="color:#A0111F">=</span><span style="color:#010409"> center,</span></span>
+<span class="line"><span style="color:#010409">      lensSize </span><span style="color:#A0111F">=</span><span style="color:#010409"> size,</span></span>
+<span class="line"><span style="color:#010409">      cornerRadius </span><span style="color:#A0111F">=</span><span style="color:#023B95"> 24</span><span style="color:#010409">.dp,</span></span>
+<span class="line"><span style="color:#010409">      refractionAmount </span><span style="color:#A0111F">=</span><span style="color:#023B95"> 0f</span><span style="color:#010409">, </span><span style="color:#59636E">// Only the highlight</span></span>
+<span class="line"><span style="color:#010409">      specular </span><span style="color:#A0111F">=</span><span style="color:#512598"> LiquidGlassSpecular</span><span style="color:#010409">(intensity </span><span style="color:#A0111F">=</span><span style="color:#023B95"> 0.5f</span><span style="color:#010409">),</span></span>
+<span class="line"><span style="color:#010409">    ),</span></span>
+<span class="line"><span style="color:#010409">)</span></span></code></pre>
+<p>The ThinFilm example has the look of <code>Chromatic</code>. For the other looks, set these uniforms in the block of <code>filter(ThinFilm)</code>. <code>thinFilmKRGB</code> takes a fourth value, which is not used: <code>thinFilmKRGB(1f, 1.30f, 1.72f, 0f)</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Look</th>
+<th><code>thinFilmGain</code></th>
+<th><code>thinFilmKRGB</code></th>
+<th><code>thinFilmFloor</code></th>
+<th><code>thinFilmWashout</code></th>
+<th><code>thinFilmModulate</code></th>
+<th><code>thinFilmRimBoost</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>OilSlick</code></td>
+<td>5.5</td>
+<td>1, 1.30, 1.72</td>
+<td>0.05</td>
+<td>0.07</td>
+<td>0.75</td>
+<td>0</td>
+</tr>
+<tr>
+<td><code>SoapBubble</code></td>
+<td>1.7</td>
+<td>1, 1.11, 1.26</td>
+<td>0.22</td>
+<td>0.50</td>
+<td>0.22</td>
+<td>0</td>
+</tr>
+<tr>
+<td><code>MetallicFoil</code></td>
+<td>3.6</td>
+<td>1, 1.26, 1.62</td>
+<td>0.03</td>
+<td>0.05</td>
+<td>0.82</td>
+<td>0.45</td>
+</tr>
+<tr>
+<td><code>Pearl</code></td>
+<td>2.4</td>
+<td>1, 1.07, 1.18</td>
+<td>0.46</td>
+<td>0.58</td>
+<td>0.20</td>
+<td>0.45</td>
+</tr>
+</tbody>
+</table>
+</main><footer><section><h2>Start</h2><ul><li><a href="/Cloudy/start/quick-start/">Quick start</a></li><li><a href="/Cloudy/start/choose/">Which effect?</a></li></ul></section><section><h2>Effects</h2><ul><li><a href="/Cloudy/effects/content-blur/">Content blur</a></li><li><a href="/Cloudy/effects/backdrop-blur/">Backdrop blur</a></li><li><a href="/Cloudy/effects/liquid-glass/">Liquid glass</a></li><li><a href="/Cloudy/effects/texture/">Texture</a></li><li><a href="/Cloudy/effects/texture-gallery/">Texture gallery</a></li></ul></section><section><h2>Shaders</h2><ul><li><a href="/Cloudy/shaders/getting-started/">Getting started</a></li><li><a href="/Cloudy/shaders/coordinates-and-colors/">Coordinates &amp; Colors</a></li><li><a href="/Cloudy/shaders/uniforms/">Uniforms</a></li><li><a href="/Cloudy/shaders/animation/">Animation</a></li><li><a href="/Cloudy/shaders/texture-recipes/">Texture recipes</a></li><li><a href="/Cloudy/shaders/shader-recipes/">Shader recipes</a></li><li><a href="/Cloudy/shaders/language/">Language reference</a></li><li><a href="/Cloudy/shaders/mirage/">Shader effects</a></li><li><a href="/Cloudy/shaders/first-shader/">Your first shader</a></li><li><a href="/Cloudy/shaders/landscapes/">Landscapes</a></li></ul></section><section><h2>Reference</h2><ul><li><a href="/Cloudy/reference/platforms/">Platform support</a></li><li><a href="/Cloudy/reference/migrate/">Migrate from 0.7.x</a></li><li><a href="/Cloudy/reference/migrate-alpha01/">Migrate from 1.0.0-alpha01</a></li><li><a href="/Cloudy/reference/license/">License and credits</a></li></ul></section><section><h2>Elsewhere</h2><ul><li><a href="https://github.com/skydoves/Cloudy">GitHub</a></li><li><a href="/Cloudy/llms.txt">llms.txt</a></li></ul></section></footer><dialog id="search" aria-label="Search the documentation"><form><input type="search" placeholder="Search" aria-label="Search" autocomplete="off"><button type="button">Close</button></form><p role="status"></p><ul></ul></dialog><script type="module" src="/Cloudy/_astro/Page.astro_astro_type_script_index_0_lang.BY2MZFEj.js"></script></body></html>
