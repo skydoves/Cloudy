@@ -1,22 +1,41 @@
-# Cloudy
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="screenshots/logo_dark.svg">
+    <img src="screenshots/logo_light.svg" width="360" alt="Cloudy">
+  </picture>
+</h1>
 
-<picture>
-  <source media="(prefers-reduced-motion: reduce)" srcset="preview/cloudy.jpg">
-  <img align="right" width="45%" src="preview/cloudy.webp" alt="A swipe clears frost to reveal a palace. Focus shifts between lanterns and the harbor. A glass bubble bends the temple arches as it moves.">
-</picture>
+<p align="center">
+  <a href="https://opensource.org/licenses/Apache-2.0"><img alt="License" src="https://img.shields.io/badge/License-Apache%202.0-blue.svg"></a>
+  <a href="https://central.sonatype.com/artifact/com.github.skydoves/cloudy"><img alt="Maven Central" src="https://img.shields.io/maven-central/v/com.github.skydoves/cloudy.svg?label=Maven%20Central"></a>
+  <a href="https://android-arsenal.com/api?level=23"><img alt="API" src="https://img.shields.io/badge/API-23%2B-brightgreen.svg?style=flat"></a>
+  <a href="https://github.com/skydoves/cloudy/actions/workflows/android.yml"><img alt="Build Status" src="https://github.com/skydoves/cloudy/actions/workflows/android.yml/badge.svg"></a>
+  <a href="https://androidweekly.net/issues/issue-545"><img alt="Android Weekly" src="https://skydoves.github.io/badges/android-weekly.svg"></a>
+  <a href="https://github.com/skydoves"><img alt="Profile" src="https://skydoves.github.io/badges/skydoves.svg"></a>
+</p>
 
-Cloudy is a Kotlin library for Jetpack Compose and Compose Multiplatform. Choose Cloudy when you need both content and backdrop blur, or want to combine a frosted surface with liquid glass, textures or custom shaders. A card can blur the photo behind it while its text stays sharp. Cloudy runs on Android, iOS, macOS, desktop JVM and the web (Wasm).
+<p align="center">
+  Blur, liquid glass and shaders for Jetpack Compose and Compose Multiplatform.<br>
+  Cloudy runs on Android, iOS, macOS, desktop JVM and the web (Wasm). See the <a href="https://skydoves.github.io/Cloudy/">documentation</a> for more.
+</p>
 
-<br clear="right">
+<p align="center">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="preview/cloudy.jpg">
+    <img width="80%" src="preview/cloudy.webp" alt="A swipe clears frost to reveal a palace. Focus shifts between lanterns and the harbor. A glass bubble bends the temple arches as it moves.">
+  </picture>
+</p>
+
+Choose Cloudy when you need both content and backdrop blur, or want to combine a frosted surface with liquid glass, textures or custom shaders. A card can blur the photo behind it while its text stays sharp.
 
 ## Index
 
-- Gradle installation
-- Content and backdrop blur
-- Frosted card example
-- Platform support
-- Liquid glass and textures
-- API guides and migration
+- [Install Cloudy with Gradle](#install-cloudy-with-gradle)
+- [Which blur should I use?](#which-blur-should-i-use)
+- [Blur the background behind a card](#blur-the-background-behind-a-card)
+- [Platform support](#platform-support-in-100)
+- [Liquid glass](#add-a-liquid-glass-lens) and [textures](#add-a-reeded-glass-texture)
+- [Guides](#blur-glass-and-shader-api-guides) and [migration](#migrate-from-07x-or-100-alpha01)
 
 <a name="download"></a>
 
@@ -122,14 +141,14 @@ fun FrostedCard() {
 
 ## Add a liquid glass lens
 
-<picture>
-  <source media="(prefers-reduced-motion: reduce)" srcset="screenshots/liquidglass.jpg">
-  <img align="right" width="42%" src="screenshots/liquidglass.gif" alt="A liquid glass lens moves over the background on iOS and Android.">
-</picture>
+<p align="center">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="screenshots/liquidglass.jpg">
+    <img width="60%" src="screenshots/liquidglass.gif" alt="A liquid glass lens moves over the background on iOS and Android.">
+  </picture>
+</p>
 
 Pass `glassLens()` as the modifier of an image. The lens center is 120 pixels from the left and 80 pixels from the top of the image.
-
-<br clear="right">
 
 ```kotlin
 import androidx.compose.ui.Modifier
